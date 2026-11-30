@@ -46,6 +46,7 @@ import {
 } from './ServerSidebarItemView';
 import { ChannelDividerModal } from './ChannelDividerModal';
 import { RolesSettingsTab } from './RolesSettingsTab';
+import { AutoModSettingsTab } from './AutoModSettingsTab';
 
 interface ServerSettingsPageProps {
   user: UserProfile;
@@ -56,7 +57,13 @@ interface ServerSettingsPageProps {
   onClose: () => void;
 }
 
-type ServerSettingsTab = 'overview' | 'name-style' | 'theme' | 'channels' | 'roles';
+type ServerSettingsTab =
+  | 'overview'
+  | 'name-style'
+  | 'theme'
+  | 'channels'
+  | 'roles'
+  | 'automod';
 
 interface PendingCrop {
   kind: CropKind;
@@ -97,6 +104,8 @@ export function ServerSettingsPage({
   const bannerInputRef = useRef<HTMLInputElement>(null);
   const draftRef = useRef<ServerProfile>(draft);
   draftRef.current = draft;
+  const savingRef = useRef(false);
+  const hasUnsavedChangesRef = useRef(false);
 
   const pendingUploadsRef = useRef<{
     'server-icon'?: { previewUrl: string; promise: Promise<string> };
@@ -120,7 +129,10 @@ export function ServerSettingsPage({
   }, []);
 
   useEffect(() => {
-    setDraft(server);
+    const serverChanged = draftRef.current.id !== server.id;
+    if (serverChanged || (!savingRef.current && !hasUnsavedChangesRef.current)) {
+      setDraft(server);
+    }
   }, [server]);
 
   useEffect(() => {
@@ -146,9 +158,11 @@ export function ServerSettingsPage({
       JSON.stringify(draft.theme) !== JSON.stringify(server.theme) ||
       JSON.stringify(draft.items) !== JSON.stringify(server.items) ||
       JSON.stringify(draft.roles) !== JSON.stringify(server.roles) ||
-      JSON.stringify(draft.memberRoles) !== JSON.stringify(server.memberRoles)
+      JSON.stringify(draft.memberRoles) !== JSON.stringify(server.memberRoles) ||
+      JSON.stringify(draft.autoMod) !== JSON.stringify(server.autoMod)
     );
   }, [draft, server]);
+  hasUnsavedChangesRef.current = hasUnsavedChanges;
 
   function handleFilePicked(kind: 'server-icon' | 'banner', file: File | undefined) {
     if (!file) return;
@@ -253,13 +267,17 @@ export function ServerSettingsPage({
   }
 
   async function handleSave() {
-    if (saving || !canEditServer) return;
+    if (saving || savingRef.current || !canEditServer) return;
+    savingRef.current = true;
     setSaving(true);
     setSaveError('');
 
     try {
-      let resolvedIconUrl = draftRef.current.iconUrl;
-      let resolvedBannerUrl = draftRef.current.bannerUrl;
+      const serverSnapshot = server;
+      const draftSnapshot = draftRef.current;
+
+      let resolvedIconUrl = draftSnapshot.iconUrl;
+      let resolvedBannerUrl = draftSnapshot.bannerUrl;
 
       const pendingIcon = pendingUploadsRef.current['server-icon'];
       if (pendingIcon && resolvedIconUrl && resolvedIconUrl === pendingIcon.previewUrl) {
@@ -276,11 +294,11 @@ export function ServerSettingsPage({
       }
 
       const nextServer: ServerProfile = {
-        ...draftRef.current,
+        ...draftSnapshot,
         name:
-          draftRef.current.name.trim() ||
-          (server.id === DEFAULT_SERVER_ID ? 'Talky HQ' : 'My Server'),
-        description: draftRef.current.description.trim(),
+          draftSnapshot.name.trim() ||
+          (serverSnapshot.id === DEFAULT_SERVER_ID ? 'Talky HQ' : 'My Server'),
+        description: draftSnapshot.description.trim(),
         iconUrl: resolvedIconUrl,
         bannerUrl: resolvedBannerUrl,
       };
@@ -292,8 +310,8 @@ export function ServerSettingsPage({
       }
 
       let finalServer = res.server;
-      if (JSON.stringify(draftRef.current.items) !== JSON.stringify(server.items)) {
-        const itemsRes = await saveServerItems(user, finalServer, draftRef.current.items);
+      if (JSON.stringify(draftSnapshot.items) !== JSON.stringify(serverSnapshot.items)) {
+        const itemsRes = await saveServerItems(user, finalServer, draftSnapshot.items);
         if (!itemsRes.ok) {
           setSaveError(itemsRes.error || 'Could not save channels & dividers.');
           return;
@@ -304,15 +322,15 @@ export function ServerSettingsPage({
       }
 
       if (
-        JSON.stringify(draftRef.current.roles) !== JSON.stringify(server.roles) ||
-        JSON.stringify(draftRef.current.memberRoles) !==
-          JSON.stringify(server.memberRoles)
+        JSON.stringify(draftSnapshot.roles) !== JSON.stringify(serverSnapshot.roles) ||
+        JSON.stringify(draftSnapshot.memberRoles) !==
+          JSON.stringify(serverSnapshot.memberRoles)
       ) {
         const rolesRes = await saveServerRoles(
           user,
           finalServer,
-          draftRef.current.roles,
-          draftRef.current.memberRoles,
+          draftSnapshot.roles,
+          draftSnapshot.memberRoles,
         );
         if (!rolesRes.ok) {
           setSaveError(rolesRes.error || 'Could not save server roles.');
@@ -326,12 +344,14 @@ export function ServerSettingsPage({
       }
 
       pendingUploadsRef.current = {};
+      hasUnsavedChangesRef.current = false;
       setDraft(finalServer);
       onServerUpdated(finalServer);
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Could not save server settings.';
       setSaveError(msg);
     } finally {
+      savingRef.current = false;
       setSaving(false);
     }
   }
@@ -508,6 +528,17 @@ export function ServerSettingsPage({
           >
             Roles
           </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('automod')}
+            className={`w-full text-left px-2 py-1.5 text-[15px] bg-transparent transition-colors cursor-pointer ${
+              activeTab === 'automod'
+                ? 'font-semibold text-white'
+                : 'font-medium text-white/45 hover:text-white/80'
+            }`}
+          >
+            AutoMod &amp; Safety
+          </button>
         </div>
       </aside>
 
@@ -515,14 +546,14 @@ export function ServerSettingsPage({
       <main className="flex-1 h-full overflow-y-auto bg-[#161616]/80 backdrop-blur-2xl relative">
         <div
           className={`mx-auto flex items-start justify-between px-6 sm:px-10 py-10 pb-28 gap-8 ${
-            activeTab === 'theme' || activeTab === 'roles'
+            activeTab === 'theme' || activeTab === 'roles' || activeTab === 'automod'
               ? 'max-w-[1140px]'
               : 'max-w-[920px]'
           }`}
         >
           <div
             className={`flex-1 ${
-              activeTab === 'theme' || activeTab === 'roles'
+              activeTab === 'theme' || activeTab === 'roles' || activeTab === 'automod'
                 ? 'max-w-[1000px]'
                 : 'max-w-[780px]'
             }`}
@@ -1935,6 +1966,17 @@ export function ServerSettingsPage({
                   }))
                 }
               />
+            ) : activeTab === 'automod' ? (
+              <AutoModSettingsTab
+                serverName={draft.name || server.name}
+                autoMod={draft.autoMod}
+                onChangeAutoMod={(nextAutoMod) =>
+                  setDraft((prev) => ({
+                    ...prev,
+                    autoMod: nextAutoMod,
+                  }))
+                }
+              />
             ) : null}
           </div>
 
@@ -2019,6 +2061,8 @@ export function ServerSettingsPage({
         <ChannelDividerModal
           initialItem={itemModal.item}
           initialMode={itemModal.mode}
+          roles={draft.roles}
+          members={members}
           onCancel={() => setItemModal(null)}
           onSave={(savedItem) => {
             setDraft((prev) => {

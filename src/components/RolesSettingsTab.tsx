@@ -778,40 +778,62 @@ export function RolesSettingsTab({
                         </div>
                       </div>
 
-                      <div className="space-y-2">
-                        {ROLE_PERMISSION_ITEMS.map((perm) => {
-                          const enabled = Boolean(selectedRole.permissions[perm.key]);
+                      <div className="space-y-5">
+                        {(
+                          [
+                            { id: 'basic', title: 'Basic Messaging & Channel Permissions' },
+                            { id: 'moderation', title: 'Moderation & AutoMod Bypass' },
+                            { id: 'admin', title: 'Server & Role Management' },
+                          ] as const
+                        ).map((group) => {
+                          const groupItems = ROLE_PERMISSION_ITEMS.filter(
+                            (p) => p.category === group.id,
+                          );
                           return (
-                            <button
-                              key={perm.key}
-                              type="button"
-                              role="switch"
-                              aria-checked={enabled}
-                              onClick={() => togglePermission(perm.key)}
-                              className="w-full px-3.5 py-3 rounded-lg bg-black/30 hover:bg-black/45 border border-white/10 flex items-center justify-between gap-4 text-left transition-colors cursor-pointer"
-                            >
-                              <div className="min-w-0">
-                                <p className="text-xs font-semibold text-white">
-                                  {perm.label}
-                                </p>
-                                <p className="text-[11px] text-white/50 leading-snug mt-0.5">
-                                  {perm.description}
-                                </p>
+                            <div key={group.id} className="space-y-2">
+                              <p className="text-[11px] font-bold uppercase tracking-wider text-white/50 px-1">
+                                {group.title}
+                              </p>
+                              <div className="space-y-2">
+                                {groupItems.map((perm) => {
+                                  const enabled = Boolean(
+                                    selectedRole.permissions[perm.key],
+                                  );
+                                  return (
+                                    <button
+                                      key={perm.key}
+                                      type="button"
+                                      role="switch"
+                                      aria-checked={enabled}
+                                      onClick={() => togglePermission(perm.key)}
+                                      className="w-full px-3.5 py-3 rounded-lg bg-black/30 hover:bg-black/45 border border-white/10 flex items-center justify-between gap-4 text-left transition-colors cursor-pointer"
+                                    >
+                                      <div className="min-w-0">
+                                        <p className="text-xs font-semibold text-white">
+                                          {perm.label}
+                                        </p>
+                                        <p className="text-[11px] text-white/50 leading-snug mt-0.5">
+                                          {perm.description}
+                                        </p>
+                                      </div>
+                                      <span
+                                        className={`relative w-10 h-6 rounded-full transition-colors shrink-0 border ${
+                                          enabled
+                                            ? 'bg-emerald-500/80 border-emerald-300/50'
+                                            : 'bg-white/10 border-white/15'
+                                        }`}
+                                      >
+                                        <span
+                                          className={`block w-4 h-4 mt-0.5 rounded-full bg-white shadow transition-transform ${
+                                            enabled ? 'translate-x-5' : 'translate-x-1'
+                                          }`}
+                                        />
+                                      </span>
+                                    </button>
+                                  );
+                                })}
                               </div>
-                              <span
-                                className={`relative w-10 h-6 rounded-full transition-colors shrink-0 border ${
-                                  enabled
-                                    ? 'bg-emerald-500/80 border-emerald-300/50'
-                                    : 'bg-white/10 border-white/15'
-                                }`}
-                              >
-                                <span
-                                  className={`block w-4 h-4 mt-0.5 rounded-full bg-white shadow transition-transform ${
-                                    enabled ? 'translate-x-5' : 'translate-x-1'
-                                  }`}
-                                />
-                              </span>
-                            </button>
+                            </div>
                           );
                         })}
                       </div>

@@ -238,12 +238,40 @@ export function subscribeToUser(
   });
 }
 
+export const BETA_MAX_ACCOUNTS = 20;
+
+export async function getBetaAccountCount(): Promise<number> {
+  const snap = await dbGet(dbRef('users'));
+  if (!snap.exists()) return 0;
+  const val = snap.val();
+  return val && typeof val === 'object'
+    ? Object.keys(val as Record<string, unknown>).length
+    : 0;
+}
+
+export function subscribeToBetaAccountCount(
+  onChange: (count: number) => void,
+): () => void {
+  return dbOnValue(dbRef('users'), (snap) => {
+    if (!snap.exists()) {
+      onChange(0);
+      return;
+    }
+    const val = snap.val();
+    const count =
+      val && typeof val === 'object'
+        ? Object.keys(val as Record<string, unknown>).length
+        : 0;
+    onChange(count);
+  });
+}
+
 export async function createAccount(params: {
   email: string;
   displayName: string;
   username: string;
   password: string;
-}): Promise<{ user: UserProfile | null; error?: string }> {
+}): Promise<{ user: UserProfile | null; betaFull?: boolean; error?: string }> {
   const cleanEmail = params.email.trim().toLowerCase();
   const cleanUsername = params.username.trim().replace(/^@+/, '');
   const cleanDisplay = params.displayName.trim() || cleanUsername;
@@ -262,10 +290,24 @@ export async function createAccount(params: {
   const usernameKey = toSafeRtdbKey(cleanUsername);
 
   try {
-    const [emailSnap, usernameSnap] = await Promise.all([
+    const [usersSnap, emailSnap, usernameSnap] = await Promise.all([
+      dbGet(dbRef('users')),
       dbGet(dbRef(`index/byEmail/${emailKey}`)),
       dbGet(dbRef(`index/byUsername/${usernameKey}`)),
     ]);
+
+    const currentAccounts =
+      usersSnap.exists() && typeof usersSnap.val() === 'object'
+        ? Object.keys(usersSnap.val() as Record<string, unknown>).length
+        : 0;
+
+    if (currentAccounts >= BETA_MAX_ACCOUNTS) {
+      return {
+        user: null,
+        betaFull: true,
+        error: `Beta registration is full (${BETA_MAX_ACCOUNTS} / ${BETA_MAX_ACCOUNTS} accounts). No new signups are allowed right now.`,
+      };
+    }
 
     if (emailSnap.exists()) {
       return { user: null, error: 'An account with this email already exists.' };

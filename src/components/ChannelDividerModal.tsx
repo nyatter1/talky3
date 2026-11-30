@@ -4,13 +4,24 @@ import {
   AlignCenter,
   AlignLeft,
   AlignRight,
+  Check,
+  Clock,
+  Eye,
+  EyeOff,
   Hash,
   Lock,
   Megaphone,
+  Palette,
+  Search,
+  Settings,
+  Shield,
   Sparkles,
   Upload,
+  Users,
   X,
 } from 'lucide-react';
+import type { UserProfile } from '../lib/storage';
+import type { ServerRole } from '../lib/roles';
 import {
   createDefaultChannelItem,
   createDefaultDividerItem,
@@ -36,14 +47,21 @@ import {
   type ServerSidebarItem,
 } from '../lib/serverStyles';
 import { ChannelRowView, DividerRowView } from './ServerSidebarItemView';
+import { AvatarMedia } from './ProfileMedia';
+import { RoleIconGlyph } from './StatusIndicator';
 import { CustomColorPicker, CustomSlider } from './CustomControls';
 
 interface ChannelDividerModalProps {
   initialItem: ServerSidebarItem | null;
   initialMode: 'channel' | 'divider';
+  roles?: ServerRole[];
+  members?: UserProfile[];
   onCancel: () => void;
   onSave: (item: ServerSidebarItem) => Promise<void> | void;
 }
+
+type ChannelSection = 'overview' | 'style' | 'permissions' | 'slowmode';
+type DividerSection = 'overview' | 'style';
 
 const DIVIDER_STYLES: Array<{ id: DividerStyleType; label: string }> = [
   { id: 'classic', label: 'Classic' },
@@ -95,11 +113,16 @@ const BORDER_STYLE_OPTIONS: Array<{ id: ChannelBorderStyle; label: string }> = [
 export function ChannelDividerModal({
   initialItem,
   initialMode,
+  roles = [],
+  members = [],
   onCancel,
   onSave,
 }: ChannelDividerModalProps) {
   const mode = initialItem ? initialItem.type : initialMode;
   const isEditing = Boolean(initialItem);
+
+  const [channelSection, setChannelSection] = useState<ChannelSection>('overview');
+  const [dividerSection, setDividerSection] = useState<DividerSection>('overview');
 
   const [channelDraft, setChannelDraft] = useState<ServerChannelItem>(() =>
     initialItem && initialItem.type === 'channel'
@@ -113,6 +136,7 @@ export function ChannelDividerModal({
       : createDefaultDividerItem(0, { label: 'New Section' }),
   );
 
+  const [memberSearch, setMemberSearch] = useState('');
   const [previewCollapsed, setPreviewCollapsed] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -216,6 +240,7 @@ export function ChannelDividerModal({
       if (mode === 'channel') {
         const cleanName = channelDraft.name.trim();
         if (!cleanName) {
+          setChannelSection('overview');
           setError('Please enter a channel name.');
           setSaving(false);
           return;
@@ -255,6 +280,25 @@ export function ChannelDividerModal({
     name: channelDraft.name.trim() || 'new-channel',
   };
 
+  const channelTabs: Array<{ id: ChannelSection; label: string; icon: typeof Settings }> = [
+    { id: 'overview', label: 'Overview', icon: Settings },
+    { id: 'style', label: 'Style & Colors', icon: Palette },
+    { id: 'permissions', label: 'Permissions', icon: Shield },
+    { id: 'slowmode', label: 'Slowmode', icon: Clock },
+  ];
+
+  const dividerTabs: Array<{ id: DividerSection; label: string; icon: typeof Settings }> = [
+    { id: 'overview', label: 'Overview', icon: Settings },
+    { id: 'style', label: 'Style & Lines', icon: Palette },
+  ];
+
+  const hiddenRoleCount = (channelDraft.deniedRoleIds || []).length;
+  const restrictedLabel = channelDraft.isPrivate
+    ? 'Private'
+    : hiddenRoleCount > 0
+      ? `${hiddenRoleCount} hidden`
+      : '';
+
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-md"
@@ -263,11 +307,11 @@ export function ChannelDividerModal({
       onClick={onCancel}
     >
       <motion.div
-        initial={{ opacity: 0, scale: 0.96, y: 8 }}
+        initial={{ opacity: 0, scale: 0.97, y: 8 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
         transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
         onClick={(e) => e.stopPropagation()}
-        className="mac-glass w-full max-w-[920px] rounded-2xl overflow-hidden max-h-[90vh] flex flex-col"
+        className="mac-glass w-full max-w-[980px] h-[86vh] max-h-[760px] rounded-2xl overflow-hidden flex flex-col border border-white/15 shadow-2xl"
       >
         <input
           ref={emojiInputRef}
@@ -280,1108 +324,1546 @@ export function ChannelDividerModal({
             e.currentTarget.value = '';
           }}
         />
-        {/* Header */}
-        <div className="px-6 py-4 border-b border-white/10 flex items-center justify-between shrink-0">
-          <h2
-            className="text-base font-bold text-white"
-            style={{ fontFamily: 'var(--font-display)' }}
-          >
-            {isEditing
-              ? mode === 'channel'
-                ? 'Edit Channel'
-                : 'Edit Divider'
-              : mode === 'channel'
-                ? 'Create Channel'
-                : 'Create Custom Divider'}
-          </h2>
-          <button
-            type="button"
-            onClick={onCancel}
-            aria-label="Close"
-            className="p-1.5 rounded-lg text-white/60 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
 
-        {/* Two-Column Organized Body: Left = Live Preview, Right = Settings */}
-        <div className="flex-1 overflow-y-auto p-6 grid grid-cols-1 md:grid-cols-[270px_1fr] gap-6 items-start">
-          {/* Left Column: Live Sidebar Preview */}
-          <div className="space-y-2.5 md:sticky md:top-0">
-            <span className="block text-[11px] font-bold uppercase tracking-wider text-white/55">
-              Live Preview
-            </span>
-
-            <div className="w-full rounded-xl bg-[#131313] border border-white/15 overflow-hidden shadow-2xl">
-              <div className="h-10 px-3.5 border-b border-white/10 flex items-center justify-between">
-                <span className="text-xs font-semibold text-white/75">Server Preview</span>
+        {/* Modal Body: Left Navigation Sidebar + Main Section Content */}
+        <div className="flex-1 min-h-0 flex flex-col md:flex-row">
+          {/* Left Navigation Sidebar (Mirrors ServerSettingsPage) */}
+          <aside className="w-full md:w-[250px] shrink-0 bg-[#0e0e0e]/90 border-b md:border-b-0 md:border-r border-white/[0.08] flex flex-col justify-between p-4 gap-4 overflow-y-auto">
+            <div className="space-y-4">
+              <div className="px-2 pt-1">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-white/45 truncate">
+                  {isEditing
+                    ? mode === 'channel'
+                      ? `#${channelDraft.name || 'channel'}`
+                      : dividerDraft.label || 'Divider'
+                    : mode === 'channel'
+                      ? 'New Channel'
+                      : 'New Divider'}
+                </p>
+                <h2
+                  className="text-sm font-bold text-white mt-0.5"
+                  style={{ fontFamily: 'var(--font-display)' }}
+                >
+                  {mode === 'channel' ? 'Channel Settings' : 'Divider Settings'}
+                </h2>
               </div>
 
-              <div className="py-3 px-1 space-y-1 min-h-[160px]">
-                {mode === 'channel' ? (
-                  <>
-                    <div className="px-2.5 pb-1 text-[10px] font-bold uppercase tracking-wider text-white/40">
-                      Preview Section
-                    </div>
-                    <ChannelRowView item={previewChannel} active />
-                    <div className="opacity-40 pointer-events-none">
-                      <ChannelRowView
-                        item={createDefaultChannelItem(1, { name: 'other-channel' })}
-                      />
-                    </div>
-                  </>
-                ) : (
-                  <>
-                    <DividerRowView
-                      item={dividerDraft}
-                      collapsed={previewCollapsed}
-                      hiddenCount={2}
-                      onToggleCollapse={() => setPreviewCollapsed((c) => !c)}
-                    />
-                    {!previewCollapsed && (
-                      <div className="opacity-65 pointer-events-none space-y-0.5">
-                        <ChannelRowView
-                          item={createDefaultChannelItem(1, { name: 'general' })}
-                        />
-                        <ChannelRowView
-                          item={createDefaultChannelItem(2, { name: 'lounge' })}
-                        />
-                      </div>
-                    )}
-                  </>
-                )}
-              </div>
+              {/* Mobile horizontal / Desktop vertical nav */}
+              <nav className="flex md:flex-col gap-1 overflow-x-auto md:overflow-visible no-scrollbar">
+                {mode === 'channel'
+                  ? channelTabs.map((tab) => {
+                      const Icon = tab.icon;
+                      const active = channelSection === tab.id;
+                      return (
+                        <button
+                          key={tab.id}
+                          type="button"
+                          onClick={() => setChannelSection(tab.id)}
+                          className={`px-2.5 py-2 rounded-lg text-[13.5px] flex items-center justify-between gap-2 transition-colors cursor-pointer shrink-0 ${
+                            active
+                              ? 'bg-white/[0.1] font-semibold text-white'
+                              : 'font-medium text-white/50 hover:text-white/85 hover:bg-white/[0.04]'
+                          }`}
+                        >
+                          <span className="flex items-center gap-2 truncate">
+                            <Icon className="w-3.5 h-3.5 shrink-0" />
+                            <span>{tab.label}</span>
+                          </span>
+                          {tab.id === 'permissions' && restrictedLabel && (
+                            <span className="text-[10px] font-semibold text-white/50 tabular-nums shrink-0">
+                              {restrictedLabel}
+                            </span>
+                          )}
+                          {tab.id === 'slowmode' && (channelDraft.slowmodeSeconds || 0) > 0 && (
+                            <span className="text-[10px] font-semibold text-sky-300 tabular-nums shrink-0">
+                              {channelDraft.slowmodeSeconds}s
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })
+                  : dividerTabs.map((tab) => {
+                      const Icon = tab.icon;
+                      const active = dividerSection === tab.id;
+                      return (
+                        <button
+                          key={tab.id}
+                          type="button"
+                          onClick={() => setDividerSection(tab.id)}
+                          className={`px-2.5 py-2 rounded-lg text-[13.5px] flex items-center gap-2 transition-colors cursor-pointer shrink-0 ${
+                            active
+                              ? 'bg-white/[0.1] font-semibold text-white'
+                              : 'font-medium text-white/50 hover:text-white/85 hover:bg-white/[0.04]'
+                          }`}
+                        >
+                          <Icon className="w-3.5 h-3.5 shrink-0" />
+                          <span>{tab.label}</span>
+                        </button>
+                      );
+                    })}
+              </nav>
             </div>
 
-            <p className="text-[11px] text-white/45 leading-relaxed">
-              {mode === 'channel'
-                ? 'Combine gradients, custom icons, badges, row tints, borders, and read-only locks.'
-                : 'Click the divider above to test collapsing its channels.'}
-            </p>
-          </div>
-
-          {/* Right Column: Settings */}
-          <div className="space-y-5">
-            {mode === 'channel' ? (
-              <>
-                {/* Channel Type */}
-                <div className="space-y-1.5">
-                  <span className="block text-[11px] font-bold uppercase tracking-wider text-white/70">
-                    Channel Type
-                  </span>
-                  <div className="grid grid-cols-2 gap-2">
-                    {(
-                      [
-                        { id: 'text', label: 'Text', icon: Hash },
-                        { id: 'announcement', label: 'Updates', icon: Megaphone },
-                      ] as Array<{ id: ChannelKind; label: string; icon: typeof Hash }>
-                    ).map((opt) => {
-                      const Icon = opt.icon;
-                      const active = channelDraft.kind === opt.id;
-                      return (
-                        <button
-                          key={opt.id}
-                          type="button"
-                          onClick={() =>
-                            setChannelDraft((prev) => ({ ...prev, kind: opt.id }))
-                          }
-                          className={`px-3 py-2.5 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
-                            active
-                              ? 'bg-white/[0.14] border-white/45 text-white'
-                              : 'bg-black/35 border-white/10 text-white/60 hover:text-white hover:border-white/25'
-                          }`}
-                        >
-                          <Icon className="w-3.5 h-3.5" />
-                          <span>{opt.label}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {/* Channel Name + Prefix Symbol */}
-                <div className="grid grid-cols-1 sm:grid-cols-[1fr_110px] gap-3">
-                  <div className="space-y-1.5">
-                    <label
-                      htmlFor="ch-name"
-                      className="block text-[11px] font-bold uppercase tracking-wider text-white/70"
-                    >
-                      Channel Name
-                    </label>
-                    <input
-                      id="ch-name"
-                      type="text"
-                      maxLength={48}
-                      value={channelDraft.name}
-                      onChange={(e) =>
-                        setChannelDraft((prev) => ({ ...prev, name: e.target.value }))
-                      }
-                      placeholder="new-channel"
-                      className="w-full h-10 px-3 rounded-lg bg-black/35 border border-white/15 text-sm text-white placeholder:text-white/35 focus:outline-none focus:border-white/45"
-                    />
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <label
-                      htmlFor="ch-prefix"
-                      className="block text-[11px] font-bold uppercase tracking-wider text-white/70"
-                    >
-                      Prefix
-                    </label>
-                    <input
-                      id="ch-prefix"
-                      type="text"
-                      maxLength={6}
-                      value={channelDraft.prefixSymbol || ''}
-                      onChange={(e) =>
-                        setChannelDraft((prev) => ({
-                          ...prev,
-                          prefixSymbol: e.target.value,
-                        }))
-                      }
-                      placeholder="» or ⚡"
-                      className="w-full h-10 px-3 rounded-lg bg-black/35 border border-white/15 text-sm text-white placeholder:text-white/35 focus:outline-none focus:border-white/45"
-                    />
-                  </div>
-                </div>
-
-                {/* Channel Icon Style, Color, or Uploaded Emoji */}
-                <div className="space-y-3 rounded-xl bg-black/30 border border-white/10 p-3.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-[11px] font-bold uppercase tracking-wider text-white/70">
-                      Channel Icon & Custom Emoji
-                    </span>
-                    <div className="flex items-center gap-2">
-                      <span className="text-[11px] text-white/50">Icon Color</span>
-                      <div className="w-28">
-                        <CustomColorPicker
-                          ariaLabel="Channel icon color"
-                          align="right"
-                          value={channelDraft.iconColor || '#a3a3a3'}
-                          onChange={(hex) =>
-                            setChannelDraft((prev) => ({
-                              ...prev,
-                              iconColor: hex,
-                            }))
-                          }
+            {/* Compact Live Preview anchored at bottom of left sidebar */}
+            <div className="hidden md:block space-y-2 pt-3 border-t border-white/[0.08]">
+              <span className="block px-1 text-[10px] font-bold uppercase tracking-wider text-white/45">
+                Live Preview
+              </span>
+              <div className="w-full rounded-xl bg-[#131313] border border-white/12 overflow-hidden shadow-xl">
+                <div className="py-2.5 px-1 space-y-0.5">
+                  {mode === 'channel' ? (
+                    <>
+                      <ChannelRowView item={previewChannel} active />
+                      <div className="opacity-40 pointer-events-none">
+                        <ChannelRowView
+                          item={createDefaultChannelItem(1, { name: 'other-channel' })}
                         />
                       </div>
-                      {channelDraft.iconColor && (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setChannelDraft((prev) => ({ ...prev, iconColor: '' }))
-                          }
-                          className="text-[11px] text-white/55 hover:text-white cursor-pointer"
-                        >
-                          Reset
-                        </button>
+                    </>
+                  ) : (
+                    <>
+                      <DividerRowView
+                        item={dividerDraft}
+                        collapsed={previewCollapsed}
+                        hiddenCount={2}
+                        onToggleCollapse={() => setPreviewCollapsed((c) => !c)}
+                      />
+                      {!previewCollapsed && (
+                        <div className="opacity-65 pointer-events-none space-y-0.5">
+                          <ChannelRowView
+                            item={createDefaultChannelItem(1, { name: 'general' })}
+                          />
+                          <ChannelRowView
+                            item={createDefaultChannelItem(2, { name: 'lounge' })}
+                          />
+                        </div>
                       )}
-                    </div>
-                  </div>
+                    </>
+                  )}
+                </div>
+              </div>
+            </div>
+          </aside>
 
-                  <div className="flex flex-wrap gap-1.5">
-                    {CHANNEL_ICON_OPTIONS.map((opt) => {
-                      const active = (channelDraft.iconStyle || 'default') === opt.id;
-                      return (
-                        <button
-                          key={opt.id}
-                          type="button"
-                          onClick={() =>
+          {/* Right Scrollable Main Settings Pane */}
+          <main className="flex-1 min-w-0 min-h-0 overflow-y-auto bg-[#161616]/85 p-6 sm:p-8">
+            <div className="max-w-[640px] mx-auto space-y-6">
+              {/* Mobile Live Preview */}
+              <div className="md:hidden rounded-xl bg-[#131313] border border-white/12 p-2">
+                {mode === 'channel' ? (
+                  <ChannelRowView item={previewChannel} active />
+                ) : (
+                  <DividerRowView
+                    item={dividerDraft}
+                    collapsed={previewCollapsed}
+                    hiddenCount={2}
+                    onToggleCollapse={() => setPreviewCollapsed((c) => !c)}
+                  />
+                )}
+              </div>
+
+              {/* Section Header + Close X */}
+              <div className="flex items-start justify-between gap-4 border-b border-white/10 pb-4">
+                <div>
+                  <h3
+                    className="text-[17px] font-bold uppercase tracking-wide text-white"
+                    style={{ fontFamily: 'var(--font-display)' }}
+                  >
+                    {mode === 'channel'
+                      ? channelSection === 'overview'
+                        ? 'Channel Overview'
+                        : channelSection === 'style'
+                          ? 'Style & Colors'
+                          : channelSection === 'permissions'
+                            ? 'Channel Permissions'
+                            : 'Message Slowmode'
+                      : dividerSection === 'overview'
+                        ? 'Divider Overview'
+                        : 'Style & Lines'}
+                  </h3>
+                  <p className="text-xs text-white/50 mt-0.5">
+                    {mode === 'channel'
+                      ? channelSection === 'overview'
+                        ? 'Set the channel name, type, topic, icon, and welcome message.'
+                        : channelSection === 'style'
+                          ? 'Customize fonts, color gradients, text glow, borders, and badges.'
+                          : channelSection === 'permissions'
+                            ? 'Control who can see or post in this channel.'
+                            : 'Configure a channel-specific cooldown between messages.'
+                      : dividerSection === 'overview'
+                        ? 'Choose a divider preset, label, alignment, and spacing.'
+                        : 'Customize divider typography, colors, line weight, and glow.'}
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={onCancel}
+                  aria-label="Close"
+                  className="w-8 h-8 rounded-full border border-white/25 hover:border-white/70 text-white/70 hover:text-white bg-black/30 flex items-center justify-center transition-colors cursor-pointer shrink-0"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              {/* ACTIVE SECTION CONTENT */}
+              {mode === 'channel' ? (
+                channelSection === 'overview' ? (
+                  <div className="space-y-5">
+                    {/* Channel Type */}
+                    <div className="space-y-1.5">
+                      <span className="block text-[11px] font-bold uppercase tracking-wider text-white/70">
+                        Channel Type
+                      </span>
+                      <div className="grid grid-cols-2 gap-2">
+                        {(
+                          [
+                            { id: 'text', label: 'Text', icon: Hash },
+                            { id: 'announcement', label: 'Updates', icon: Megaphone },
+                          ] as Array<{ id: ChannelKind; label: string; icon: typeof Hash }>
+                        ).map((opt) => {
+                          const Icon = opt.icon;
+                          const active = channelDraft.kind === opt.id;
+                          return (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              onClick={() =>
+                                setChannelDraft((prev) => ({ ...prev, kind: opt.id }))
+                              }
+                              className={`px-3 py-2.5 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+                                active
+                                  ? 'bg-white/[0.14] border-white/45 text-white'
+                                  : 'bg-black/35 border-white/10 text-white/60 hover:text-white hover:border-white/25'
+                              }`}
+                            >
+                              <Icon className="w-3.5 h-3.5" />
+                              <span>{opt.label}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    {/* Channel Name + Prefix Symbol */}
+                    <div className="grid grid-cols-1 sm:grid-cols-[1fr_110px] gap-3">
+                      <div className="space-y-1.5">
+                        <label
+                          htmlFor="ch-name"
+                          className="block text-[11px] font-bold uppercase tracking-wider text-white/70"
+                        >
+                          Channel Name
+                        </label>
+                        <input
+                          id="ch-name"
+                          type="text"
+                          maxLength={48}
+                          value={channelDraft.name}
+                          onChange={(e) => {
+                            setChannelDraft((prev) => ({ ...prev, name: e.target.value }));
+                            if (error) setError('');
+                          }}
+                          placeholder="new-channel"
+                          className="w-full h-10 px-3 rounded-lg bg-black/35 border border-white/15 text-sm text-white placeholder:text-white/35 focus:outline-none focus:border-white/45"
+                        />
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <label
+                          htmlFor="ch-prefix"
+                          className="block text-[11px] font-bold uppercase tracking-wider text-white/70"
+                        >
+                          Prefix
+                        </label>
+                        <input
+                          id="ch-prefix"
+                          type="text"
+                          maxLength={6}
+                          value={channelDraft.prefixSymbol || ''}
+                          onChange={(e) =>
                             setChannelDraft((prev) => ({
                               ...prev,
-                              iconStyle: opt.id,
+                              prefixSymbol: e.target.value,
                             }))
                           }
-                          className={`px-2.5 py-1 rounded-lg border text-[11px] font-medium transition-colors cursor-pointer ${
-                            active
-                              ? 'bg-white/[0.15] border-white/50 text-white'
-                              : 'bg-black/35 border-white/10 text-white/60 hover:text-white'
-                          }`}
+                          placeholder="» or ⚡"
+                          className="w-full h-10 px-3 rounded-lg bg-black/35 border border-white/15 text-sm text-white placeholder:text-white/35 focus:outline-none focus:border-white/45"
+                        />
+                      </div>
+                    </div>
+
+                    {/* Channel Icon & Custom Emoji */}
+                    <div className="space-y-3 rounded-xl bg-black/30 border border-white/10 p-4">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-[11px] font-bold uppercase tracking-wider text-white/70">
+                          Channel Icon & Custom Emoji
+                        </span>
+                        <div className="flex items-center gap-2">
+                          <span className="text-[11px] text-white/50">Icon Color</span>
+                          <div className="w-28">
+                            <CustomColorPicker
+                              ariaLabel="Channel icon color"
+                              align="right"
+                              value={channelDraft.iconColor || '#a3a3a3'}
+                              onChange={(hex) =>
+                                setChannelDraft((prev) => ({
+                                  ...prev,
+                                  iconColor: hex,
+                                }))
+                              }
+                            />
+                          </div>
+                          {channelDraft.iconColor && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setChannelDraft((prev) => ({ ...prev, iconColor: '' }))
+                              }
+                              className="text-[11px] text-white/55 hover:text-white cursor-pointer"
+                            >
+                              Reset
+                            </button>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap gap-1.5">
+                        {CHANNEL_ICON_OPTIONS.map((opt) => {
+                          const active = (channelDraft.iconStyle || 'default') === opt.id;
+                          return (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              onClick={() =>
+                                setChannelDraft((prev) => ({
+                                  ...prev,
+                                  iconStyle: opt.id,
+                                }))
+                              }
+                              className={`px-2.5 py-1 rounded-lg border text-[11px] font-medium transition-colors cursor-pointer ${
+                                active
+                                  ? 'bg-white/[0.15] border-white/50 text-white'
+                                  : 'bg-black/35 border-white/10 text-white/60 hover:text-white'
+                              }`}
+                            >
+                              {opt.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-white/[0.08]">
+                        <button
+                          type="button"
+                          onClick={() => emojiInputRef.current?.click()}
+                          className="mac-glass-button glass-sheen-layer px-3 py-1.5 rounded-lg text-xs font-semibold text-white flex items-center gap-1.5 cursor-pointer"
                         >
-                          {opt.label}
+                          <Upload className="w-3.5 h-3.5" />
+                          <span>
+                            {channelDraft.emojiUrl ? 'Change Custom Image' : 'Upload Image / GIF'}
+                          </span>
                         </button>
-                      );
-                    })}
-                  </div>
 
-                  <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-white/[0.08]">
-                    <button
-                      type="button"
-                      onClick={() => emojiInputRef.current?.click()}
-                      className="mac-glass-button glass-sheen-layer px-3 py-1.5 rounded-lg text-xs font-semibold text-white flex items-center gap-1.5 cursor-pointer"
-                    >
-                      <Upload className="w-3.5 h-3.5" />
-                      <span>
-                        {channelDraft.emojiUrl ? 'Change Custom Image' : 'Upload Image / GIF'}
-                      </span>
-                    </button>
+                        {channelDraft.emojiUrl && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const pending = pendingEmojiUploadRef.current;
+                              if (pending) {
+                                revokeBlob(pending.previewUrl);
+                                pending.promise
+                                  .then((oldUrl) =>
+                                    removeMediaFromRegistryAndCloudinary(oldUrl),
+                                  )
+                                  .catch(() => {});
+                              }
+                              pendingEmojiUploadRef.current = null;
+                              setChannelDraft((prev) => ({ ...prev, emojiUrl: null }));
+                            }}
+                            className="px-3 py-1.5 rounded-lg text-xs font-medium text-white/70 hover:text-white hover:bg-white/[0.08] transition-colors cursor-pointer"
+                          >
+                            Remove Custom Image
+                          </button>
+                        )}
+                      </div>
+                    </div>
 
-                    {channelDraft.emojiUrl && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const pending = pendingEmojiUploadRef.current;
-                          if (pending) {
-                            revokeBlob(pending.previewUrl);
-                            pending.promise
-                              .then((oldUrl) =>
-                                removeMediaFromRegistryAndCloudinary(oldUrl),
-                              )
-                              .catch(() => {});
+                    {/* Topic & Welcome Message */}
+                    <div className="space-y-3 pt-1 border-t border-white/10">
+                      <div className="space-y-1.5">
+                        <label
+                          htmlFor="ch-topic"
+                          className="block text-[11px] font-bold uppercase tracking-wider text-white/70"
+                        >
+                          Channel Topic (Header)
+                        </label>
+                        <input
+                          id="ch-topic"
+                          type="text"
+                          maxLength={120}
+                          value={channelDraft.topic}
+                          onChange={(e) =>
+                            setChannelDraft((prev) => ({ ...prev, topic: e.target.value }))
                           }
-                          pendingEmojiUploadRef.current = null;
-                          setChannelDraft((prev) => ({ ...prev, emojiUrl: null }));
-                        }}
-                        className="px-3 py-1.5 rounded-lg text-xs font-medium text-white/70 hover:text-white hover:bg-white/[0.08] transition-colors cursor-pointer"
-                      >
-                        Remove Custom Image
-                      </button>
-                    )}
-                  </div>
-                </div>
+                          placeholder="Share what happens in this channel"
+                          className="w-full h-10 px-3 rounded-lg bg-black/35 border border-white/15 text-sm text-white placeholder:text-white/35 focus:outline-none focus:border-white/45"
+                        />
+                      </div>
 
-                {/* Quick Style Presets for Channel Name */}
-                <div className="space-y-1.5">
-                  <span className="block text-[11px] font-bold uppercase tracking-wider text-white/70">
-                    Text Color & Gradient Presets
-                  </span>
-                  <div className="flex flex-wrap gap-1.5">
-                    {TEXT_STYLE_PRESETS.map((preset) => (
-                      <button
-                        key={preset.name}
-                        type="button"
-                        onClick={() =>
-                          setChannelDraft((prev) => ({
-                            ...prev,
-                            fillMode: preset.style.fillMode || 'solid',
-                            color: preset.style.colorStart || '#ffffff',
-                            colorMid: preset.style.colorMid || '',
-                            colorEnd: preset.style.colorEnd || '#a3a3a3',
-                            gradientAngle: preset.style.gradientAngle ?? 90,
-                            animated: Boolean(preset.style.animated),
-                            glowEnabled: Boolean(preset.style.glowEnabled),
-                            glowColor: preset.style.glowColor || '#ffffff',
-                            glowIntensity: preset.style.glowIntensity ?? 10,
-                          }))
-                        }
-                        className="px-2.5 py-1 rounded-lg bg-black/40 border border-white/15 hover:border-white/35 text-[11px] font-medium text-white/85 cursor-pointer transition-colors"
-                      >
-                        {preset.name}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                {/* Channel Typography: Font, Case, Tracking, Italic */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div className="space-y-1.5">
-                    <label
-                      htmlFor="ch-font"
-                      className="block text-[11px] font-bold uppercase tracking-wider text-white/70"
-                    >
-                      Channel Font
-                    </label>
-                    <select
-                      id="ch-font"
-                      value={channelDraft.font}
-                      onChange={(e) =>
-                        setChannelDraft((prev) => ({ ...prev, font: e.target.value }))
-                      }
-                      className="w-full h-10 px-3 rounded-lg bg-[#0d0e10] border border-white/15 text-sm text-white focus:outline-none focus:border-white/45 cursor-pointer"
-                    >
-                      {SERVER_FONTS.map((f) => (
-                        <option key={f.id} value={f.id} className="bg-[#111111]">
-                          {f.label}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <span className="block text-[11px] font-bold uppercase tracking-wider text-white/70">
-                      Text Case & Style
-                    </span>
-                    <div className="flex items-center gap-1.5">
-                      <select
-                        aria-label="Text transform"
-                        value={channelDraft.textTransform || 'none'}
-                        onChange={(e) =>
-                          setChannelDraft((prev) => ({
-                            ...prev,
-                            textTransform: e.target.value as ServerChannelItem['textTransform'],
-                          }))
-                        }
-                        className="flex-1 h-10 px-2.5 rounded-lg bg-[#0d0e10] border border-white/15 text-xs text-white focus:outline-none focus:border-white/45 cursor-pointer"
-                      >
-                        <option value="none" className="bg-[#111]">Normal</option>
-                        <option value="uppercase" className="bg-[#111]">UPPERCASE</option>
-                        <option value="lowercase" className="bg-[#111]">lowercase</option>
-                        <option value="capitalize" className="bg-[#111]">Capitalize</option>
-                      </select>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setChannelDraft((prev) => ({ ...prev, italic: !prev.italic }))
-                        }
-                        className={`h-10 px-3 rounded-lg border text-xs font-serif italic cursor-pointer transition-colors ${
-                          channelDraft.italic
-                            ? 'bg-white/[0.14] border-white/45 text-white'
-                            : 'bg-black/35 border-white/15 text-white/60 hover:text-white'
-                        }`}
-                      >
-                        Italic
-                      </button>
+                      <div className="space-y-1.5">
+                        <label
+                          htmlFor="ch-welcome"
+                          className="block text-[11px] font-bold uppercase tracking-wider text-white/70"
+                        >
+                          Welcome Banner Message (Optional)
+                        </label>
+                        <input
+                          id="ch-welcome"
+                          type="text"
+                          maxLength={240}
+                          value={channelDraft.welcomeMessage || ''}
+                          onChange={(e) =>
+                            setChannelDraft((prev) => ({
+                              ...prev,
+                              welcomeMessage: e.target.value,
+                            }))
+                          }
+                          placeholder="Shown at the top of this channel's chat history."
+                          className="w-full h-10 px-3 rounded-lg bg-black/35 border border-white/15 text-sm text-white placeholder:text-white/35 focus:outline-none focus:border-white/45"
+                        />
+                      </div>
                     </div>
                   </div>
-                </div>
-
-                {/* Channel Color Fill (Solid / 2-or-3 Stop Gradient) & Outer Glow */}
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                  <div className="rounded-xl bg-black/30 border border-white/10 p-3.5 space-y-3">
-                    <div className="flex items-center justify-between">
-                      <span className="text-[11px] font-bold uppercase tracking-wider text-white/70">
-                        Color Fill
+                ) : channelSection === 'style' ? (
+                  <div className="space-y-5">
+                    {/* Quick Style Presets */}
+                    <div className="space-y-1.5">
+                      <span className="block text-[11px] font-bold uppercase tracking-wider text-white/70">
+                        Quick Color & Gradient Presets
                       </span>
-                      <div className="flex items-center gap-1 bg-black/45 p-0.5 rounded-lg border border-white/10">
-                        {(['solid', 'gradient'] as const).map((m) => (
+                      <div className="flex flex-wrap gap-1.5">
+                        {TEXT_STYLE_PRESETS.map((preset) => (
                           <button
-                            key={m}
+                            key={preset.name}
                             type="button"
                             onClick={() =>
                               setChannelDraft((prev) => ({
                                 ...prev,
-                                fillMode: m,
-                                color: prev.color || '#ffffff',
-                                colorEnd: prev.colorEnd || '#38bdf8',
+                                fillMode: preset.style.fillMode || 'solid',
+                                color: preset.style.colorStart || '#ffffff',
+                                colorMid: preset.style.colorMid || '',
+                                colorEnd: preset.style.colorEnd || '#a3a3a3',
+                                gradientAngle: preset.style.gradientAngle ?? 90,
+                                animated: Boolean(preset.style.animated),
+                                glowEnabled: Boolean(preset.style.glowEnabled),
+                                glowColor: preset.style.glowColor || '#ffffff',
+                                glowIntensity: preset.style.glowIntensity ?? 10,
                               }))
                             }
-                            className={`px-2.5 py-1 rounded text-[11px] font-semibold capitalize cursor-pointer ${
-                              (channelDraft.fillMode || 'solid') === m
-                                ? 'bg-neutral-600 text-white'
-                                : 'text-white/55 hover:text-white'
-                            }`}
+                            className="px-2.5 py-1 rounded-lg bg-black/40 border border-white/15 hover:border-white/35 text-[11px] font-medium text-white/85 cursor-pointer transition-colors"
                           >
-                            {m}
+                            {preset.name}
                           </button>
                         ))}
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 items-end">
-                      <CustomColorPicker
-                        label={channelDraft.fillMode === 'gradient' ? 'Start' : 'Color'}
-                        value={channelDraft.color || '#ffffff'}
-                        onChange={(hex) =>
-                          setChannelDraft((prev) => ({ ...prev, color: hex }))
-                        }
-                      />
+                    {/* Font, Case, Italic */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-white/10">
+                      <div className="space-y-1.5">
+                        <label
+                          htmlFor="ch-font"
+                          className="block text-[11px] font-bold uppercase tracking-wider text-white/70"
+                        >
+                          Channel Font
+                        </label>
+                        <select
+                          id="ch-font"
+                          value={channelDraft.font}
+                          onChange={(e) =>
+                            setChannelDraft((prev) => ({ ...prev, font: e.target.value }))
+                          }
+                          className="w-full h-10 px-3 rounded-lg bg-[#0d0e10] border border-white/15 text-sm text-white focus:outline-none focus:border-white/45 cursor-pointer"
+                        >
+                          {SERVER_FONTS.map((f) => (
+                            <option key={f.id} value={f.id} className="bg-[#111111]">
+                              {f.label}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
 
-                      {channelDraft.fillMode === 'gradient' && (
-                        <>
-                          <CustomColorPicker
-                            label="Mid (Opt)"
-                            value={channelDraft.colorMid || channelDraft.color || '#a5f3fc'}
-                            onChange={(hex) =>
-                              setChannelDraft((prev) => ({ ...prev, colorMid: hex }))
+                      <div className="space-y-1.5">
+                        <span className="block text-[11px] font-bold uppercase tracking-wider text-white/70">
+                          Text Case & Style
+                        </span>
+                        <div className="flex items-center gap-1.5">
+                          <select
+                            aria-label="Text transform"
+                            value={channelDraft.textTransform || 'none'}
+                            onChange={(e) =>
+                              setChannelDraft((prev) => ({
+                                ...prev,
+                                textTransform: e.target.value as ServerChannelItem['textTransform'],
+                              }))
                             }
-                          />
-                          <CustomColorPicker
-                            label="End"
-                            align="right"
-                            value={channelDraft.colorEnd || '#a3a3a3'}
-                            onChange={(hex) =>
-                              setChannelDraft((prev) => ({ ...prev, colorEnd: hex }))
+                            className="flex-1 h-10 px-2.5 rounded-lg bg-[#0d0e10] border border-white/15 text-xs text-white focus:outline-none focus:border-white/45 cursor-pointer"
+                          >
+                            <option value="none" className="bg-[#111]">Normal</option>
+                            <option value="uppercase" className="bg-[#111]">UPPERCASE</option>
+                            <option value="lowercase" className="bg-[#111]">lowercase</option>
+                            <option value="capitalize" className="bg-[#111]">Capitalize</option>
+                          </select>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setChannelDraft((prev) => ({ ...prev, italic: !prev.italic }))
                             }
-                          />
-                        </>
-                      )}
-
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setChannelDraft((prev) => ({
-                            ...prev,
-                            fillMode: 'solid',
-                            color: '',
-                            colorMid: '',
-                          }))
-                        }
-                        className="h-9 px-2.5 rounded-lg bg-black/40 border border-white/15 text-[11px] text-white/65 hover:text-white cursor-pointer"
-                      >
-                        Reset
-                      </button>
+                            className={`h-10 px-3 rounded-lg border text-xs font-serif italic cursor-pointer transition-colors ${
+                              channelDraft.italic
+                                ? 'bg-white/[0.14] border-white/45 text-white'
+                                : 'bg-black/35 border-white/15 text-white/60 hover:text-white'
+                            }`}
+                          >
+                            Italic
+                          </button>
+                        </div>
+                      </div>
                     </div>
 
-                    {channelDraft.fillMode === 'gradient' && (
-                      <div className="space-y-2 pt-1">
-                        <CustomSlider
-                          label="Angle"
-                          min={0}
-                          max={360}
-                          unit="°"
-                          value={channelDraft.gradientAngle ?? 90}
-                          onChange={(val) =>
-                            setChannelDraft((prev) => ({ ...prev, gradientAngle: val }))
-                          }
-                        />
+                    {/* Color Fill & Glow */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div className="rounded-xl bg-black/30 border border-white/10 p-3.5 space-y-3">
                         <div className="flex items-center justify-between">
-                          <span className="text-[11px] text-white/70">Shimmer Motion</span>
+                          <span className="text-[11px] font-bold uppercase tracking-wider text-white/70">
+                            Color Fill
+                          </span>
+                          <div className="flex items-center gap-1 bg-black/45 p-0.5 rounded-lg border border-white/10">
+                            {(['solid', 'gradient'] as const).map((m) => (
+                              <button
+                                key={m}
+                                type="button"
+                                onClick={() =>
+                                  setChannelDraft((prev) => ({
+                                    ...prev,
+                                    fillMode: m,
+                                    color: prev.color || '#ffffff',
+                                    colorEnd: prev.colorEnd || '#38bdf8',
+                                  }))
+                                }
+                                className={`px-2.5 py-1 rounded text-[11px] font-semibold capitalize cursor-pointer ${
+                                  (channelDraft.fillMode || 'solid') === m
+                                    ? 'bg-neutral-600 text-white'
+                                    : 'text-white/55 hover:text-white'
+                                }`}
+                              >
+                                {m}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-2 items-end">
+                          <CustomColorPicker
+                            label={channelDraft.fillMode === 'gradient' ? 'Start' : 'Color'}
+                            value={channelDraft.color || '#ffffff'}
+                            onChange={(hex) =>
+                              setChannelDraft((prev) => ({ ...prev, color: hex }))
+                            }
+                          />
+
+                          {channelDraft.fillMode === 'gradient' ? (
+                            <CustomColorPicker
+                              label="End"
+                              align="right"
+                              value={channelDraft.colorEnd || '#a3a3a3'}
+                              onChange={(hex) =>
+                                setChannelDraft((prev) => ({ ...prev, colorEnd: hex }))
+                              }
+                            />
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setChannelDraft((prev) => ({
+                                  ...prev,
+                                  fillMode: 'solid',
+                                  color: '',
+                                  colorMid: '',
+                                }))
+                              }
+                              className="h-9 px-2.5 rounded-lg bg-black/40 border border-white/15 text-[11px] text-white/65 hover:text-white cursor-pointer"
+                            >
+                              Reset
+                            </button>
+                          )}
+                        </div>
+
+                        {channelDraft.fillMode === 'gradient' && (
+                          <div className="space-y-2 pt-1">
+                            <CustomColorPicker
+                              label="Mid Stop (Optional)"
+                              value={channelDraft.colorMid || channelDraft.color || '#a5f3fc'}
+                              onChange={(hex) =>
+                                setChannelDraft((prev) => ({ ...prev, colorMid: hex }))
+                              }
+                            />
+                            <CustomSlider
+                              label="Angle"
+                              min={0}
+                              max={360}
+                              unit="°"
+                              value={channelDraft.gradientAngle ?? 90}
+                              onChange={(val) =>
+                                setChannelDraft((prev) => ({ ...prev, gradientAngle: val }))
+                              }
+                            />
+                            <div className="flex items-center justify-between">
+                              <span className="text-[11px] text-white/70">Shimmer Motion</span>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setChannelDraft((prev) => ({
+                                    ...prev,
+                                    animated: !prev.animated,
+                                  }))
+                                }
+                                className={`px-2.5 py-0.5 rounded text-[11px] font-semibold cursor-pointer ${
+                                  channelDraft.animated
+                                    ? 'bg-neutral-600 text-white'
+                                    : 'bg-white/10 text-white/55'
+                                }`}
+                              >
+                                {channelDraft.animated ? 'On' : 'Off'}
+                              </button>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="rounded-xl bg-black/30 border border-white/10 p-3.5 space-y-3">
+                        <div className="flex items-center justify-between">
+                          <span className="text-[11px] font-bold uppercase tracking-wider text-white/70">
+                            Text Glow
+                          </span>
                           <button
                             type="button"
                             onClick={() =>
                               setChannelDraft((prev) => ({
                                 ...prev,
-                                animated: !prev.animated,
+                                glowEnabled: !prev.glowEnabled,
                               }))
                             }
                             className={`px-2.5 py-0.5 rounded text-[11px] font-semibold cursor-pointer ${
-                              channelDraft.animated
+                              channelDraft.glowEnabled
                                 ? 'bg-neutral-600 text-white'
                                 : 'bg-white/10 text-white/55'
                             }`}
                           >
-                            {channelDraft.animated ? 'On' : 'Off'}
+                            {channelDraft.glowEnabled ? 'On' : 'Off'}
                           </button>
                         </div>
-                      </div>
-                    )}
-                  </div>
 
-                  {/* Outer Glow + Letter Spacing */}
-                  <div className="rounded-xl bg-black/30 border border-white/10 p-3.5 space-y-3">
-                    <div className="flex items-center justify-between">
-                      <span className="text-[11px] font-bold uppercase tracking-wider text-white/70">
-                        Text Glow
+                        <CustomColorPicker
+                          label="Glow Color"
+                          align="right"
+                          value={channelDraft.glowColor || channelDraft.color || '#ffffff'}
+                          onChange={(hex) =>
+                            setChannelDraft((prev) => ({
+                              ...prev,
+                              glowEnabled: true,
+                              glowColor: hex,
+                            }))
+                          }
+                        />
+
+                        <CustomSlider
+                          label="Glow Strength"
+                          min={2}
+                          max={28}
+                          unit="px"
+                          value={channelDraft.glowIntensity ?? 10}
+                          onChange={(val) =>
+                            setChannelDraft((prev) => ({
+                              ...prev,
+                              glowEnabled: true,
+                              glowIntensity: val,
+                            }))
+                          }
+                        />
+
+                        <div className="pt-1 border-t border-white/[0.08]">
+                          <CustomSlider
+                            label="Letter Spacing"
+                            min={-1}
+                            max={6}
+                            step={0.5}
+                            unit="px"
+                            value={channelDraft.letterSpacing ?? 0}
+                            onChange={(val) =>
+                              setChannelDraft((prev) => ({ ...prev, letterSpacing: val }))
+                            }
+                          />
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Row Card, Border & Right Badge */}
+                    <div className="rounded-xl bg-black/30 border border-white/10 p-4 space-y-3">
+                      <span className="block text-[11px] font-bold uppercase tracking-wider text-white/70">
+                        Row Card, Border & Right Badge
                       </span>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <div className="space-y-1">
+                          <span className="text-[11px] text-white/55">Border Style</span>
+                          <select
+                            value={channelDraft.borderStyle || 'none'}
+                            onChange={(e) =>
+                              setChannelDraft((prev) => ({
+                                ...prev,
+                                borderStyle: e.target.value as ChannelBorderStyle,
+                              }))
+                            }
+                            className="w-full h-9 px-2.5 rounded-lg bg-[#0d0e10] border border-white/15 text-xs text-white cursor-pointer"
+                          >
+                            {BORDER_STYLE_OPTIONS.map((opt) => (
+                              <option key={opt.id} value={opt.id} className="bg-[#111]">
+                                {opt.label}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+
+                        <div className="space-y-1.5">
+                          <span className="block text-[11px] text-white/55">Row Tint & Border</span>
+                          <div className="grid grid-cols-2 gap-1.5">
+                            <CustomColorPicker
+                              ariaLabel="Row background tint"
+                              value={channelDraft.rowBgColor || '#ffffff'}
+                              onChange={(hex) =>
+                                setChannelDraft((prev) => ({
+                                  ...prev,
+                                  rowBgColor: hex,
+                                  rowBgOpacity: prev.rowBgOpacity ?? 0.14,
+                                }))
+                              }
+                            />
+                            <CustomColorPicker
+                              ariaLabel="Border accent color"
+                              align="right"
+                              value={channelDraft.borderColor || '#ffffff'}
+                              onChange={(hex) =>
+                                setChannelDraft((prev) => ({
+                                  ...prev,
+                                  borderColor: hex,
+                                }))
+                              }
+                            />
+                          </div>
+                          {(channelDraft.rowBgColor || channelDraft.borderColor) && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setChannelDraft((prev) => ({
+                                  ...prev,
+                                  rowBgColor: '',
+                                  borderColor: '',
+                                  borderStyle: 'none',
+                                }))
+                              }
+                              className="text-[11px] text-white/55 hover:text-white cursor-pointer"
+                            >
+                              Clear Tint & Border
+                            </button>
+                          )}
+                        </div>
+
+                        <div className="space-y-1.5">
+                          <span className="block text-[11px] text-white/55">Right Badge</span>
+                          <div className="grid grid-cols-[1fr_92px] gap-1.5 items-center">
+                            <input
+                              type="text"
+                              maxLength={10}
+                              value={channelDraft.badgeText || ''}
+                              onChange={(e) =>
+                                setChannelDraft((prev) => ({
+                                  ...prev,
+                                  badgeText: e.target.value,
+                                }))
+                              }
+                              placeholder="NEW"
+                              className="h-9 px-2.5 rounded-lg bg-black/40 border border-white/15 text-xs text-white placeholder:text-white/30"
+                            />
+                            <CustomColorPicker
+                              ariaLabel="Badge color"
+                              align="right"
+                              value={channelDraft.badgeColor || '#38bdf8'}
+                              onChange={(hex) =>
+                                setChannelDraft((prev) => ({
+                                  ...prev,
+                                  badgeColor: hex,
+                                }))
+                              }
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                ) : channelSection === 'permissions' ? (
+                  <div className="space-y-4">
+                    {/* Read-Only Lock */}
+                    <div className="flex items-center justify-between rounded-xl bg-black/30 border border-white/10 px-4 py-3">
+                      <div className="flex items-center gap-2.5">
+                        <Lock className="w-4 h-4 text-white/65 shrink-0" />
+                        <div>
+                          <p className="text-xs font-semibold text-white">
+                            Read-Only Channel
+                          </p>
+                          <p className="text-[11px] text-white/45">
+                            Only Owner, Admins, and roles with Speak in Read-Only Channels can post here.
+                          </p>
+                        </div>
+                      </div>
                       <button
                         type="button"
                         onClick={() =>
-                          setChannelDraft((prev) => ({
-                            ...prev,
-                            glowEnabled: !prev.glowEnabled,
-                          }))
+                          setChannelDraft((prev) => ({ ...prev, locked: !prev.locked }))
                         }
-                        className={`px-2.5 py-0.5 rounded text-[11px] font-semibold cursor-pointer ${
-                          channelDraft.glowEnabled
+                        className={`px-3 py-1 rounded-md text-xs font-semibold cursor-pointer transition-colors shrink-0 ${
+                          channelDraft.locked
                             ? 'bg-neutral-600 text-white'
                             : 'bg-white/10 text-white/55'
                         }`}
                       >
-                        {channelDraft.glowEnabled ? 'On' : 'Off'}
+                        {channelDraft.locked ? 'Locked' : 'Open'}
                       </button>
                     </div>
 
-                    <CustomColorPicker
-                      label="Glow Color"
-                      align="right"
-                      value={channelDraft.glowColor || channelDraft.color || '#ffffff'}
-                      onChange={(hex) =>
-                        setChannelDraft((prev) => ({
-                          ...prev,
-                          glowEnabled: true,
-                          glowColor: hex,
-                        }))
-                      }
-                    />
+                    {/* Who Can See This Channel */}
+                    <div className="rounded-xl bg-black/30 border border-white/10 p-4 space-y-4">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-2.5">
+                          {channelDraft.isPrivate ? (
+                            <EyeOff className="w-4 h-4 text-amber-300 shrink-0" />
+                          ) : (
+                            <Eye className="w-4 h-4 text-emerald-300 shrink-0" />
+                          )}
+                          <div>
+                            <p className="text-xs font-semibold text-white">
+                              Who Can See This Channel
+                            </p>
+                            <p className="text-[11px] text-white/45">
+                              {channelDraft.isPrivate
+                                ? 'Private — only selected roles and members can see this channel.'
+                                : 'Everyone — visible to all members except blocked roles below.'}
+                            </p>
+                          </div>
+                        </div>
 
-                    <CustomSlider
-                      label="Glow Strength"
-                      min={2}
-                      max={28}
-                      unit="px"
-                      value={channelDraft.glowIntensity ?? 10}
-                      onChange={(val) =>
-                        setChannelDraft((prev) => ({
-                          ...prev,
-                          glowEnabled: true,
-                          glowIntensity: val,
-                        }))
-                      }
-                    />
+                        <div className="flex items-center gap-1 bg-black/45 p-0.5 rounded-lg border border-white/10">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setChannelDraft((prev) => ({ ...prev, isPrivate: false }))
+                            }
+                            className={`px-2.5 py-1 rounded text-[11px] font-semibold cursor-pointer transition-colors ${
+                              !channelDraft.isPrivate
+                                ? 'bg-neutral-600 text-white'
+                                : 'text-white/55 hover:text-white'
+                            }`}
+                          >
+                            Everyone
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setChannelDraft((prev) => ({ ...prev, isPrivate: true }))
+                            }
+                            className={`px-2.5 py-1 rounded text-[11px] font-semibold cursor-pointer transition-colors ${
+                              channelDraft.isPrivate
+                                ? 'bg-neutral-600 text-white'
+                                : 'text-white/55 hover:text-white'
+                            }`}
+                          >
+                            Selected Only
+                          </button>
+                        </div>
+                      </div>
 
-                    <div className="pt-1 border-t border-white/[0.08]">
+                      {channelDraft.isPrivate && (
+                        <div className="space-y-4 pt-3 border-t border-white/[0.08]">
+                          {/* Allowed Roles */}
+                          <div className="space-y-1.5">
+                            <span className="block text-[11px] font-semibold text-white/75">
+                              Allowed Roles
+                            </span>
+                            {roles.length === 0 ? (
+                              <p className="text-[11px] text-white/40">
+                                No roles created yet. Create roles in Server Settings → Roles.
+                              </p>
+                            ) : (
+                              <div className="flex flex-wrap gap-1.5">
+                                {roles.map((role) => {
+                                  const allowed = (channelDraft.allowedRoleIds || []).includes(
+                                    role.id,
+                                  );
+                                  return (
+                                    <button
+                                      key={role.id}
+                                      type="button"
+                                      onClick={() =>
+                                        setChannelDraft((prev) => {
+                                          const curr = prev.allowedRoleIds || [];
+                                          const next = allowed
+                                            ? curr.filter((id) => id !== role.id)
+                                            : [...curr, role.id];
+                                          return { ...prev, allowedRoleIds: next };
+                                        })
+                                      }
+                                      className={`px-2.5 py-1 rounded-lg border text-[11px] font-semibold flex items-center gap-1.5 cursor-pointer transition-colors ${
+                                        allowed
+                                          ? 'bg-emerald-500/20 border-emerald-400/50 text-white'
+                                          : 'bg-black/35 border-white/10 text-white/60 hover:text-white'
+                                      }`}
+                                    >
+                                      <span
+                                        className="w-2 h-2 rounded-full shrink-0"
+                                        style={{ backgroundColor: role.colorStart }}
+                                      />
+                                      <RoleIconGlyph
+                                        icon={role.icon}
+                                        color={role.colorStart}
+                                        className="w-3 h-3"
+                                      />
+                                      <span>{role.name}</span>
+                                      {allowed && (
+                                        <Check className="w-3 h-3 text-emerald-300 shrink-0" />
+                                      )}
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            )}
+                          </div>
+
+                          {/* Allowed Members */}
+                          <div className="space-y-2">
+                            <span className="text-[11px] font-semibold text-white/75 flex items-center gap-1.5">
+                              <Users className="w-3.5 h-3.5 text-white/55" />
+                              <span>
+                                Allowed Members ({(channelDraft.allowedUserIds || []).length})
+                              </span>
+                            </span>
+                            {members.length > 0 && (
+                              <>
+                                <div className="relative">
+                                  <Search className="w-3.5 h-3.5 text-white/40 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                                  <input
+                                    type="text"
+                                    value={memberSearch}
+                                    onChange={(e) => setMemberSearch(e.target.value)}
+                                    placeholder="Search members who can see this channel..."
+                                    className="w-full h-8 pl-8 pr-3 rounded-lg bg-black/45 border border-white/12 text-xs text-white placeholder:text-white/35 focus:outline-none focus:border-white/40"
+                                  />
+                                </div>
+                                <div className="max-h-40 overflow-y-auto space-y-1 pr-0.5">
+                                  {members
+                                    .filter((m) => {
+                                      const q = memberSearch.trim().toLowerCase();
+                                      if (!q) return true;
+                                      return (
+                                        m.displayName.toLowerCase().includes(q) ||
+                                        m.username.toLowerCase().includes(q)
+                                      );
+                                    })
+                                    .map((m) => {
+                                      const allowed = (
+                                        channelDraft.allowedUserIds || []
+                                      ).includes(m.id);
+                                      return (
+                                        <button
+                                          key={m.id}
+                                          type="button"
+                                          onClick={() =>
+                                            setChannelDraft((prev) => {
+                                              const curr = prev.allowedUserIds || [];
+                                              const next = allowed
+                                                ? curr.filter((id) => id !== m.id)
+                                                : [...curr, m.id];
+                                              return { ...prev, allowedUserIds: next };
+                                            })
+                                          }
+                                          className={`w-full px-2.5 py-1.5 rounded-lg border flex items-center justify-between gap-2 text-left transition-colors cursor-pointer ${
+                                            allowed
+                                              ? 'bg-emerald-500/15 border-emerald-400/40 text-white'
+                                              : 'bg-black/25 border-white/[0.06] text-white/70 hover:bg-white/[0.05]'
+                                          }`}
+                                        >
+                                          <div className="flex items-center gap-2 min-w-0">
+                                            <AvatarMedia
+                                              avatarUrl={m.avatarUrl}
+                                              avatarColor={m.avatarColor}
+                                              avatarCrop={m.avatarCrop}
+                                              sizeClass="w-6 h-6"
+                                              logoClass="w-4 h-4"
+                                            />
+                                            <span className="text-xs font-medium truncate">
+                                              {m.displayName || m.username}
+                                            </span>
+                                            <span className="text-[11px] text-white/40 truncate">
+                                              @{m.username}
+                                            </span>
+                                          </div>
+                                          <span className="text-[11px] font-semibold shrink-0">
+                                            {allowed ? 'Can See' : 'Add'}
+                                          </span>
+                                        </button>
+                                      );
+                                    })}
+                                </div>
+                              </>
+                            )}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Roles Who Can't See This Channel */}
+                    <div className="rounded-xl bg-black/30 border border-white/10 p-4 space-y-2.5">
+                      <div>
+                        <span className="block text-xs font-semibold text-white">
+                          Roles Who Can&apos;t See This Channel
+                        </span>
+                        <p className="text-[11px] text-white/45 mt-0.5">
+                          Assign roles to hide this channel from members holding those roles.
+                        </p>
+                      </div>
+                      {roles.length === 0 ? (
+                        <p className="text-[11px] text-white/40">
+                          No roles created yet. Create roles in Server Settings → Roles.
+                        </p>
+                      ) : (
+                        <div className="flex flex-wrap gap-1.5 pt-1">
+                          {roles.map((role) => {
+                            const denied = (channelDraft.deniedRoleIds || []).includes(
+                              role.id,
+                            );
+                            return (
+                              <button
+                                key={role.id}
+                                type="button"
+                                onClick={() =>
+                                  setChannelDraft((prev) => {
+                                    const curr = prev.deniedRoleIds || [];
+                                    const next = denied
+                                      ? curr.filter((id) => id !== role.id)
+                                      : [...curr, role.id];
+                                    return { ...prev, deniedRoleIds: next };
+                                  })
+                                }
+                                className={`px-2.5 py-1 rounded-lg border text-[11px] font-semibold flex items-center gap-1.5 cursor-pointer transition-colors ${
+                                  denied
+                                    ? 'bg-rose-500/20 border-rose-400/50 text-rose-100'
+                                    : 'bg-black/35 border-white/10 text-white/60 hover:text-white'
+                                }`}
+                              >
+                                <span
+                                  className="w-2 h-2 rounded-full shrink-0"
+                                  style={{ backgroundColor: role.colorStart }}
+                                />
+                                <RoleIconGlyph
+                                  icon={role.icon}
+                                  color={role.colorStart}
+                                  className="w-3 h-3"
+                                />
+                                <span>{role.name}</span>
+                                {denied && (
+                                  <EyeOff className="w-3 h-3 text-rose-300 shrink-0" />
+                                )}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                ) : (
+                  /* Slowmode Section */
+                  <div className="space-y-4">
+                    <div className="rounded-xl bg-black/30 border border-white/10 p-4 space-y-4">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2.5">
+                          <div className="w-8 h-8 rounded-lg bg-sky-500/15 border border-sky-400/25 flex items-center justify-center text-sky-300 shrink-0">
+                            <Clock className="w-4 h-4" />
+                          </div>
+                          <div>
+                            <p className="text-xs font-semibold text-white">
+                              Channel Message Cooldown
+                            </p>
+                            <p className="text-[11px] text-white/45">
+                              Override the server-wide slowmode for this channel only.
+                            </p>
+                          </div>
+                        </div>
+                        <span className="text-xs text-white/80 font-semibold tabular-nums">
+                          {channelDraft.slowmodeSeconds
+                            ? `${channelDraft.slowmodeSeconds}s`
+                            : 'Server Default'}
+                        </span>
+                      </div>
+
+                      <div className="flex flex-wrap gap-1.5">
+                        {[
+                          { sec: 0, label: 'Server Default' },
+                          { sec: 3, label: '3s' },
+                          { sec: 5, label: '5s' },
+                          { sec: 10, label: '10s' },
+                          { sec: 15, label: '15s' },
+                          { sec: 30, label: '30s' },
+                          { sec: 60, label: '1m' },
+                          { sec: 120, label: '2m' },
+                        ].map((opt) => {
+                          const active = (channelDraft.slowmodeSeconds || 0) === opt.sec;
+                          return (
+                            <button
+                              key={opt.sec}
+                              type="button"
+                              onClick={() =>
+                                setChannelDraft((prev) => ({
+                                  ...prev,
+                                  slowmodeSeconds: opt.sec,
+                                }))
+                              }
+                              className={`px-3 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer transition-colors ${
+                                active
+                                  ? 'bg-white/[0.16] border-white/40 text-white'
+                                  : 'bg-black/35 border-white/10 text-white/55 hover:text-white'
+                              }`}
+                            >
+                              {opt.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+
                       <CustomSlider
-                        label="Letter Spacing"
-                        min={-1}
-                        max={6}
-                        step={0.5}
-                        unit="px"
-                        value={channelDraft.letterSpacing ?? 0}
+                        label="Custom Channel Cooldown"
+                        min={0}
+                        max={120}
+                        step={1}
+                        unit="s"
+                        displayValue={
+                          channelDraft.slowmodeSeconds
+                            ? `${channelDraft.slowmodeSeconds}s`
+                            : 'Server Default'
+                        }
+                        value={channelDraft.slowmodeSeconds || 0}
                         onChange={(val) =>
-                          setChannelDraft((prev) => ({ ...prev, letterSpacing: val }))
+                          setChannelDraft((prev) => ({
+                            ...prev,
+                            slowmodeSeconds: val,
+                          }))
                         }
                       />
                     </div>
                   </div>
-                </div>
+                )
+              ) : dividerSection === 'overview' ? (
+                <div className="space-y-5">
+                  {/* Divider Style (11 styles) */}
+                  <div className="space-y-1.5">
+                    <span className="block text-[11px] font-bold uppercase tracking-wider text-white/70">
+                      Divider Style (11 Presets)
+                    </span>
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                      {DIVIDER_STYLES.map((styleOpt) => {
+                        const active = dividerDraft.dividerStyle === styleOpt.id;
+                        return (
+                          <button
+                            key={styleOpt.id}
+                            type="button"
+                            onClick={() =>
+                              setDividerDraft((prev) => ({
+                                ...prev,
+                                dividerStyle: styleOpt.id,
+                              }))
+                            }
+                            className={`px-3 py-2 rounded-xl border text-xs font-semibold transition-colors cursor-pointer ${
+                              active
+                                ? 'bg-white/[0.15] border-white/50 text-white'
+                                : 'bg-black/35 border-white/10 text-white/60 hover:text-white hover:border-white/25'
+                            }`}
+                          >
+                            {styleOpt.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
 
-                {/* Row Highlight, Border & Badge */}
-                <div className="rounded-xl bg-black/30 border border-white/10 p-3.5 space-y-3">
-                  <span className="block text-[11px] font-bold uppercase tracking-wider text-white/70">
-                    Row Card, Border & Right Badge
-                  </span>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                    <div className="space-y-1">
-                      <span className="text-[11px] text-white/55">Border Style</span>
-                      <select
-                        value={channelDraft.borderStyle || 'none'}
-                        onChange={(e) =>
-                          setChannelDraft((prev) => ({
-                            ...prev,
-                            borderStyle: e.target.value as ChannelBorderStyle,
-                          }))
-                        }
-                        className="w-full h-9 px-2.5 rounded-lg bg-[#0d0e10] border border-white/15 text-xs text-white cursor-pointer"
+                  {/* Label & Alignment */}
+                  <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto] gap-3 items-end pt-2 border-t border-white/10">
+                    <div className="space-y-1.5">
+                      <label
+                        htmlFor="div-label"
+                        className="block text-[11px] font-bold uppercase tracking-wider text-white/70"
                       >
-                        {BORDER_STYLE_OPTIONS.map((opt) => (
-                          <option key={opt.id} value={opt.id} className="bg-[#111]">
+                        Label (Leave blank for line only)
+                      </label>
+                      <input
+                        id="div-label"
+                        type="text"
+                        maxLength={40}
+                        value={dividerDraft.label}
+                        onChange={(e) =>
+                          setDividerDraft((prev) => ({ ...prev, label: e.target.value }))
+                        }
+                        placeholder="e.g. Community or leave blank"
+                        className="w-full h-10 px-3 rounded-lg bg-black/35 border border-white/15 text-sm text-white placeholder:text-white/35 focus:outline-none focus:border-white/45"
+                      />
+                    </div>
+
+                    <div className="flex items-center gap-1 h-10 bg-black/35 border border-white/15 rounded-lg p-1">
+                      {(
+                        [
+                          { id: 'left', icon: AlignLeft },
+                          { id: 'center', icon: AlignCenter },
+                          { id: 'right', icon: AlignRight },
+                        ] as const
+                      ).map((al) => {
+                        const Icon = al.icon;
+                        const active = dividerDraft.align === al.id;
+                        return (
+                          <button
+                            key={al.id}
+                            type="button"
+                            onClick={() =>
+                              setDividerDraft((prev) => ({ ...prev, align: al.id }))
+                            }
+                            aria-label={`Align ${al.id}`}
+                            className={`w-8 h-8 rounded-md flex items-center justify-center transition-colors cursor-pointer ${
+                              active
+                                ? 'bg-white/20 text-white'
+                                : 'text-white/50 hover:text-white'
+                            }`}
+                          >
+                            <Icon className="w-3.5 h-3.5" />
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Divider Icon & Section Spacing */}
+                  <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto] gap-4 items-start pt-2 border-t border-white/10">
+                    <div className="space-y-1.5">
+                      <span className="block text-[11px] font-bold uppercase tracking-wider text-white/70">
+                        Section Icon
+                      </span>
+                      <div className="flex flex-wrap gap-1.5">
+                        {DIVIDER_ICON_OPTIONS.map((opt) => (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() =>
+                              setDividerDraft((prev) => ({ ...prev, icon: opt.id }))
+                            }
+                            className={`px-2.5 py-1 rounded-lg border text-[11px] font-medium cursor-pointer transition-colors ${
+                              (dividerDraft.icon || 'none') === opt.id
+                                ? 'bg-white/[0.15] border-white/45 text-white'
+                                : 'bg-black/35 border-white/10 text-white/60 hover:text-white'
+                            }`}
+                          >
                             {opt.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <span className="block text-[11px] font-bold uppercase tracking-wider text-white/70">
+                        Top Spacing
+                      </span>
+                      <div className="flex items-center gap-1 bg-black/35 border border-white/15 rounded-lg p-1">
+                        {(['compact', 'normal', 'spacious'] as const).map((sp) => (
+                          <button
+                            key={sp}
+                            type="button"
+                            onClick={() =>
+                              setDividerDraft((prev) => ({ ...prev, spacingTop: sp }))
+                            }
+                            className={`px-2 py-1 rounded text-[11px] font-medium capitalize cursor-pointer ${
+                              (dividerDraft.spacingTop || 'normal') === sp
+                                ? 'bg-white/20 text-white'
+                                : 'text-white/50 hover:text-white'
+                            }`}
+                          >
+                            {sp}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                /* Divider Style & Lines Section */
+                <div className="space-y-5">
+                  {/* Font + Uppercase + Show Count */}
+                  <div className="grid grid-cols-[1fr_auto_auto] gap-2.5 items-end">
+                    <div className="space-y-1.5">
+                      <label
+                        htmlFor="div-font"
+                        className="block text-[11px] font-bold uppercase tracking-wider text-white/70"
+                      >
+                        Divider Font
+                      </label>
+                      <select
+                        id="div-font"
+                        value={dividerDraft.font}
+                        onChange={(e) =>
+                          setDividerDraft((prev) => ({ ...prev, font: e.target.value }))
+                        }
+                        className="w-full h-10 px-3 rounded-lg bg-[#0d0e10] border border-white/15 text-sm text-white focus:outline-none focus:border-white/45 cursor-pointer"
+                      >
+                        {SERVER_FONTS.map((f) => (
+                          <option key={f.id} value={f.id} className="bg-[#111111]">
+                            {f.label}
                           </option>
                         ))}
                       </select>
                     </div>
 
-                    <div className="space-y-1.5">
-                      <span className="block text-[11px] text-white/55">Row Tint & Border</span>
-                      <div className="grid grid-cols-2 gap-1.5">
-                        <CustomColorPicker
-                          ariaLabel="Row background tint"
-                          value={channelDraft.rowBgColor || '#ffffff'}
-                          onChange={(hex) =>
-                            setChannelDraft((prev) => ({
-                              ...prev,
-                              rowBgColor: hex,
-                              rowBgOpacity: prev.rowBgOpacity ?? 0.14,
-                            }))
-                          }
-                        />
-                        <CustomColorPicker
-                          ariaLabel="Border accent color"
-                          align="right"
-                          value={channelDraft.borderColor || '#ffffff'}
-                          onChange={(hex) =>
-                            setChannelDraft((prev) => ({
-                              ...prev,
-                              borderColor: hex,
-                            }))
-                          }
-                        />
-                      </div>
-                      {(channelDraft.rowBgColor || channelDraft.borderColor) && (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setChannelDraft((prev) => ({
-                              ...prev,
-                              rowBgColor: '',
-                              borderColor: '',
-                              borderStyle: 'none',
-                            }))
-                          }
-                          className="text-[11px] text-white/55 hover:text-white cursor-pointer"
-                        >
-                          Clear Tint & Border
-                        </button>
-                      )}
-                    </div>
-
-                    <div className="space-y-1.5">
-                      <span className="block text-[11px] text-white/55">Right Badge (e.g. NEW)</span>
-                      <div className="grid grid-cols-[1fr_104px] gap-1.5 items-center">
-                        <input
-                          type="text"
-                          maxLength={10}
-                          value={channelDraft.badgeText || ''}
-                          onChange={(e) =>
-                            setChannelDraft((prev) => ({
-                              ...prev,
-                              badgeText: e.target.value,
-                            }))
-                          }
-                          placeholder="NEW"
-                          className="h-9 px-2.5 rounded-lg bg-black/40 border border-white/15 text-xs text-white placeholder:text-white/30"
-                        />
-                        <CustomColorPicker
-                          ariaLabel="Badge color"
-                          align="right"
-                          value={channelDraft.badgeColor || '#38bdf8'}
-                          onChange={(hex) =>
-                            setChannelDraft((prev) => ({
-                              ...prev,
-                              badgeColor: hex,
-                            }))
-                          }
-                        />
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Topic, Custom Welcome Message & Read-only Lock */}
-                <div className="space-y-3">
-                  <div className="space-y-1.5">
-                    <label
-                      htmlFor="ch-topic"
-                      className="block text-[11px] font-bold uppercase tracking-wider text-white/70"
-                    >
-                      Channel Topic (Header)
-                    </label>
-                    <input
-                      id="ch-topic"
-                      type="text"
-                      maxLength={120}
-                      value={channelDraft.topic}
-                      onChange={(e) =>
-                        setChannelDraft((prev) => ({ ...prev, topic: e.target.value }))
-                      }
-                      placeholder="Share what happens in this channel"
-                      className="w-full h-10 px-3 rounded-lg bg-black/35 border border-white/15 text-sm text-white placeholder:text-white/35 focus:outline-none focus:border-white/45"
-                    />
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <label
-                      htmlFor="ch-welcome"
-                      className="block text-[11px] font-bold uppercase tracking-wider text-white/70"
-                    >
-                      Custom Welcome Banner Message (Optional)
-                    </label>
-                    <input
-                      id="ch-welcome"
-                      type="text"
-                      maxLength={240}
-                      value={channelDraft.welcomeMessage || ''}
-                      onChange={(e) =>
-                        setChannelDraft((prev) => ({
-                          ...prev,
-                          welcomeMessage: e.target.value,
-                        }))
-                      }
-                      placeholder="Shown at the top of this channel's chat history."
-                      className="w-full h-10 px-3 rounded-lg bg-black/35 border border-white/15 text-sm text-white placeholder:text-white/35 focus:outline-none focus:border-white/45"
-                    />
-                  </div>
-
-                  <div className="flex items-center justify-between rounded-xl bg-black/30 border border-white/10 px-3.5 py-2.5">
-                    <div className="flex items-center gap-2">
-                      <Lock className="w-4 h-4 text-white/65" />
-                      <div>
-                        <p className="text-xs font-semibold text-white">
-                          Read-Only Channel (Owner Only)
-                        </p>
-                        <p className="text-[11px] text-white/45">
-                          Only the server owner can post messages here.
-                        </p>
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setChannelDraft((prev) => ({ ...prev, locked: !prev.locked }))
-                      }
-                      className={`px-3 py-1 rounded-md text-xs font-semibold cursor-pointer transition-colors ${
-                        channelDraft.locked
-                          ? 'bg-neutral-600 text-white'
-                          : 'bg-white/10 text-white/55'
-                      }`}
-                    >
-                      {channelDraft.locked ? 'Locked' : 'Open'}
-                    </button>
-                  </div>
-                </div>
-              </>
-            ) : (
-              <>
-                {/* Divider Style (11 styles) */}
-                <div className="space-y-1.5">
-                  <span className="block text-[11px] font-bold uppercase tracking-wider text-white/70">
-                    Divider Style (11 Presets)
-                  </span>
-                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                    {DIVIDER_STYLES.map((styleOpt) => {
-                      const active = dividerDraft.dividerStyle === styleOpt.id;
-                      return (
-                        <button
-                          key={styleOpt.id}
-                          type="button"
-                          onClick={() =>
-                            setDividerDraft((prev) => ({
-                              ...prev,
-                              dividerStyle: styleOpt.id,
-                            }))
-                          }
-                          className={`px-3 py-2 rounded-xl border text-xs font-semibold transition-colors cursor-pointer ${
-                            active
-                              ? 'bg-white/[0.15] border-white/50 text-white'
-                              : 'bg-black/35 border-white/10 text-white/60 hover:text-white hover:border-white/25'
-                          }`}
-                        >
-                          {styleOpt.label}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {/* Label & Alignment */}
-                <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto] gap-3 items-end">
-                  <div className="space-y-1.5">
-                    <label
-                      htmlFor="div-label"
-                      className="block text-[11px] font-bold uppercase tracking-wider text-white/70"
-                    >
-                      Label (Leave blank for line only)
-                    </label>
-                    <input
-                      id="div-label"
-                      type="text"
-                      maxLength={40}
-                      value={dividerDraft.label}
-                      onChange={(e) =>
-                        setDividerDraft((prev) => ({ ...prev, label: e.target.value }))
-                      }
-                      placeholder="e.g. Community or leave blank"
-                      className="w-full h-10 px-3 rounded-lg bg-black/35 border border-white/15 text-sm text-white placeholder:text-white/35 focus:outline-none focus:border-white/45"
-                    />
-                  </div>
-
-                  <div className="flex items-center gap-1 h-10 bg-black/35 border border-white/15 rounded-lg p-1">
-                    {(
-                      [
-                        { id: 'left', icon: AlignLeft },
-                        { id: 'center', icon: AlignCenter },
-                        { id: 'right', icon: AlignRight },
-                      ] as const
-                    ).map((al) => {
-                      const Icon = al.icon;
-                      const active = dividerDraft.align === al.id;
-                      return (
-                        <button
-                          key={al.id}
-                          type="button"
-                          onClick={() =>
-                            setDividerDraft((prev) => ({ ...prev, align: al.id }))
-                          }
-                          aria-label={`Align ${al.id}`}
-                          className={`w-8 h-8 rounded-md flex items-center justify-center transition-colors cursor-pointer ${
-                            active
-                              ? 'bg-white/20 text-white'
-                              : 'text-white/50 hover:text-white'
-                          }`}
-                        >
-                          <Icon className="w-3.5 h-3.5" />
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {/* Divider Icon & Section Spacing */}
-                <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto] gap-3 items-end">
-                  <div className="space-y-1.5">
-                    <span className="block text-[11px] font-bold uppercase tracking-wider text-white/70">
-                      Section Icon
-                    </span>
-                    <div className="flex flex-wrap gap-1.5">
-                      {DIVIDER_ICON_OPTIONS.map((opt) => (
-                        <button
-                          key={opt.id}
-                          type="button"
-                          onClick={() =>
-                            setDividerDraft((prev) => ({ ...prev, icon: opt.id }))
-                          }
-                          className={`px-2.5 py-1 rounded-lg border text-[11px] font-medium cursor-pointer transition-colors ${
-                            (dividerDraft.icon || 'none') === opt.id
-                              ? 'bg-white/[0.15] border-white/45 text-white'
-                              : 'bg-black/35 border-white/10 text-white/60 hover:text-white'
-                          }`}
-                        >
-                          {opt.label}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <span className="block text-[11px] font-bold uppercase tracking-wider text-white/70">
-                      Top Spacing
-                    </span>
-                    <div className="flex items-center gap-1 bg-black/35 border border-white/15 rounded-lg p-1">
-                      {(['compact', 'normal', 'spacious'] as const).map((sp) => (
-                        <button
-                          key={sp}
-                          type="button"
-                          onClick={() =>
-                            setDividerDraft((prev) => ({ ...prev, spacingTop: sp }))
-                          }
-                          className={`px-2 py-1 rounded text-[11px] font-medium capitalize cursor-pointer ${
-                            (dividerDraft.spacingTop || 'normal') === sp
-                              ? 'bg-white/20 text-white'
-                              : 'text-white/50 hover:text-white'
-                          }`}
-                        >
-                          {sp}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-
-                {/* Font + Uppercase + Show Count */}
-                <div className="grid grid-cols-[1fr_auto_auto] gap-2.5 items-end">
-                  <div className="space-y-1.5">
-                    <label
-                      htmlFor="div-font"
-                      className="block text-[11px] font-bold uppercase tracking-wider text-white/70"
-                    >
-                      Divider Font
-                    </label>
-                    <select
-                      id="div-font"
-                      value={dividerDraft.font}
-                      onChange={(e) =>
-                        setDividerDraft((prev) => ({ ...prev, font: e.target.value }))
-                      }
-                      className="w-full h-10 px-3 rounded-lg bg-[#0d0e10] border border-white/15 text-sm text-white focus:outline-none focus:border-white/45 cursor-pointer"
-                    >
-                      {SERVER_FONTS.map((f) => (
-                        <option key={f.id} value={f.id} className="bg-[#111111]">
-                          {f.label}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setDividerDraft((prev) => ({
-                        ...prev,
-                        uppercase: !prev.uppercase,
-                      }))
-                    }
-                    className={`h-10 px-3 rounded-lg border text-xs font-semibold transition-colors cursor-pointer ${
-                      dividerDraft.uppercase
-                        ? 'bg-white/[0.14] border-white/45 text-white'
-                        : 'bg-black/35 border-white/15 text-white/60 hover:text-white'
-                    }`}
-                  >
-                    CAPS
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setDividerDraft((prev) => ({
-                        ...prev,
-                        showCount: !prev.showCount,
-                      }))
-                    }
-                    className={`h-10 px-3 rounded-lg border text-xs font-semibold transition-colors cursor-pointer ${
-                      dividerDraft.showCount
-                        ? 'bg-white/[0.14] border-white/45 text-white'
-                        : 'bg-black/35 border-white/15 text-white/60 hover:text-white'
-                    }`}
-                  >
-                    Count
-                  </button>
-                </div>
-
-                {/* Quick Style Presets */}
-                <div className="space-y-1.5">
-                  <span className="block text-[11px] font-bold uppercase tracking-wider text-white/70">
-                    Color & Glow Presets
-                  </span>
-                  <div className="flex flex-wrap gap-1.5">
-                    {TEXT_STYLE_PRESETS.map((preset) => (
-                      <button
-                        key={preset.name}
-                        type="button"
-                        onClick={() =>
-                          setDividerDraft((prev) => ({
-                            ...prev,
-                            fillMode: preset.style.fillMode || prev.fillMode,
-                            colorStart: preset.style.colorStart || prev.colorStart,
-                            colorEnd: preset.style.colorEnd || prev.colorEnd,
-                            lineColor: preset.style.colorStart || prev.lineColor,
-                            animated: preset.style.animated ?? prev.animated,
-                            glowEnabled:
-                              preset.style.glowEnabled ?? prev.glowEnabled,
-                            glowColor: preset.style.glowColor || prev.glowColor,
-                            glowIntensity:
-                              preset.style.glowIntensity ?? prev.glowIntensity,
-                          }))
-                        }
-                        className="px-2.5 py-1 rounded-lg bg-black/40 border border-white/15 hover:border-white/35 text-[11px] font-medium text-white/85 cursor-pointer transition-colors"
-                      >
-                        {preset.name}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                {/* Fill Mode & Pickers */}
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                  <div className="space-y-1.5">
-                    <span className="block text-[11px] font-bold uppercase tracking-wider text-white/70">
-                      Text Mode
-                    </span>
                     <button
                       type="button"
                       onClick={() =>
                         setDividerDraft((prev) => ({
                           ...prev,
-                          fillMode: prev.fillMode === 'solid' ? 'gradient' : 'solid',
+                          uppercase: !prev.uppercase,
                         }))
                       }
-                      className="w-full h-10 px-2.5 rounded-lg bg-black/35 border border-white/15 text-xs font-semibold text-white cursor-pointer"
+                      className={`h-10 px-3 rounded-lg border text-xs font-semibold transition-colors cursor-pointer ${
+                        dividerDraft.uppercase
+                          ? 'bg-white/[0.14] border-white/45 text-white'
+                          : 'bg-black/35 border-white/15 text-white/60 hover:text-white'
+                      }`}
                     >
-                      {dividerDraft.fillMode === 'gradient' ? 'Gradient' : 'Solid'}
+                      CAPS
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setDividerDraft((prev) => ({
+                          ...prev,
+                          showCount: !prev.showCount,
+                        }))
+                      }
+                      className={`h-10 px-3 rounded-lg border text-xs font-semibold transition-colors cursor-pointer ${
+                        dividerDraft.showCount
+                          ? 'bg-white/[0.14] border-white/45 text-white'
+                          : 'bg-black/35 border-white/15 text-white/60 hover:text-white'
+                      }`}
+                    >
+                      Count
                     </button>
                   </div>
 
-                  <CustomColorPicker
-                    label={dividerDraft.fillMode === 'gradient' ? 'Start' : 'Text'}
-                    value={dividerDraft.colorStart}
-                    onChange={(hex) =>
-                      setDividerDraft((prev) => ({ ...prev, colorStart: hex }))
-                    }
-                  />
-
-                  <CustomColorPicker
-                    label="End / Accent"
-                    value={dividerDraft.colorEnd}
-                    onChange={(hex) =>
-                      setDividerDraft((prev) => ({ ...prev, colorEnd: hex }))
-                    }
-                  />
-
-                  <CustomColorPicker
-                    label="Line Color"
-                    align="right"
-                    value={dividerDraft.lineColor}
-                    onChange={(hex) =>
-                      setDividerDraft((prev) => ({ ...prev, lineColor: hex }))
-                    }
-                  />
-                </div>
-
-                {/* Line Thickness, Opacity, Tracking & Shimmer */}
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 rounded-xl bg-black/30 border border-white/10 p-3">
-                  <CustomSlider
-                    label="Line Thickness"
-                    min={1}
-                    max={4}
-                    unit="px"
-                    value={dividerDraft.lineThickness ?? 1}
-                    onChange={(val) =>
-                      setDividerDraft((prev) => ({ ...prev, lineThickness: val }))
-                    }
-                  />
-
-                  <CustomSlider
-                    label="Line Opacity"
-                    min={15}
-                    max={100}
-                    value={Math.round((dividerDraft.lineOpacity ?? 0.5) * 100)}
-                    displayValue={`${Math.round((dividerDraft.lineOpacity ?? 0.5) * 100)}%`}
-                    onChange={(val) =>
-                      setDividerDraft((prev) => ({ ...prev, lineOpacity: val / 100 }))
-                    }
-                  />
-
-                  <CustomSlider
-                    label="Tracking"
-                    min={0}
-                    max={8}
-                    unit="px"
-                    value={dividerDraft.letterSpacing ?? 0}
-                    onChange={(val) =>
-                      setDividerDraft((prev) => ({ ...prev, letterSpacing: val }))
-                    }
-                  />
-                </div>
-
-                {/* Glow & Shimmer Controls */}
-                <div className="rounded-xl bg-black/30 border border-white/10 p-3 space-y-3">
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div className="flex items-center gap-2 text-xs font-semibold text-white">
-                      <Sparkles className="w-3.5 h-3.5 text-white/75" />
-                      <span>Divider Glow & Motion</span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setDividerDraft((prev) => ({
-                            ...prev,
-                            animated: !prev.animated,
-                          }))
-                        }
-                        className={`px-3 py-1 rounded-md text-xs font-semibold cursor-pointer transition-colors ${
-                          dividerDraft.animated
-                            ? 'bg-neutral-600 text-white'
-                            : 'bg-white/10 text-white/55'
-                        }`}
-                      >
-                        Shimmer: {dividerDraft.animated ? 'On' : 'Off'}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setDividerDraft((prev) => ({
-                            ...prev,
-                            glowEnabled: !prev.glowEnabled,
-                          }))
-                        }
-                        className={`px-3 py-1 rounded-md text-xs font-semibold cursor-pointer transition-colors ${
-                          dividerDraft.glowEnabled
-                            ? 'bg-neutral-600 text-white'
-                            : 'bg-white/10 text-white/55'
-                        }`}
-                      >
-                        Glow: {dividerDraft.glowEnabled ? 'On' : 'Off'}
-                      </button>
+                  {/* Quick Style Presets */}
+                  <div className="space-y-1.5 pt-2 border-t border-white/10">
+                    <span className="block text-[11px] font-bold uppercase tracking-wider text-white/70">
+                      Color & Glow Presets
+                    </span>
+                    <div className="flex flex-wrap gap-1.5">
+                      {TEXT_STYLE_PRESETS.map((preset) => (
+                        <button
+                          key={preset.name}
+                          type="button"
+                          onClick={() =>
+                            setDividerDraft((prev) => ({
+                              ...prev,
+                              fillMode: preset.style.fillMode || prev.fillMode,
+                              colorStart: preset.style.colorStart || prev.colorStart,
+                              colorEnd: preset.style.colorEnd || prev.colorEnd,
+                              lineColor: preset.style.colorStart || prev.lineColor,
+                              animated: preset.style.animated ?? prev.animated,
+                              glowEnabled:
+                                preset.style.glowEnabled ?? prev.glowEnabled,
+                              glowColor: preset.style.glowColor || prev.glowColor,
+                              glowIntensity:
+                                preset.style.glowIntensity ?? prev.glowIntensity,
+                            }))
+                          }
+                          className="px-2.5 py-1 rounded-lg bg-black/40 border border-white/15 hover:border-white/35 text-[11px] font-medium text-white/85 cursor-pointer transition-colors"
+                        >
+                          {preset.name}
+                        </button>
+                      ))}
                     </div>
                   </div>
 
-                  {dividerDraft.glowEnabled && (
-                    <div className="grid grid-cols-1 sm:grid-cols-[140px_1fr] gap-3 items-end">
-                      <CustomColorPicker
-                        label="Glow Color"
-                        value={dividerDraft.glowColor}
-                        onChange={(hex) =>
-                          setDividerDraft((prev) => ({ ...prev, glowColor: hex }))
+                  {/* Fill Mode & Pickers */}
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                    <div className="space-y-1.5">
+                      <span className="block text-[11px] font-bold uppercase tracking-wider text-white/70">
+                        Text Mode
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setDividerDraft((prev) => ({
+                            ...prev,
+                            fillMode: prev.fillMode === 'solid' ? 'gradient' : 'solid',
+                          }))
                         }
-                      />
-                      <CustomSlider
-                        label="Glow Intensity"
-                        min={2}
-                        max={28}
-                        unit="px"
-                        value={dividerDraft.glowIntensity}
-                        onChange={(val) =>
-                          setDividerDraft((prev) => ({ ...prev, glowIntensity: val }))
-                        }
-                      />
+                        className="w-full h-10 px-2.5 rounded-lg bg-black/35 border border-white/15 text-xs font-semibold text-white cursor-pointer"
+                      >
+                        {dividerDraft.fillMode === 'gradient' ? 'Gradient' : 'Solid'}
+                      </button>
                     </div>
-                  )}
-                </div>
-              </>
-            )}
 
-            {error && (
-              <p role="alert" className="text-xs font-medium text-rose-300">
-                {error}
-              </p>
-            )}
-          </div>
+                    <CustomColorPicker
+                      label={dividerDraft.fillMode === 'gradient' ? 'Start' : 'Text'}
+                      value={dividerDraft.colorStart}
+                      onChange={(hex) =>
+                        setDividerDraft((prev) => ({ ...prev, colorStart: hex }))
+                      }
+                    />
+
+                    <CustomColorPicker
+                      label="End / Accent"
+                      value={dividerDraft.colorEnd}
+                      onChange={(hex) =>
+                        setDividerDraft((prev) => ({ ...prev, colorEnd: hex }))
+                      }
+                    />
+
+                    <CustomColorPicker
+                      label="Line Color"
+                      align="right"
+                      value={dividerDraft.lineColor}
+                      onChange={(hex) =>
+                        setDividerDraft((prev) => ({ ...prev, lineColor: hex }))
+                      }
+                    />
+                  </div>
+
+                  {/* Line Thickness, Opacity & Tracking */}
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 rounded-xl bg-black/30 border border-white/10 p-3.5">
+                    <CustomSlider
+                      label="Line Thickness"
+                      min={1}
+                      max={4}
+                      unit="px"
+                      value={dividerDraft.lineThickness ?? 1}
+                      onChange={(val) =>
+                        setDividerDraft((prev) => ({ ...prev, lineThickness: val }))
+                      }
+                    />
+
+                    <CustomSlider
+                      label="Line Opacity"
+                      min={15}
+                      max={100}
+                      value={Math.round((dividerDraft.lineOpacity ?? 0.5) * 100)}
+                      displayValue={`${Math.round((dividerDraft.lineOpacity ?? 0.5) * 100)}%`}
+                      onChange={(val) =>
+                        setDividerDraft((prev) => ({ ...prev, lineOpacity: val / 100 }))
+                      }
+                    />
+
+                    <CustomSlider
+                      label="Tracking"
+                      min={0}
+                      max={8}
+                      unit="px"
+                      value={dividerDraft.letterSpacing ?? 0}
+                      onChange={(val) =>
+                        setDividerDraft((prev) => ({ ...prev, letterSpacing: val }))
+                      }
+                    />
+                  </div>
+
+                  {/* Glow & Shimmer Controls */}
+                  <div className="rounded-xl bg-black/30 border border-white/10 p-3.5 space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div className="flex items-center gap-2 text-xs font-semibold text-white">
+                        <Sparkles className="w-3.5 h-3.5 text-white/75" />
+                        <span>Divider Glow & Motion</span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setDividerDraft((prev) => ({
+                              ...prev,
+                              animated: !prev.animated,
+                            }))
+                          }
+                          className={`px-3 py-1 rounded-md text-xs font-semibold cursor-pointer transition-colors ${
+                            dividerDraft.animated
+                              ? 'bg-neutral-600 text-white'
+                              : 'bg-white/10 text-white/55'
+                          }`}
+                        >
+                          Shimmer: {dividerDraft.animated ? 'On' : 'Off'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setDividerDraft((prev) => ({
+                              ...prev,
+                              glowEnabled: !prev.glowEnabled,
+                            }))
+                          }
+                          className={`px-3 py-1 rounded-md text-xs font-semibold cursor-pointer transition-colors ${
+                            dividerDraft.glowEnabled
+                              ? 'bg-neutral-600 text-white'
+                              : 'bg-white/10 text-white/55'
+                          }`}
+                        >
+                          Glow: {dividerDraft.glowEnabled ? 'On' : 'Off'}
+                        </button>
+                      </div>
+                    </div>
+
+                    {dividerDraft.glowEnabled && (
+                      <div className="grid grid-cols-1 sm:grid-cols-[140px_1fr] gap-3 items-end">
+                        <CustomColorPicker
+                          label="Glow Color"
+                          value={dividerDraft.glowColor}
+                          onChange={(hex) =>
+                            setDividerDraft((prev) => ({ ...prev, glowColor: hex }))
+                          }
+                        />
+                        <CustomSlider
+                          label="Glow Intensity"
+                          min={2}
+                          max={28}
+                          unit="px"
+                          value={dividerDraft.glowIntensity}
+                          onChange={(val) =>
+                            setDividerDraft((prev) => ({ ...prev, glowIntensity: val }))
+                          }
+                        />
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {error && (
+                <p role="alert" className="text-xs font-medium text-rose-300">
+                  {error}
+                </p>
+              )}
+            </div>
+          </main>
         </div>
 
-        {/* Footer */}
-        <div className="px-6 py-3.5 bg-black/30 border-t border-white/10 flex items-center justify-end gap-2.5 shrink-0">
+        {/* Anchored Bottom Footer */}
+        <div className="px-6 py-3.5 bg-black/35 border-t border-white/10 flex items-center justify-end gap-2.5 shrink-0">
           <button
             type="button"
             onClick={onCancel}
@@ -1395,7 +1877,7 @@ export function ChannelDividerModal({
             disabled={saving}
             className="px-5 py-2 rounded-lg text-sm font-semibold text-white bg-neutral-600 hover:bg-neutral-500 border border-white/15 transition-colors cursor-pointer disabled:opacity-60"
           >
-            {saving ? 'Saving...' : isEditing ? 'Save Item' : 'Create'}
+            {saving ? 'Saving...' : isEditing ? 'Save Changes' : 'Create'}
           </button>
         </div>
       </motion.div>

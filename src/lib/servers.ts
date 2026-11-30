@@ -26,10 +26,13 @@ import {
   type ServerRole,
 } from './roles';
 import {
+  DEFAULT_SERVER_AUTOMOD,
   DEFAULT_SERVER_TEXT_STYLE,
   DEFAULT_SERVER_THEME,
+  normalizeServerAutoMod,
   normalizeServerTextStyle,
   normalizeServerTheme,
+  type ServerAutoModConfig,
   type ServerChannelItem,
   type ServerDividerItem,
   type ServerSidebarItem,
@@ -56,6 +59,7 @@ export interface ServerProfile {
   items: ServerSidebarItem[];
   roles: ServerRole[];
   memberRoles: Record<string, string[]>;
+  autoMod: ServerAutoModConfig;
   createdAt?: number;
   updatedAt?: number;
 }
@@ -146,6 +150,34 @@ export function createDefaultChannelItem(
   }
   if (overrides?.locked) {
     base.locked = true;
+  }
+  if (overrides?.isPrivate) {
+    base.isPrivate = true;
+  }
+  const cleanIdList = (rawList: unknown): string[] => {
+    const arr = Array.isArray(rawList)
+      ? rawList
+      : rawList && typeof rawList === 'object'
+        ? Object.values(rawList as Record<string, unknown>)
+        : [];
+    return Array.from(
+      new Set(arr.filter((v): v is string => typeof v === 'string' && v.trim().length > 0)),
+    );
+  };
+  const allowedRoles = cleanIdList(overrides?.allowedRoleIds);
+  if (allowedRoles.length > 0) {
+    base.allowedRoleIds = allowedRoles;
+  }
+  const allowedUsers = cleanIdList(overrides?.allowedUserIds);
+  if (allowedUsers.length > 0) {
+    base.allowedUserIds = allowedUsers;
+  }
+  const deniedRoles = cleanIdList(overrides?.deniedRoleIds);
+  if (deniedRoles.length > 0) {
+    base.deniedRoleIds = deniedRoles;
+  }
+  if (typeof overrides?.slowmodeSeconds === 'number' && !Number.isNaN(overrides.slowmodeSeconds) && overrides.slowmodeSeconds > 0) {
+    base.slowmodeSeconds = Math.max(0, Math.min(300, Math.round(overrides.slowmodeSeconds)));
   }
   if (overrides?.welcomeMessage?.trim()) {
     base.welcomeMessage = overrides.welcomeMessage.trim().slice(0, 300);
@@ -259,14 +291,16 @@ export function createDefaultServerProfile(): ServerProfile {
     items: Object.values(createStarterItems('starter')),
     roles: [],
     memberRoles: {},
+    autoMod: { ...DEFAULT_SERVER_AUTOMOD },
   };
 }
 
 export function normalizeServerProfile(
-  raw: (Partial<Omit<ServerProfile, 'items' | 'roles' | 'memberRoles'>> & {
+  raw: (Partial<Omit<ServerProfile, 'items' | 'roles' | 'memberRoles' | 'autoMod'>> & {
     items?: unknown;
     roles?: unknown;
     memberRoles?: unknown;
+    autoMod?: Partial<ServerAutoModConfig> | null;
   }) | null | undefined,
   fallbackId = DEFAULT_SERVER_ID,
 ): ServerProfile {
@@ -308,6 +342,7 @@ export function normalizeServerProfile(
     roles: raw?.roles !== undefined ? normalizeServerRoles(raw.roles) : [],
     memberRoles:
       raw?.memberRoles !== undefined ? normalizeMemberRoles(raw.memberRoles) : {},
+    autoMod: normalizeServerAutoMod(raw?.autoMod),
     createdAt: raw?.createdAt,
     updatedAt: raw?.updatedAt,
   };
@@ -726,6 +761,7 @@ export async function createPersonalServer(
     nameStyle: { ...DEFAULT_SERVER_TEXT_STYLE },
     theme: { ...DEFAULT_SERVER_THEME },
     items: starterItems,
+    autoMod: { ...DEFAULT_SERVER_AUTOMOD },
     createdAt: now,
     updatedAt: now,
     members: {
@@ -798,6 +834,7 @@ export async function updateServerSettings(
   const cleanDescription = updated.description.trim();
   const cleanStyle = normalizeServerTextStyle(updated.nameStyle);
   const cleanTheme = normalizeServerTheme(updated.theme);
+  const cleanAutoMod = normalizeServerAutoMod(updated.autoMod);
   const now = Date.now();
 
   const nextPayload = {
@@ -817,6 +854,7 @@ export async function updateServerSettings(
     bannerCrop: updated.bannerCrop,
     nameStyle: cleanStyle,
     theme: cleanTheme,
+    autoMod: cleanAutoMod,
     updatedAt: now,
   };
 

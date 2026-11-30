@@ -28,6 +28,7 @@ import {
   canAssignRoles,
   canManageChannels,
   canManageServer,
+  canUserViewChannel,
   getMemberHoistedRole,
   getMemberRoles,
   type ServerRole,
@@ -137,15 +138,20 @@ export function AppShellPage({
     [server.items],
   );
 
+  const visibleChannels = useMemo(
+    () => channels.filter((c) => canUserViewChannel(user, server, c)),
+    [channels, user, server],
+  );
+
   useEffect(() => {
-    if (channels.length === 0) {
+    if (visibleChannels.length === 0) {
       if (activeChannelId !== null) setActiveChannelId(null);
       return;
     }
-    if (!activeChannelId || !channels.some((c) => c.id === activeChannelId)) {
-      setActiveChannelId(channels[0].id);
+    if (!activeChannelId || !visibleChannels.some((c) => c.id === activeChannelId)) {
+      setActiveChannelId(visibleChannels[0].id);
     }
-  }, [channels, activeChannelId]);
+  }, [visibleChannels, activeChannelId]);
 
   useEffect(() => {
     setSelectedMemberId(null);
@@ -158,8 +164,8 @@ export function AppShellPage({
   }, [user?.id, user?.email]);
 
   const activeChannel = useMemo(
-    () => channels.find((c) => c.id === activeChannelId) ?? null,
-    [channels, activeChannelId],
+    () => visibleChannels.find((c) => c.id === activeChannelId) ?? null,
+    [visibleChannels, activeChannelId],
   );
 
   useEffect(() => {
@@ -355,7 +361,7 @@ export function AppShellPage({
     setDragOver(null);
   }
 
-  // Count channels belonging to each divider section
+  // Count visible channels belonging to each divider section
   const dividerHiddenCounts = useMemo(() => {
     const counts: Record<string, number> = {};
     let currentDividerId: string | null = null;
@@ -364,30 +370,47 @@ export function AppShellPage({
       if (item.type === 'divider') {
         currentDividerId = item.id;
         counts[currentDividerId] = 0;
-      } else if (currentDividerId) {
+      } else if (currentDividerId && canUserViewChannel(user, server, item)) {
         counts[currentDividerId] = (counts[currentDividerId] || 0) + 1;
       }
     }
 
     return counts;
-  }, [server.items]);
+  }, [server, user]);
 
-  // Compute visible items taking collapsible dividers into account
+  // Compute visible items taking channel access rules and collapsible dividers into account
   const renderedSidebarItems = useMemo(() => {
+    const rawTotalPerDivider: Record<string, number> = {};
+    let scanDividerId: string | null = null;
+    for (const item of server.items) {
+      if (item.type === 'divider') {
+        scanDividerId = item.id;
+        rawTotalPerDivider[scanDividerId] = 0;
+      } else if (scanDividerId) {
+        rawTotalPerDivider[scanDividerId] = (rawTotalPerDivider[scanDividerId] || 0) + 1;
+      }
+    }
+
     const output: ServerSidebarItem[] = [];
     let currentDividerCollapsed = false;
 
     for (const item of server.items) {
       if (item.type === 'divider') {
+        const hadChannels = (rawTotalPerDivider[item.id] ?? 0) > 0;
+        const visibleUnder = dividerHiddenCounts[item.id] ?? 0;
+        if (hadChannels && visibleUnder === 0) {
+          currentDividerCollapsed = true;
+          continue;
+        }
         currentDividerCollapsed = Boolean(collapsedDividerIds[item.id]);
         output.push(item);
-      } else if (!currentDividerCollapsed) {
+      } else if (!currentDividerCollapsed && canUserViewChannel(user, server, item)) {
         output.push(item);
       }
     }
 
     return output;
-  }, [server.items, collapsedDividerIds]);
+  }, [server, user, collapsedDividerIds, dividerHiddenCounts]);
 
   return (
     <div className="h-screen w-screen overflow-hidden flex select-none bg-[#080808]/90 backdrop-blur-2xl">
@@ -1034,12 +1057,20 @@ export function AppShellPage({
               ) : activeSpace === 'server' ? (
                 <div className="flex-1 flex items-center justify-center p-6 text-center">
                   <div className="max-w-sm space-y-2">
-                    <p className="text-sm font-semibold text-white/80">No text channels yet</p>
-                    {canEditChannels && (
+                    <p className="text-sm font-semibold text-white/80">
+                      {channels.length > 0 && visibleChannels.length === 0
+                        ? 'No accessible channels'
+                        : 'No text channels yet'}
+                    </p>
+                    {channels.length > 0 && visibleChannels.length === 0 ? (
+                      <p className="text-xs text-white/50">
+                        You do not have permission to view the channels in this server.
+                      </p>
+                    ) : canEditChannels ? (
                       <p className="text-xs text-white/50">
                         Open the server menu at the top left to create your first channel.
                       </p>
-                    )}
+                    ) : null}
                   </div>
                 </div>
               ) : (
@@ -1314,6 +1345,8 @@ export function AppShellPage({
         <ChannelDividerModal
           initialItem={itemModal.item}
           initialMode={itemModal.mode}
+          roles={server.roles}
+          members={members}
           onCancel={() => setItemModal(null)}
           onSave={handleSaveSingleItem}
         />

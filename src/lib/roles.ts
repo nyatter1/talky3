@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react';
 import {
   buildServerNameTextPresentation,
+  type ServerChannelItem,
   type ServerTextStyle,
 } from './serverStyles';
 import { type UserProfile } from './storage';
@@ -18,12 +19,18 @@ export type RoleIconId =
   | 'gem';
 
 export interface ServerRolePermissions {
+  viewChannels: boolean;
+  sendMessages: boolean;
+  replyMessages: boolean;
+  addReactions: boolean;
   administrator: boolean;
   manageServer: boolean;
   manageChannels: boolean;
   manageMessages: boolean;
   sendInLocked: boolean;
   assignRoles: boolean;
+  bypassSlowmode: boolean;
+  bypassAutoMod: boolean;
 }
 
 export interface ServerRole {
@@ -66,46 +73,125 @@ export const ROLE_PERMISSION_ITEMS: {
   key: keyof ServerRolePermissions;
   label: string;
   description: string;
+  category: 'basic' | 'moderation' | 'admin';
 }[] = [
   {
-    key: 'administrator',
-    label: 'Administrator',
-    description: 'Grants every server, channel, message, and role permission.',
+    key: 'viewChannels',
+    label: 'View Channels',
+    description: 'See standard channels in this server (unless hidden for this role).',
+    category: 'basic',
   },
   {
-    key: 'manageServer',
-    label: 'Manage Server & Roles',
-    description: 'Open Server Settings, customize appearance, and edit server roles.',
+    key: 'sendMessages',
+    label: 'Send Messages',
+    description: 'Post messages in unlocked text channels.',
+    category: 'basic',
   },
   {
-    key: 'manageChannels',
-    label: 'Manage Channels & Dividers',
-    description: 'Create, edit, duplicate, reorder, and delete channels or dividers.',
+    key: 'replyMessages',
+    label: 'Reply to Messages',
+    description: 'Quote and reply to messages posted by other members.',
+    category: 'basic',
   },
   {
-    key: 'manageMessages',
-    label: 'Manage Messages',
-    description: 'Delete messages posted by any member in text channels.',
+    key: 'addReactions',
+    label: 'Add Reactions',
+    description: 'React to messages with emojis.',
+    category: 'basic',
   },
   {
     key: 'sendInLocked',
     label: 'Speak in Read-Only Channels',
     description: 'Post messages even when a channel is marked read-only.',
+    category: 'moderation',
+  },
+  {
+    key: 'manageMessages',
+    label: 'Manage Messages',
+    description: 'Delete messages posted by any member in text channels.',
+    category: 'moderation',
+  },
+  {
+    key: 'bypassSlowmode',
+    label: 'Bypass Message Cooldown',
+    description: 'Send messages without waiting for message cooldown timers.',
+    category: 'moderation',
+  },
+  {
+    key: 'bypassAutoMod',
+    label: 'Bypass AutoMod',
+    description: 'Exempt from banned word filters and anti-spam limits.',
+    category: 'moderation',
+  },
+  {
+    key: 'manageChannels',
+    label: 'Manage Channels & Dividers',
+    description: 'Create, edit, duplicate, reorder, and delete channels or dividers.',
+    category: 'admin',
   },
   {
     key: 'assignRoles',
     label: 'Assign Member Roles',
     description: 'Add or remove roles from members on the online list and settings.',
+    category: 'admin',
+  },
+  {
+    key: 'manageServer',
+    label: 'Manage Server & Roles',
+    description: 'Open Server Settings, customize appearance, edit roles, and configure AutoMod.',
+    category: 'admin',
+  },
+  {
+    key: 'administrator',
+    label: 'Administrator',
+    description: 'Grants every server, channel, message, AutoMod, and role permission.',
+    category: 'admin',
   },
 ];
 
 export const DEFAULT_ROLE_PERMISSIONS: ServerRolePermissions = {
+  viewChannels: true,
+  sendMessages: true,
+  replyMessages: true,
+  addReactions: true,
   administrator: false,
   manageServer: false,
   manageChannels: false,
   manageMessages: false,
   sendInLocked: false,
   assignRoles: false,
+  bypassSlowmode: false,
+  bypassAutoMod: false,
+};
+
+const ALL_TRUE_PERMISSIONS: ServerRolePermissions = {
+  viewChannels: true,
+  sendMessages: true,
+  replyMessages: true,
+  addReactions: true,
+  administrator: true,
+  manageServer: true,
+  manageChannels: true,
+  manageMessages: true,
+  sendInLocked: true,
+  assignRoles: true,
+  bypassSlowmode: true,
+  bypassAutoMod: true,
+};
+
+const ALL_FALSE_PERMISSIONS: ServerRolePermissions = {
+  viewChannels: false,
+  sendMessages: false,
+  replyMessages: false,
+  addReactions: false,
+  administrator: false,
+  manageServer: false,
+  manageChannels: false,
+  manageMessages: false,
+  sendInLocked: false,
+  assignRoles: false,
+  bypassSlowmode: false,
+  bypassAutoMod: false,
 };
 
 const VALID_ROLE_ICONS: RoleIconId[] = ROLE_ICONS.map((i) => i.id);
@@ -270,38 +356,118 @@ export function getUserServerPermissions(
   server: RoleOwnerCheckTarget | null | undefined,
 ): ServerRolePermissions {
   if (!user || !server) {
-    return { ...DEFAULT_ROLE_PERMISSIONS };
+    return { ...ALL_FALSE_PERMISSIONS };
   }
   if (checkIsOwner(user, server)) {
-    return {
-      administrator: true,
-      manageServer: true,
-      manageChannels: true,
-      manageMessages: true,
-      sendInLocked: true,
-      assignRoles: true,
-    };
+    return { ...ALL_TRUE_PERMISSIONS };
   }
-  const merged: ServerRolePermissions = { ...DEFAULT_ROLE_PERMISSIONS };
   const roles = getMemberRoles(server, user.id);
+  if (roles.length === 0) {
+    return { ...DEFAULT_ROLE_PERMISSIONS };
+  }
+  const merged: ServerRolePermissions = { ...ALL_FALSE_PERMISSIONS };
   for (const role of roles) {
     if (role.permissions.administrator) {
-      return {
-        administrator: true,
-        manageServer: true,
-        manageChannels: true,
-        manageMessages: true,
-        sendInLocked: true,
-        assignRoles: true,
-      };
+      return { ...ALL_TRUE_PERMISSIONS };
     }
+    if (role.permissions.viewChannels) merged.viewChannels = true;
+    if (role.permissions.sendMessages) merged.sendMessages = true;
+    if (role.permissions.replyMessages) merged.replyMessages = true;
+    if (role.permissions.addReactions) merged.addReactions = true;
     if (role.permissions.manageServer) merged.manageServer = true;
     if (role.permissions.manageChannels) merged.manageChannels = true;
     if (role.permissions.manageMessages) merged.manageMessages = true;
     if (role.permissions.sendInLocked) merged.sendInLocked = true;
     if (role.permissions.assignRoles) merged.assignRoles = true;
+    if (role.permissions.bypassSlowmode) merged.bypassSlowmode = true;
+    if (role.permissions.bypassAutoMod) merged.bypassAutoMod = true;
   }
   return merged;
+}
+
+export function canViewChannels(
+  user: UserProfile | null | undefined,
+  server: RoleOwnerCheckTarget | null | undefined,
+): boolean {
+  const p = getUserServerPermissions(user, server);
+  return p.administrator || p.viewChannels;
+}
+
+export function canSendMessages(
+  user: UserProfile | null | undefined,
+  server: RoleOwnerCheckTarget | null | undefined,
+): boolean {
+  const p = getUserServerPermissions(user, server);
+  return p.administrator || p.sendMessages;
+}
+
+export function canReplyMessages(
+  user: UserProfile | null | undefined,
+  server: RoleOwnerCheckTarget | null | undefined,
+): boolean {
+  const p = getUserServerPermissions(user, server);
+  return p.administrator || p.replyMessages;
+}
+
+export function canAddReactions(
+  user: UserProfile | null | undefined,
+  server: RoleOwnerCheckTarget | null | undefined,
+): boolean {
+  const p = getUserServerPermissions(user, server);
+  return p.administrator || p.addReactions;
+}
+
+export function canBypassSlowmode(
+  user: UserProfile | null | undefined,
+  server: RoleOwnerCheckTarget | null | undefined,
+): boolean {
+  const p = getUserServerPermissions(user, server);
+  return p.administrator || p.bypassSlowmode;
+}
+
+export function canBypassAutoMod(
+  user: UserProfile | null | undefined,
+  server: RoleOwnerCheckTarget | null | undefined,
+): boolean {
+  const p = getUserServerPermissions(user, server);
+  return p.administrator || p.bypassAutoMod;
+}
+
+export function canUserViewChannel(
+  user: UserProfile | null | undefined,
+  server: RoleOwnerCheckTarget | null | undefined,
+  channel: Pick<
+    ServerChannelItem,
+    'isPrivate' | 'allowedRoleIds' | 'allowedUserIds' | 'deniedRoleIds'
+  > | null | undefined,
+): boolean {
+  if (!user || !server || !channel) return false;
+  if (checkIsOwner(user, server)) return true;
+
+  const perms = getUserServerPermissions(user, server);
+  if (perms.administrator) return true;
+  if (!perms.viewChannels) return false;
+
+  const userRoleIds = server.memberRoles?.[user.id] || [];
+  if (
+    channel.deniedRoleIds &&
+    channel.deniedRoleIds.length > 0 &&
+    userRoleIds.some((rid) => channel.deniedRoleIds!.includes(rid))
+  ) {
+    return false;
+  }
+
+  if (channel.isPrivate) {
+    const allowedByUser = Boolean(channel.allowedUserIds?.includes(user.id));
+    const allowedByRole = Boolean(
+      channel.allowedRoleIds &&
+        channel.allowedRoleIds.length > 0 &&
+        userRoleIds.some((rid) => channel.allowedRoleIds!.includes(rid)),
+    );
+    return allowedByUser || allowedByRole;
+  }
+
+  return true;
 }
 
 export function canManageServer(

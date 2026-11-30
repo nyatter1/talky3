@@ -1,12 +1,19 @@
-import { useState, FormEvent } from 'react';
+import { useEffect, useState, FormEvent } from 'react';
 import { motion } from 'motion/react';
-import { Check, ChevronDown } from 'lucide-react';
-import { createAccount, loginAccount, type UserProfile } from '../lib/storage';
+import { Check, ChevronDown, Lock } from 'lucide-react';
+import {
+  BETA_MAX_ACCOUNTS,
+  createAccount,
+  loginAccount,
+  subscribeToBetaAccountCount,
+  type UserProfile,
+} from '../lib/storage';
 
 export type AuthMode = 'login' | 'register';
 
 interface DiscordAuthPageProps {
   mode: AuthMode;
+  betaCount?: number | null;
   onChangeMode: (mode: AuthMode) => void;
   onAuthSuccess: (user: UserProfile) => void;
 }
@@ -29,7 +36,12 @@ const MONTHS = [
 const DAYS = Array.from({ length: 31 }, (_, i) => String(i + 1));
 const YEARS = Array.from({ length: 100 }, (_, i) => String(new Date().getFullYear() - 13 - i));
 
-export function DiscordAuthPage({ mode, onChangeMode, onAuthSuccess }: DiscordAuthPageProps) {
+export function DiscordAuthPage({
+  mode,
+  betaCount: externalBetaCount,
+  onChangeMode,
+  onAuthSuccess,
+}: DiscordAuthPageProps) {
   const [loginIdentity, setLoginIdentity] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
 
@@ -42,13 +54,32 @@ export function DiscordAuthPage({ mode, onChangeMode, onAuthSuccess }: DiscordAu
   const [birthYear, setBirthYear] = useState('');
   const [optInUpdates, setOptInUpdates] = useState(false);
 
+  const [internalBetaCount, setInternalBetaCount] = useState<number | null>(null);
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (externalBetaCount !== undefined) return;
+    return subscribeToBetaAccountCount(setInternalBetaCount);
+  }, [externalBetaCount]);
+
+  const effectiveBetaCount =
+    externalBetaCount !== undefined ? externalBetaCount : internalBetaCount;
+  const isBetaFull =
+    effectiveBetaCount !== null && effectiveBetaCount >= BETA_MAX_ACCOUNTS;
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     if (submitting) return;
     setError('');
+
+    if (mode === 'register' && isBetaFull) {
+      setError(
+        `Beta registration is full (${BETA_MAX_ACCOUNTS} / ${BETA_MAX_ACCOUNTS} accounts). No new signups are allowed right now.`,
+      );
+      return;
+    }
+
     setSubmitting(true);
 
     try {
@@ -181,21 +212,27 @@ export function DiscordAuthPage({ mode, onChangeMode, onAuthSuccess }: DiscordAu
 
             <p className="text-xs text-white/55 pt-0.5">
               Need an account?{' '}
-              <button
-                type="button"
-                onClick={() => {
-                  setError('');
-                  onChangeMode('register');
-                }}
-                className="font-medium text-white/85 hover:text-white hover:underline cursor-pointer"
-              >
-                Register
-              </button>
+              {isBetaFull ? (
+                <span className="font-medium text-rose-300/90">
+                  Beta full ({BETA_MAX_ACCOUNTS} / {BETA_MAX_ACCOUNTS})
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setError('');
+                    onChangeMode('register');
+                  }}
+                  className="font-medium text-white/85 hover:text-white hover:underline cursor-pointer"
+                >
+                  Register
+                </button>
+              )}
             </p>
           </form>
         ) : (
           <form onSubmit={handleSubmit} className="space-y-4" noValidate>
-            <div className="text-center pb-1">
+            <div className="text-center pb-1 space-y-1">
               <img
                 src="/logo.png"
                 alt="Talky v3 logo"
@@ -208,7 +245,32 @@ export function DiscordAuthPage({ mode, onChangeMode, onAuthSuccess }: DiscordAu
               >
                 Create an account
               </h1>
+              <p
+                className={`text-xs font-medium tabular-nums ${
+                  isBetaFull ? 'text-rose-300' : 'text-white/55'
+                }`}
+              >
+                Closed Beta:{' '}
+                {effectiveBetaCount !== null
+                  ? `${Math.min(BETA_MAX_ACCOUNTS, effectiveBetaCount)} / ${BETA_MAX_ACCOUNTS}`
+                  : `— / ${BETA_MAX_ACCOUNTS}`}{' '}
+                accounts signed up
+              </p>
             </div>
+
+            {isBetaFull && (
+              <div className="rounded-xl bg-rose-500/12 border border-rose-400/30 px-4 py-3 flex items-start gap-2.5 text-left">
+                <Lock className="w-4 h-4 text-rose-300 shrink-0 mt-0.5" />
+                <div className="space-y-1 text-xs">
+                  <p className="font-semibold text-rose-200">
+                    Beta signups are full ({BETA_MAX_ACCOUNTS} / {BETA_MAX_ACCOUNTS})
+                  </p>
+                  <p className="text-rose-200/75 leading-relaxed">
+                    All {BETA_MAX_ACCOUNTS} beta tester slots have been claimed. New accounts cannot be created right now.
+                  </p>
+                </div>
+              </div>
+            )}
 
             {/* Email */}
             <div className="space-y-1.5">
@@ -221,13 +283,14 @@ export function DiscordAuthPage({ mode, onChangeMode, onAuthSuccess }: DiscordAu
               <input
                 id="discord-reg-email"
                 type="email"
+                disabled={isBetaFull}
                 value={regEmail}
                 onChange={(e) => {
                   setRegEmail(e.target.value);
                   if (error) setError('');
                 }}
                 autoComplete="email"
-                className="w-full h-10 px-3 rounded-lg bg-black/35 border border-white/15 text-sm text-white focus:outline-none focus:border-white/45 focus:bg-black/45 transition-colors"
+                className="w-full h-10 px-3 rounded-lg bg-black/35 border border-white/15 text-sm text-white focus:outline-none focus:border-white/45 focus:bg-black/45 transition-colors disabled:opacity-45"
               />
             </div>
 
@@ -242,9 +305,10 @@ export function DiscordAuthPage({ mode, onChangeMode, onAuthSuccess }: DiscordAu
               <input
                 id="discord-reg-display"
                 type="text"
+                disabled={isBetaFull}
                 value={regDisplayName}
                 onChange={(e) => setRegDisplayName(e.target.value)}
-                className="w-full h-10 px-3 rounded-lg bg-black/35 border border-white/15 text-sm text-white focus:outline-none focus:border-white/45 focus:bg-black/45 transition-colors"
+                className="w-full h-10 px-3 rounded-lg bg-black/35 border border-white/15 text-sm text-white focus:outline-none focus:border-white/45 focus:bg-black/45 transition-colors disabled:opacity-45"
               />
             </div>
 
@@ -259,13 +323,14 @@ export function DiscordAuthPage({ mode, onChangeMode, onAuthSuccess }: DiscordAu
               <input
                 id="discord-reg-username"
                 type="text"
+                disabled={isBetaFull}
                 value={regUsername}
                 onChange={(e) => {
                   setRegUsername(e.target.value);
                   if (error) setError('');
                 }}
                 autoComplete="username"
-                className="w-full h-10 px-3 rounded-lg bg-black/35 border border-white/15 text-sm text-white focus:outline-none focus:border-white/45 focus:bg-black/45 transition-colors"
+                className="w-full h-10 px-3 rounded-lg bg-black/35 border border-white/15 text-sm text-white focus:outline-none focus:border-white/45 focus:bg-black/45 transition-colors disabled:opacity-45"
               />
             </div>
 
@@ -280,13 +345,14 @@ export function DiscordAuthPage({ mode, onChangeMode, onAuthSuccess }: DiscordAu
               <input
                 id="discord-reg-password"
                 type="password"
+                disabled={isBetaFull}
                 value={regPassword}
                 onChange={(e) => {
                   setRegPassword(e.target.value);
                   if (error) setError('');
                 }}
                 autoComplete="new-password"
-                className="w-full h-10 px-3 rounded-lg bg-black/35 border border-white/15 text-sm text-white focus:outline-none focus:border-white/45 focus:bg-black/45 transition-colors"
+                className="w-full h-10 px-3 rounded-lg bg-black/35 border border-white/15 text-sm text-white focus:outline-none focus:border-white/45 focus:bg-black/45 transition-colors disabled:opacity-45"
               />
             </div>
 
@@ -384,13 +450,21 @@ export function DiscordAuthPage({ mode, onChangeMode, onAuthSuccess }: DiscordAu
             {/* Primary Continue button */}
             <motion.button
               type="submit"
-              disabled={submitting}
-              whileHover={{ scale: 1.015 }}
-              whileTap={{ scale: 0.985 }}
+              disabled={submitting || isBetaFull}
+              whileHover={isBetaFull ? undefined : { scale: 1.015 }}
+              whileTap={isBetaFull ? undefined : { scale: 0.985 }}
               transition={{ type: 'spring', stiffness: 450, damping: 26 }}
-              className="w-full h-11 mac-glass-button glass-sheen-layer rounded-lg text-sm font-semibold text-white cursor-pointer disabled:opacity-60"
+              className={`w-full h-11 rounded-lg text-sm font-semibold text-white transition-colors ${
+                isBetaFull
+                  ? 'bg-white/[0.06] border border-white/10 text-white/45 cursor-not-allowed'
+                  : 'mac-glass-button glass-sheen-layer cursor-pointer disabled:opacity-60'
+              }`}
             >
-              {submitting ? 'Creating Account...' : 'Continue'}
+              {isBetaFull
+                ? `Beta Full (${BETA_MAX_ACCOUNTS} / ${BETA_MAX_ACCOUNTS})`
+                : submitting
+                  ? 'Creating Account...'
+                  : 'Continue'}
             </motion.button>
 
             <p className="text-[11px] text-white/45 leading-relaxed">

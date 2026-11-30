@@ -13,10 +13,12 @@ import { AppShellPage } from './components/AppShellPage';
 import { SettingsPage } from './components/SettingsPage';
 import { ServerSettingsPage } from './components/ServerSettingsPage';
 import {
+  BETA_MAX_ACCOUNTS,
   clearSessionCache,
   fetchUserById,
   getCurrentUser,
   getSessionUserId,
+  subscribeToBetaAccountCount,
   subscribeToUser,
   type UserProfile,
 } from './lib/storage';
@@ -53,6 +55,7 @@ export default function App() {
   const [activeServerId, setActiveServerId] = useState<string>(DEFAULT_SERVER_ID);
   const [members, setMembers] = useState<UserProfile[]>([]);
   const [presence, setPresence] = useState<Record<string, PresenceRecord>>({});
+  const [betaAccountCount, setBetaAccountCount] = useState<number | null>(null);
 
   const [route, setRoute] = useState<Route>(() => {
     const initial = getRouteFromHash();
@@ -79,6 +82,11 @@ export default function App() {
       setActiveServerId(servers[0].id);
     }
   }, [servers, activeServerId]);
+
+  useEffect(() => {
+    if (route !== 'home' && route !== 'login' && route !== 'register') return;
+    return subscribeToBetaAccountCount(setBetaAccountCount);
+  }, [route]);
 
   useEffect(() => {
     if (!currentUser?.id) return;
@@ -217,6 +225,7 @@ export default function App() {
         {route === 'home' ? (
           <>
             <Navbar
+              isSignedIn={Boolean(currentUser)}
               onOpenLogin={() => {
                 if (currentUser) {
                   navigateTo('app', currentUser);
@@ -226,7 +235,14 @@ export default function App() {
               }}
             />
             <main className="relative z-10">
-              <HeroTitle />
+              <HeroTitle
+                betaCount={betaAccountCount}
+                maxBetaCount={BETA_MAX_ACCOUNTS}
+                isSignedIn={Boolean(currentUser)}
+                onOpenLogin={() => navigateTo('login')}
+                onOpenRegister={() => navigateTo('register')}
+                onOpenApp={() => navigateTo('app', currentUser)}
+              />
               <GlassShowcase userEmail={currentUser?.email ?? null} />
             </main>
           </>
@@ -305,6 +321,7 @@ export default function App() {
           <main className="relative z-10">
             <DiscordAuthPage
               mode={(route === 'login' ? 'login' : 'register') as AuthMode}
+              betaCount={betaAccountCount}
               onChangeMode={(mode) => navigateTo(mode)}
               onAuthSuccess={(user) => {
                 setCurrentUser(user);

@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Clock,
   CornerUpLeft,
   Crown,
   Lock,
   Pencil,
   SendHorizontal,
+  ShieldAlert,
   SmilePlus,
   Trash2,
   X,
@@ -13,10 +15,22 @@ import { DEFAULT_CROP, type UserProfile } from '../lib/storage';
 import { isServerOwner, type ServerProfile } from '../lib/servers';
 import {
   buildRoleNamePresentation,
+  canAddReactions,
   canManageMessages,
+  canReplyMessages,
   canSendInLocked,
+  canSendMessages,
   getMemberRoles,
 } from '../lib/roles';
+import {
+  evaluateBannedWords,
+  evaluateOutgoingMessageAutoMod,
+  getAutoModExemptions,
+  getEffectiveCooldownSeconds,
+  getRemainingCooldownMs,
+  getRemainingSpamMuteMs,
+  recordMessageSentForAutoMod,
+} from '../lib/automod';
 import {
   buildChannelTextPresentation,
   hexToRgba,
@@ -121,6 +135,7 @@ export function ChannelChatView({
   const [editingText, setEditingText] = useState('');
   const [savingEdit, setSavingEdit] = useState(false);
   const [hoveredMsgId, setHoveredMsgId] = useState<string | null>(null);
+  const [nowTick, setNowTick] = useState(() => Date.now());
 
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const bottomAnchorRef = useRef<HTMLDivElement>(null);
@@ -131,6 +146,44 @@ export function ChannelChatView({
 
   const canModerate = canManageMessages(user, server);
   const canSpeakInLocked = canSendInLocked(user, server);
+  const canSendBase = canSendMessages(user, server);
+  const canSpeak = canSendBase && (!channel.locked || canSpeakInLocked);
+  const canReply = canReplyMessages(user, server) && canSpeak;
+  const canReact = canAddReactions(user, server);
+  const { exemptCooldown } = getAutoModExemptions(user, server);
+  const effectiveCooldownSec = getEffectiveCooldownSeconds(server, channel);
+
+  const lastOwnChannelMessageAt = useMemo(() => {
+    let latest = 0;
+    for (let i = messages.length - 1; i >= 0; i -= 1) {
+      if (messages[i].authorId === user.id && messages[i].createdAt > latest) {
+        latest = messages[i].createdAt;
+        break;
+      }
+    }
+    return latest;
+  }, [messages, user.id]);
+
+  const cooldownMsLeft = useMemo(() => {
+    void nowTick;
+    return getRemainingCooldownMs(user, server, channel, lastOwnChannelMessageAt);
+  }, [user, server, channel, lastOwnChannelMessageAt, nowTick]);
+
+  const spamMuteMsLeft = useMemo(() => {
+    void nowTick;
+    return getRemainingSpamMuteMs(user, server);
+  }, [user, server, nowTick]);
+
+  const cooldownSecLeft = Math.ceil(cooldownMsLeft / 1000);
+  const spamMuteSecLeft = Math.ceil(spamMuteMsLeft / 1000);
+
+  useEffect(() => {
+    if (cooldownMsLeft <= 0 && spamMuteMsLeft <= 0) return;
+    const id = window.setInterval(() => {
+      setNowTick(Date.now());
+    }, 450);
+    return () => window.clearInterval(id);
+  }, [cooldownMsLeft > 0, spamMuteMsLeft > 0]);
 
   const memberMap = useMemo(() => {
     const map = new Map<string, UserProfile>();
@@ -244,8 +297,20 @@ export function ChannelChatView({
       return;
     }
 
+    const wordsCheck = evaluateBannedWords(trimmed, user, server);
+    if (!wordsCheck.ok) {
+      setSendError(wordsCheck.error || 'AutoMod blocked this edit.');
+      return;
+    }
+
     setSavingEdit(true);
-    const res = await editChannelMessage(server.id, channel.id, msg, user, trimmed);
+    const res = await editChannelMessage(
+      server.id,
+      channel.id,
+      msg,
+      user,
+      wordsCheck.content,
+    );
     setSavingEdit(false);
 
     if (!res.ok) {
@@ -260,8 +325,25 @@ export function ChannelChatView({
 
   async function handleSend() {
     if (sending) return;
+    if (!canSpeak) {
+      setSendError('You do not have permission to send messages in this channel.');
+      return;
+    }
     const trimmed = composerText.trim();
     if (!trimmed) return;
+
+    const autoModRes = evaluateOutgoingMessageAutoMod(
+      trimmed,
+      user,
+      server,
+      channel,
+      lastOwnChannelMessageAt,
+    );
+    if (!autoModRes.ok) {
+      setSendError(autoModRes.error || 'Blocked by server AutoMod.');
+      setNowTick(Date.now());
+      return;
+    }
 
     setSending(true);
     setSendError('');
@@ -275,7 +357,7 @@ export function ChannelChatView({
       server.id,
       channel.id,
       user,
-      trimmed,
+      autoModRes.content,
       prevReply,
     );
     setSending(false);
@@ -284,7 +366,11 @@ export function ChannelChatView({
       setComposerText(prevDraft);
       setReplyingTo(prevReply);
       setSendError(res.error || 'Could not send message.');
+      return;
     }
+
+    recordMessageSentForAutoMod(trimmed, user, server);
+    setNowTick(Date.now());
   }
 
   async function handleDelete(msg: ChannelMessage) {
@@ -305,6 +391,7 @@ export function ChannelChatView({
   }
 
   async function handleToggleReaction(msg: ChannelMessage, emoji: string) {
+    if (!canReact) return;
     setReactionPickerMsgId(null);
     const res = await toggleMessageReaction(
       server.id,
@@ -452,7 +539,7 @@ export function ChannelChatView({
                   } ${isGrouped ? 'py-0.5' : 'mt-3.5 pt-1 pb-0.5'}`}
                 >
                   {/* Floating hover toolbar for react / reply / edit / delete */}
-                  {!isEditing && (
+                  {!isEditing && (canReact || canReply || isOwn || canDelete) && (
                     <div
                       data-reaction-picker="true"
                       className={`transition-opacity absolute -top-3.5 right-2 z-20 flex items-center gap-0.5 rounded-lg bg-[#0e0f11]/95 border border-white/15 p-0.5 shadow-xl ${
@@ -461,29 +548,33 @@ export function ChannelChatView({
                           : 'opacity-0 group-hover:opacity-100 focus-within:opacity-100'
                       }`}
                     >
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setReactionPickerMsgId((curr) =>
-                            curr === msg.id ? null : msg.id,
-                          )
-                        }
-                        title="Add Reaction"
-                        aria-label="Add reaction"
-                        className="w-7 h-7 rounded-md flex items-center justify-center text-white/70 hover:text-white hover:bg-white/[0.1] transition-colors cursor-pointer"
-                      >
-                        <SmilePlus className="w-3.5 h-3.5" />
-                      </button>
+                      {canReact && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setReactionPickerMsgId((curr) =>
+                              curr === msg.id ? null : msg.id,
+                            )
+                          }
+                          title="Add Reaction"
+                          aria-label="Add reaction"
+                          className="w-7 h-7 rounded-md flex items-center justify-center text-white/70 hover:text-white hover:bg-white/[0.1] transition-colors cursor-pointer"
+                        >
+                          <SmilePlus className="w-3.5 h-3.5" />
+                        </button>
+                      )}
 
-                      <button
-                        type="button"
-                        onClick={() => startReplying(msg, displayName)}
-                        title="Reply"
-                        aria-label="Reply to message"
-                        className="w-7 h-7 rounded-md flex items-center justify-center text-white/70 hover:text-white hover:bg-white/[0.1] transition-colors cursor-pointer"
-                      >
-                        <CornerUpLeft className="w-3.5 h-3.5" />
-                      </button>
+                      {canReply && (
+                        <button
+                          type="button"
+                          onClick={() => startReplying(msg, displayName)}
+                          title="Reply"
+                          aria-label="Reply to message"
+                          className="w-7 h-7 rounded-md flex items-center justify-center text-white/70 hover:text-white hover:bg-white/[0.1] transition-colors cursor-pointer"
+                        >
+                          <CornerUpLeft className="w-3.5 h-3.5" />
+                        </button>
+                      )}
 
                       {isOwn && (
                         <button
@@ -666,8 +757,11 @@ export function ChannelChatView({
                                 <button
                                   key={r.emoji}
                                   type="button"
+                                  disabled={!canReact}
                                   onClick={() => handleToggleReaction(msg, r.emoji)}
-                                  className={`px-2 py-0.5 rounded-md border text-xs inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
+                                  className={`px-2 py-0.5 rounded-md border text-xs inline-flex items-center gap-1.5 transition-colors ${
+                                    canReact ? 'cursor-pointer' : 'cursor-default opacity-80'
+                                  } ${
                                     r.reacted
                                       ? 'bg-emerald-500/20 border-emerald-400/45 text-white'
                                       : 'bg-white/[0.06] hover:bg-white/[0.12] border-white/10 text-white/80'
@@ -698,70 +792,105 @@ export function ChannelChatView({
         {sendError && (
           <p className="text-xs font-medium text-rose-300 mb-1.5 px-1">{sendError}</p>
         )}
-        {channel.locked && !canSpeakInLocked ? (
+        {!canSpeak ? (
           <div className="mac-glass-subtle rounded-xl px-4 py-3 flex items-center gap-2.5 border border-white/12 text-xs text-white/55">
             <Lock className="w-4 h-4 text-white/50 shrink-0" />
             <span>
-              This channel is read-only. You do not have permission to send messages here.
+              {channel.locked && !canSpeakInLocked
+                ? 'This channel is read-only. You do not have permission to send messages here.'
+                : 'You do not have permission to send messages in this channel.'}
             </span>
           </div>
         ) : (
-          <div className="mac-glass-subtle rounded-xl border border-white/15 focus-within:border-white/35 transition-colors overflow-hidden">
-            {replyingTo && (
-              <div className="px-3.5 py-2 bg-white/[0.05] border-b border-white/[0.08] flex items-center justify-between gap-3">
-                <div className="flex items-center gap-2 min-w-0 text-xs">
-                  <CornerUpLeft className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                  <span className="text-white/60 shrink-0">Replying to</span>
-                  <span className="font-semibold text-white shrink-0">
-                    {replyingTo.authorName}
-                  </span>
-                  <span className="text-white/45 truncate">
-                    {replyingTo.text}
-                  </span>
+          <div className="space-y-1.5">
+            <div className="mac-glass-subtle rounded-xl border border-white/15 focus-within:border-white/35 transition-colors overflow-hidden">
+              {replyingTo && (
+                <div className="px-3.5 py-2 bg-white/[0.05] border-b border-white/[0.08] flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-2 min-w-0 text-xs">
+                    <CornerUpLeft className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                    <span className="text-white/60 shrink-0">Replying to</span>
+                    <span className="font-semibold text-white shrink-0">
+                      {replyingTo.authorName}
+                    </span>
+                    <span className="text-white/45 truncate">
+                      {replyingTo.text}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setReplyingTo(null)}
+                    aria-label="Cancel reply"
+                    className="text-white/50 hover:text-white cursor-pointer shrink-0"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
                 </div>
+              )}
+              <div className="px-3.5 py-2 flex items-end gap-2.5">
+                <textarea
+                  ref={composerRef}
+                  rows={1}
+                  value={composerText}
+                  onChange={(e) => {
+                    setComposerText(e.target.value);
+                    if (sendError) setSendError('');
+                  }}
+                  onKeyDown={handleComposerKeyDown}
+                  placeholder={
+                    channel.locked
+                      ? `Message #${channel.name} (staff only)`
+                      : `Message #${channel.name}`
+                  }
+                  className="flex-1 bg-transparent py-1.5 text-[14.5px] leading-[1.4] text-white placeholder:text-white/40 focus:outline-none resize-none max-h-[160px] no-scrollbar select-text"
+                />
                 <button
                   type="button"
-                  onClick={() => setReplyingTo(null)}
-                  aria-label="Cancel reply"
-                  className="text-white/50 hover:text-white cursor-pointer shrink-0"
+                  onClick={handleSend}
+                  disabled={
+                    sending ||
+                    !composerText.trim() ||
+                    cooldownSecLeft > 0 ||
+                    spamMuteSecLeft > 0
+                  }
+                  aria-label="Send message"
+                  title="Send message"
+                  style={
+                    composerText.trim() &&
+                    cooldownSecLeft === 0 &&
+                    spamMuteSecLeft === 0 &&
+                    server.theme?.accentColor
+                      ? { color: server.theme.accentColor }
+                      : undefined
+                  }
+                  className="w-8 h-8 mb-0.5 rounded-lg flex items-center justify-center text-white/75 hover:text-white hover:bg-white/[0.1] disabled:opacity-30 disabled:hover:bg-transparent transition-colors shrink-0 cursor-pointer"
                 >
-                  <X className="w-3.5 h-3.5" />
+                  <SendHorizontal className="w-4 h-4" />
                 </button>
               </div>
-            )}
-            <div className="px-3.5 py-2 flex items-end gap-2.5">
-              <textarea
-                ref={composerRef}
-                rows={1}
-                value={composerText}
-                onChange={(e) => {
-                  setComposerText(e.target.value);
-                  if (sendError) setSendError('');
-                }}
-                onKeyDown={handleComposerKeyDown}
-                placeholder={
-                  channel.locked
-                    ? `Message #${channel.name} (staff only)`
-                    : `Message #${channel.name}`
-                }
-                className="flex-1 bg-transparent py-1.5 text-[14.5px] leading-[1.4] text-white placeholder:text-white/40 focus:outline-none resize-none max-h-[160px] no-scrollbar select-text"
-              />
-              <button
-                type="button"
-                onClick={handleSend}
-                disabled={sending || !composerText.trim()}
-                aria-label="Send message"
-                title="Send message"
-                style={
-                  composerText.trim() && server.theme?.accentColor
-                    ? { color: server.theme.accentColor }
-                    : undefined
-                }
-                className="w-8 h-8 mb-0.5 rounded-lg flex items-center justify-center text-white/75 hover:text-white hover:bg-white/[0.1] disabled:opacity-30 disabled:hover:bg-transparent transition-colors shrink-0 cursor-pointer"
-              >
-                <SendHorizontal className="w-4 h-4" />
-              </button>
             </div>
+
+            {(spamMuteSecLeft > 0 ||
+              cooldownSecLeft > 0 ||
+              (effectiveCooldownSec > 0 && !exemptCooldown)) && (
+              <div className="px-1 flex items-center justify-between text-[11px] text-white/50">
+                {spamMuteSecLeft > 0 ? (
+                  <span className="inline-flex items-center gap-1.5 text-amber-300 font-medium tabular-nums">
+                    <ShieldAlert className="w-3.5 h-3.5 shrink-0" />
+                    AutoMod Anti-Spam timeout: {spamMuteSecLeft}s remaining
+                  </span>
+                ) : cooldownSecLeft > 0 ? (
+                  <span className="inline-flex items-center gap-1.5 text-sky-300 font-medium tabular-nums">
+                    <Clock className="w-3.5 h-3.5 shrink-0" />
+                    Message cooldown: {cooldownSecLeft}s remaining
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1.5 text-white/45 tabular-nums">
+                    <Clock className="w-3 h-3 shrink-0" />
+                    Slowmode enabled ({effectiveCooldownSec}s cooldown per message)
+                  </span>
+                )}
+              </div>
+            )}
           </div>
         )}
       </div>

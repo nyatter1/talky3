@@ -546,6 +546,11 @@ export interface ServerChannelItem {
   textTransform?: 'none' | 'uppercase' | 'lowercase' | 'capitalize';
   italic?: boolean;
   locked?: boolean;
+  isPrivate?: boolean;
+  allowedRoleIds?: string[];
+  allowedUserIds?: string[];
+  deniedRoleIds?: string[];
+  slowmodeSeconds?: number;
   welcomeMessage?: string;
   order: number;
 }
@@ -671,6 +676,77 @@ export function normalizeServerTheme(
       : 'default',
     compactMode: Boolean(raw?.compactMode),
     showDescriptionBanner: Boolean(raw?.showDescriptionBanner),
+  };
+}
+
+export interface ServerAutoModConfig {
+  enabled: boolean;
+  bannedWordsEnabled: boolean;
+  bannedWords: string[];
+  bannedWordsAction: 'block' | 'censor';
+  cooldownSeconds: number;
+  antiSpamEnabled: boolean;
+  antiSpamMaxMessages: number;
+  antiSpamWindowSeconds: number;
+  antiSpamTimeoutSeconds: number;
+  blockDuplicateMessages: boolean;
+  exemptStaff: boolean;
+}
+
+export const DEFAULT_SERVER_AUTOMOD: ServerAutoModConfig = {
+  enabled: true,
+  bannedWordsEnabled: true,
+  bannedWords: [],
+  bannedWordsAction: 'block',
+  cooldownSeconds: 0,
+  antiSpamEnabled: false,
+  antiSpamMaxMessages: 5,
+  antiSpamWindowSeconds: 5,
+  antiSpamTimeoutSeconds: 15,
+  blockDuplicateMessages: true,
+  exemptStaff: false,
+};
+
+export function normalizeServerAutoMod(
+  raw?: Partial<ServerAutoModConfig> | null,
+): ServerAutoModConfig {
+  const rawWords = Array.isArray(raw?.bannedWords)
+    ? raw!.bannedWords
+    : raw?.bannedWords && typeof raw.bannedWords === 'object'
+      ? Object.values(raw.bannedWords as Record<string, unknown>)
+      : [];
+
+  const cleanWords = Array.from(
+    new Set(
+      rawWords
+        .filter((w): w is string => typeof w === 'string')
+        .map((w) => w.trim().toLowerCase())
+        .filter((w) => w.length > 0)
+        .slice(0, 200),
+    ),
+  );
+
+  const clampNum = (val: unknown, fallback: number, min: number, max: number) =>
+    typeof val === 'number' && !Number.isNaN(val)
+      ? Math.max(min, Math.min(max, Math.round(val)))
+      : fallback;
+
+  return {
+    enabled: raw?.enabled !== undefined ? Boolean(raw.enabled) : true,
+    bannedWordsEnabled:
+      raw?.bannedWordsEnabled !== undefined ? Boolean(raw.bannedWordsEnabled) : true,
+    bannedWords: cleanWords,
+    bannedWordsAction: raw?.bannedWordsAction === 'censor' ? 'censor' : 'block',
+    cooldownSeconds: clampNum(raw?.cooldownSeconds, 0, 0, 300),
+    antiSpamEnabled: Boolean(raw?.antiSpamEnabled),
+    antiSpamMaxMessages: clampNum(raw?.antiSpamMaxMessages, 5, 2, 20),
+    antiSpamWindowSeconds: clampNum(raw?.antiSpamWindowSeconds, 5, 2, 60),
+    antiSpamTimeoutSeconds: clampNum(raw?.antiSpamTimeoutSeconds, 15, 5, 300),
+    blockDuplicateMessages:
+      raw?.blockDuplicateMessages !== undefined
+        ? Boolean(raw.blockDuplicateMessages)
+        : true,
+    exemptStaff: Boolean(raw?.exemptStaff),
   };
 }
 
