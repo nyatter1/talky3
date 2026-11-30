@@ -52,6 +52,7 @@ export interface ServerRole {
   italic?: boolean;
   hoist: boolean;
   showTag: boolean;
+  autoAssignOnJoin?: boolean;
   position: number;
   permissions: ServerRolePermissions;
 }
@@ -235,6 +236,7 @@ export function createDefaultRole(
     italic: Boolean(overrides?.italic),
     hoist: overrides?.hoist !== undefined ? Boolean(overrides.hoist) : true,
     showTag: Boolean(overrides?.showTag),
+    autoAssignOnJoin: Boolean(overrides?.autoAssignOnJoin),
     position:
       typeof overrides?.position === 'number' && !Number.isNaN(overrides.position)
         ? overrides.position

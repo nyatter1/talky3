@@ -406,6 +406,7 @@ export function ChannelChatView({
     );
     if (!res.ok) {
       setSendError(res.error || 'Could not react to message.');
+      return;
     }
   }
 

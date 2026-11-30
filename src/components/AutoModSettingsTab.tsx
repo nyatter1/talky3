@@ -1,13 +1,5 @@
 import { useState } from 'react';
-import {
-  Ban,
-  Clock,
-  Plus,
-  ShieldAlert,
-  ShieldCheck,
-  Trash2,
-  X,
-} from 'lucide-react';
+import { X } from 'lucide-react';
 import type { ServerAutoModConfig } from '../lib/serverStyles';
 import { CustomSlider } from './CustomControls';
 
@@ -27,6 +19,37 @@ const COOLDOWN_PRESETS = [
   { seconds: 60, label: '1m' },
   { seconds: 120, label: '2m' },
 ];
+
+function SettingSwitch({
+  checked,
+  onToggle,
+  label,
+}: {
+  checked: boolean;
+  onToggle: () => void;
+  label: string;
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      aria-label={label}
+      onClick={onToggle}
+      className={`relative w-10 h-6 rounded-full transition-colors shrink-0 border cursor-pointer ${
+        checked
+          ? 'bg-white/85 border-white'
+          : 'bg-white/[0.08] border-white/15'
+      }`}
+    >
+      <span
+        className={`block w-4 h-4 mt-0.5 rounded-full transition-transform ${
+          checked ? 'translate-x-5 bg-[#111215]' : 'translate-x-1 bg-white/80'
+        }`}
+      />
+    </button>
+  );
+}
 
 export function AutoModSettingsTab({
   serverName,
@@ -67,126 +90,74 @@ export function AutoModSettingsTab({
   }
 
   return (
-    <div className="space-y-6">
-      {/* Header + Master Toggle */}
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-white/10 pb-4">
+    <div className="space-y-7">
+      {/* Header */}
+      <div className="flex items-start justify-between gap-4">
         <div>
           <h1
-            className="text-[18px] font-bold tracking-tight text-white"
+            className="text-[18px] font-bold uppercase tracking-wide text-white"
             style={{ fontFamily: 'var(--font-display)' }}
           >
-            AutoMod &amp; Message Safety
+            AutoMod
           </h1>
           <p className="mt-1 text-xs text-white/55">
-            Configure banned words for {serverName || 'this server'}, message cooldowns, and anti-spam protection.
+            Word filtering, slowmode, and spam limits for {serverName || 'this server'}.
           </p>
         </div>
 
-        <button
-          type="button"
-          role="switch"
-          aria-checked={autoMod.enabled}
-          onClick={() => update({ enabled: !autoMod.enabled })}
-          className="px-3.5 py-2 rounded-lg bg-black/35 border border-white/15 flex items-center gap-3 cursor-pointer hover:bg-black/50 transition-colors shrink-0"
-        >
-          <ShieldCheck
-            className={`w-4 h-4 ${
-              autoMod.enabled ? 'text-emerald-400' : 'text-white/40'
-            }`}
+        <div className="flex items-center gap-3 pt-0.5">
+          <span className="text-xs font-medium text-white/70">
+            {autoMod.enabled ? 'Enabled' : 'Paused'}
+          </span>
+          <SettingSwitch
+            checked={autoMod.enabled}
+            onToggle={() => update({ enabled: !autoMod.enabled })}
+            label="Enable AutoMod"
           />
-          <span className="text-xs font-semibold text-white">
-            {autoMod.enabled ? 'AutoMod Enabled' : 'AutoMod Paused'}
-          </span>
-          <span
-            className={`relative w-9 h-5 rounded-full transition-colors border ${
-              autoMod.enabled
-                ? 'bg-emerald-500/80 border-emerald-300/50'
-                : 'bg-white/10 border-white/15'
-            }`}
-          >
-            <span
-              className={`block w-3.5 h-3.5 mt-0.5 rounded-full bg-white shadow transition-transform ${
-                autoMod.enabled ? 'translate-x-4.5' : 'translate-x-0.5'
-              }`}
-            />
-          </span>
-        </button>
+        </div>
       </div>
 
-      {/* Staff Exemption Toggle */}
-      <button
-        type="button"
-        role="switch"
-        aria-checked={autoMod.exemptStaff}
-        onClick={() => update({ exemptStaff: !autoMod.exemptStaff })}
-        className="w-full px-4 py-3 rounded-xl bg-black/25 hover:bg-black/40 border border-white/10 flex items-center justify-between gap-4 text-left transition-colors cursor-pointer"
-      >
+      {/* Staff Exemption */}
+      <div className="border-t border-white/10 pt-5 flex items-center justify-between gap-4">
         <div className="min-w-0">
-          <p className="text-xs font-semibold text-white">
-            Exempt Server Owner &amp; Administrators
+          <p className="text-sm font-medium text-white">
+            Exempt owner and administrators
           </p>
-          <p className="text-[11px] text-white/50 mt-0.5">
-            When off, word filters, cooldowns, and anti-spam also apply to the owner and admins so you can test rules directly.
+          <p className="text-xs text-white/50 mt-0.5">
+            Turn this off if you want to test filters and cooldowns on your own messages.
           </p>
         </div>
-        <span
-          className={`relative w-10 h-6 rounded-full transition-colors shrink-0 border ${
-            autoMod.exemptStaff
-              ? 'bg-emerald-500/80 border-emerald-300/50'
-              : 'bg-white/10 border-white/15'
-          }`}
-        >
-          <span
-            className={`block w-4 h-4 mt-0.5 rounded-full bg-white shadow transition-transform ${
-              autoMod.exemptStaff ? 'translate-x-5' : 'translate-x-1'
-            }`}
-          />
-        </span>
-      </button>
+        <SettingSwitch
+          checked={autoMod.exemptStaff}
+          onToggle={() => update({ exemptStaff: !autoMod.exemptStaff })}
+          label="Exempt owner and administrators"
+        />
+      </div>
 
-      {/* 1. Banned Words (Server-Specific) */}
-      <section className="rounded-xl border border-white/10 bg-black/25 p-5 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-rose-500/15 border border-rose-400/25 flex items-center justify-center text-rose-300 shrink-0">
-              <Ban className="w-4 h-4" />
-            </div>
-            <div>
-              <h2 className="text-sm font-semibold text-white">
-                Banned Words (This Server Only)
-              </h2>
-              <p className="text-[11px] text-white/50">
-                Block or automatically censor words and phrases in {serverName || 'this server'}.
-              </p>
-            </div>
+      {/* Banned Words */}
+      <div className="border-t border-white/10 pt-6 space-y-4">
+        <div className="flex items-start justify-between gap-4">
+          <div>
+            <h2 className="text-sm font-semibold text-white">Banned Words</h2>
+            <p className="text-xs text-white/50 mt-0.5">
+              Words or phrases blocked only inside {serverName || 'this server'}.
+            </p>
           </div>
-
-          <button
-            type="button"
-            role="switch"
-            aria-checked={autoMod.bannedWordsEnabled}
-            onClick={() =>
+          <SettingSwitch
+            checked={autoMod.bannedWordsEnabled}
+            onToggle={() =>
               update({ bannedWordsEnabled: !autoMod.bannedWordsEnabled })
             }
-            className={`px-3 py-1 rounded-md text-xs font-semibold cursor-pointer transition-colors border ${
-              autoMod.bannedWordsEnabled
-                ? 'bg-emerald-500/20 border-emerald-400/40 text-emerald-200'
-                : 'bg-white/[0.06] border-white/10 text-white/55'
-            }`}
-          >
-            {autoMod.bannedWordsEnabled ? 'Active' : 'Off'}
-          </button>
+            label="Enable banned words filter"
+          />
         </div>
 
-        {/* Action Mode */}
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-1 border-t border-white/[0.07]">
-          <span className="text-xs font-medium text-white/70">
-            When a banned word is detected
-          </span>
-          <div className="flex items-center gap-1 p-1 rounded-lg bg-black/40 border border-white/10">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <span className="text-xs text-white/65">When detected</span>
+          <div className="flex items-center gap-1 p-1 rounded-lg bg-black/35 border border-white/12">
             {(
               [
-                { id: 'block', label: 'Block Message' },
+                { id: 'block', label: 'Block message' },
                 { id: 'censor', label: 'Censor with ****' },
               ] as const
             ).map((opt) => (
@@ -194,9 +165,9 @@ export function AutoModSettingsTab({
                 key={opt.id}
                 type="button"
                 onClick={() => update({ bannedWordsAction: opt.id })}
-                className={`px-3 py-1 rounded text-xs font-semibold cursor-pointer transition-colors whitespace-nowrap ${
+                className={`px-3 py-1 rounded text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
                   autoMod.bannedWordsAction === opt.id
-                    ? 'bg-white/[0.16] text-white'
+                    ? 'bg-white/[0.15] text-white'
                     : 'text-white/55 hover:text-white'
                 }`}
               >
@@ -206,7 +177,6 @@ export function AutoModSettingsTab({
           </div>
         </div>
 
-        {/* Add Banned Word Input */}
         <div className="flex gap-2">
           <input
             type="text"
@@ -218,53 +188,48 @@ export function AutoModSettingsTab({
                 handleAddWords();
               }
             }}
-            placeholder="Add banned word or phrase (comma-separated)..."
-            className="flex-1 h-10 px-3 rounded-lg bg-black/45 border border-white/15 text-xs text-white placeholder:text-white/35 focus:outline-none focus:border-white/45"
+            placeholder="Add word or phrase (comma-separated)..."
+            className="flex-1 h-10 px-3 rounded-lg bg-black/35 border border-white/15 text-sm text-white placeholder:text-white/35 focus:outline-none focus:border-white/45 transition-colors"
           />
           <button
             type="button"
             onClick={handleAddWords}
             disabled={!wordInput.trim()}
-            className="mac-glass-button glass-sheen-layer px-4 h-10 rounded-lg text-xs font-semibold text-white flex items-center gap-1.5 cursor-pointer disabled:opacity-40 whitespace-nowrap shrink-0"
+            className="mac-glass-button glass-sheen-layer px-4 h-10 rounded-lg text-xs font-semibold text-white cursor-pointer disabled:opacity-40 whitespace-nowrap shrink-0"
           >
-            <Plus className="w-3.5 h-3.5" />
-            <span>Add Word</span>
+            Add
           </button>
         </div>
 
-        {/* Banned Word List */}
         {autoMod.bannedWords.length === 0 ? (
-          <p className="text-xs text-white/40 py-2">
-            No banned words configured for this server yet.
-          </p>
+          <p className="text-xs text-white/40">No banned words added yet.</p>
         ) : (
-          <div className="space-y-2.5">
-            <div className="flex items-center justify-between text-[11px] text-white/50">
+          <div className="space-y-2">
+            <div className="flex items-center justify-between text-xs text-white/50">
               <span className="tabular-nums">
                 {autoMod.bannedWords.length}{' '}
-                {autoMod.bannedWords.length === 1 ? 'word' : 'words'} banned
+                {autoMod.bannedWords.length === 1 ? 'word' : 'words'}
               </span>
               <button
                 type="button"
                 onClick={() => update({ bannedWords: [] })}
-                className="inline-flex items-center gap-1 text-rose-300/80 hover:text-rose-200 cursor-pointer"
+                className="text-white/55 hover:text-white transition-colors cursor-pointer"
               >
-                <Trash2 className="w-3 h-3" />
-                <span>Clear All</span>
+                Clear all
               </button>
             </div>
-            <div className="flex flex-wrap gap-1.5 max-h-44 overflow-y-auto">
+            <div className="flex flex-wrap gap-1.5 max-h-40 overflow-y-auto">
               {autoMod.bannedWords.map((word) => (
                 <span
                   key={word}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-rose-500/12 border border-rose-400/25 text-xs text-rose-100"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-white/[0.07] border border-white/12 text-xs text-white/90"
                 >
                   <span>{word}</span>
                   <button
                     type="button"
                     onClick={() => handleRemoveWord(word)}
                     aria-label={`Remove ${word}`}
-                    className="text-rose-200/70 hover:text-white cursor-pointer"
+                    className="text-white/50 hover:text-white cursor-pointer"
                   >
                     <X className="w-3 h-3" />
                   </button>
@@ -273,28 +238,21 @@ export function AutoModSettingsTab({
             </div>
           </div>
         )}
-      </section>
+      </div>
 
-      {/* 2. Cooldown Per Message (Slowmode) */}
-      <section className="rounded-xl border border-white/10 bg-black/25 p-5 space-y-4">
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-sky-500/15 border border-sky-400/25 flex items-center justify-center text-sky-300 shrink-0">
-              <Clock className="w-4 h-4" />
-            </div>
-            <div>
-              <h2 className="text-sm font-semibold text-white">
-                Message Cooldown (Slowmode)
-              </h2>
-              <p className="text-[11px] text-white/50">
-                Require members to wait between messages across this server.
-              </p>
-            </div>
+      {/* Message Cooldown */}
+      <div className="border-t border-white/10 pt-6 space-y-4">
+        <div className="flex items-center justify-between gap-4">
+          <div>
+            <h2 className="text-sm font-semibold text-white">Message Cooldown</h2>
+            <p className="text-xs text-white/50 mt-0.5">
+              Minimum wait time between messages per user.
+            </p>
           </div>
-          <span className="text-xs font-semibold text-white/80 tabular-nums">
+          <span className="text-xs font-medium text-white/75 tabular-nums">
             {autoMod.cooldownSeconds === 0
               ? 'Off'
-              : `${autoMod.cooldownSeconds}s per message`}
+              : `${autoMod.cooldownSeconds}s`}
           </span>
         </div>
 
@@ -306,10 +264,10 @@ export function AutoModSettingsTab({
                 key={preset.seconds}
                 type="button"
                 onClick={() => update({ cooldownSeconds: preset.seconds })}
-                className={`px-3 py-1.5 rounded-lg border text-xs font-semibold transition-colors cursor-pointer tabular-nums ${
+                className={`px-3 py-1.5 rounded-lg border text-xs font-medium transition-colors cursor-pointer tabular-nums ${
                   active
-                    ? 'bg-white/[0.16] border-white/40 text-white'
-                    : 'bg-black/35 border-white/10 text-white/60 hover:text-white'
+                    ? 'bg-white/[0.15] border-white/40 text-white'
+                    : 'bg-black/30 border-white/12 text-white/60 hover:text-white'
                 }`}
               >
                 {preset.label}
@@ -330,41 +288,27 @@ export function AutoModSettingsTab({
           }
           onChange={(val) => update({ cooldownSeconds: val })}
         />
-      </section>
+      </div>
 
-      {/* 3. Auto Spam Protection */}
-      <section className="rounded-xl border border-white/10 bg-black/25 p-5 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-amber-500/15 border border-amber-400/25 flex items-center justify-center text-amber-300 shrink-0">
-              <ShieldAlert className="w-4 h-4" />
-            </div>
-            <div>
-              <h2 className="text-sm font-semibold text-white">
-                Auto Spam Protection
-              </h2>
-              <p className="text-[11px] text-white/50">
-                Automatically detect rapid message bursts or repeated spam and temporarily time out the sender.
-              </p>
-            </div>
+      {/* Auto Spam */}
+      <div className="border-t border-white/10 pt-6 space-y-5">
+        <div className="flex items-start justify-between gap-4">
+          <div>
+            <h2 className="text-sm font-semibold text-white">Auto Spam</h2>
+            <p className="text-xs text-white/50 mt-0.5">
+              Temporarily restrict members who send too many messages too quickly.
+            </p>
           </div>
-
-          <button
-            type="button"
-            role="switch"
-            aria-checked={autoMod.antiSpamEnabled}
-            onClick={() => update({ antiSpamEnabled: !autoMod.antiSpamEnabled })}
-            className={`px-3 py-1 rounded-md text-xs font-semibold cursor-pointer transition-colors border ${
-              autoMod.antiSpamEnabled
-                ? 'bg-emerald-500/20 border-emerald-400/40 text-emerald-200'
-                : 'bg-white/[0.06] border-white/10 text-white/55'
-            }`}
-          >
-            {autoMod.antiSpamEnabled ? 'Active' : 'Off'}
-          </button>
+          <SettingSwitch
+            checked={autoMod.antiSpamEnabled}
+            onToggle={() =>
+              update({ antiSpamEnabled: !autoMod.antiSpamEnabled })
+            }
+            label="Enable auto spam protection"
+          />
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2 border-t border-white/[0.07]">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <CustomSlider
             label="Max Messages"
             value={autoMod.antiSpamMaxMessages}
@@ -375,7 +319,7 @@ export function AutoModSettingsTab({
             onChange={(val) => update({ antiSpamMaxMessages: val })}
           />
           <CustomSlider
-            label="Within Window"
+            label="Within"
             value={autoMod.antiSpamWindowSeconds}
             min={2}
             max={30}
@@ -384,7 +328,7 @@ export function AutoModSettingsTab({
             onChange={(val) => update({ antiSpamWindowSeconds: val })}
           />
           <CustomSlider
-            label="Timeout Duration"
+            label="Timeout"
             value={autoMod.antiSpamTimeoutSeconds}
             min={5}
             max={120}
@@ -394,43 +338,26 @@ export function AutoModSettingsTab({
           />
         </div>
 
-        <button
-          type="button"
-          role="switch"
-          aria-checked={autoMod.blockDuplicateMessages}
-          onClick={() =>
-            update({ blockDuplicateMessages: !autoMod.blockDuplicateMessages })
-          }
-          className="w-full px-3.5 py-3 rounded-lg bg-black/30 hover:bg-black/45 border border-white/10 flex items-center justify-between gap-4 text-left transition-colors cursor-pointer"
-        >
+        <div className="flex items-center justify-between gap-4 pt-1">
           <div className="min-w-0">
-            <p className="text-xs font-semibold text-white">
-              Block Duplicate Message Spam
+            <p className="text-sm font-medium text-white">
+              Block duplicate messages
             </p>
-            <p className="text-[11px] text-white/50 mt-0.5">
-              Prevent sending the exact same message repeatedly within 30 seconds.
+            <p className="text-xs text-white/50 mt-0.5">
+              Stop identical messages sent back-to-back within 30 seconds.
             </p>
           </div>
-          <span
-            className={`relative w-10 h-6 rounded-full transition-colors shrink-0 border ${
-              autoMod.blockDuplicateMessages
-                ? 'bg-emerald-500/80 border-emerald-300/50'
-                : 'bg-white/10 border-white/15'
-            }`}
-          >
-            <span
-              className={`block w-4 h-4 mt-0.5 rounded-full bg-white shadow transition-transform ${
-                autoMod.blockDuplicateMessages ? 'translate-x-5' : 'translate-x-1'
-              }`}
-            />
-          </span>
-        </button>
-
-        <p className="text-[11px] text-white/45 leading-relaxed">
-          Current rule: sending more than {autoMod.antiSpamMaxMessages} messages within{' '}
-          {autoMod.antiSpamWindowSeconds}s triggers a {autoMod.antiSpamTimeoutSeconds}s cooldown.
-        </p>
-      </section>
+          <SettingSwitch
+            checked={autoMod.blockDuplicateMessages}
+            onToggle={() =>
+              update({
+                blockDuplicateMessages: !autoMod.blockDuplicateMessages,
+              })
+            }
+            label="Block duplicate messages"
+          />
+        </div>
+      </div>
     </div>
   );
 }

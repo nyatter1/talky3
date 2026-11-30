@@ -27,7 +27,7 @@ import {
   updateBadgeAssignments,
   type GlobalBadge,
 } from '../lib/badges';
-import { compressChannelEmojiImage, compressGifFromUrl } from '../lib/mediaCompression';
+import { compressBadgeImage, compressGifFromUrl } from '../lib/mediaCompression';
 import { uploadMediaToCloudinary } from '../lib/cloudinary';
 import { AvatarMedia } from './ProfileMedia';
 
@@ -526,11 +526,20 @@ export function AdminBadgesTab({
         reader.readAsDataURL(file);
       });
 
-      const blob = isGif
-        ? await compressGifFromUrl(dataUrl, 'badge')
-        : await compressChannelEmojiImage(dataUrl);
+      let blob: Blob;
+      let removedBg: 'white' | 'green' | 'black' | null = null;
+      if (isGif) {
+        blob = await compressGifFromUrl(dataUrl, 'badge');
+      } else {
+        const processed = await compressBadgeImage(dataUrl);
+        blob = processed.blob;
+        removedBg = processed.removedBackground;
+      }
       const url = await uploadMediaToCloudinary(blob, 'badge', isGif, file.name);
       setBadgeImageUrl(url);
+      if (removedBg) {
+        setStatusMsg(`Auto-removed ${removedBg} background while keeping interior colors.`);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to upload badge image.');
     } finally {
@@ -749,7 +758,7 @@ export function AdminBadgesTab({
                 {badgeImageUrl ? 'Change Image' : 'Choose Image'}
               </button>
               <span className="text-[11px] text-white/45">
-                PNG, JPG, WEBP, or animated .GIF
+                PNG, JPG, WEBP, or animated .GIF (auto-removes outer white, green, or black background)
               </span>
             </div>
           </div>

@@ -394,21 +394,31 @@ export async function ensureDefaultServerAndMembership(userId: string): Promise<
     return;
   }
 
-  const val = serverSnap.val() as {
-    ownerEmail?: string;
+  const val = serverSnap.val() as Partial<ServerProfile> & {
     members?: Record<string, unknown>;
-    items?: unknown;
   };
+  const normalized = normalizeServerProfile({ ...val, id: DEFAULT_SERVER_ID }, DEFAULT_SERVER_ID);
 
   const updates: Record<string, unknown> = {};
   if (val.ownerEmail?.toLowerCase() !== DEFAULT_SERVER_OWNER_EMAIL) {
     updates[`servers/${DEFAULT_SERVER_ID}/ownerEmail`] = DEFAULT_SERVER_OWNER_EMAIL;
   }
-  if (!val.members || !val.members[userId]) {
+  const isNewMember = !val.members || !val.members[userId];
+  if (isNewMember) {
     updates[`servers/${DEFAULT_SERVER_ID}/members/${userId}`] = {
       userId,
       joinedAt: now,
     };
+
+    const autoRoleIds = normalized.roles
+      .filter((r) => r.autoAssignOnJoin)
+      .map((r) => r.id);
+    if (autoRoleIds.length > 0) {
+      const existingRoleIds = normalized.memberRoles[userId] || [];
+      updates[`servers/${DEFAULT_SERVER_ID}/memberRoles/${userId}`] = Array.from(
+        new Set([...existingRoleIds, ...autoRoleIds]),
+      );
+    }
   }
   if (val.items === undefined) {
     updates[`servers/${DEFAULT_SERVER_ID}/items`] = createStarterItems('starter');
@@ -600,17 +610,35 @@ export async function joinServer(
     if (!serverSnap.exists()) {
       return { ok: false, error: 'Server not found.' };
     }
-    const raw = serverSnap.val() as Partial<ServerProfile>;
+    const raw = serverSnap.val() as Partial<ServerProfile> & {
+      members?: Record<string, unknown>;
+    };
     const normalized = normalizeServerProfile({ ...raw, id: serverId }, serverId);
     if (normalized.isPrivate && !isServerOwner(actingUser, normalized)) {
       return { ok: false, error: 'This server is private.' };
     }
 
-    await dbSet(dbRef(`servers/${serverId}/members/${actingUser.id}`), {
-      userId: actingUser.id,
-      joinedAt: Date.now(),
-    });
+    const joinUpdates: Record<string, unknown> = {
+      [`servers/${serverId}/members/${actingUser.id}`]: {
+        userId: actingUser.id,
+        joinedAt: Date.now(),
+      },
+    };
 
+    const autoRoleIds = normalized.roles
+      .filter((r) => r.autoAssignOnJoin)
+      .map((r) => r.id);
+    if (autoRoleIds.length > 0) {
+      const currentRoles = normalized.memberRoles[actingUser.id] || [];
+      const mergedRoles = Array.from(new Set([...currentRoles, ...autoRoleIds]));
+      joinUpdates[`servers/${serverId}/memberRoles/${actingUser.id}`] = mergedRoles;
+      normalized.memberRoles = {
+        ...normalized.memberRoles,
+        [actingUser.id]: mergedRoles,
+      };
+    }
+
+    await dbUpdate(dbRef(), joinUpdates);
     return { ok: true, server: normalized };
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'Could not join server.';

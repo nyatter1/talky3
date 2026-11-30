@@ -27,6 +27,7 @@ import {
   type BannerHeightPreset,
   type ChannelRowStyle,
   type ServerBackgroundEffect,
+  type ServerChannelItem,
   type ServerRailStyle,
   type ServerSidebarItem,
   type ServerThemeConfig,
@@ -537,7 +538,7 @@ export function ServerSettingsPage({
                 : 'font-medium text-white/45 hover:text-white/80'
             }`}
           >
-            AutoMod &amp; Safety
+            AutoMod
           </button>
         </div>
       </aside>

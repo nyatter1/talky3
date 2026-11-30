@@ -108,7 +108,7 @@ export async function sendChannelMessage(
   author: UserProfile,
   rawContent: string,
   replyTo?: MessageReplyRef | null,
-): Promise<{ ok: boolean; error?: string }> {
+): Promise<{ ok: boolean; messageId?: string; error?: string }> {
   const content = rawContent.trim();
   if (!content) {
     return { ok: false, error: 'Message cannot be empty.' };
@@ -138,7 +138,7 @@ export async function sendChannelMessage(
       };
     }
     await dbSet(newRef, payload);
-    return { ok: true };
+    return { ok: true, messageId: id };
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'Failed to send message.';
     return { ok: false, error: msg };
@@ -203,7 +203,7 @@ export async function toggleMessageReaction(
   message: ChannelMessage,
   actingUserId: string,
   emoji: string,
-): Promise<{ ok: boolean; error?: string }> {
+): Promise<{ ok: boolean; added?: boolean; error?: string }> {
   const cleanEmoji = emoji.trim();
   if (!cleanEmoji || !actingUserId) {
     return { ok: false, error: 'Invalid reaction.' };
@@ -217,10 +217,11 @@ export async function toggleMessageReaction(
   try {
     if (alreadyReacted) {
       await dbRemove(reactionRef);
+      return { ok: true, added: false };
     } else {
       await dbSet(reactionRef, true);
+      return { ok: true, added: true };
     }
-    return { ok: true };
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'Failed to update reaction.';
     return { ok: false, error: msg };

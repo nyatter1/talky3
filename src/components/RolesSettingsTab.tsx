@@ -301,6 +301,11 @@ export function RolesSettingsTab({
                     </div>
 
                     <div className="flex items-center gap-0.5 shrink-0">
+                      {role.autoAssignOnJoin && (
+                        <span className="px-1.5 py-0.5 rounded bg-emerald-500/15 border border-emerald-400/30 text-[9.5px] font-bold uppercase tracking-wider text-emerald-300 mr-1.5">
+                          Auto-Join
+                        </span>
+                      )}
                       <span className="text-[11px] text-white/45 tabular-nums mr-1.5">
                         {count}
                       </span>
@@ -544,6 +549,25 @@ export function RolesSettingsTab({
                             checked={selectedRole.showTag}
                             onChange={(e) =>
                               updateSelectedRole({ showTag: e.target.checked })
+                            }
+                            className="accent-emerald-400 shrink-0"
+                          />
+                        </label>
+
+                        <label className="flex items-center justify-between gap-3 px-3.5 py-3 rounded-lg bg-black/30 border border-white/10 cursor-pointer hover:bg-black/40 transition-colors">
+                          <div>
+                            <p className="text-xs font-semibold text-white">
+                              Auto-assign on join
+                            </p>
+                            <p className="text-[11px] text-white/50 mt-0.5">
+                              Automatically gives this role to new members as soon as they join this server.
+                            </p>
+                          </div>
+                          <input
+                            type="checkbox"
+                            checked={Boolean(selectedRole.autoAssignOnJoin)}
+                            onChange={(e) =>
+                              updateSelectedRole({ autoAssignOnJoin: e.target.checked })
                             }
                             className="accent-emerald-400 shrink-0"
                           />
