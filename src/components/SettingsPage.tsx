@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { ChevronLeft, ChevronRight, X } from 'lucide-react';
+import { Bot, ChevronLeft, ChevronRight, X } from 'lucide-react';
 import {
   AVATAR_COLORS,
   DEFAULT_CROP,
@@ -14,6 +14,7 @@ import {
 } from '../lib/cloudinary';
 import { PROFILE_EFFECTS } from '../lib/profileEffects';
 import { AVATAR_DECORATIONS, PROFILE_FRAMES } from '../lib/vitroCatalog';
+import { UPDATE_LOG } from '../data/updateLog';
 import { ProfileCard } from './ProfileCard';
 import { ProfileEffectOverlay } from './ProfileEffectOverlay';
 import { ProfileFrameOverlay } from './ProfileFrameOverlay';
@@ -34,7 +35,9 @@ type SettingsTab =
   | 'profiles'
   | 'avatar-decorations'
   | 'profile-effects'
-  | 'profile-frames';
+  | 'profile-frames'
+  | 'update-log'
+  | 'bot-auth';
 
 type UserMediaKind = 'avatar' | 'banner';
 
@@ -45,7 +48,11 @@ interface PendingCrop {
   fileName: string;
 }
 
-export function SettingsPage({ user, onUserUpdated, onClose }: SettingsPageProps) {
+export function SettingsPage({
+  user,
+  onUserUpdated,
+  onClose,
+}: SettingsPageProps) {
   const [activeTab, setActiveTab] = useState<SettingsTab>('profiles');
   const [draft, setDraft] = useState<UserProfile>(user);
   const [pendingCrop, setPendingCrop] = useState<PendingCrop | null>(null);
@@ -435,6 +442,46 @@ export function SettingsPage({ user, onUserUpdated, onClose }: SettingsPageProps
               }`}
             >
               Profile Frames
+            </button>
+          </div>
+
+          <div className="border-t border-white/[0.08] pt-3 mt-3 space-y-1">
+            <p className="px-2 pb-1 text-[11px] font-bold uppercase tracking-wider text-white/45">
+              Changelog
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                setHoveredSku(null);
+                setActiveTab('update-log');
+              }}
+              className={`w-full text-left px-2 py-1.5 text-[15px] bg-transparent transition-colors cursor-pointer ${
+                activeTab === 'update-log'
+                  ? 'font-semibold text-white'
+                  : 'font-medium text-white/45 hover:text-white/80'
+              }`}
+            >
+              Update Log
+            </button>
+          </div>
+
+          <div className="border-t border-white/[0.08] pt-3 mt-3 space-y-1">
+            <p className="px-2 pb-1 text-[11px] font-bold uppercase tracking-wider text-white/45">
+              Advanced
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                setHoveredSku(null);
+                setActiveTab('bot-auth');
+              }}
+              className={`w-full text-left px-2 py-1.5 text-[15px] bg-transparent transition-colors cursor-pointer ${
+                activeTab === 'bot-auth'
+                  ? 'font-semibold text-white'
+                  : 'font-medium text-white/45 hover:text-white/80'
+              }`}
+            >
+              BotAUTH
             </button>
           </div>
         </div>
@@ -1064,6 +1111,81 @@ export function SettingsPage({ user, onUserUpdated, onClose }: SettingsPageProps
                         </button>
                       );
                     })}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {activeTab === 'update-log' && (
+              <div className="space-y-6">
+                <div className="flex flex-wrap items-baseline justify-between gap-3 border-b border-white/10 pb-4">
+                  <div>
+                    <h1
+                      className="text-[18px] font-bold uppercase tracking-wide text-white"
+                      style={{ fontFamily: 'var(--font-display)' }}
+                    >
+                      Update Log
+                    </h1>
+                    <p className="mt-1 text-xs text-white/55">
+                      Every update we have made to Talky v3, from the very first homepage to now.
+                    </p>
+                  </div>
+                  <span className="text-[11px] font-semibold uppercase tracking-wider text-white/50 tabular-nums">
+                    {UPDATE_LOG.length} Updates
+                  </span>
+                </div>
+
+                <div className="space-y-3">
+                  {UPDATE_LOG.map((entry) => (
+                    <article
+                      key={entry.number}
+                      className="mac-glass-subtle rounded-xl p-4 sm:p-5 space-y-2 border border-white/10"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-2.5">
+                          <span className="text-xs font-bold text-white/45 tabular-nums">
+                            #{entry.number}
+                          </span>
+                          <h2 className="text-sm font-semibold text-white">
+                            {entry.title}
+                          </h2>
+                        </div>
+                        <span className="text-[11px] font-semibold uppercase tracking-wider text-white/50">
+                          {entry.tag}
+                        </span>
+                      </div>
+                      <p className="text-[13px] leading-relaxed text-white/70">
+                        {entry.summary}
+                      </p>
+                    </article>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {activeTab === 'bot-auth' && (
+              <div className="space-y-6">
+                <div className="border-b border-white/10 pb-4">
+                  <h1
+                    className="text-[18px] font-bold tracking-tight text-white"
+                    style={{ fontFamily: 'var(--font-display)' }}
+                  >
+                    BotAUTH
+                  </h1>
+                  <p className="mt-1 text-xs text-white/55">
+                    Bot accounts, application tokens, and automated integrations for your servers.
+                  </p>
+                </div>
+
+                <div className="mac-glass-subtle rounded-xl p-8 border border-white/10 flex flex-col items-center text-center space-y-3">
+                  <div className="w-12 h-12 rounded-2xl bg-white/[0.07] border border-white/12 flex items-center justify-center text-white/85">
+                    <Bot className="w-6 h-6" />
+                  </div>
+                  <div className="space-y-1 max-w-sm">
+                    <h2 className="text-base font-semibold text-white">Coming Soon</h2>
+                    <p className="text-xs text-white/55 leading-relaxed">
+                      BotAUTH is currently in development. Soon you will be able to create bot credentials and authorize apps for your servers here.
+                    </p>
                   </div>
                 </div>
               </div>

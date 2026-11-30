@@ -7,18 +7,30 @@ import {
   uploadMediaToCloudinary,
 } from '../lib/cloudinary';
 import {
+  DEFAULT_SERVER_ID,
+  deletePersonalServer,
   isServerOwner,
   saveServerItems,
+  saveServerRoles,
   type ServerProfile,
   updateServerSettings,
 } from '../lib/servers';
+import { canManageServer } from '../lib/roles';
 import {
   buildServerNameTextPresentation,
   DEFAULT_SERVER_TEXT_STYLE,
+  DEFAULT_SERVER_THEME,
+  hexToRgba,
   SERVER_FONTS,
   TEXT_STYLE_PRESETS,
+  type BannerHeightPreset,
+  type ChannelRowStyle,
+  type ServerBackgroundEffect,
+  type ServerRailStyle,
   type ServerSidebarItem,
+  type ServerThemeConfig,
 } from '../lib/serverStyles';
+import { CustomColorPicker, CustomSlider } from './CustomControls';
 import {
   MediaCropModal,
   type CropApplyResult,
@@ -27,19 +39,23 @@ import {
 import {
   ChannelRowView,
   DividerRowView,
+  duplicateSidebarItemInList,
   reorderSidebarItems,
   type DropPosition,
 } from './ServerSidebarItemView';
 import { ChannelDividerModal } from './ChannelDividerModal';
+import { RolesSettingsTab } from './RolesSettingsTab';
 
 interface ServerSettingsPageProps {
   user: UserProfile;
   server: ServerProfile;
+  members: UserProfile[];
   onServerUpdated: (updated: ServerProfile) => void;
+  onServerDeleted?: (serverId: string) => void;
   onClose: () => void;
 }
 
-type ServerSettingsTab = 'overview' | 'name-style' | 'channels';
+type ServerSettingsTab = 'overview' | 'name-style' | 'theme' | 'channels' | 'roles';
 
 interface PendingCrop {
   kind: CropKind;
@@ -51,7 +67,9 @@ interface PendingCrop {
 export function ServerSettingsPage({
   user,
   server,
+  members,
   onServerUpdated,
+  onServerDeleted,
   onClose,
 }: ServerSettingsPageProps) {
   const [activeTab, setActiveTab] = useState<ServerSettingsTab>('overview');
@@ -69,6 +87,8 @@ export function ServerSettingsPage({
     id: string;
     position: DropPosition;
   } | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [saveError, setSaveError] = useState('');
   const [saving, setSaving] = useState(false);
 
@@ -83,6 +103,7 @@ export function ServerSettingsPage({
   }>({});
 
   const owner = isServerOwner(user, server);
+  const canEditServer = canManageServer(user, server);
 
   function revokeBlobUrl(url: string | null | undefined) {
     if (url && url.startsWith('blob:')) {
@@ -115,12 +136,16 @@ export function ServerSettingsPage({
     return (
       draft.name !== server.name ||
       draft.description !== server.description ||
+      Boolean(draft.isPrivate) !== Boolean(server.isPrivate) ||
       draft.iconUrl !== server.iconUrl ||
       draft.bannerUrl !== server.bannerUrl ||
       JSON.stringify(draft.iconCrop) !== JSON.stringify(server.iconCrop) ||
       JSON.stringify(draft.bannerCrop) !== JSON.stringify(server.bannerCrop) ||
       JSON.stringify(draft.nameStyle) !== JSON.stringify(server.nameStyle) ||
-      JSON.stringify(draft.items) !== JSON.stringify(server.items)
+      JSON.stringify(draft.theme) !== JSON.stringify(server.theme) ||
+      JSON.stringify(draft.items) !== JSON.stringify(server.items) ||
+      JSON.stringify(draft.roles) !== JSON.stringify(server.roles) ||
+      JSON.stringify(draft.memberRoles) !== JSON.stringify(server.memberRoles)
     );
   }, [draft, server]);
 
@@ -251,7 +276,9 @@ export function ServerSettingsPage({
 
       const nextServer: ServerProfile = {
         ...draftRef.current,
-        name: draftRef.current.name.trim() || 'Talky HQ',
+        name:
+          draftRef.current.name.trim() ||
+          (server.id === DEFAULT_SERVER_ID ? 'Talky HQ' : 'My Server'),
         description: draftRef.current.description.trim(),
         iconUrl: resolvedIconUrl,
         bannerUrl: resolvedBannerUrl,
@@ -273,6 +300,28 @@ export function ServerSettingsPage({
         if (itemsRes.items) {
           finalServer = { ...finalServer, items: itemsRes.items };
         }
+      }
+
+      if (
+        JSON.stringify(draftRef.current.roles) !== JSON.stringify(server.roles) ||
+        JSON.stringify(draftRef.current.memberRoles) !==
+          JSON.stringify(server.memberRoles)
+      ) {
+        const rolesRes = await saveServerRoles(
+          user,
+          finalServer,
+          draftRef.current.roles,
+          draftRef.current.memberRoles,
+        );
+        if (!rolesRes.ok) {
+          setSaveError(rolesRes.error || 'Could not save server roles.');
+          return;
+        }
+        finalServer = {
+          ...finalServer,
+          roles: rolesRes.roles ?? finalServer.roles,
+          memberRoles: rolesRes.memberRoles ?? finalServer.memberRoles,
+        };
       }
 
       pendingUploadsRef.current = {};
@@ -427,6 +476,17 @@ export function ServerSettingsPage({
           </button>
           <button
             type="button"
+            onClick={() => setActiveTab('theme')}
+            className={`w-full text-left px-2 py-1.5 text-[15px] bg-transparent transition-colors cursor-pointer ${
+              activeTab === 'theme'
+                ? 'font-semibold text-white'
+                : 'font-medium text-white/45 hover:text-white/80'
+            }`}
+          >
+            Appearance & Theme
+          </button>
+          <button
+            type="button"
             onClick={() => setActiveTab('channels')}
             className={`w-full text-left px-2 py-1.5 text-[15px] bg-transparent transition-colors cursor-pointer ${
               activeTab === 'channels'
@@ -434,18 +494,41 @@ export function ServerSettingsPage({
                 : 'font-medium text-white/45 hover:text-white/80'
             }`}
           >
-            Channels & Dividers
+            Channels &amp; Dividers
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('roles')}
+            className={`w-full text-left px-2 py-1.5 text-[15px] bg-transparent transition-colors cursor-pointer ${
+              activeTab === 'roles'
+                ? 'font-semibold text-white'
+                : 'font-medium text-white/45 hover:text-white/80'
+            }`}
+          >
+            Roles
           </button>
         </div>
       </aside>
 
       {/* Main Content Pane */}
       <main className="flex-1 h-full overflow-y-auto bg-[#161616]/80 backdrop-blur-2xl relative">
-        <div className="max-w-[920px] mx-auto flex items-start justify-between px-6 sm:px-10 py-10 pb-24 gap-8">
-          <div className="flex-1 max-w-[780px]">
-            {!owner ? (
+        <div
+          className={`mx-auto flex items-start justify-between px-6 sm:px-10 py-10 pb-24 gap-8 ${
+            activeTab === 'theme' || activeTab === 'roles'
+              ? 'max-w-[1140px]'
+              : 'max-w-[920px]'
+          }`}
+        >
+          <div
+            className={`flex-1 ${
+              activeTab === 'theme' || activeTab === 'roles'
+                ? 'max-w-[1000px]'
+                : 'max-w-[780px]'
+            }`}
+          >
+            {!canEditServer ? (
               <div className="mac-glass rounded-xl p-6 text-sm text-white/75">
-                Only the server owner ({server.ownerEmail}) can modify server settings.
+                You do not have permission to modify server settings.
               </div>
             ) : activeTab === 'overview' ? (
               <div className="space-y-8">
@@ -644,6 +727,98 @@ export function ServerSettingsPage({
                     </button>
                   </div>
                 </div>
+
+                {/* Server Visibility for user-created servers */}
+                {server.id !== DEFAULT_SERVER_ID && (
+                  <div className="border-t border-white/10 pt-6 flex flex-wrap items-center justify-between gap-4">
+                    <div>
+                      <p className="text-xs font-bold uppercase tracking-wider text-white/75">
+                        Server Visibility
+                      </p>
+                      <p className="text-xs text-white/50 mt-0.5">
+                        {draft.isPrivate
+                          ? 'Private — hidden from the Global Server List.'
+                          : 'Public — anyone can discover and join from the Global Server List.'}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-1 bg-black/45 p-1 rounded-lg border border-white/12">
+                      <button
+                        type="button"
+                        onClick={() => setDraft((prev) => ({ ...prev, isPrivate: false }))}
+                        className={`px-3 py-1 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
+                          !draft.isPrivate
+                            ? 'bg-neutral-600 text-white'
+                            : 'text-white/55 hover:text-white'
+                        }`}
+                      >
+                        Public
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setDraft((prev) => ({ ...prev, isPrivate: true }))}
+                        className={`px-3 py-1 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
+                          draft.isPrivate
+                            ? 'bg-neutral-600 text-white'
+                            : 'text-white/55 hover:text-white'
+                        }`}
+                      >
+                        Private
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {/* Danger Zone for user-created personal servers */}
+                {server.id !== DEFAULT_SERVER_ID && (
+                  <div className="border-t border-white/10 pt-6 flex flex-wrap items-center justify-between gap-4">
+                    <div>
+                      <p className="text-xs font-bold uppercase tracking-wider text-rose-300/90">
+                        Delete Server
+                      </p>
+                      <p className="text-xs text-white/50 mt-0.5">
+                        Permanently removes this server and all of its messages.
+                      </p>
+                    </div>
+                    {confirmDelete ? (
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDelete(false)}
+                          className="px-3 py-1.5 rounded-lg text-xs font-medium text-white/70 hover:text-white cursor-pointer"
+                        >
+                          Cancel
+                        </button>
+                        <button
+                          type="button"
+                          disabled={deleting}
+                          onClick={async () => {
+                            if (deleting) return;
+                            setDeleting(true);
+                            const res = await deletePersonalServer(user, server);
+                            setDeleting(false);
+                            if (!res.ok) {
+                              setSaveError(res.error || 'Could not delete server.');
+                              setConfirmDelete(false);
+                              return;
+                            }
+                            onServerDeleted?.(server.id);
+                          }}
+                          className="px-4 py-1.5 rounded-lg text-xs font-semibold text-white bg-rose-600/85 hover:bg-rose-500 transition-colors cursor-pointer disabled:opacity-50"
+                        >
+                          {deleting ? 'Deleting...' : 'Confirm Delete'}
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDelete(true)}
+                        className="px-4 py-2 rounded-lg text-xs font-semibold text-rose-200 bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/25 transition-colors cursor-pointer"
+                      >
+                        Delete Server
+                      </button>
+                    )}
+                  </div>
+                )}
               </div>
             ) : activeTab === 'name-style' ? (
               /* Dedicated Minimalistic Server Name Studio Section */
@@ -745,9 +920,9 @@ export function ServerSettingsPage({
                 </div>
 
                 {/* Minimalistic Font Grid */}
-                <div className="space-y-2 pt-2 border-t border-white/10">
+                <div className="space-y-3 pt-2 border-t border-white/10">
                   <span className="block text-[11px] font-bold uppercase tracking-wider text-white/60">
-                    Font
+                    Font ({SERVER_FONTS.length} Fonts)
                   </span>
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                     {SERVER_FONTS.map((f) => {
@@ -773,6 +948,72 @@ export function ServerSettingsPage({
                         </button>
                       );
                     })}
+                  </div>
+
+                  {/* Letter Spacing, Case & Italic */}
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
+                    <CustomSlider
+                      label="Letter Spacing"
+                      min={-2}
+                      max={8}
+                      step={0.5}
+                      unit="px"
+                      value={draft.nameStyle.letterSpacing ?? 0}
+                      onChange={(val) =>
+                        setDraft((prev) => ({
+                          ...prev,
+                          nameStyle: {
+                            ...prev.nameStyle,
+                            letterSpacing: val,
+                          },
+                        }))
+                      }
+                    />
+
+                    <div className="space-y-1">
+                      <span className="block text-[11px] text-white/55">Text Case</span>
+                      <select
+                        value={draft.nameStyle.textTransform || 'none'}
+                        onChange={(e) =>
+                          setDraft((prev) => ({
+                            ...prev,
+                            nameStyle: {
+                              ...prev.nameStyle,
+                              textTransform: e.target.value as ServerProfile['nameStyle']['textTransform'],
+                            },
+                          }))
+                        }
+                        className="w-full h-9 px-2.5 rounded-lg bg-[#0d0e10] border border-white/15 text-xs text-white cursor-pointer"
+                      >
+                        <option value="none" className="bg-[#111]">Normal</option>
+                        <option value="uppercase" className="bg-[#111]">UPPERCASE</option>
+                        <option value="lowercase" className="bg-[#111]">lowercase</option>
+                        <option value="capitalize" className="bg-[#111]">Capitalize</option>
+                      </select>
+                    </div>
+
+                    <div className="space-y-1">
+                      <span className="block text-[11px] text-white/55">Slant</span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setDraft((prev) => ({
+                            ...prev,
+                            nameStyle: {
+                              ...prev.nameStyle,
+                              italic: !prev.nameStyle.italic,
+                            },
+                          }))
+                        }
+                        className={`w-full h-9 rounded-lg border text-xs font-serif italic cursor-pointer transition-colors ${
+                          draft.nameStyle.italic
+                            ? 'bg-white/[0.12] border-white/45 text-white'
+                            : 'bg-black/30 border-white/15 text-white/60 hover:text-white'
+                        }`}
+                      >
+                        {draft.nameStyle.italic ? 'Italic: On' : 'Italic: Off'}
+                      </button>
+                    </div>
                   </div>
                 </div>
 
@@ -806,71 +1047,79 @@ export function ServerSettingsPage({
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-2 gap-3">
-                      <div className="space-y-1">
-                        <span className="text-[11px] text-white/50">
-                          {draft.nameStyle.fillMode === 'gradient' ? 'Start' : 'Color'}
-                        </span>
-                        <input
-                          type="color"
-                          value={draft.nameStyle.colorStart}
-                          onChange={(e) =>
-                            setDraft((prev) => ({
-                              ...prev,
-                              nameStyle: {
-                                ...prev.nameStyle,
-                                colorStart: e.target.value,
-                              },
-                            }))
-                          }
-                          className="w-full h-9 rounded-lg bg-transparent border border-white/15 cursor-pointer p-0.5"
-                        />
-                      </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                      <CustomColorPicker
+                        label={draft.nameStyle.fillMode === 'gradient' ? 'Start' : 'Color'}
+                        value={draft.nameStyle.colorStart}
+                        onChange={(hex) =>
+                          setDraft((prev) => ({
+                            ...prev,
+                            nameStyle: { ...prev.nameStyle, colorStart: hex },
+                          }))
+                        }
+                      />
 
                       {draft.nameStyle.fillMode === 'gradient' && (
-                        <div className="space-y-1">
-                          <span className="text-[11px] text-white/50">End</span>
-                          <input
-                            type="color"
+                        <>
+                          <div className="space-y-1.5">
+                            <div className="flex items-center justify-between">
+                              <span className="text-xs text-white/65">Mid</span>
+                              {draft.nameStyle.colorMid && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setDraft((prev) => ({
+                                      ...prev,
+                                      nameStyle: { ...prev.nameStyle, colorMid: '' },
+                                    }))
+                                  }
+                                  className="text-[10px] text-white/45 hover:text-white cursor-pointer"
+                                >
+                                  Clear
+                                </button>
+                              )}
+                            </div>
+                            <CustomColorPicker
+                              ariaLabel="Mid gradient color"
+                              value={draft.nameStyle.colorMid || draft.nameStyle.colorStart}
+                              onChange={(hex) =>
+                                setDraft((prev) => ({
+                                  ...prev,
+                                  nameStyle: { ...prev.nameStyle, colorMid: hex },
+                                }))
+                              }
+                            />
+                          </div>
+
+                          <CustomColorPicker
+                            label="End"
+                            align="right"
                             value={draft.nameStyle.colorEnd}
-                            onChange={(e) =>
+                            onChange={(hex) =>
                               setDraft((prev) => ({
                                 ...prev,
-                                nameStyle: {
-                                  ...prev.nameStyle,
-                                  colorEnd: e.target.value,
-                                },
+                                nameStyle: { ...prev.nameStyle, colorEnd: hex },
                               }))
                             }
-                            className="w-full h-9 rounded-lg bg-transparent border border-white/15 cursor-pointer p-0.5"
                           />
-                        </div>
+                        </>
                       )}
                     </div>
 
                     {draft.nameStyle.fillMode === 'gradient' && (
                       <div className="space-y-2.5 pt-1">
-                        <div className="flex items-center justify-between text-[11px] text-white/55">
-                          <span>Angle</span>
-                          <span className="tabular-nums">
-                            {draft.nameStyle.gradientAngle}°
-                          </span>
-                        </div>
-                        <input
-                          type="range"
+                        <CustomSlider
+                          label="Angle"
                           min={0}
                           max={360}
+                          unit="°"
                           value={draft.nameStyle.gradientAngle}
-                          onChange={(e) =>
+                          onChange={(val) =>
                             setDraft((prev) => ({
                               ...prev,
-                              nameStyle: {
-                                ...prev.nameStyle,
-                                gradientAngle: Number(e.target.value),
-                              },
+                              nameStyle: { ...prev.nameStyle, gradientAngle: val },
                             }))
                           }
-                          className="w-full accent-white cursor-pointer"
                         />
 
                         <div className="flex items-center justify-between pt-1">
@@ -927,53 +1176,599 @@ export function ServerSettingsPage({
                       </button>
                     </div>
 
-                    <div className="space-y-1">
-                      <span className="text-[11px] text-white/50">Glow Color</span>
-                      <input
-                        type="color"
-                        value={draft.nameStyle.glowColor}
-                        onChange={(e) =>
-                          setDraft((prev) => ({
-                            ...prev,
-                            nameStyle: {
-                              ...prev.nameStyle,
-                              glowColor: e.target.value,
-                            },
-                          }))
-                        }
-                        className="w-full h-9 rounded-lg bg-transparent border border-white/15 cursor-pointer p-0.5"
-                      />
+                    <CustomColorPicker
+                      label="Glow Color"
+                      align="right"
+                      value={draft.nameStyle.glowColor}
+                      onChange={(hex) =>
+                        setDraft((prev) => ({
+                          ...prev,
+                          nameStyle: { ...prev.nameStyle, glowColor: hex },
+                        }))
+                      }
+                    />
+
+                    <CustomSlider
+                      label="Intensity"
+                      min={0}
+                      max={32}
+                      unit="px"
+                      value={draft.nameStyle.glowIntensity}
+                      onChange={(val) =>
+                        setDraft((prev) => ({
+                          ...prev,
+                          nameStyle: {
+                            ...prev.nameStyle,
+                            glowEnabled: true,
+                            glowIntensity: val,
+                          },
+                        }))
+                      }
+                    />
+                  </div>
+                </div>
+              </div>
+            ) : activeTab === 'theme' ? (
+              /* Clean, Organized Server Appearance & Theme with Right Live Preview */
+              <div className="space-y-6">
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <h1
+                      className="text-[18px] font-bold uppercase tracking-wide text-white"
+                      style={{ fontFamily: 'var(--font-display)' }}
+                    >
+                      Appearance & Theme
+                    </h1>
+                    <p className="text-xs text-white/50 mt-0.5">
+                      Colors, backdrop effect, channel rows, and banner framing.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setDraft((prev) => ({
+                        ...prev,
+                        theme: { ...DEFAULT_SERVER_THEME },
+                      }))
+                    }
+                    className="px-3 py-1.5 rounded-lg text-xs font-medium text-white/60 hover:text-white hover:bg-white/[0.06] transition-colors cursor-pointer"
+                  >
+                    Reset
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-1 xl:grid-cols-[1fr_360px] gap-8 items-start">
+                  {/* Left Column: Organized Controls */}
+                  <div className="space-y-6 min-w-0">
+                    {/* Colors & Glass Opacity */}
+                    <div className="border-t border-white/10 pt-5 space-y-4">
+                      <span className="block text-[11px] font-bold uppercase tracking-wider text-white/65">
+                        Colors & Opacity
+                      </span>
+
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                        <CustomColorPicker
+                          label="Accent"
+                          value={draft.theme.accentColor}
+                          onChange={(hex) =>
+                            setDraft((prev) => ({
+                              ...prev,
+                              theme: { ...prev.theme, accentColor: hex },
+                            }))
+                          }
+                        />
+                        <CustomColorPicker
+                          label="Sidebar"
+                          value={draft.theme.sidebarColor}
+                          onChange={(hex) =>
+                            setDraft((prev) => ({
+                              ...prev,
+                              theme: { ...prev.theme, sidebarColor: hex },
+                            }))
+                          }
+                        />
+                        <CustomColorPicker
+                          label="Chat"
+                          value={draft.theme.chatColor}
+                          onChange={(hex) =>
+                            setDraft((prev) => ({
+                              ...prev,
+                              theme: { ...prev.theme, chatColor: hex },
+                            }))
+                          }
+                        />
+                        <CustomColorPicker
+                          label="Members"
+                          align="right"
+                          value={draft.theme.memberListColor}
+                          onChange={(hex) =>
+                            setDraft((prev) => ({
+                              ...prev,
+                              theme: { ...prev.theme, memberListColor: hex },
+                            }))
+                          }
+                        />
+                      </div>
+
+                      <div className="max-w-md pt-1">
+                        <CustomSlider
+                          label="Surface Opacity"
+                          min={45}
+                          max={98}
+                          value={Math.round(draft.theme.surfaceOpacity * 100)}
+                          displayValue={`${Math.round(draft.theme.surfaceOpacity * 100)}%`}
+                          onChange={(val) =>
+                            setDraft((prev) => ({
+                              ...prev,
+                              theme: { ...prev.theme, surfaceOpacity: val / 100 },
+                            }))
+                          }
+                        />
+                      </div>
                     </div>
 
-                    <div className="space-y-1.5">
-                      <div className="flex items-center justify-between text-[11px] text-white/55">
-                        <span>Intensity</span>
-                        <span className="tabular-nums">
-                          {draft.nameStyle.glowIntensity}px
-                        </span>
+                    {/* Background Effect with Visual Previews */}
+                    <div className="border-t border-white/10 pt-5 space-y-4">
+                      <span className="block text-[11px] font-bold uppercase tracking-wider text-white/65">
+                        Background Effect
+                      </span>
+
+                      <div className="grid grid-cols-3 sm:grid-cols-6 gap-2.5">
+                        {(
+                          [
+                            { id: 'none', label: 'None' },
+                            { id: 'aurora', label: 'Aurora' },
+                            { id: 'spotlight', label: 'Spotlight' },
+                            { id: 'grid', label: 'Grid' },
+                            { id: 'stars', label: 'Stars' },
+                            { id: 'scanlines', label: 'Scanlines' },
+                          ] as Array<{ id: ServerBackgroundEffect; label: string }>
+                        ).map((eff) => {
+                          const active = draft.theme.backgroundEffect === eff.id;
+                          return (
+                            <button
+                              key={eff.id}
+                              type="button"
+                              onClick={() =>
+                                setDraft((prev) => ({
+                                  ...prev,
+                                  theme: { ...prev.theme, backgroundEffect: eff.id },
+                                }))
+                              }
+                              className={`group rounded-lg border overflow-hidden text-left cursor-pointer transition-colors ${
+                                active
+                                  ? 'border-white/55 bg-white/[0.08]'
+                                  : 'border-white/12 bg-black/35 hover:border-white/30'
+                              }`}
+                            >
+                              <div
+                                className="h-11 w-full relative overflow-hidden border-b border-white/10"
+                                style={{ backgroundColor: draft.theme.chatColor }}
+                              >
+                                {eff.id === 'aurora' && (
+                                  <div
+                                    className="absolute inset-0"
+                                    style={{
+                                      opacity: 0.75,
+                                      background: `radial-gradient(circle at 22% 24%, ${draft.theme.backgroundEffectColor}, transparent 65%), radial-gradient(circle at 80% 85%, ${draft.theme.accentColor}, transparent 65%)`,
+                                    }}
+                                  />
+                                )}
+                                {eff.id === 'spotlight' && (
+                                  <div
+                                    className="absolute inset-0"
+                                    style={{
+                                      opacity: 0.8,
+                                      background: `radial-gradient(circle at 50% 0%, ${draft.theme.backgroundEffectColor}, transparent 75%)`,
+                                    }}
+                                  />
+                                )}
+                                {eff.id === 'grid' && (
+                                  <div
+                                    className="absolute inset-0 server-bg-grid"
+                                    style={{ opacity: 0.65 }}
+                                  />
+                                )}
+                                {eff.id === 'stars' && (
+                                  <div
+                                    className="absolute inset-0 server-bg-stars"
+                                    style={{ opacity: 0.85 }}
+                                  />
+                                )}
+                                {eff.id === 'scanlines' && (
+                                  <div
+                                    className="absolute inset-0 server-bg-scanlines"
+                                    style={{ opacity: 0.75 }}
+                                  />
+                                )}
+                              </div>
+                              <div className="px-2 py-1.5 text-[11px] font-medium text-center truncate text-white/80 group-hover:text-white">
+                                {eff.label}
+                              </div>
+                            </button>
+                          );
+                        })}
                       </div>
-                      <input
-                        type="range"
-                        min={0}
-                        max={32}
-                        value={draft.nameStyle.glowIntensity}
-                        onChange={(e) =>
-                          setDraft((prev) => ({
-                            ...prev,
-                            nameStyle: {
-                              ...prev.nameStyle,
-                              glowEnabled: true,
-                              glowIntensity: Number(e.target.value),
-                            },
-                          }))
-                        }
-                        className="w-full accent-white cursor-pointer"
-                      />
+
+                      {draft.theme.backgroundEffect !== 'none' && (
+                        <div className="grid grid-cols-1 sm:grid-cols-[170px_1fr] gap-4 items-end pt-1 max-w-lg">
+                          <CustomColorPicker
+                            label="Effect Color"
+                            value={draft.theme.backgroundEffectColor}
+                            onChange={(hex) =>
+                              setDraft((prev) => ({
+                                ...prev,
+                                theme: {
+                                  ...prev.theme,
+                                  backgroundEffectColor: hex,
+                                },
+                              }))
+                            }
+                          />
+
+                          <CustomSlider
+                            label="Effect Strength"
+                            min={5}
+                            max={60}
+                            value={Math.round(draft.theme.backgroundPatternOpacity * 100)}
+                            displayValue={`${Math.round(draft.theme.backgroundPatternOpacity * 100)}%`}
+                            onChange={(val) =>
+                              setDraft((prev) => ({
+                                ...prev,
+                                theme: {
+                                  ...prev.theme,
+                                  backgroundPatternOpacity: val / 100,
+                                },
+                              }))
+                            }
+                          />
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Layout & Banner */}
+                    <div className="border-t border-white/10 pt-5 space-y-4">
+                      <span className="block text-[11px] font-bold uppercase tracking-wider text-white/65">
+                        Layout & Banner
+                      </span>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <div className="space-y-1.5">
+                          <label
+                            htmlFor="theme-channel-row"
+                            className="block text-xs text-white/65"
+                          >
+                            Channel Row Style
+                          </label>
+                          <select
+                            id="theme-channel-row"
+                            value={draft.theme.channelRowStyle}
+                            onChange={(e) =>
+                              setDraft((prev) => ({
+                                ...prev,
+                                theme: {
+                                  ...prev.theme,
+                                  channelRowStyle: e.target.value as ChannelRowStyle,
+                                },
+                              }))
+                            }
+                            className="w-full h-9 px-2.5 rounded-lg bg-[#0d0e10] border border-white/15 text-xs text-white cursor-pointer"
+                          >
+                            <option value="classic" className="bg-[#111]">Classic</option>
+                            <option value="pill" className="bg-[#111]">Pill</option>
+                            <option value="glass" className="bg-[#111]">Glass</option>
+                            <option value="left-accent" className="bg-[#111]">Left Accent</option>
+                            <option value="minimal" className="bg-[#111]">Minimal</option>
+                          </select>
+                        </div>
+
+                        <div className="space-y-1.5">
+                          <label
+                            htmlFor="theme-rail-style"
+                            className="block text-xs text-white/65"
+                          >
+                            Server Icon Shape
+                          </label>
+                          <select
+                            id="theme-rail-style"
+                            value={draft.theme.railStyle}
+                            onChange={(e) =>
+                              setDraft((prev) => ({
+                                ...prev,
+                                theme: {
+                                  ...prev.theme,
+                                  railStyle: e.target.value as ServerRailStyle,
+                                },
+                              }))
+                            }
+                            className="w-full h-9 px-2.5 rounded-lg bg-[#0d0e10] border border-white/15 text-xs text-white cursor-pointer"
+                          >
+                            <option value="default" className="bg-[#111]">Default</option>
+                            <option value="ring" className="bg-[#111]">Accent Ring</option>
+                            <option value="glow" className="bg-[#111]">Accent Glow</option>
+                            <option value="square" className="bg-[#111]">Square</option>
+                          </select>
+                        </div>
+
+                        <div className="space-y-1.5">
+                          <label
+                            htmlFor="theme-banner-height"
+                            className="block text-xs text-white/65"
+                          >
+                            Banner Height
+                          </label>
+                          <select
+                            id="theme-banner-height"
+                            value={draft.theme.bannerHeight}
+                            onChange={(e) =>
+                              setDraft((prev) => ({
+                                ...prev,
+                                theme: {
+                                  ...prev.theme,
+                                  bannerHeight: e.target.value as BannerHeightPreset,
+                                },
+                              }))
+                            }
+                            className="w-full h-9 px-2.5 rounded-lg bg-[#0d0e10] border border-white/15 text-xs text-white cursor-pointer"
+                          >
+                            <option value="compact" className="bg-[#111]">Compact</option>
+                            <option value="standard" className="bg-[#111]">Standard</option>
+                            <option value="tall" className="bg-[#111]">Tall</option>
+                          </select>
+                        </div>
+                      </div>
+
+                      <div className="max-w-md pt-1">
+                        <CustomSlider
+                          label="Banner Blur"
+                          min={0}
+                          max={16}
+                          unit="px"
+                          value={draft.theme.bannerBlur}
+                          onChange={(val) =>
+                            setDraft((prev) => ({
+                              ...prev,
+                              theme: { ...prev.theme, bannerBlur: val },
+                            }))
+                          }
+                        />
+                      </div>
+
+                      <div className="divide-y divide-white/[0.07] max-w-md pt-1">
+                        <div className="flex items-center justify-between py-2.5">
+                          <span className="text-xs text-white/80">Compact Channel List</span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setDraft((prev) => ({
+                                ...prev,
+                                theme: {
+                                  ...prev.theme,
+                                  compactMode: !prev.theme.compactMode,
+                                },
+                              }))
+                            }
+                            className={`px-3 py-1 rounded-md text-xs font-semibold cursor-pointer ${
+                              draft.theme.compactMode
+                                ? 'bg-neutral-600 text-white'
+                                : 'bg-white/10 text-white/55'
+                            }`}
+                          >
+                            {draft.theme.compactMode ? 'On' : 'Off'}
+                          </button>
+                        </div>
+
+                        <div className="flex items-center justify-between py-2.5">
+                          <span className="text-xs text-white/80">Show Description Card</span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setDraft((prev) => ({
+                                ...prev,
+                                theme: {
+                                  ...prev.theme,
+                                  showDescriptionBanner: !prev.theme.showDescriptionBanner,
+                                },
+                              }))
+                            }
+                            className={`px-3 py-1 rounded-md text-xs font-semibold cursor-pointer ${
+                              draft.theme.showDescriptionBanner
+                                ? 'bg-neutral-600 text-white'
+                                : 'bg-white/10 text-white/55'
+                            }`}
+                          >
+                            {draft.theme.showDescriptionBanner ? 'On' : 'Off'}
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Right Column: Sticky Live Preview */}
+                  <div className="xl:sticky xl:top-8 space-y-2.5">
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-white/50">
+                      Live Preview
+                    </p>
+
+                    <div className="rounded-xl border border-white/15 overflow-hidden shadow-2xl h-[360px] flex bg-[#0a0a0a]">
+                      {/* Mini Server Rail */}
+                      <div className="w-11 shrink-0 bg-black/55 border-r border-white/10 py-3 flex flex-col items-center gap-2">
+                        <div
+                          className={`w-7 h-7 overflow-hidden flex items-center justify-center border bg-white/[0.12] ${
+                            draft.theme.railStyle === 'square' ? 'rounded-md' : 'rounded-xl'
+                          }`}
+                          style={{
+                            borderColor:
+                              draft.theme.railStyle === 'ring' ||
+                              draft.theme.railStyle === 'glow'
+                                ? draft.theme.accentColor
+                                : 'rgba(255,255,255,0.22)',
+                            boxShadow:
+                              draft.theme.railStyle === 'glow'
+                                ? `0 0 12px ${hexToRgba(draft.theme.accentColor, 0.55)}`
+                                : undefined,
+                          }}
+                        >
+                          <img
+                            src={draft.iconUrl || '/logo.png'}
+                            alt=""
+                            referrerPolicy="no-referrer"
+                            className="w-full h-full object-cover"
+                          />
+                        </div>
+                      </div>
+
+                      {/* Sidebar Preview */}
+                      <div
+                        className="w-[155px] shrink-0 h-full border-r border-white/10 flex flex-col overflow-hidden"
+                        style={{
+                          backgroundColor: hexToRgba(
+                            draft.theme.sidebarColor,
+                            draft.theme.surfaceOpacity,
+                          ),
+                        }}
+                      >
+                        <div
+                          className={`relative shrink-0 overflow-hidden border-b border-white/10 ${
+                            draft.theme.bannerHeight === 'compact'
+                              ? 'h-12'
+                              : draft.theme.bannerHeight === 'tall'
+                                ? 'h-24'
+                                : 'h-16'
+                          }`}
+                        >
+                          {draft.bannerUrl && (
+                            <img
+                              src={draft.bannerUrl}
+                              alt=""
+                              referrerPolicy="no-referrer"
+                              className="w-full h-full object-cover"
+                              style={{
+                                filter:
+                                  draft.theme.bannerBlur > 0
+                                    ? `blur(${draft.theme.bannerBlur}px)`
+                                    : undefined,
+                                transform:
+                                  draft.theme.bannerBlur > 0 ? 'scale(1.08)' : undefined,
+                              }}
+                            />
+                          )}
+                          <div className="absolute inset-x-0 top-0 h-10 bg-gradient-to-b from-black/75 to-transparent px-2.5 flex items-center justify-between">
+                            <span
+                              className={`text-xs font-bold truncate ${namePresentation.className}`}
+                              style={namePresentation.style}
+                            >
+                              {draft.name.trim() || 'Talky HQ'}
+                            </span>
+                            <ChevronDown className="w-3 h-3 text-white/70 shrink-0" />
+                          </div>
+                        </div>
+
+                        {draft.theme.showDescriptionBanner && draft.description.trim() && (
+                          <div className="px-2.5 py-1.5 border-b border-white/[0.08] bg-black/25 text-[10px] text-white/60 line-clamp-2">
+                            {draft.description}
+                          </div>
+                        )}
+
+                        <div className="flex-1 overflow-y-auto py-1.5 space-y-0.5 pointer-events-none">
+                          {(() => {
+                            const previewItems = draft.items.slice(0, 6);
+                            const firstChannelId = previewItems.find(
+                              (it) => it.type === 'channel',
+                            )?.id;
+                            return previewItems.map((item) =>
+                              item.type === 'divider' ? (
+                                <DividerRowView key={item.id} item={item} />
+                              ) : (
+                                <ChannelRowView
+                                  key={item.id}
+                                  item={item}
+                                  active={item.id === firstChannelId}
+                                  rowStyle={draft.theme.channelRowStyle}
+                                  accentColor={draft.theme.accentColor}
+                                  compact={draft.theme.compactMode}
+                                />
+                              ),
+                            );
+                          })()}
+                        </div>
+                      </div>
+
+                      {/* Chat Area Preview */}
+                      <div
+                        className="flex-1 h-full relative flex flex-col justify-between overflow-hidden"
+                        style={{
+                          backgroundColor: hexToRgba(
+                            draft.theme.chatColor,
+                            draft.theme.surfaceOpacity,
+                          ),
+                        }}
+                      >
+                        {draft.theme.backgroundEffect === 'grid' && (
+                          <div
+                            className="pointer-events-none absolute inset-0 server-bg-grid"
+                            style={{ opacity: draft.theme.backgroundPatternOpacity }}
+                          />
+                        )}
+                        {draft.theme.backgroundEffect === 'stars' && (
+                          <div
+                            className="pointer-events-none absolute inset-0 server-bg-stars"
+                            style={{ opacity: draft.theme.backgroundPatternOpacity }}
+                          />
+                        )}
+                        {draft.theme.backgroundEffect === 'scanlines' && (
+                          <div
+                            className="pointer-events-none absolute inset-0 server-bg-scanlines"
+                            style={{ opacity: draft.theme.backgroundPatternOpacity }}
+                          />
+                        )}
+                        {(draft.theme.backgroundEffect === 'aurora' ||
+                          draft.theme.backgroundEffect === 'spotlight') && (
+                          <div
+                            className="pointer-events-none absolute inset-0"
+                            style={{
+                              opacity: draft.theme.backgroundPatternOpacity,
+                              background:
+                                draft.theme.backgroundEffect === 'aurora'
+                                  ? `radial-gradient(circle at 20% 20%, ${draft.theme.backgroundEffectColor}, transparent 55%), radial-gradient(circle at 80% 80%, ${draft.theme.accentColor}, transparent 60%)`
+                                  : `radial-gradient(circle at 50% 0%, ${draft.theme.backgroundEffectColor}, transparent 65%)`,
+                            }}
+                          />
+                        )}
+
+                        <div className="relative z-10 h-10 px-3 border-b border-white/10 flex items-center gap-1.5 bg-black/15">
+                          <span style={{ color: draft.theme.accentColor }} className="text-xs font-bold">
+                            #
+                          </span>
+                          <span className="text-xs font-semibold text-white truncate">
+                            general
+                          </span>
+                        </div>
+
+                        <div className="relative z-10 flex-1 p-3 space-y-2.5">
+                          <div className="flex items-start gap-2">
+                            <span
+                              className="w-5 h-5 rounded-full shrink-0 mt-0.5"
+                              style={{ backgroundColor: draft.theme.accentColor }}
+                            />
+                            <div className="space-y-1 flex-1 min-w-0">
+                              <div className="h-2 w-16 rounded bg-white/75" />
+                              <div className="h-2 w-24 rounded bg-white/30" />
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="relative z-10 p-2.5 pt-0">
+                          <div className="h-7 rounded-md bg-black/35 border border-white/12 px-2.5 flex items-center text-[10px] text-white/40">
+                            Message #general
+                          </div>
+                        </div>
+                      </div>
                     </div>
                   </div>
                 </div>
               </div>
-            ) : (
+            ) : activeTab === 'channels' ? (
               /* Channels & Dividers Builder Tab */
               <div className="space-y-6">
                 <div className="flex flex-wrap items-center justify-between gap-3">
@@ -1051,6 +1846,12 @@ export function ServerSettingsPage({
                               onDrop={(e) => handlePreviewDrop(e, item.id)}
                               onDragEnd={handlePreviewDragEnd}
                               onEdit={() => setItemModal({ mode: 'divider', item })}
+                              onDuplicate={() =>
+                                setDraft((prev) => ({
+                                  ...prev,
+                                  items: duplicateSidebarItemInList(prev.items, item.id).nextItems,
+                                }))
+                              }
                               onDelete={() =>
                                 setDraft((prev) => ({
                                   ...prev,
@@ -1064,6 +1865,9 @@ export function ServerSettingsPage({
                             <ChannelRowView
                               key={item.id}
                               item={item}
+                              rowStyle={draft.theme.channelRowStyle}
+                              accentColor={draft.theme.accentColor}
+                              compact={draft.theme.compactMode}
                               editable
                               isDragging={draggingId === item.id}
                               dropIndicator={
@@ -1075,6 +1879,12 @@ export function ServerSettingsPage({
                               onDrop={(e) => handlePreviewDrop(e, item.id)}
                               onDragEnd={handlePreviewDragEnd}
                               onEdit={() => setItemModal({ mode: 'channel', item })}
+                              onDuplicate={() =>
+                                setDraft((prev) => ({
+                                  ...prev,
+                                  items: duplicateSidebarItemInList(prev.items, item.id).nextItems,
+                                }))
+                              }
                               onDelete={() =>
                                 setDraft((prev) => ({
                                   ...prev,
@@ -1097,17 +1907,34 @@ export function ServerSettingsPage({
                     <p>
                       Drag and drop any channel or divider in the left preview to{' '}
                       <span className="text-white font-medium">reorder or group into dividers</span>. Hover to{' '}
-                      <span className="text-white font-medium">edit</span> or{' '}
+                      <span className="text-white font-medium">edit</span>,{' '}
+                      <span className="text-white font-medium">duplicate</span>, or{' '}
                       <span className="text-white font-medium">delete</span>.
                     </p>
                     <p>
                       Click any divider to{' '}
-                      <span className="text-white font-medium">collapse or expand</span> its channels. Dividers support 5 styles, custom fonts, gradients, glow, and blank labels.
+                      <span className="text-white font-medium">collapse or expand</span> its channels. Dividers support 11 styles, section icons, custom fonts, gradients, glow, and blank labels.
                     </p>
                   </div>
                 </div>
               </div>
-            )}
+            ) : activeTab === 'roles' ? (
+              <RolesSettingsTab
+                roles={draft.roles}
+                memberRoles={draft.memberRoles}
+                members={members}
+                currentUser={user}
+                accentColor={draft.theme.accentColor}
+                onChangeRoles={(nextRoles, nextMemberRoles) =>
+                  setDraft((prev) => ({
+                    ...prev,
+                    roles: nextRoles,
+                    memberRoles:
+                      nextMemberRoles !== undefined ? nextMemberRoles : prev.memberRoles,
+                  }))
+                }
+              />
+            ) : null}
           </div>
 
           {/* Sticky ESC Close Button */}
@@ -1126,7 +1953,7 @@ export function ServerSettingsPage({
 
         {/* Classic Discord Centered Floating Unsaved Changes Bar */}
         <AnimatePresence>
-          {hasUnsavedChanges && owner && (
+          {hasUnsavedChanges && canEditServer && (
             <motion.div
               initial={{ opacity: 0, y: 24 }}
               animate={{ opacity: 1, y: 0 }}

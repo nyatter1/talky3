@@ -11,12 +11,53 @@
     font-family: var(--font-sans);
     background-color: #050505;
     color: #ffffff;
+    color-scheme: dark;
     scroll-behavior: smooth;
   }
 
   body {
     overflow-x: hidden;
   }
+
+  @supports not selector(::-webkit-scrollbar) {
+    * {
+      scrollbar-width: thin;
+      scrollbar-color: rgba(255, 255, 255, 0.16) transparent;
+    }
+  }
+
+  *::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+
+  *::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  *::-webkit-scrollbar-thumb {
+    background-color: rgba(255, 255, 255, 0.16);
+    border-radius: 9999px;
+  }
+
+  *::-webkit-scrollbar-thumb:hover {
+    background-color: rgba(255, 255, 255, 0.28);
+  }
+
+  *::-webkit-scrollbar-button {
+    display: none;
+    width: 0;
+    height: 0;
+  }
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }
 
 /* Authentic macOS Dark Frosted Glass Surfaces */
@@ -128,11 +169,52 @@
   animation: text-shimmer 4s ease-in-out infinite;
 }
 
+@keyframes glow-pulse {
+  0%, 100% {
+    opacity: 0.85;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.animate-glow-pulse {
+  animation: glow-pulse 2.6s ease-in-out infinite;
+}
+
+.server-bg-grid {
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.06) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.06) 1px, transparent 1px);
+  background-size: 28px 28px;
+}
+
+.server-bg-stars {
+  background-image:
+    radial-gradient(1px 1px at 20px 30px, rgba(255, 255, 255, 0.7), transparent),
+    radial-gradient(1.5px 1.5px at 90px 80px, rgba(255, 255, 255, 0.5), transparent),
+    radial-gradient(1px 1px at 140px 40px, rgba(255, 255, 255, 0.6), transparent),
+    radial-gradient(1.5px 1.5px at 210px 120px, rgba(255, 255, 255, 0.45), transparent),
+    radial-gradient(1px 1px at 60px 150px, rgba(255, 255, 255, 0.55), transparent);
+  background-size: 240px 180px;
+}
+
+.server-bg-scanlines {
+  background-image: repeating-linear-gradient(
+    to bottom,
+    rgba(255, 255, 255, 0.04) 0px,
+    rgba(255, 255, 255, 0.04) 1px,
+    transparent 1px,
+    transparent 4px
+  );
+}
+
 @media (prefers-reduced-motion: reduce) {
   .glass-sheen-layer:hover::after {
     animation: none;
   }
-  .animate-text-shimmer {
+  .animate-text-shimmer,
+  .animate-glow-pulse {
     animation: none;
   }
 }

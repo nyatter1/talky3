@@ -22,7 +22,7 @@ const firebaseConfig = {
 export const firebaseApp = getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
 export const rtdb = getDatabase(firebaseApp);
 
-if (typeof window !== 'undefined') {
+if (typeof window !== 'undefined' && firebaseConfig.measurementId && firebaseConfig.apiKey) {
   isSupported()
     .then((supported) => {
       if (supported) {

@@ -3,6 +3,7 @@ import {
   onDisconnect,
   onValue,
   ref,
+  remove,
   serverTimestamp,
   set,
   update,
@@ -11,18 +12,32 @@ import { rtdb } from './firebase';
 import { removeMediaFromRegistryAndCloudinary } from './cloudinary';
 import {
   DEFAULT_CROP,
+  normalizeStatusMode,
   normalizeUserProfile,
   safeMediaUrl,
   type MediaCrop,
   type UserProfile,
+  type UserStatusMode,
 } from './storage';
 import {
+  canAssignRoles,
+  canManageChannels,
+  canManageServer,
+  createDefaultRole,
+  normalizeMemberRoles,
+  normalizeServerRoles,
+  type ServerRole,
+} from './roles';
+import {
   DEFAULT_SERVER_TEXT_STYLE,
+  DEFAULT_SERVER_THEME,
   normalizeServerTextStyle,
+  normalizeServerTheme,
   type ServerChannelItem,
   type ServerDividerItem,
   type ServerSidebarItem,
   type ServerTextStyle,
+  type ServerThemeConfig,
 } from './serverStyles';
 
 export const DEFAULT_SERVER_ID = 'talky_hq';
@@ -32,20 +47,35 @@ export interface ServerProfile {
   id: string;
   name: string;
   description: string;
+  ownerId?: string | null;
   ownerEmail: string;
+  isPrivate?: boolean;
   iconUrl: string | null;
   iconCrop: MediaCrop;
   bannerUrl: string | null;
   bannerCrop: MediaCrop;
   nameStyle: ServerTextStyle;
+  theme: ServerThemeConfig;
   items: ServerSidebarItem[];
+  roles: ServerRole[];
+  memberRoles: Record<string, string[]>;
   createdAt?: number;
   updatedAt?: number;
 }
 
 export interface PresenceRecord {
   online: boolean;
+  status?: UserStatusMode;
+  customStatus?: string;
   lastSeen?: number;
+}
+
+export interface GlobalServerEntry {
+  server: ServerProfile;
+  memberIds: string[];
+  memberCount: number;
+  isMember: boolean;
+  isOwner: boolean;
 }
 
 export function createDefaultChannelItem(
@@ -53,7 +83,7 @@ export function createDefaultChannelItem(
   overrides?: Partial<ServerChannelItem>,
 ): ServerChannelItem {
   const kind = overrides?.kind === 'announcement' ? 'announcement' : 'text';
-  return {
+  const base: ServerChannelItem = {
     id: overrides?.id || `ch_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
     type: 'channel',
     kind,
@@ -64,13 +94,75 @@ export function createDefaultChannelItem(
     color: overrides?.color || '',
     order,
   };
+  if (overrides?.fillMode === 'gradient') {
+    base.fillMode = 'gradient';
+    if (overrides.colorMid?.trim()) base.colorMid = overrides.colorMid.trim();
+    base.colorEnd = overrides.colorEnd || '#a3a3a3';
+    base.gradientAngle =
+      typeof overrides.gradientAngle === 'number' && !Number.isNaN(overrides.gradientAngle)
+        ? overrides.gradientAngle
+        : 90;
+    base.animated = Boolean(overrides.animated);
+  }
+  if (overrides?.glowEnabled) {
+    base.glowEnabled = true;
+    base.glowColor = overrides.glowColor || overrides.color || '#ffffff';
+    base.glowIntensity =
+      typeof overrides.glowIntensity === 'number' && !Number.isNaN(overrides.glowIntensity)
+        ? Math.max(0, Math.min(32, overrides.glowIntensity))
+        : 10;
+  }
+  if (overrides?.iconStyle && overrides.iconStyle !== 'default') {
+    base.iconStyle = overrides.iconStyle;
+  }
+  if (overrides?.iconColor?.trim()) {
+    base.iconColor = overrides.iconColor.trim();
+  }
+  if (overrides?.prefixSymbol?.trim()) {
+    base.prefixSymbol = overrides.prefixSymbol.trim().slice(0, 6);
+  }
+  if (overrides?.badgeText?.trim()) {
+    base.badgeText = overrides.badgeText.trim().slice(0, 12);
+    if (overrides.badgeColor?.trim()) {
+      base.badgeColor = overrides.badgeColor.trim();
+    }
+  }
+  if (overrides?.rowBgColor?.trim()) {
+    base.rowBgColor = overrides.rowBgColor.trim();
+    base.rowBgOpacity =
+      typeof overrides.rowBgOpacity === 'number' && !Number.isNaN(overrides.rowBgOpacity)
+        ? Math.max(0.05, Math.min(0.6, overrides.rowBgOpacity))
+        : 0.14;
+  }
+  if (overrides?.borderStyle && overrides.borderStyle !== 'none') {
+    base.borderStyle = overrides.borderStyle;
+    if (overrides.borderColor?.trim()) {
+      base.borderColor = overrides.borderColor.trim();
+    }
+  }
+  if (typeof overrides?.letterSpacing === 'number' && overrides.letterSpacing !== 0) {
+    base.letterSpacing = Math.max(-2, Math.min(6, overrides.letterSpacing));
+  }
+  if (overrides?.textTransform && overrides.textTransform !== 'none') {
+    base.textTransform = overrides.textTransform;
+  }
+  if (overrides?.italic) {
+    base.italic = true;
+  }
+  if (overrides?.locked) {
+    base.locked = true;
+  }
+  if (overrides?.welcomeMessage?.trim()) {
+    base.welcomeMessage = overrides.welcomeMessage.trim().slice(0, 300);
+  }
+  return base;
 }
 
 export function createDefaultDividerItem(
   order = 0,
   overrides?: Partial<ServerDividerItem>,
 ): ServerDividerItem {
-  return {
+  const base: ServerDividerItem = {
     id: overrides?.id || `div_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
     type: 'divider',
     label: overrides?.label ?? 'General',
@@ -87,16 +179,41 @@ export function createDefaultDividerItem(
     uppercase: overrides?.uppercase ?? true,
     order,
   };
+  if (typeof overrides?.gradientAngle === 'number' && !Number.isNaN(overrides.gradientAngle)) {
+    base.gradientAngle = overrides.gradientAngle;
+  }
+  if (overrides?.animated) {
+    base.animated = true;
+  }
+  if (typeof overrides?.lineThickness === 'number' && !Number.isNaN(overrides.lineThickness)) {
+    base.lineThickness = Math.max(1, Math.min(4, overrides.lineThickness));
+  }
+  if (typeof overrides?.lineOpacity === 'number' && !Number.isNaN(overrides.lineOpacity)) {
+    base.lineOpacity = Math.max(0.1, Math.min(1, overrides.lineOpacity));
+  }
+  if (typeof overrides?.letterSpacing === 'number' && overrides.letterSpacing !== 0) {
+    base.letterSpacing = Math.max(0, Math.min(8, overrides.letterSpacing));
+  }
+  if (overrides?.spacingTop && overrides.spacingTop !== 'normal') {
+    base.spacingTop = overrides.spacingTop;
+  }
+  if (overrides?.icon && overrides.icon !== 'none') {
+    base.icon = overrides.icon;
+  }
+  if (overrides?.showCount) {
+    base.showCount = true;
+  }
+  return base;
 }
 
-function createStarterItems(): Record<string, ServerSidebarItem> {
+function createStarterItems(prefix = 'starter'): Record<string, ServerSidebarItem> {
   const div = createDefaultDividerItem(0, {
-    id: 'div_starter_general',
+    id: `div_${prefix}_general`,
     label: 'General',
     dividerStyle: 'classic',
   });
   const ch = createDefaultChannelItem(1, {
-    id: 'ch_starter_general',
+    id: `ch_${prefix}_general`,
     name: 'general',
     kind: 'text',
   });
@@ -135,24 +252,42 @@ export function createDefaultServerProfile(): ServerProfile {
     id: DEFAULT_SERVER_ID,
     name: 'Talky HQ',
     description: '',
+    ownerId: null,
     ownerEmail: DEFAULT_SERVER_OWNER_EMAIL,
+    isPrivate: false,
     iconUrl: null,
     iconCrop: { ...DEFAULT_CROP },
     bannerUrl: null,
     bannerCrop: { ...DEFAULT_CROP },
     nameStyle: { ...DEFAULT_SERVER_TEXT_STYLE },
-    items: Object.values(createStarterItems()),
+    theme: { ...DEFAULT_SERVER_THEME },
+    items: Object.values(createStarterItems('starter')),
+    roles: [],
+    memberRoles: {},
   };
 }
 
 export function normalizeServerProfile(
-  raw: (Partial<Omit<ServerProfile, 'items'>> & { items?: unknown }) | null | undefined,
+  raw: (Partial<Omit<ServerProfile, 'items' | 'roles' | 'memberRoles'>> & {
+    items?: unknown;
+    roles?: unknown;
+    memberRoles?: unknown;
+  }) | null | undefined,
+  fallbackId = DEFAULT_SERVER_ID,
 ): ServerProfile {
+  const id = raw?.id || fallbackId;
+  const isDefault = id === DEFAULT_SERVER_ID;
   return {
-    id: raw?.id || DEFAULT_SERVER_ID,
-    name: raw?.name?.trim() ? raw.name : 'Talky HQ',
+    id,
+    name: raw?.name?.trim() ? raw.name : isDefault ? 'Talky HQ' : 'My Server',
     description: raw?.description ?? '',
-    ownerEmail: (raw?.ownerEmail || DEFAULT_SERVER_OWNER_EMAIL).trim().toLowerCase(),
+    ownerId: raw?.ownerId ?? null,
+    ownerEmail: (
+      raw?.ownerEmail || (isDefault ? DEFAULT_SERVER_OWNER_EMAIL : '')
+    )
+      .trim()
+      .toLowerCase(),
+    isPrivate: Boolean(raw?.isPrivate),
     iconUrl: safeMediaUrl(raw?.iconUrl),
     iconCrop: raw?.iconCrop
       ? {
@@ -170,10 +305,14 @@ export function normalizeServerProfile(
         }
       : { ...DEFAULT_CROP },
     nameStyle: normalizeServerTextStyle(raw?.nameStyle),
+    theme: normalizeServerTheme(raw?.theme),
     items:
       raw && raw.items !== undefined
         ? normalizeSidebarItems(raw.items)
-        : Object.values(createStarterItems()),
+        : Object.values(createStarterItems(id)),
+    roles: raw?.roles !== undefined ? normalizeServerRoles(raw.roles) : [],
+    memberRoles:
+      raw?.memberRoles !== undefined ? normalizeMemberRoles(raw.memberRoles) : {},
     createdAt: raw?.createdAt,
     updatedAt: raw?.updatedAt,
   };
@@ -183,10 +322,18 @@ export function isServerOwner(
   user: UserProfile | null | undefined,
   server: ServerProfile | null | undefined,
 ): boolean {
-  if (!user?.email) return false;
-  const ownerEmail = (server?.ownerEmail || DEFAULT_SERVER_OWNER_EMAIL)
+  if (!user || !server) return false;
+  if (server.ownerId && user.id === server.ownerId) {
+    return true;
+  }
+  if (!user.email) return false;
+  const ownerEmail = (
+    server.ownerEmail ||
+    (server.id === DEFAULT_SERVER_ID ? DEFAULT_SERVER_OWNER_EMAIL : '')
+  )
     .trim()
     .toLowerCase();
+  if (!ownerEmail) return false;
   return user.email.trim().toLowerCase() === ownerEmail;
 }
 
@@ -196,7 +343,6 @@ export async function ensureDefaultServerAndMembership(userId: string): Promise<
   const now = Date.now();
 
   if (!serverSnap.exists()) {
-    // Seed Talky HQ cleanly and enroll any existing registered accounts
     const usersSnap = await get(ref(rtdb, 'users'));
     const members: Record<string, { userId: string; joinedAt: number }> = {
       [userId]: { userId, joinedAt: now },
@@ -210,7 +356,7 @@ export async function ensureDefaultServerAndMembership(userId: string): Promise<
 
     await set(serverRef, {
       ...createDefaultServerProfile(),
-      items: createStarterItems(),
+      items: createStarterItems('starter'),
       createdAt: now,
       updatedAt: now,
       members,
@@ -235,7 +381,7 @@ export async function ensureDefaultServerAndMembership(userId: string): Promise<
     };
   }
   if (val.items === undefined) {
-    updates[`servers/${DEFAULT_SERVER_ID}/items`] = createStarterItems();
+    updates[`servers/${DEFAULT_SERVER_ID}/items`] = createStarterItems('starter');
   }
 
   if (Object.keys(updates).length > 0) {
@@ -252,11 +398,217 @@ export function subscribeToDefaultServer(
       onChange(createDefaultServerProfile());
       return;
     }
-    onChange(normalizeServerProfile(snap.val() as Partial<ServerProfile>));
+    onChange(normalizeServerProfile(snap.val() as Partial<ServerProfile>, DEFAULT_SERVER_ID));
   });
 }
 
+export function subscribeToUserServers(
+  user: UserProfile,
+  onChange: (servers: ServerProfile[]) => void,
+): () => void {
+  const serversRef = ref(rtdb, 'servers');
+  return onValue(serversRef, (snap) => {
+    if (!snap.exists()) {
+      onChange([createDefaultServerProfile()]);
+      return;
+    }
+
+    const rawMap = snap.val() as Record<
+      string,
+      Partial<Omit<ServerProfile, 'items'>> & {
+        items?: unknown;
+        members?: Record<string, unknown>;
+      }
+    >;
+
+    const visible: ServerProfile[] = [];
+    for (const [id, raw] of Object.entries(rawMap)) {
+      if (!raw) continue;
+      const normalized = normalizeServerProfile({ ...raw, id }, id);
+
+      if (id === DEFAULT_SERVER_ID) {
+        visible.push(normalized);
+        continue;
+      }
+
+      // Personal servers are private: only the owner can access them until invites exist
+      const ownerMatch = isServerOwner(user, normalized);
+      if (normalized.isPrivate) {
+        if (ownerMatch) {
+          visible.push(normalized);
+        }
+        continue;
+      }
+
+      const isMember = Boolean(raw.members && raw.members[user.id]);
+      if (ownerMatch || isMember) {
+        visible.push(normalized);
+      }
+    }
+
+    if (!visible.some((s) => s.id === DEFAULT_SERVER_ID)) {
+      visible.unshift(createDefaultServerProfile());
+    }
+
+    visible.sort((a, b) => {
+      if (a.id === DEFAULT_SERVER_ID) return -1;
+      if (b.id === DEFAULT_SERVER_ID) return 1;
+      return (a.createdAt || 0) - (b.createdAt || 0);
+    });
+
+    onChange(visible);
+  });
+}
+
+export function subscribeToGlobalServers(
+  user: UserProfile,
+  onChange: (entries: GlobalServerEntry[]) => void,
+): () => void {
+  let rawServers: Record<
+    string,
+    Partial<Omit<ServerProfile, 'items'>> & {
+      items?: unknown;
+      members?: Record<string, unknown>;
+    }
+  > | null = null;
+  let allUserIds: string[] = [];
+
+  function emit() {
+    const entries: GlobalServerEntry[] = [];
+    const map = rawServers || {};
+
+    for (const [id, raw] of Object.entries(map)) {
+      if (!raw) continue;
+      const normalized = normalizeServerProfile({ ...raw, id }, id);
+      if (normalized.isPrivate && id !== DEFAULT_SERVER_ID) {
+        continue;
+      }
+
+      const rawMemberIds = raw.members ? Object.keys(raw.members) : [];
+      const memberSet = new Set<string>(rawMemberIds);
+      if (id === DEFAULT_SERVER_ID) {
+        for (const uid of allUserIds) {
+          memberSet.add(uid);
+        }
+      }
+      if (normalized.ownerId) {
+        memberSet.add(normalized.ownerId);
+      }
+
+      const ownerMatch = isServerOwner(user, normalized);
+      const isMember =
+        id === DEFAULT_SERVER_ID || ownerMatch || memberSet.has(user.id);
+
+      entries.push({
+        server: normalized,
+        memberIds: Array.from(memberSet),
+        memberCount: memberSet.size,
+        isMember,
+        isOwner: ownerMatch,
+      });
+    }
+
+    if (!entries.some((e) => e.server.id === DEFAULT_SERVER_ID)) {
+      const def = createDefaultServerProfile();
+      const setIds = new Set<string>([...allUserIds, user.id]);
+      entries.unshift({
+        server: def,
+        memberIds: Array.from(setIds),
+        memberCount: setIds.size,
+        isMember: true,
+        isOwner: isServerOwner(user, def),
+      });
+    }
+
+    entries.sort((a, b) => {
+      if (a.server.id === DEFAULT_SERVER_ID) return -1;
+      if (b.server.id === DEFAULT_SERVER_ID) return 1;
+      if (b.memberCount !== a.memberCount) {
+        return b.memberCount - a.memberCount;
+      }
+      return (a.server.createdAt || 0) - (b.server.createdAt || 0);
+    });
+
+    onChange(entries);
+  }
+
+  const unsubServers = onValue(ref(rtdb, 'servers'), (snap) => {
+    rawServers = snap.exists()
+      ? (snap.val() as Record<
+          string,
+          Partial<Omit<ServerProfile, 'items'>> & {
+            items?: unknown;
+            members?: Record<string, unknown>;
+          }
+        >)
+      : null;
+    emit();
+  });
+
+  const unsubUsers = onValue(ref(rtdb, 'users'), (snap) => {
+    allUserIds = snap.exists()
+      ? Object.keys(snap.val() as Record<string, unknown>)
+      : [];
+    emit();
+  });
+
+  return () => {
+    unsubServers();
+    unsubUsers();
+  };
+}
+
+export async function joinServer(
+  actingUser: UserProfile,
+  serverId: string,
+): Promise<{ ok: boolean; server?: ServerProfile; error?: string }> {
+  if (!actingUser?.id) {
+    return { ok: false, error: 'You must be signed in to join a server.' };
+  }
+  try {
+    const serverSnap = await get(ref(rtdb, `servers/${serverId}`));
+    if (!serverSnap.exists()) {
+      return { ok: false, error: 'Server not found.' };
+    }
+    const raw = serverSnap.val() as Partial<ServerProfile>;
+    const normalized = normalizeServerProfile({ ...raw, id: serverId }, serverId);
+    if (normalized.isPrivate && !isServerOwner(actingUser, normalized)) {
+      return { ok: false, error: 'This server is private.' };
+    }
+
+    await set(ref(rtdb, `servers/${serverId}/members/${actingUser.id}`), {
+      userId: actingUser.id,
+      joinedAt: Date.now(),
+    });
+
+    return { ok: true, server: normalized };
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : 'Could not join server.';
+    return { ok: false, error: msg };
+  }
+}
+
+export async function leaveServer(
+  actingUser: UserProfile,
+  server: ServerProfile,
+): Promise<{ ok: boolean; error?: string }> {
+  if (server.id === DEFAULT_SERVER_ID) {
+    return { ok: false, error: 'You cannot leave the default server.' };
+  }
+  if (isServerOwner(actingUser, server)) {
+    return { ok: false, error: 'Owners cannot leave their own server.' };
+  }
+  try {
+    await remove(ref(rtdb, `servers/${server.id}/members/${actingUser.id}`));
+    return { ok: true };
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : 'Could not leave server.';
+    return { ok: false, error: msg };
+  }
+}
+
 export function subscribeToServerMembers(
+  serverId: string,
   onChange: (members: UserProfile[]) => void,
 ): () => void {
   let memberIds: Set<string> | null = null;
@@ -264,7 +616,11 @@ export function subscribeToServerMembers(
 
   function emit() {
     const list: UserProfile[] = [];
-    const targetIds = memberIds ? Array.from(memberIds) : Object.keys(usersMap);
+    const targetIds = memberIds
+      ? Array.from(memberIds)
+      : serverId === DEFAULT_SERVER_ID
+        ? Object.keys(usersMap)
+        : [];
     for (const uid of targetIds) {
       const raw = usersMap[uid];
       if (raw) {
@@ -277,17 +633,14 @@ export function subscribeToServerMembers(
     onChange(list);
   }
 
-  const unsubMembers = onValue(
-    ref(rtdb, `servers/${DEFAULT_SERVER_ID}/members`),
-    (snap) => {
-      if (!snap.exists()) {
-        memberIds = null;
-      } else {
-        memberIds = new Set(Object.keys(snap.val() as Record<string, unknown>));
-      }
-      emit();
-    },
-  );
+  const unsubMembers = onValue(ref(rtdb, `servers/${serverId}/members`), (snap) => {
+    if (!snap.exists()) {
+      memberIds = null;
+    } else {
+      memberIds = new Set(Object.keys(snap.val() as Record<string, unknown>));
+    }
+    emit();
+  });
 
   const unsubUsers = onValue(ref(rtdb, 'users'), (snap) => {
     usersMap = snap.exists()
@@ -302,20 +655,30 @@ export function subscribeToServerMembers(
   };
 }
 
-export function connectUserPresence(userId: string): () => void {
+export function connectUserPresence(
+  userId: string,
+  initialStatus: UserStatusMode = 'online',
+  initialCustomStatus = '',
+): () => void {
   const connectedRef = ref(rtdb, '.info/connected');
   const presenceRef = ref(rtdb, `presence/${userId}`);
+  const cleanStatus = normalizeStatusMode(initialStatus);
+  const cleanCustom = initialCustomStatus.trim().slice(0, 60);
 
   const unsub = onValue(connectedRef, (snap) => {
     if (snap.val() !== true) return;
     onDisconnect(presenceRef)
       .set({
         online: false,
+        status: cleanStatus,
+        customStatus: cleanCustom,
         lastSeen: serverTimestamp(),
       })
       .then(() => {
         set(presenceRef, {
-          online: true,
+          online: cleanStatus !== 'invisible',
+          status: cleanStatus,
+          customStatus: cleanCustom,
           lastSeen: serverTimestamp(),
         }).catch(() => {});
       })
@@ -326,9 +689,31 @@ export function connectUserPresence(userId: string): () => void {
     unsub();
     set(presenceRef, {
       online: false,
+      status: cleanStatus,
+      customStatus: cleanCustom,
       lastSeen: serverTimestamp(),
     }).catch(() => {});
   };
+}
+
+export async function syncUserPresence(
+  userId: string,
+  status: UserStatusMode = 'online',
+  customStatus = '',
+): Promise<void> {
+  if (!userId) return;
+  const cleanStatus = normalizeStatusMode(status);
+  const cleanCustom = customStatus.trim().slice(0, 60);
+  try {
+    await update(ref(rtdb, `presence/${userId}`), {
+      online: cleanStatus !== 'invisible',
+      status: cleanStatus,
+      customStatus: cleanCustom,
+      lastSeen: serverTimestamp(),
+    });
+  } catch {
+    // Ignore transient network errors
+  }
 }
 
 export function subscribeToPresence(
@@ -343,39 +728,142 @@ export function subscribeToPresence(
   });
 }
 
+export async function createPersonalServer(
+  actingUser: UserProfile,
+  params: {
+    name: string;
+    description?: string;
+    iconUrl?: string | null;
+    iconCrop?: MediaCrop;
+    isPrivate?: boolean;
+  },
+): Promise<{ ok: boolean; server?: ServerProfile; error?: string }> {
+  const cleanName = params.name.trim();
+  if (!cleanName) {
+    return { ok: false, error: 'Server name is required.' };
+  }
+
+  const now = Date.now();
+  const serverId = `srv_${now}_${Math.random().toString(36).slice(2, 6)}`;
+  const starterItems = createStarterItems(serverId);
+  const cleanIcon = safeMediaUrl(params.iconUrl);
+  const iconCrop = params.iconCrop || { ...DEFAULT_CROP };
+
+  const payload = {
+    id: serverId,
+    name: cleanName.slice(0, 60),
+    description: (params.description || '').trim(),
+    ownerId: actingUser.id,
+    ownerEmail: actingUser.email.trim().toLowerCase(),
+    isPrivate: Boolean(params.isPrivate),
+    iconUrl: cleanIcon,
+    iconCrop,
+    bannerUrl: null,
+    bannerCrop: { ...DEFAULT_CROP },
+    nameStyle: { ...DEFAULT_SERVER_TEXT_STYLE },
+    theme: { ...DEFAULT_SERVER_THEME },
+    items: starterItems,
+    createdAt: now,
+    updatedAt: now,
+    members: {
+      [actingUser.id]: {
+        userId: actingUser.id,
+        joinedAt: now,
+      },
+    },
+  };
+
+  try {
+    await set(ref(rtdb, `servers/${serverId}`), payload);
+    return {
+      ok: true,
+      server: normalizeServerProfile(payload, serverId),
+    };
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : 'Could not create server.';
+    return { ok: false, error: msg };
+  }
+}
+
+export async function deletePersonalServer(
+  actingUser: UserProfile,
+  server: ServerProfile,
+): Promise<{ ok: boolean; error?: string }> {
+  if (server.id === DEFAULT_SERVER_ID) {
+    return { ok: false, error: 'The default server cannot be deleted.' };
+  }
+  if (!isServerOwner(actingUser, server)) {
+    return { ok: false, error: 'Only the server owner can delete this server.' };
+  }
+
+  try {
+    await Promise.all([
+      remove(ref(rtdb, `servers/${server.id}`)),
+      remove(ref(rtdb, `messages/${server.id}`)),
+    ]);
+
+    if (server.iconUrl) {
+      removeMediaFromRegistryAndCloudinary(server.iconUrl).catch(() => {});
+    }
+    if (server.bannerUrl) {
+      removeMediaFromRegistryAndCloudinary(server.bannerUrl).catch(() => {});
+    }
+    for (const item of server.items) {
+      if (item.type === 'channel' && item.emojiUrl) {
+        removeMediaFromRegistryAndCloudinary(item.emojiUrl).catch(() => {});
+      }
+    }
+
+    return { ok: true };
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : 'Could not delete server.';
+    return { ok: false, error: msg };
+  }
+}
+
 export async function updateServerSettings(
   actingUser: UserProfile,
   updated: ServerProfile,
 ): Promise<{ ok: boolean; server?: ServerProfile; error?: string }> {
-  if (!isServerOwner(actingUser, updated)) {
-    return { ok: false, error: 'Only the server owner can edit server settings.' };
+  if (!canManageServer(actingUser, updated)) {
+    return { ok: false, error: 'You do not have permission to edit server settings.' };
   }
 
-  const cleanName = updated.name.trim() || 'Talky HQ';
+  const serverId = updated.id || DEFAULT_SERVER_ID;
+  const fallbackName = serverId === DEFAULT_SERVER_ID ? 'Talky HQ' : 'My Server';
+  const cleanName = updated.name.trim() || fallbackName;
   const cleanDescription = updated.description.trim();
   const cleanStyle = normalizeServerTextStyle(updated.nameStyle);
+  const cleanTheme = normalizeServerTheme(updated.theme);
   const now = Date.now();
 
   const nextPayload = {
-    id: DEFAULT_SERVER_ID,
+    id: serverId,
     name: cleanName,
     description: cleanDescription,
-    ownerEmail: DEFAULT_SERVER_OWNER_EMAIL,
+    ownerId: updated.ownerId ?? (serverId === DEFAULT_SERVER_ID ? null : actingUser.id),
+    ownerEmail:
+      updated.ownerEmail?.trim().toLowerCase() ||
+      (serverId === DEFAULT_SERVER_ID
+        ? DEFAULT_SERVER_OWNER_EMAIL
+        : actingUser.email.trim().toLowerCase()),
+    isPrivate: serverId === DEFAULT_SERVER_ID ? false : Boolean(updated.isPrivate),
     iconUrl: safeMediaUrl(updated.iconUrl),
     iconCrop: updated.iconCrop,
     bannerUrl: safeMediaUrl(updated.bannerUrl),
     bannerCrop: updated.bannerCrop,
     nameStyle: cleanStyle,
+    theme: cleanTheme,
     updatedAt: now,
   };
 
   try {
-    const prevSnap = await get(ref(rtdb, `servers/${DEFAULT_SERVER_ID}`));
+    const prevSnap = await get(ref(rtdb, `servers/${serverId}`));
     const prevVal = prevSnap.exists()
       ? (prevSnap.val() as { iconUrl?: string | null; bannerUrl?: string | null })
       : null;
 
-    await update(ref(rtdb, `servers/${DEFAULT_SERVER_ID}`), nextPayload);
+    await update(ref(rtdb, `servers/${serverId}`), nextPayload);
 
     if (prevVal?.iconUrl && prevVal.iconUrl !== nextPayload.iconUrl) {
       removeMediaFromRegistryAndCloudinary(prevVal.iconUrl).catch(() => {});
@@ -386,10 +874,13 @@ export async function updateServerSettings(
 
     return {
       ok: true,
-      server: normalizeServerProfile({
-        ...updated,
-        ...nextPayload,
-      }),
+      server: normalizeServerProfile(
+        {
+          ...updated,
+          ...nextPayload,
+        },
+        serverId,
+      ),
     };
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'Could not update server settings.';
@@ -402,10 +893,11 @@ export async function saveServerItems(
   server: ServerProfile,
   items: ServerSidebarItem[],
 ): Promise<{ ok: boolean; items?: ServerSidebarItem[]; error?: string }> {
-  if (!isServerOwner(actingUser, server)) {
-    return { ok: false, error: 'Only the server owner can customize channels and dividers.' };
+  if (!canManageChannels(actingUser, server)) {
+    return { ok: false, error: 'You do not have permission to customize channels and dividers.' };
   }
 
+  const serverId = server.id || DEFAULT_SERVER_ID;
   const indexed: Record<string, ServerSidebarItem> = {};
   const nextEmojiUrls = new Set<string>();
   const normalizedList: ServerSidebarItem[] = items.map((item, idx) => {
@@ -426,7 +918,7 @@ export async function saveServerItems(
   });
 
   try {
-    await update(ref(rtdb, `servers/${DEFAULT_SERVER_ID}`), {
+    await update(ref(rtdb, `servers/${serverId}`), {
       items: Object.keys(indexed).length > 0 ? indexed : null,
       updatedAt: Date.now(),
     });
@@ -444,6 +936,88 @@ export async function saveServerItems(
     return { ok: true, items: normalizedList };
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'Could not save channels and dividers.';
+    return { ok: false, error: msg };
+  }
+}
+
+export async function saveServerRoles(
+  actingUser: UserProfile,
+  server: ServerProfile,
+  roles: ServerRole[],
+  memberRoles?: Record<string, string[]>,
+): Promise<{
+  ok: boolean;
+  roles?: ServerRole[];
+  memberRoles?: Record<string, string[]>;
+  error?: string;
+}> {
+  if (!canManageServer(actingUser, server)) {
+    return { ok: false, error: 'You do not have permission to manage roles.' };
+  }
+
+  const serverId = server.id || DEFAULT_SERVER_ID;
+  const indexedRoles: Record<string, ServerRole> = {};
+  const normalizedRoles = roles.map((role, idx) => {
+    const clean = createDefaultRole(idx, { ...role, position: idx });
+    indexedRoles[clean.id] = clean;
+    return clean;
+  });
+
+  const validRoleIds = new Set(normalizedRoles.map((r) => r.id));
+  const rawMemberMap = memberRoles !== undefined ? memberRoles : server.memberRoles || {};
+  const cleanedMemberRoles: Record<string, string[]> = {};
+  for (const [uid, roleIds] of Object.entries(rawMemberMap)) {
+    const kept = Array.from(new Set(roleIds)).filter((rid) => validRoleIds.has(rid));
+    if (kept.length > 0) {
+      cleanedMemberRoles[uid] = kept;
+    }
+  }
+
+  try {
+    await update(ref(rtdb, `servers/${serverId}`), {
+      roles: Object.keys(indexedRoles).length > 0 ? indexedRoles : null,
+      memberRoles: Object.keys(cleanedMemberRoles).length > 0 ? cleanedMemberRoles : null,
+      updatedAt: Date.now(),
+    });
+    return {
+      ok: true,
+      roles: normalizedRoles,
+      memberRoles: cleanedMemberRoles,
+    };
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : 'Could not save server roles.';
+    return { ok: false, error: msg };
+  }
+}
+
+export async function updateMemberRoles(
+  actingUser: UserProfile,
+  server: ServerProfile,
+  targetUserId: string,
+  nextRoleIds: string[],
+): Promise<{ ok: boolean; memberRoles?: Record<string, string[]>; error?: string }> {
+  if (!canAssignRoles(actingUser, server)) {
+    return { ok: false, error: 'You do not have permission to assign roles.' };
+  }
+
+  const serverId = server.id || DEFAULT_SERVER_ID;
+  const validRoleIds = new Set((server.roles || []).map((r) => r.id));
+  const cleanIds = Array.from(new Set(nextRoleIds)).filter((id) => validRoleIds.has(id));
+  const nextMap: Record<string, string[]> = { ...(server.memberRoles || {}) };
+  if (cleanIds.length > 0) {
+    nextMap[targetUserId] = cleanIds;
+  } else {
+    delete nextMap[targetUserId];
+  }
+
+  try {
+    await update(ref(rtdb, `servers/${serverId}`), {
+      [`memberRoles/${targetUserId}`]: cleanIds.length > 0 ? cleanIds : null,
+      updatedAt: Date.now(),
+    });
+    return { ok: true, memberRoles: nextMap };
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : 'Could not update member roles.';
     return { ok: false, error: msg };
   }
 }

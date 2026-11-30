@@ -1,0 +1,535 @@
+lets cook up something. make a homepage for a site named Talky v3 . now i want a login button at the top right with a animation when i hove rover it. and the text in the center saying Talky v3! In developemnt make the background dark. the whole site must have a glass type theme to mac os glass. for the text do pure white bold text when i hover over the text is has a aniamtion too. no background.
+Gemini 4 Hydrogen
+Ran for 1m 19s
+
+Action history
+Here are key actions taken for the app:
+
+Edited 8 files
+metadata.json
+index.html
+src/index.css
+src/components/Navbar.tsx
+src/components/HeroTitle.tsx
+src/components/GlassShowcase.tsx
+src/components/LoginModal.tsx
+src/App.tsx
+Built
+I built the dark macOS glass homepage for Talky v3 with a frosted translucent navigation bar, an animated Log in glass button at the top right, and centered pure-white bold Talky v3! text with no background and a spring-wave hover animation. Clicking Log in opens a frosted glass sign-in sheet, and scrolling down reveals an interactive macOS glass workspace preview where you can switch rooms and send messages.
+Checkpoint
+remove the top bar all i want is a login button at the top right.remove the explore talky v3 button
+Gemini 4 Hydrogen
+Ran for 21s
+
+Action history
+Here are key actions taken for the app:
+
+Edited 2 files
+src/components/Navbar.tsx
+src/components/HeroTitle.tsx
+Built
+Removed the top navigation bar and the Explore Talky v3 button. Only the animated macOS glass Log in button remains pinned at the top right alongside the centered, pure-white Talky v3! title.
+Checkpoint
+now when u clicl ogin take the mto another page . with a discord style login/sginup page, dont make it work. it must look identical to classic discoerd just out theme no qr code or no quick sign in
+Gemini 4 Hydrogen
+Ran for 39s
+
+Action history
+Here are key actions taken for the app:
+
+Edited 4 files
+src/components/DiscordAuthPage.tsx
+src/components/Navbar.tsx
+src/App.tsx
+src/components/LoginModal.tsx
+Built
+Clicking Log in now navigates to a dedicated page styled after classic Discord's single-column login and signup layout in your dark macOS glass theme, with no QR code, no quick sign-in options, and non-functional form submission. You can switch between Log In and Create an account, or click Talky v3 in the top left to return home.
+Checkpoint
+remove the talky v3 thingy to go back to the home page
+Gemini 4 Hydrogen
+Canceled
+
+Action history
+Here are key actions taken for the app:
+
+Edited 2 files
+src/components/DiscordAuthPage.tsx
+src/App.tsx
+Built
+Removed the top-left Talky v3 back button from the login and signup page.
+Checkpoint
+I made some changes.
+Manual edit
+Edited 1 file
+image-removebg-preview (3).png
+Checkpoint
+i gave u the logo add it. and rename the png to logo
+Gemini 4 Hydrogen
+Ran for 46s
+
+Action history
+Here are key actions taken for the app:
+
+Edited 5 files
+image-removebg-preview%20%283%29.png
+index.html
+src/components/HeroTitle.tsx
+src/components/DiscordAuthPage.tsx
+src/components/GlassShowcase.tsx
+Built
+Renamed the uploaded PNG to logo.png (moved into public/) and added it as the page favicon, above the centered Talky v3! hero title with a hover lift animation, at the top of the login and signup card, and in the glass workspace preview.
+Checkpoint
+now when i signup have basic UI with dms button at the top left no severs no fake dms, no friends no profile setting sjust ur username at the bottom like discord layout but nothing works.
+Gemini 4 Hydrogen
+Ran for 26s
+
+Action history
+Here are key actions taken for the app:
+
+Edited 3 files
+src/components/AppShellPage.tsx
+src/components/DiscordAuthPage.tsx
+src/App.tsx
+Built
+Submitting the signup form now opens the minimal Discord-layout dark macOS glass UI with a non-functional DMs button at the top left, an empty main area, and only your username at the bottom left—with no servers rail, fake DMs, friends list, or profile settings.
+Checkpoint
+this looks trash FULL SCREEN no round corners THIS DOESNT LOOK LIKE CLASSIC DISCORD
+d5fee3125035973.61111ed1e34c8.png
+d5fee3125035973.61111ed1e34c8.png
+Gemini 4 Hydrogen
+Ran for 39s
+
+Action history
+Here are key actions taken for the app:
+
+Edited 1 file
+src/components/AppShellPage.tsx
+Built
+Rebuilt the post-signup interface to be full-screen with sharp edges and classic Discord proportions: a 72px left rail with only the top-left DMs icon button, a 240px sidebar with the continuous 48px header and flush 52px bottom user bar showing just your username, and an empty main panel—all in your dark macOS glass theme with no servers, fake DMs, friends, or profile settings.
+Checkpoint
+oh wow u had a come back add a settings button now/. and make the logo bigger and for pfps make them random color with the logo in the center. dont make settings work
+Gemini 4 Hydrogen
+Ran for 25s
+
+Action history
+Here are key actions taken for the app:
+
+Edited 3 files
+src/components/AppShellPage.tsx
+src/components/HeroTitle.tsx
+src/components/DiscordAuthPage.tsx
+Built
+Added a non-functional Settings gear button to the bottom-left user bar, enlarged the logo across the app (top-left DMs icon, PFP, hero, and auth card), and gave the profile avatar a random solid Discord-style background color with the logo centered inside.
+Checkpoint
+make the pfp logo bigger
+Gemini 4 Hydrogen
+Ran for 19s
+
+Action history
+Here are key actions taken for the app:
+
+Edited 1 file
+src/components/AppShellPage.tsx
+Built
+Enlarged the bottom-left profile avatar and its centered logo.
+Checkpoint
+now add settings fullscreen like discord settings . just with Profile settings option for now u can upload pfp banner change handle username. u click to upoload a pfp u can uploid .gif add resizing like discord for banner and pfp. make it actually work. u cna set pronouns like discoerd. and a about me every change it sya sat the bottom save changes like discord. make users locally save. if u dont have a acc it takesu to signup. it saves everything.
+Gemini 4 Hydrogen
+Ran for 2m 5s
+
+Action history
+Here are key actions taken for the app:
+
+Edited 7 files
+src/lib/storage.ts
+src/components/ProfileMedia.tsx
+src/components/MediaCropModal.tsx
+src/components/SettingsPage.tsx
+src/components/AppShellPage.tsx
+src/components/DiscordAuthPage.tsx
+src/App.tsx
+Built
+Added full-screen Discord-style User Settings with the Profiles panel, local account persistence (localStorage), and automatic redirect to signup when no account exists:
+Profile Customization: Edit Display Name, Username, Pronouns, About Me (190-character counter), Avatar, and Profile Banner (including banner color swatches) with a live Discord profile preview card.
+Image & GIF Upload + Resizing: Clicking to upload an avatar or banner supports PNG, JPG, WEBP, and animated .gif files, opening an interactive Edit modal with drag-to-reposition and zoom resizing while preserving .gif animations.
+Unsaved Changes Bar & Local Persistence: Any edit reveals the bottom Careful — you have unsaved changes! bar with Reset and Save Changes, saving all accounts and profile customizations locally across sessions.
+Checkpoint
+the saite looks too blue make it dark like black and white, and the sve button must be gray.
+Gemini 4 Hydrogen
+Ran for 1m
+
+Action history
+Here are key actions taken for the app:
+
+Edited 8 files
+index.html
+src/index.css
+src/App.tsx
+src/components/AppShellPage.tsx
+src/components/SettingsPage.tsx
+src/components/ProfileMedia.tsx
+src/components/MediaCropModal.tsx
+src/components/DiscordAuthPage.tsx
+Built
+Switched the entire site from blue-tinted slate to neutral black, charcoal, and white across the ambient backdrop, auth forms, main Discord layout, and settings panels, and changed the Save Changes button to neutral gray.
+Checkpoint
+fix save dchanges make it like centered and settings like this but only profile settings u click on it the text goes white or something. no background idk. make it easy to know and the layout centered and stuff.
+image.png
+image.png
+Gemini 4 Hydrogen
+Ran for 47s
+
+Action history
+Here are key actions taken for the app:
+
+Edited 1 file
+src/components/SettingsPage.tsx
+Built
+Updated the Settings page to use classic Discord's centered two-column split layout with the ESC close button anchored next to the content, removed the background box from the Profiles sidebar item so it highlights with pure white text, and centered the bottom unsaved-changes bar with the gray Save Changes button.
+Checkpoint
+too much white space bro
+Gemini 4 Hydrogen
+Ran for 40s
+
+Action history
+Here are key actions taken for the app:
+
+Edited 1 file
+src/components/SettingsPage.tsx
+Built
+Tightened the Settings sidebar width, vertical padding, and field spacing to remove excess empty space while keeping the Profiles editor, live preview card, and ESC button cleanly centered.
+Checkpoint
+add profile effects in Vitro section on the left u can click profile effects it show sur rpfoile
+Profile Effects
+[Profile card here]
+< Select >
+u click selectr sace chanbges now make it show for preview the effect p-laying on loop.
+use this site https://yapper.shop/?page=catalog
+choose 50 profile effects only 50 AND IT MUST BE EFFECTS/ANIMATION or wtv
+Gemini 4 Hydrogen
+Ran for 2m 9s
+
+Action history
+Here are key actions taken for the app:
+
+Edited 5 files
+src/lib/storage.ts
+src/lib/profileEffects.ts
+src/components/ProfileEffectOverlay.tsx
+src/components/ProfileCard.tsx
+src/components/SettingsPage.tsx
+Built
+Added a Vitro section with Profile Effects in the Settings sidebar, featuring 50 looping animated effects (inspired by Discord/yapper.shop themes like Sakura Ink, Nightrunner, Stargazing, Magic Hearts, Dragon Dance, Aurora Veil, and Vitro Pulse). Selecting Profile Effects shows your live profile card playing the previewed effect on a continuous loop with < Select > controls, and clicking Select followed by Save Changes saves the effect to your profile.
+Checkpoint
+no bro u gotta use this site get the raw code for the profile effects.
+https://yapper.shop/?page=catalog
+e.g:
+{
+"sku_id": "1561805807509569566",
+"product_id": "1561806061424349224",
+"name": "Papel Picado",
+"summary": "Show this effect when others view your profile.",
+"store_listing_id": "1561805807509569566",
+"updated_at": "2026-10-27T01:00:59.581983+00:00",
+"prices": {
+"0": {
+"country_prices": {
+"country_code": "NZ",
+"prices": [
+{
+"amount": 599,
+"currency": "usd",
+"exponent": 2
+},
+{
+"amount": 4100,
+"currency": "discord_orb",
+"exponent": 0
+}
+]
+}
+},
+"4": {
+"country_prices": {
+"country_code": "NZ",
+"prices": [
+{
+"amount": 499,
+"currency": "usd",
+"exponent": 2
+},
+{
+"amount": 4100,
+"currency": "discord_orb",
+"exponent": 0
+}
+]
+}
+}
+},
+"items": [
+{
+"type": 1,
+"sku_id": "1561805807509569566",
+"title": "Papel Picado",
+"description": "Show this effect when others view your profile.",
+"accessibilityLabel": "Papel picado banners sway overhead as fireworks burst above the profile.",
+"animationType": 2,
+"thumbnailPreviewSrc": "https://cdn.discordapp.com/media/v1/collectibles-shop/231e59dbbbb079cf28597c6532f49cdeb2be83da9fdf65180f868306cdedb691",
+"reducedMotionSrc": "https://cdn.discordapp.com/media/v1/collectibles-shop/e1a7f4927ed80551149bd7c7c5d4dd9d12355bc6a69dba5bd8a5b2259a4b77fe",
+"effects": [
+{
+"src": "https://cdn.discordapp.com/media/v1/collectibles-shop/aadd0461eb76cb0fed9d077084b0808488afbd7652054fc77c3ab9d6b74003da",
+"loop": false,
+"duration": 4981,
+"start": 0,
+"loopDelay": 0,
+"zIndex": 110,
+"randomizedSources": []
+},
+{
+"src": "https://cdn.discordapp.com/media/v1/collectibles-shop/11ba3e0b85bf79ce6c869e3510f3fcb0a9bd61038a8effff786125e23459c865",
+"loop": true,
+"duration": 4981,
+"start": 7981,
+"loopDelay": 3000,
+"zIndex": 100,
+"randomizedSources": []
+}
+]
+}
+],
+"type": 1,
+"premium_type": 0,
+"google_sku_ids": {
+"5": "1561805807509569566_1561807537563631647",
+"7": "1561805807509569566_1561807545339875328"
+}
+}
+now get 50 more. from that site
+Gemini 4 Hydrogen
+Ran for 3m 26s
+
+Action history
+Here are key actions taken for the app:
+
+Edited 3 files
+src/lib/profileEffects.ts
+src/components/ProfileEffectOverlay.tsx
+src/components/SettingsPage.tsx
+Built
+Pulled 50 real profile effects (including Papel Picado, Bad Hare Day, Shattered Wings Noir, Vengeance Noir, Starfall Tides Noir, Spirit of the Kitsune Noir, Falling Stars, and Heart Beam) directly from the yapper.shop catalog with their raw Discord CDN animation layers, timelines (start, duration, loop, loopDelay, zIndex, randomizedSources), and preview playback on continuous loop over your profile card.
+Checkpoint
+under the select button have a preview of every single one the thing doesnt play until u hover over it. and u can then click on it. just have the name then preview under the name
+Gemini 4 Hydrogen
+Ran for 44s
+
+Action history
+Here are key actions taken for the app:
+
+Edited 1 file
+src/components/SettingsPage.tsx
+Built
+Added a grid of all 50 profile effects directly below the < Select > controls. Each item displays its name above a static preview image that only animates when hovered, and clicking any item previews and selects it on your profile card above.
+Checkpoint
+now add like profile picture acceorys and the like other stuff in different sections of vitro. like pages 50 of everything. just exlcude nameplates dont add nameplates
+Gemini 4 Hydrogen
+Ran for 2m 36s
+
+Action history
+Here are key actions taken for the app:
+
+Edited 7 files
+src/lib/storage.ts
+src/lib/vitroCatalog.ts
+src/components/ProfileMedia.tsx
+src/components/ProfileFrameOverlay.tsx
+src/components/ProfileCard.tsx
+src/components/AppShellPage.tsx
+src/components/SettingsPage.tsx
+Built
+Expanded Vitro in Settings with three sections—Avatar Decorations (50 items), Profile Effects (50 items), and Profile Frames (50 items)—pulled directly from yapper.shop while excluding nameplates. Each section includes the live profile card preview, < Select > controls, a 50-item name-then-preview grid that animates on hover, and full local save persistence.
+Checkpoint
+make the preview in settings the full size.
+image.png
+image.png
+Gemini 4 Hydrogen
+Ran for 2m 25s
+
+Action history
+Here are key actions taken for the app:
+
+Edited 3 files
+src/components/ProfileCard.tsx
+src/components/ProfileFrameOverlay.tsx
+src/components/SettingsPage.tsx
+Built
+The profile preview card in Settings now renders at full Discord profile size (340px wide with a 490px minimum height, full banner, avatar, About Me, and Member Since layout) across Profiles and all Vitro tabs. Profile frame borders and top ornaments now scale and space dynamically so frames wrap cleanly around the card without hanging off the bottom or covering the "Preview" heading.
+Checkpoint
+when u upload pfp banners make them save to cloduniary dont make it say uploadg to cloudinary to make it upload wait boom ur pfp banner shows and it gets sent to cloudinary. also make the site live using firebase realtime databhase not firebase but realtime database. make everyones data save. login details users etc etc
+cloduniary penviornment name: uga4ytvf
+preset name:talkyv3
+firebase:
+<script type="module">
+// Import the functions you need from the SDKs you need
+import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
+import { getAnalytics } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-analytics.js";
+// TODO: Add SDKs for Firebase products that you want to use
+// https://firebase.google.com/docs/web/setup#available-libraries
+
+// Your web app's Firebase configuration
+// For Firebase JS SDK v7.20.0 and later, measurementId is optional
+const firebaseConfig = {
+apiKey: "AIzaSyBRHvPZfdnWJRqB91eXvJsF0d02qRlV2BY",
+authDomain: "yapperv3.firebaseapp.com",
+projectId: "yapperv3",
+storageBucket: "yapperv3.firebasestorage.app",
+messagingSenderId: "873974642176",
+appId: "1:873974642176:web:1db337d7f5c3acf3768ae5",
+measurementId: "G-6KQ3CB849J"
+};
+
+// Initialize Firebase
+const app = initializeApp(firebaseConfig);
+const analytics = getAnalytics(app);
+</script>
+make the database in realtime database clean and tidy. make it also cpmpress gifs pngs and stuff so we dont run out of storage easily.
+Gemini 4 Hydrogen
+Ran for 5m 56s
+
+Action history
+Here are key actions taken for the app:
+
+Installed 3 packages
+Edited 10 files
+src/types/gif-libs.d.ts
+src/lib/firebase.ts
+src/lib/mediaCompression.ts
+src/lib/cloudinary.ts
+src/lib/storage.ts
+src/components/MediaCropModal.tsx
+src/components/DiscordAuthPage.tsx
+src/App.tsx
+src/components/SettingsPage.tsx
+src/components/ProfileCard.tsx
+Built
+Your app is now live on Firebase Realtime Database (yapperv3) with instant Cloudinary (uga4ytvf / talkyv3) avatar and banner uploads and automatic media compression.
+Instant media & compression: Cropped static images compress to compact WebP and oversized animated GIFs are downscaled before uploading silently in the background to Cloudinary (f_auto, q_auto, fl_lossy), so your PFP or banner previews immediately on apply without any upload-wait screen.
+Tidy live database: Accounts and profiles sync in real time under clean /users/{id}, /auth/{id}, /index/byEmail, and /index/byUsername paths, keeping heavy image data out of the database.
+Verified protections: Passwords are salted and hashed with PBKDF2-SHA-256 before saving, profile reads validate media URLs and image file types, and saved records wait for Cloudinary URLs instead of storing temporary local blobs.
+Checkpoint
+add a server everyone starts in called Talky HQ and make the email developer@gmail.com the server owner add server settings u can cahnge the server icon and description and name and banner when u upload banner it shows under the like yk the place where server banners show. everyone that signups joins this server, thats it for now. with the players online the same as classic discord
+Gemini 4 Hydrogen
+Ran for 3m 14s
+
+Action history
+Here are key actions taken for the app:
+
+Edited 9 files
+src/lib/mediaCompression.ts
+src/lib/cloudinary.ts
+src/components/MediaCropModal.tsx
+src/lib/storage.ts
+src/lib/servers.ts
+src/components/ServerSettingsPage.tsx
+src/components/AppShellPage.tsx
+src/App.tsx
+src/components/SettingsPage.tsx
+Built
+Added the Talky HQ default server that every new and existing user automatically joins, complete with the classic Discord Online / Offline member list synced live via Firebase Realtime Database presence and clickable member profile cards. When signed in as developer@gmail.com, clicking the Talky HQ server header opens Server Settings to edit the server icon, name, description, and sidebar banner with instant compressed previews and Cloudinary uploads.
+Owner-only server controls: Server Settings access and database writes are restricted to developer@gmail.com, with non-owner navigation redirected safely back to the app.
+Validated server media: Uploaded server icons and banners check image file types, validate media URLs, and save permanent Cloudinary URLs cleanly under /servers/talky_hq.
+Checkpoint
+make the bio not show in the server also the banner should show under the talky hq thingy it should be like thisthen u click the options and the options show with the buttons like fully viewable.
+images.jpg
+images.jpg
+Gemini 4 Hydrogen
+Ran for 1m
+
+Action history
+Here are key actions taken for the app:
+
+Edited 2 files
+src/components/AppShellPage.tsx
+src/components/ServerSettingsPage.tsx
+Built
+Updated Talky HQ so member bios and server descriptions no longer appear in the server sidebar, header, or member list rows. The server banner now renders directly underneath the Talky HQ header with a smooth dark bottom fade into the sidebar, and clicking the header chevron opens a solid dark options menu so all buttons remain clearly viewable over any banner.
+Checkpoint
+add ability to make channels, and like dividers and stuff. make it so u can customise it however you want like u can add dividers customise the dividers change the font , text gradient glow of the name of the servers just blow me away
+Gemini 4 Hydrogen
+Ran for 3m 6s
+
+Action history
+Here are key actions taken for the app:
+
+Edited 8 files
+index.html
+src/index.css
+src/lib/serverStyles.ts
+src/lib/servers.ts
+src/components/ServerSidebarItemView.tsx
+src/components/ChannelDividerModal.tsx
+src/components/ServerSettingsPage.tsx
+src/components/AppShellPage.tsx
+Built
+Added full Channels, Custom Dividers, and Server Name Typography, Gradient & Glow customization synced live on Firebase Realtime Database:
+Server Name Style Studio: In Server Settings → Overview & Style, choose from 8 fonts, solid or multi-color angled gradients with optional animated shimmer, curated presets, and adjustable outer text glow—previewed live on the server banner header.
+Custom Channels & Dividers: From the Talky HQ dropdown (Create Channel / Create Divider), by hovering items in the sidebar, or in Server Settings → Channels & Dividers, build, reorder, collapse, and style Text/Voice/Updates channels (with custom emojis, fonts, topics, and colors) and 5 divider styles (Classic, Line Rule, Gradient Glow, Glass Pill, Ornamental) with custom alignments, fonts, gradients, and glow.
+Owner Safeguards: Channel, divider, and server style mutations verify the developer@gmail.com server owner before saving to /servers/talky_hq.
+Checkpoint
+for emoji make it so u can upload a emoji not select but upload if left blamnk its just a "#"
+also for create make it more organsied the preview on the left and the settings on the right. also u cna drag stuff / channels in deviders from the channels list thingy on the left. etc etc for dividers if chnnale isi n a divide ru can collapse it etc etc
+Gemini 4 Hydrogen
+Ran for 2m 48s
+
+Action history
+Here are key actions taken for the app:
+
+Edited 8 files
+src/lib/mediaCompression.ts
+src/lib/cloudinary.ts
+src/lib/serverStyles.ts
+src/lib/servers.ts
+src/components/ServerSidebarItemView.tsx
+src/components/ChannelDividerModal.tsx
+src/components/AppShellPage.tsx
+src/components/ServerSettingsPage.tsx
+Built
+Channel creation and sidebar organization have been updated:
+Uploadable Channel Emojis: Replaced emoji text selection with an image/GIF upload option that compresses icons, uploads them to Cloudinary, and falls back to # (or the channel type icon) when left blank.
+Two-Column Create & Edit Studio: Organized the Channel and Divider modal with a live sidebar preview on the left and all settings on the right, including interactive divider collapse testing.
+Drag-and-Drop & Collapsible Dividers: Added drag-and-drop reordering for channels and dividers directly in the server sidebar (and Server Settings preview), along with collapsible dividers that hide their channels and display a count badge when collapsed.
+Verified safeguards: kept developer@gmail.com server-owner checks, image MIME and safeMediaUrl validation for uploaded emojis, and referrerPolicy="no-referrer" on rendered media.
+Checkpoint
+fix when i click upload emoji it shuts the edit channel and doesnt let me also for server setting make server name more organised and mimilsitic and a new section. and remove duplicated stuff from cloudniary to save storage so like it detects if the name gets detetced more than once and deletes the duplicated one, when remove a pfp it removes that pfp from the database and uploads the pfp u just uploaded
+Gemini 4 Hydrogen
+Canceled
+
+Action history
+The task was canceled.
+fix when i click upload emoji it shuts the edit channel and doesnt let me also for server setting make server name more organised and mimilsitic and a new section. and remove duplicated stuff from cloudniary to save storage so like it detects if the name gets detetced more than once and deletes the duplicated one, when remove a pfp it removes that pfp from the database and uploads the pfp u just uploaded
+also remove voice channels
+Gemini 4 Hydrogen
+Ran for 3m 29s
+
+Action history
+Here are key actions taken for the app:
+
+Edited 9 files
+src/lib/cloudinary.ts
+src/lib/storage.ts
+src/lib/serverStyles.ts
+src/lib/servers.ts
+src/components/ChannelDividerModal.tsx
+src/components/ServerSidebarItemView.tsx
+src/components/AppShellPage.tsx
+src/components/SettingsPage.tsx
+src/components/ServerSettingsPage.tsx
+Built
+Fixed and updated everything requested:
+Upload Emoji Modal Bug: Fixed the file picker click bubbling to the modal backdrop so clicking Upload Emoji opens the file selector without closing the channel editor.
+Minimalistic Server Name Section: Separated Server Name typography, presets, gradient/shimmer fill, and glow into its own clean Server Name section in Server Settings alongside Overview and Channels & Dividers.
+Cloudinary Deduplication & PFP Removal: Added SHA-256 content deduplication and duplicate-filename detection in Firebase RTDB (mediaRegistry) with automatic delete_by_token cleanup for replaced or duplicate uploads when a delete token is issued by the preset; clicking Remove Avatar (or Remove Banner) now removes it from Firebase RTDB immediately so any newly uploaded PFP uploads cleanly.
+Voice Channels Removed: Removed the Voice channel type from channel creation, sidebar rows, and headers (coercing any existing voice entries to Text).
+Verified build and TypeScript checks (npm run lint and Vite build passed). Safeguards remain active for developer@gmail.com owner-only server edits, image MIME/URL validation, and referrerPolicy="no-referrer" media rendering.
+Checkpoint

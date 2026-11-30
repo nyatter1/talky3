@@ -1,10 +1,21 @@
-import { Camera } from 'lucide-react';
-import { type UserProfile } from '../lib/storage';
+import { Camera, Plus } from 'lucide-react';
+import type { UserProfile } from '../lib/storage';
+import type { PresenceRecord } from '../lib/servers';
+import {
+  buildRoleNamePresentation,
+  type ServerRole,
+} from '../lib/roles';
+import { hexToRgba } from '../lib/serverStyles';
 import { getProfileEffectById } from '../lib/profileEffects';
 import { getAvatarDecorationById, getProfileFrameById } from '../lib/vitroCatalog';
 import { AvatarMedia, BannerMedia } from './ProfileMedia';
 import { ProfileEffectOverlay } from './ProfileEffectOverlay';
 import { ProfileFrameOverlay } from './ProfileFrameOverlay';
+import {
+  getEffectiveStatus,
+  RoleIconGlyph,
+  StatusDot,
+} from './StatusIndicator';
 
 interface ProfileCardProps {
   profile: UserProfile;
@@ -14,6 +25,11 @@ interface ProfileCardProps {
   interactiveMedia?: boolean;
   onClickBanner?: () => void;
   onClickAvatar?: () => void;
+  presence?: PresenceRecord;
+  serverRoles?: ServerRole[];
+  memberRoleIds?: string[];
+  canManageRoles?: boolean;
+  onToggleRole?: (roleId: string) => void;
 }
 
 export function ProfileCard({
@@ -24,6 +40,11 @@ export function ProfileCard({
   interactiveMedia = false,
   onClickBanner,
   onClickAvatar,
+  presence,
+  serverRoles,
+  memberRoleIds,
+  canManageRoles = false,
+  onToggleRole,
 }: ProfileCardProps) {
   const activeEffectId =
     effectIdOverride !== undefined ? effectIdOverride : profile.profileEffectId;
@@ -43,6 +64,23 @@ export function ProfileCard({
   const frameScale = frameItem ? targetWidth / (frameItem.inner_width || 1200) : 1;
   const extraTop = frameItem ? Math.ceil((frameItem.overflow_top ?? 0) * frameScale) : 0;
   const extraBottom = frameItem ? Math.ceil((frameItem.overflow_bottom ?? 0) * frameScale) : 0;
+
+  const isOnline = presence ? presence.online : true;
+  const effectiveStatus = getEffectiveStatus(
+    presence?.status || profile.status,
+    isOnline,
+  );
+  const customStatusText =
+    (presence?.customStatus !== undefined
+      ? presence.customStatus
+      : profile.customStatus) || '';
+
+  const assignedRoles =
+    serverRoles && memberRoleIds
+      ? serverRoles
+          .filter((r) => memberRoleIds.includes(r.id))
+          .sort((a, b) => a.position - b.position)
+      : [];
 
   return (
     <div
@@ -89,7 +127,7 @@ export function ProfileCard({
         </div>
 
         <div className="px-4 pb-4 relative z-10 flex-1 flex flex-col">
-          {/* Overlapping Avatar + Avatar Decoration */}
+          {/* Overlapping Avatar + Avatar Decoration + Status */}
           <div
             onClick={interactiveMedia ? onClickAvatar : undefined}
             role={interactiveMedia ? 'button' : undefined}
@@ -115,6 +153,12 @@ export function ProfileCard({
               decorationAsset={decorationAsset}
               decorationAnimate
             />
+            <StatusDot
+              status={effectiveStatus}
+              size="lg"
+              ringColor="#141414"
+              className="absolute bottom-0.5 right-0.5 z-30"
+            />
             {interactiveMedia && (
               <div className="absolute inset-0 rounded-full bg-black/55 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col items-center justify-center text-[9px] font-bold uppercase tracking-wider text-white text-center px-1 z-30">
                 <Camera className="w-4 h-4 mb-0.5" />
@@ -134,7 +178,80 @@ export function ProfileCard({
                   @{profile.username.trim().replace(/^@+/, '') || 'user'}
                   {profile.pronouns.trim() ? ` · ${profile.pronouns.trim()}` : ''}
                 </p>
+                {customStatusText.trim() && (
+                  <p className="mt-2 text-xs text-white/85 bg-white/[0.05] border border-white/[0.08] rounded-md px-2.5 py-1.5 break-words">
+                    {customStatusText}
+                  </p>
+                )}
               </div>
+
+              {(assignedRoles.length > 0 || (canManageRoles && (serverRoles?.length ?? 0) > 0)) && (
+                <div className="pt-3 border-t border-white/10 space-y-2">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-white/60">
+                    Roles
+                  </p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {serverRoles && canManageRoles && onToggleRole
+                      ? serverRoles.map((role) => {
+                          const has = memberRoleIds?.includes(role.id) ?? false;
+                          const pres = buildRoleNamePresentation(role);
+                          return (
+                            <button
+                              key={role.id}
+                              type="button"
+                              onClick={() => onToggleRole(role.id)}
+                              title={has ? `Remove ${role.name}` : `Assign ${role.name}`}
+                              className={`px-2 py-1 rounded-md text-[11px] font-semibold flex items-center gap-1.5 border transition-colors cursor-pointer ${
+                                has
+                                  ? 'bg-white/[0.09] border-white/25'
+                                  : 'bg-black/30 border-white/10 opacity-45 hover:opacity-100'
+                              }`}
+                              style={
+                                has
+                                  ? {
+                                      borderColor: hexToRgba(role.colorStart, 0.5),
+                                      backgroundColor: hexToRgba(role.colorStart, 0.14),
+                                    }
+                                  : undefined
+                              }
+                            >
+                              {!has && <Plus className="w-2.5 h-2.5 text-white/60" />}
+                              <RoleIconGlyph
+                                icon={role.icon}
+                                color={role.colorStart}
+                                className="w-3 h-3"
+                              />
+                              <span className={pres.className} style={pres.style}>
+                                {role.name}
+                              </span>
+                            </button>
+                          );
+                        })
+                      : assignedRoles.map((role) => {
+                          const pres = buildRoleNamePresentation(role);
+                          return (
+                            <span
+                              key={role.id}
+                              className="px-2 py-1 rounded-md text-[11px] font-semibold inline-flex items-center gap-1.5 border"
+                              style={{
+                                borderColor: hexToRgba(role.colorStart, 0.45),
+                                backgroundColor: hexToRgba(role.colorStart, 0.14),
+                              }}
+                            >
+                              <RoleIconGlyph
+                                icon={role.icon}
+                                color={role.colorStart}
+                                className="w-3 h-3"
+                              />
+                              <span className={pres.className} style={pres.style}>
+                                {role.name}
+                              </span>
+                            </span>
+                          );
+                        })}
+                  </div>
+                </div>
+              )}
 
               <div className="pt-3.5 border-t border-white/10 space-y-1.5">
                 <p className="text-[11px] font-bold uppercase tracking-wider text-white/60">
@@ -183,3 +300,4 @@ export function ProfileCard({
     </div>
   );
 }
+

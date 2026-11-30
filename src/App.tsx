@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { MotionConfig } from 'motion/react';
 import { Navbar } from './components/Navbar';
 import { HeroTitle } from './components/HeroTitle';
@@ -23,14 +23,16 @@ import {
 import {
   connectUserPresence,
   createDefaultServerProfile,
+  DEFAULT_SERVER_ID,
   ensureDefaultServerAndMembership,
-  isServerOwner,
-  subscribeToDefaultServer,
   subscribeToPresence,
   subscribeToServerMembers,
+  subscribeToUserServers,
+  syncUserPresence,
   type PresenceRecord,
   type ServerProfile,
 } from './lib/servers';
+import { canManageServer } from './lib/roles';
 
 type Route = 'home' | 'login' | 'register' | 'app' | 'settings' | 'server-settings';
 
@@ -46,7 +48,10 @@ function getRouteFromHash(): Route {
 
 export default function App() {
   const [currentUser, setCurrentUser] = useState<UserProfile | null>(() => getCurrentUser());
-  const [server, setServer] = useState<ServerProfile>(() => createDefaultServerProfile());
+  const [servers, setServers] = useState<ServerProfile[]>(() => [
+    createDefaultServerProfile(),
+  ]);
+  const [activeServerId, setActiveServerId] = useState<string>(DEFAULT_SERVER_ID);
   const [members, setMembers] = useState<UserProfile[]>([]);
   const [presence, setPresence] = useState<Record<string, PresenceRecord>>({});
 
@@ -62,8 +67,23 @@ export default function App() {
     return initial;
   });
 
+  const activeServer = useMemo(
+    () =>
+      servers.find((s) => s.id === activeServerId) ??
+      servers[0] ??
+      createDefaultServerProfile(),
+    [servers, activeServerId],
+  );
+
   useEffect(() => {
-    const sessionId = currentUser?.id ?? getSessionUserId();
+    if (!servers.some((s) => s.id === activeServerId) && servers[0]) {
+      setActiveServerId(servers[0].id);
+    }
+  }, [servers, activeServerId]);
+
+  useEffect(() => {
+    if (!currentUser?.id) return;
+    const sessionId = currentUser.id ?? getSessionUserId();
     if (!sessionId) return;
 
     let active = true;
@@ -94,29 +114,46 @@ export default function App() {
     });
 
     ensureDefaultServerAndMembership(sessionId).catch(() => {});
-    const unsubServer = subscribeToDefaultServer((liveServer) => {
+    const unsubServers = subscribeToUserServers(currentUser, (liveServers) => {
       if (!active) return;
-      setServer(liveServer);
-    });
-    const unsubMembers = subscribeToServerMembers((liveMembers) => {
-      if (!active) return;
-      setMembers(liveMembers);
+      setServers(liveServers);
     });
     const unsubPresence = subscribeToPresence((livePresence) => {
       if (!active) return;
       setPresence(livePresence);
     });
-    const disconnectPresence = connectUserPresence(sessionId);
+    const disconnectPresence = connectUserPresence(
+      sessionId,
+      currentUser.status,
+      currentUser.customStatus,
+    );
 
     return () => {
       active = false;
       unsubUser();
-      unsubServer();
-      unsubMembers();
+      unsubServers();
       unsubPresence();
       disconnectPresence();
     };
-  }, [currentUser?.id]);
+  }, [currentUser?.id, currentUser?.email]);
+
+  useEffect(() => {
+    if (!currentUser?.id) return;
+    syncUserPresence(currentUser.id, currentUser.status, currentUser.customStatus);
+  }, [currentUser?.id, currentUser?.status, currentUser?.customStatus]);
+
+  useEffect(() => {
+    if (!currentUser?.id) return;
+    let active = true;
+    const unsubMembers = subscribeToServerMembers(activeServer.id, (liveMembers) => {
+      if (!active) return;
+      setMembers(liveMembers);
+    });
+    return () => {
+      active = false;
+      unsubMembers();
+    };
+  }, [currentUser?.id, activeServer.id]);
 
   useEffect(() => {
     function handleHashChange() {
@@ -137,14 +174,18 @@ export default function App() {
     return () => window.removeEventListener('hashchange', handleHashChange);
   }, []);
 
-  function navigateTo(next: Route, activeUser: UserProfile | null = currentUser) {
+  function navigateTo(
+    next: Route,
+    activeUser: UserProfile | null = currentUser,
+    targetServer: ServerProfile = activeServer,
+  ) {
     if (
       (next === 'app' || next === 'settings' || next === 'server-settings') &&
       !activeUser
     ) {
       next = 'register';
     }
-    if (next === 'server-settings' && !isServerOwner(activeUser, server)) {
+    if (next === 'server-settings' && !canManageServer(activeUser, targetServer)) {
       next = 'app';
     }
     const nextHash = next === 'home' ? '#/' : `#/${next}`;
@@ -203,11 +244,22 @@ export default function App() {
           <main className="relative z-10">
             <AppShellPage
               user={currentUser}
-              server={server}
+              servers={servers}
+              server={activeServer}
               members={members}
               presence={presence}
+              onSelectServer={(serverId) => setActiveServerId(serverId)}
+              onServerCreated={(created) => {
+                setServers((prev) =>
+                  prev.some((s) => s.id === created.id) ? prev : [...prev, created],
+                );
+                setActiveServerId(created.id);
+              }}
+              onUserUpdated={(updated) => setCurrentUser(updated)}
               onOpenSettings={() => navigateTo('settings', currentUser)}
-              onOpenServerSettings={() => navigateTo('server-settings', currentUser)}
+              onOpenServerSettings={() =>
+                navigateTo('server-settings', currentUser, activeServer)
+              }
             />
           </main>
         ) : route === 'settings' && currentUser ? (
@@ -219,12 +271,22 @@ export default function App() {
             />
           </main>
         ) : route === 'server-settings' && currentUser ? (
-          isServerOwner(currentUser, server) ? (
+          canManageServer(currentUser, activeServer) ? (
             <main className="relative z-10">
               <ServerSettingsPage
                 user={currentUser}
-                server={server}
-                onServerUpdated={(updated) => setServer(updated)}
+                server={activeServer}
+                members={members}
+                onServerUpdated={(updated) =>
+                  setServers((prev) =>
+                    prev.map((s) => (s.id === updated.id ? updated : s)),
+                  )
+                }
+                onServerDeleted={(deletedId) => {
+                  setServers((prev) => prev.filter((s) => s.id !== deletedId));
+                  setActiveServerId(DEFAULT_SERVER_ID);
+                  navigateTo('app', currentUser, createDefaultServerProfile());
+                }}
                 onClose={() => navigateTo('app', currentUser)}
               />
             </main>
@@ -232,11 +294,22 @@ export default function App() {
             <main className="relative z-10">
               <AppShellPage
                 user={currentUser}
-                server={server}
+                servers={servers}
+                server={activeServer}
                 members={members}
                 presence={presence}
+                onSelectServer={(serverId) => setActiveServerId(serverId)}
+                onServerCreated={(created) => {
+                  setServers((prev) =>
+                    prev.some((s) => s.id === created.id) ? prev : [...prev, created],
+                  );
+                  setActiveServerId(created.id);
+                }}
+                onUserUpdated={(updated) => setCurrentUser(updated)}
                 onOpenSettings={() => navigateTo('settings', currentUser)}
-                onOpenServerSettings={() => navigateTo('server-settings', currentUser)}
+                onOpenServerSettings={() =>
+                  navigateTo('server-settings', currentUser, activeServer)
+                }
               />
             </main>
           )

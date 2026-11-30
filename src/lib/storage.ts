@@ -8,6 +8,8 @@ export interface MediaCrop {
   y: number; // normalized percentage offset (-50 to 50)
 }
 
+export type UserStatusMode = 'online' | 'idle' | 'dnd' | 'invisible';
+
 export interface UserProfile {
   id: string;
   email: string;
@@ -15,6 +17,8 @@ export interface UserProfile {
   username: string;
   pronouns: string;
   aboutMe: string;
+  status?: UserStatusMode;
+  customStatus?: string;
   avatarColor: string;
   avatarUrl: string | null;
   avatarCrop: MediaCrop;
@@ -133,6 +137,11 @@ export function safeMediaUrl(url: unknown): string | null {
   return null;
 }
 
+export function normalizeStatusMode(raw: unknown): UserStatusMode {
+  if (raw === 'idle' || raw === 'dnd' || raw === 'invisible') return raw;
+  return 'online';
+}
+
 export function normalizeUserProfile(raw: Partial<UserProfile> & { id: string }): UserProfile {
   return {
     id: raw.id,
@@ -141,6 +150,8 @@ export function normalizeUserProfile(raw: Partial<UserProfile> & { id: string })
     username: raw.username ?? 'user',
     pronouns: raw.pronouns ?? '',
     aboutMe: raw.aboutMe ?? '',
+    status: normalizeStatusMode(raw.status),
+    customStatus: typeof raw.customStatus === 'string' ? raw.customStatus.slice(0, 60) : '',
     avatarColor: raw.avatarColor || AVATAR_COLORS[0],
     avatarUrl: safeMediaUrl(raw.avatarUrl),
     avatarCrop: raw.avatarCrop
@@ -288,6 +299,8 @@ export async function createAccount(params: {
       username: cleanUsername,
       pronouns: '',
       aboutMe: '',
+      status: 'online',
+      customStatus: '',
       avatarColor: randomColor,
       avatarUrl: null,
       avatarCrop: { ...DEFAULT_CROP },
@@ -480,6 +493,35 @@ export async function removeUserMedia(
     return { ok: true, user: finalUser };
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'Could not remove media.';
+    return { ok: false, error: msg };
+  }
+}
+
+export async function updateUserStatus(
+  user: UserProfile,
+  status: UserStatusMode,
+  customStatus: string,
+): Promise<{ ok: boolean; user?: UserProfile; error?: string }> {
+  const cleanStatus = normalizeStatusMode(status);
+  const cleanCustom = customStatus.trim().slice(0, 60);
+  const now = Date.now();
+  const nextUser: UserProfile = {
+    ...user,
+    status: cleanStatus,
+    customStatus: cleanCustom,
+    updatedAt: now,
+  };
+
+  try {
+    await update(ref(rtdb, `users/${user.id}`), {
+      status: cleanStatus,
+      customStatus: cleanCustom,
+      updatedAt: now,
+    });
+    saveSessionCache(nextUser);
+    return { ok: true, user: nextUser };
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : 'Could not update status.';
     return { ok: false, error: msg };
   }
 }

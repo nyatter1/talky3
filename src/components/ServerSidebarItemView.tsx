@@ -1,14 +1,29 @@
+import type { CSSProperties } from 'react';
 import {
   ChevronDown,
+  Compass,
+  Copy,
+  Crown,
+  Flame,
   GripVertical,
   Hash,
+  Lock,
   Megaphone,
   Pencil,
+  Shield,
+  Sparkles,
+  Star,
+  Terminal,
   Trash2,
+  Zap,
 } from 'lucide-react';
 import {
+  buildChannelTextPresentation,
   buildServerNameTextPresentation,
-  getFontFamily,
+  hexToRgba,
+  type ChannelIconType,
+  type ChannelRowStyle,
+  type DividerIconType,
   type ServerChannelItem,
   type ServerDividerItem,
   type ServerSidebarItem,
@@ -37,6 +52,111 @@ export function reorderSidebarItems(
   return next.map((item, idx) => ({ ...item, order: idx }));
 }
 
+export function duplicateSidebarItemInList(
+  items: ServerSidebarItem[],
+  targetId: string,
+): { nextItems: ServerSidebarItem[]; duplicated: ServerSidebarItem | null } {
+  const idx = items.findIndex((i) => i.id === targetId);
+  if (idx === -1) return { nextItems: items, duplicated: null };
+
+  const source = items[idx];
+  const uid = `${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+  const copy: ServerSidebarItem =
+    source.type === 'channel'
+      ? {
+          ...source,
+          id: `ch_${uid}`,
+          name: `${source.name}-copy`.slice(0, 48),
+        }
+      : {
+          ...source,
+          id: `div_${uid}`,
+          label: source.label.trim() ? `${source.label.trim()} Copy`.slice(0, 40) : '',
+        };
+
+  const next = [...items];
+  next.splice(idx + 1, 0, copy);
+  const normalized = next.map((item, i) => ({ ...item, order: i }));
+  return {
+    nextItems: normalized,
+    duplicated: normalized[idx + 1] ?? copy,
+  };
+}
+
+function renderDividerIcon(icon: DividerIconType | undefined, color: string) {
+  if (!icon || icon === 'none') return null;
+  const props = { className: 'w-3 h-3 shrink-0', style: { color } };
+  switch (icon) {
+    case 'sparkles':
+      return <Sparkles {...props} />;
+    case 'star':
+      return <Star {...props} />;
+    case 'bolt':
+      return <Zap {...props} />;
+    case 'shield':
+      return <Shield {...props} />;
+    case 'flame':
+      return <Flame {...props} />;
+    case 'terminal':
+      return <Terminal {...props} />;
+    case 'crown':
+      return <Crown {...props} />;
+    default:
+      return null;
+  }
+}
+
+export function renderChannelGlyph(
+  item: Pick<ServerChannelItem, 'emojiUrl' | 'kind' | 'iconStyle' | 'iconColor'>,
+  sizeClass = 'w-4 h-4',
+) {
+  if (item.emojiUrl) {
+    return (
+      <img
+        src={item.emojiUrl}
+        alt=""
+        referrerPolicy="no-referrer"
+        draggable={false}
+        className={`${sizeClass} rounded-[3px] object-contain shrink-0 pointer-events-none`}
+      />
+    );
+  }
+
+  const iconStyle: ChannelIconType = item.iconStyle || 'default';
+  if (iconStyle === 'none') {
+    return null;
+  }
+
+  const colorStyle: CSSProperties | undefined = item.iconColor
+    ? { color: item.iconColor }
+    : undefined;
+  const baseClass = `${sizeClass} shrink-0 ${item.iconColor ? '' : 'text-white/50'}`;
+
+  if (iconStyle === 'dot') {
+    return (
+      <span
+        aria-hidden="true"
+        className="w-2 h-2 rounded-full shrink-0"
+        style={{ backgroundColor: item.iconColor || 'rgba(255,255,255,0.55)' }}
+      />
+    );
+  }
+  if (iconStyle === 'sparkles') return <Sparkles className={baseClass} style={colorStyle} />;
+  if (iconStyle === 'star') return <Star className={baseClass} style={colorStyle} />;
+  if (iconStyle === 'bolt') return <Zap className={baseClass} style={colorStyle} />;
+  if (iconStyle === 'shield') return <Shield className={baseClass} style={colorStyle} />;
+  if (iconStyle === 'flame') return <Flame className={baseClass} style={colorStyle} />;
+  if (iconStyle === 'terminal') return <Terminal className={baseClass} style={colorStyle} />;
+  if (iconStyle === 'lock') return <Lock className={baseClass} style={colorStyle} />;
+  if (iconStyle === 'compass') return <Compass className={baseClass} style={colorStyle} />;
+
+  return item.kind === 'announcement' ? (
+    <Megaphone className={baseClass} style={colorStyle} />
+  ) : (
+    <Hash className={baseClass} style={colorStyle} />
+  );
+}
+
 interface DragProps {
   onDragStart?: (e: React.DragEvent<HTMLDivElement>) => void;
   onDragOver?: (e: React.DragEvent<HTMLDivElement>) => void;
@@ -54,6 +174,7 @@ interface DividerRowProps extends DragProps {
   onToggleCollapse?: () => void;
   editable?: boolean;
   onEdit?: () => void;
+  onDuplicate?: () => void;
   onDelete?: () => void;
 }
 
@@ -64,6 +185,7 @@ export function DividerRowView({
   onToggleCollapse,
   editable = false,
   onEdit,
+  onDuplicate,
   onDelete,
   onDragStart,
   onDragOver,
@@ -79,11 +201,13 @@ export function DividerRowView({
     fillMode: item.fillMode,
     colorStart: item.colorStart,
     colorEnd: item.colorEnd,
-    gradientAngle: 90,
-    animated: false,
+    gradientAngle: item.gradientAngle ?? 90,
+    animated: Boolean(item.animated),
     glowEnabled: item.glowEnabled,
     glowColor: item.glowColor,
     glowIntensity: item.glowIntensity,
+    letterSpacing: item.letterSpacing,
+    textTransform: item.uppercase ? 'uppercase' : 'none',
   });
 
   const labelEl = hasLabel ? (
@@ -102,15 +226,31 @@ export function DividerRowView({
       ? `0 0 ${Math.max(4, item.glowIntensity)}px ${item.glowColor}`
       : undefined;
 
-  const solidLineStyle = {
-    backgroundColor: item.lineColor || 'rgba(255,255,255,0.22)',
-    opacity: 0.5,
+  const thickness = item.lineThickness ?? 1;
+  const lineOpacity = item.lineOpacity ?? 0.5;
+  const lineColor = item.lineColor || '#ffffff';
+
+  const solidLineStyle: CSSProperties = {
+    height: `${thickness}px`,
+    backgroundColor: lineColor,
+    opacity: lineOpacity,
     boxShadow: lineGlow,
   };
 
-  const gradientLineStyle = {
+  const gradientLineStyle: CSSProperties = {
+    height: `${Math.max(1, thickness)}px`,
     background: `linear-gradient(90deg, transparent, ${item.colorStart}, ${item.colorEnd}, transparent)`,
+    opacity: Math.min(1, lineOpacity + 0.25),
     boxShadow: lineGlow,
+  };
+
+  const dashedLineStyle: CSSProperties = {
+    height: 0,
+    borderTopWidth: `${thickness}px`,
+    borderTopStyle: 'dashed',
+    borderTopColor: lineColor,
+    opacity: lineOpacity,
+    filter: lineGlow ? `drop-shadow(${lineGlow})` : undefined,
   };
 
   const chevronEl = onToggleCollapse ? (
@@ -121,12 +261,21 @@ export function DividerRowView({
     />
   ) : null;
 
+  const iconEl = renderDividerIcon(item.icon, item.colorStart || '#ffffff');
+
   const countBadge =
-    collapsed && hiddenCount > 0 ? (
+    (collapsed || item.showCount) && hiddenCount > 0 ? (
       <span className="text-[10px] font-semibold text-white/45 bg-white/[0.08] px-1.5 py-0.2 rounded-full tabular-nums shrink-0">
         {hiddenCount}
       </span>
     ) : null;
+
+  const spacingClass =
+    item.spacingTop === 'compact'
+      ? 'pt-1.5 pb-0.5'
+      : item.spacingTop === 'spacious'
+        ? 'pt-5 pb-1.5'
+        : 'pt-3 pb-1';
 
   return (
     <div
@@ -136,7 +285,7 @@ export function DividerRowView({
       onDragLeave={onDragLeave}
       onDrop={onDrop}
       onDragEnd={onDragEnd}
-      className={`group relative pt-3 pb-1 px-2 select-none transition-opacity ${
+      className={`group relative ${spacingClass} px-2 select-none transition-opacity ${
         isDragging ? 'opacity-40' : 'opacity-100'
       }`}
     >
@@ -175,7 +324,7 @@ export function DividerRowView({
 
         {item.dividerStyle === 'classic' && (
           <div
-            className={`flex items-center gap-1 flex-1 min-w-0 ${
+            className={`flex items-center gap-1.5 flex-1 min-w-0 ${
               item.align === 'center'
                 ? 'justify-center'
                 : item.align === 'right'
@@ -184,9 +333,8 @@ export function DividerRowView({
             }`}
           >
             {chevronEl}
-            {labelEl || (
-              <div className="h-px w-full rounded-full" style={solidLineStyle} />
-            )}
+            {iconEl}
+            {labelEl || <div className="w-full rounded-full" style={solidLineStyle} />}
             {countBadge}
           </div>
         )}
@@ -195,11 +343,48 @@ export function DividerRowView({
           <div className="flex items-center gap-2 flex-1 min-w-0">
             {chevronEl}
             {(!hasLabel || item.align !== 'left') && (
-              <div className="h-px flex-1 rounded-full" style={solidLineStyle} />
+              <div className="flex-1 rounded-full" style={solidLineStyle} />
             )}
+            {iconEl}
             {labelEl}
             {hasLabel && item.align !== 'right' && (
-              <div className="h-px flex-1 rounded-full" style={solidLineStyle} />
+              <div className="flex-1 rounded-full" style={solidLineStyle} />
+            )}
+            {countBadge}
+          </div>
+        )}
+
+        {item.dividerStyle === 'double-line' && (
+          <div className="flex items-center gap-2 flex-1 min-w-0">
+            {chevronEl}
+            {(!hasLabel || item.align !== 'left') && (
+              <div className="flex-1 space-y-[3px]">
+                <div className="w-full rounded-full" style={solidLineStyle} />
+                <div className="w-full rounded-full" style={solidLineStyle} />
+              </div>
+            )}
+            {iconEl}
+            {labelEl}
+            {hasLabel && item.align !== 'right' && (
+              <div className="flex-1 space-y-[3px]">
+                <div className="w-full rounded-full" style={solidLineStyle} />
+                <div className="w-full rounded-full" style={solidLineStyle} />
+              </div>
+            )}
+            {countBadge}
+          </div>
+        )}
+
+        {item.dividerStyle === 'dashed' && (
+          <div className="flex items-center gap-2 flex-1 min-w-0">
+            {chevronEl}
+            {(!hasLabel || item.align !== 'left') && (
+              <div className="flex-1" style={dashedLineStyle} />
+            )}
+            {iconEl}
+            {labelEl}
+            {hasLabel && item.align !== 'right' && (
+              <div className="flex-1" style={dashedLineStyle} />
             )}
             {countBadge}
           </div>
@@ -209,11 +394,18 @@ export function DividerRowView({
           <div className="flex items-center gap-2 flex-1 min-w-0">
             {chevronEl}
             {(!hasLabel || item.align !== 'left') && (
-              <div className="h-[2px] flex-1 rounded-full" style={gradientLineStyle} />
+              <div
+                className={`flex-1 rounded-full ${item.animated ? 'animate-text-shimmer' : ''}`}
+                style={gradientLineStyle}
+              />
             )}
+            {iconEl}
             {labelEl}
             {hasLabel && item.align !== 'right' && (
-              <div className="h-[2px] flex-1 rounded-full" style={gradientLineStyle} />
+              <div
+                className={`flex-1 rounded-full ${item.animated ? 'animate-text-shimmer' : ''}`}
+                style={gradientLineStyle}
+              />
             )}
             {countBadge}
           </div>
@@ -222,18 +414,19 @@ export function DividerRowView({
         {item.dividerStyle === 'pill' && (
           <div className="flex items-center gap-2 flex-1 min-w-0">
             {chevronEl}
-            {item.align !== 'left' && <div className="h-px flex-1 bg-white/15" />}
+            {item.align !== 'left' && <div className="flex-1" style={solidLineStyle} />}
             {hasLabel ? (
               <span
-                className="px-2.5 py-0.5 rounded-full bg-white/[0.07] border border-white/15 inline-flex items-center max-w-full"
+                className="px-2.5 py-0.5 rounded-full bg-white/[0.07] border border-white/15 inline-flex items-center gap-1 max-w-full"
                 style={{ boxShadow: lineGlow }}
               >
+                {iconEl}
                 {labelEl}
               </span>
             ) : (
               <div className="h-1.5 w-12 rounded-full bg-white/20 mx-auto" />
             )}
-            {item.align !== 'right' && <div className="h-px flex-1 bg-white/15" />}
+            {item.align !== 'right' && <div className="flex-1" style={solidLineStyle} />}
             {countBadge}
           </div>
         )}
@@ -250,18 +443,117 @@ export function DividerRowView({
           >
             {chevronEl}
             <span
-              className="text-[10px] opacity-65 shrink-0"
+              className="text-[10px] opacity-70 shrink-0"
               style={{ color: item.colorStart }}
             >
               ✦
             </span>
+            {iconEl}
             {labelEl}
             <span
-              className="text-[10px] opacity-65 shrink-0"
+              className="text-[10px] opacity-70 shrink-0"
               style={{ color: item.colorEnd || item.colorStart }}
             >
               · · ✦
             </span>
+            {countBadge}
+          </div>
+        )}
+
+        {item.dividerStyle === 'fade-banner' && (
+          <div
+            className={`flex items-center gap-1.5 flex-1 min-w-0 px-2 py-1 rounded-md border border-white/[0.08] ${
+              item.align === 'center'
+                ? 'justify-center'
+                : item.align === 'right'
+                  ? 'justify-end'
+                  : 'justify-start'
+            }`}
+            style={{
+              background: `linear-gradient(90deg, ${hexToRgba(item.colorStart, 0.16)}, ${hexToRgba(item.colorEnd, 0.06)})`,
+              boxShadow: lineGlow,
+            }}
+          >
+            {chevronEl}
+            {iconEl}
+            {labelEl}
+            {countBadge}
+          </div>
+        )}
+
+        {item.dividerStyle === 'brackets' && (
+          <div
+            className={`flex items-center gap-1.5 flex-1 min-w-0 ${
+              item.align === 'center'
+                ? 'justify-center'
+                : item.align === 'right'
+                  ? 'justify-end'
+                  : 'justify-start'
+            }`}
+          >
+            {chevronEl}
+            {item.align !== 'left' && <div className="flex-1" style={solidLineStyle} />}
+            <span
+              className="text-[11px] font-bold opacity-60 shrink-0"
+              style={{ color: lineColor }}
+            >
+              [
+            </span>
+            {iconEl}
+            {labelEl}
+            <span
+              className="text-[11px] font-bold opacity-60 shrink-0"
+              style={{ color: lineColor }}
+            >
+              ]
+            </span>
+            {item.align !== 'right' && <div className="flex-1" style={solidLineStyle} />}
+            {countBadge}
+          </div>
+        )}
+
+        {item.dividerStyle === 'neon-bar' && (
+          <div className="flex items-center gap-2 flex-1 min-w-0">
+            {chevronEl}
+            <span
+              aria-hidden="true"
+              className="w-1 h-3.5 rounded-full shrink-0"
+              style={{
+                backgroundColor: item.colorStart,
+                boxShadow: lineGlow || `0 0 8px ${item.colorStart}`,
+              }}
+            />
+            {iconEl}
+            {labelEl}
+            <div className="flex-1 rounded-full" style={gradientLineStyle} />
+            {countBadge}
+          </div>
+        )}
+
+        {item.dividerStyle === 'chevron-ribbon' && (
+          <div
+            className={`flex items-center gap-1.5 flex-1 min-w-0 ${
+              item.align === 'center'
+                ? 'justify-center'
+                : item.align === 'right'
+                  ? 'justify-end'
+                  : 'justify-start'
+            }`}
+          >
+            {chevronEl}
+            {item.align !== 'left' && <div className="flex-1" style={solidLineStyle} />}
+            <span className="text-[11px] opacity-65 shrink-0" style={{ color: item.colorStart }}>
+              »
+            </span>
+            {iconEl}
+            {labelEl}
+            <span
+              className="text-[11px] opacity-65 shrink-0"
+              style={{ color: item.colorEnd || item.colorStart }}
+            >
+              «
+            </span>
+            {item.align !== 'right' && <div className="flex-1" style={solidLineStyle} />}
             {countBadge}
           </div>
         )}
@@ -280,6 +572,19 @@ export function DividerRowView({
           >
             <Pencil className="w-3 h-3" />
           </button>
+          {onDuplicate && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onDuplicate();
+              }}
+              title="Duplicate Divider"
+              className="p-1 text-white/65 hover:text-white cursor-pointer"
+            >
+              <Copy className="w-3 h-3" />
+            </button>
+          )}
           <button
             type="button"
             onClick={(e) => {
@@ -304,18 +609,26 @@ export function DividerRowView({
 interface ChannelRowProps extends DragProps {
   item: ServerChannelItem;
   active?: boolean;
+  rowStyle?: ChannelRowStyle;
+  accentColor?: string;
+  compact?: boolean;
   onSelect?: () => void;
   editable?: boolean;
   onEdit?: () => void;
+  onDuplicate?: () => void;
   onDelete?: () => void;
 }
 
 export function ChannelRowView({
   item,
   active = false,
+  rowStyle = 'classic',
+  accentColor = '#ffffff',
+  compact = false,
   onSelect,
   editable = false,
   onEdit,
+  onDuplicate,
   onDelete,
   onDragStart,
   onDragOver,
@@ -325,8 +638,50 @@ export function ChannelRowView({
   dropIndicator = null,
   isDragging = false,
 }: ChannelRowProps) {
-  const fontFamily = getFontFamily(item.font);
-  const customColor = item.color?.trim() ? item.color : undefined;
+  const presentation = buildChannelTextPresentation(item);
+
+  const shapeClass =
+    rowStyle === 'pill'
+      ? 'rounded-full'
+      : rowStyle === 'minimal'
+        ? 'rounded-sm'
+        : 'rounded-md';
+
+  const padClass = compact ? 'px-2 py-1' : 'px-2 py-1.5';
+
+  const customRowStyle: CSSProperties = {};
+  if (item.rowBgColor) {
+    customRowStyle.backgroundColor = hexToRgba(
+      item.rowBgColor,
+      active ? Math.min(0.45, (item.rowBgOpacity ?? 0.14) + 0.12) : item.rowBgOpacity ?? 0.14,
+    );
+  } else if (active) {
+    if (rowStyle === 'glass') {
+      customRowStyle.backgroundColor = hexToRgba(accentColor, 0.14);
+      customRowStyle.boxShadow = `inset 0 1px 0 rgba(255,255,255,0.16), 0 4px 14px rgba(0,0,0,0.35)`;
+    } else if (rowStyle === 'left-accent') {
+      customRowStyle.backgroundColor = hexToRgba(accentColor, 0.12);
+    } else if (accentColor.toLowerCase() !== '#ffffff') {
+      customRowStyle.backgroundColor = hexToRgba(accentColor, 0.15);
+    }
+  }
+
+  const effectiveBorderColor = item.borderColor || accentColor || '#ffffff';
+  if (item.borderStyle === 'subtle') {
+    customRowStyle.border = `1px solid ${hexToRgba(effectiveBorderColor, 0.28)}`;
+  } else if (item.borderStyle === 'solid') {
+    customRowStyle.border = `1px solid ${hexToRgba(effectiveBorderColor, 0.65)}`;
+  } else if (item.borderStyle === 'glow') {
+    customRowStyle.border = `1px solid ${hexToRgba(effectiveBorderColor, 0.6)}`;
+    customRowStyle.boxShadow = `0 0 12px ${hexToRgba(effectiveBorderColor, 0.35)}`;
+  } else if (rowStyle === 'glass' && active && !item.borderStyle) {
+    customRowStyle.border = `1px solid ${hexToRgba(accentColor, 0.32)}`;
+  }
+
+  const showLeftAccentBar =
+    item.borderStyle === 'left-bar' || (rowStyle === 'left-accent' && active);
+
+  const glyph = renderChannelGlyph(item, 'w-4 h-4');
 
   return (
     <div
@@ -347,39 +702,56 @@ export function ChannelRowView({
       <button
         type="button"
         onClick={onSelect}
-        className={`w-full px-2 py-1.5 rounded-md flex items-center gap-2 text-left transition-colors cursor-pointer ${
+        style={customRowStyle}
+        className={`relative w-full ${padClass} ${shapeClass} flex items-center gap-2 text-left transition-colors cursor-pointer ${
           active
             ? 'bg-white/[0.12] text-white'
             : 'text-white/60 hover:text-white/95 hover:bg-white/[0.06]'
         }`}
       >
+        {showLeftAccentBar && (
+          <span
+            aria-hidden="true"
+            className="absolute left-0 top-1 bottom-1 w-[3px] rounded-r-full"
+            style={{ backgroundColor: item.borderColor || accentColor }}
+          />
+        )}
+
         {editable && (
           <GripVertical className="w-3 h-3 text-white/25 group-hover:text-white/65 shrink-0 cursor-grab active:cursor-grabbing -ml-1" />
         )}
 
-        {item.emojiUrl ? (
-          <img
-            src={item.emojiUrl}
-            alt=""
-            referrerPolicy="no-referrer"
-            draggable={false}
-            className="w-4 h-4 rounded-[3px] object-contain shrink-0 pointer-events-none"
-          />
-        ) : item.kind === 'announcement' ? (
-          <Megaphone className="w-4 h-4 shrink-0 text-white/50" />
-        ) : (
-          <Hash className="w-4 h-4 shrink-0 text-white/50" />
+        {glyph}
+
+        {item.prefixSymbol && (
+          <span className="text-[12px] text-white/75 shrink-0">{item.prefixSymbol}</span>
         )}
 
         <span
-          className="text-[14px] font-medium truncate flex-1"
-          style={{
-            fontFamily,
-            color: customColor,
-          }}
+          className={`text-[14px] font-medium truncate flex-1 ${presentation.className}`}
+          style={presentation.style}
         >
           {item.name}
         </span>
+
+        {item.locked && (
+          <Lock
+            className="w-3 h-3 text-white/40 shrink-0"
+            aria-label="Read-only channel"
+          />
+        )}
+
+        {item.badgeText && (
+          <span
+            className="text-[9.5px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded shrink-0 tabular-nums"
+            style={{
+              color: item.badgeColor || accentColor || '#ffffff',
+              backgroundColor: hexToRgba(item.badgeColor || accentColor || '#ffffff', 0.14),
+            }}
+          >
+            {item.badgeText}
+          </span>
+        )}
       </button>
 
       {editable && (
@@ -395,6 +767,19 @@ export function ChannelRowView({
           >
             <Pencil className="w-3 h-3" />
           </button>
+          {onDuplicate && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onDuplicate();
+              }}
+              title="Duplicate Channel"
+              className="p-1 text-white/65 hover:text-white cursor-pointer"
+            >
+              <Copy className="w-3 h-3" />
+            </button>
+          )}
           <button
             type="button"
             onClick={(e) => {

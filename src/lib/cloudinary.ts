@@ -92,9 +92,9 @@ export async function deleteCloudinaryByToken(
 
 async function isUrlReferencedInDatabase(targetUrl: string): Promise<boolean> {
   try {
-    const [usersSnap, serverSnap] = await Promise.all([
+    const [usersSnap, serversSnap] = await Promise.all([
       get(ref(rtdb, 'users')),
-      get(ref(rtdb, 'servers/talky_hq')),
+      get(ref(rtdb, 'servers')),
     ]);
 
     if (usersSnap.exists()) {
@@ -109,19 +109,25 @@ async function isUrlReferencedInDatabase(targetUrl: string): Promise<boolean> {
       }
     }
 
-    if (serverSnap.exists()) {
-      const srv = serverSnap.val() as {
-        iconUrl?: string | null;
-        bannerUrl?: string | null;
-        items?: Record<string, { type?: string; emojiUrl?: string | null }>;
-      };
-      if (srv.iconUrl === targetUrl || srv.bannerUrl === targetUrl) {
-        return true;
-      }
-      if (srv.items) {
-        for (const item of Object.values(srv.items)) {
-          if (item?.type === 'channel' && item.emojiUrl === targetUrl) {
-            return true;
+    if (serversSnap.exists()) {
+      const servers = serversSnap.val() as Record<
+        string,
+        {
+          iconUrl?: string | null;
+          bannerUrl?: string | null;
+          items?: Record<string, { type?: string; emojiUrl?: string | null }>;
+        }
+      >;
+      for (const srv of Object.values(servers)) {
+        if (!srv) continue;
+        if (srv.iconUrl === targetUrl || srv.bannerUrl === targetUrl) {
+          return true;
+        }
+        if (srv.items) {
+          for (const item of Object.values(srv.items)) {
+            if (item?.type === 'channel' && item.emojiUrl === targetUrl) {
+              return true;
+            }
           }
         }
       }
