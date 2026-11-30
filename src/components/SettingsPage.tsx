@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import { Bot, ChevronLeft, ChevronRight, X } from 'lucide-react';
 import {
@@ -489,7 +490,7 @@ export function SettingsPage({
 
       {/* Main Settings Content Pane */}
       <main className="flex-1 h-full overflow-y-auto bg-[#161616]/80 backdrop-blur-2xl relative">
-        <div className="max-w-[900px] mx-auto flex items-start justify-between px-6 sm:px-10 py-10 pb-24 gap-8">
+        <div className="max-w-[900px] mx-auto flex items-start justify-between px-6 sm:px-10 py-10 pb-28 gap-8">
           <div className="flex-1 max-w-[780px]">
             {activeTab === 'profiles' && (
               <>
@@ -1206,48 +1207,53 @@ export function SettingsPage({
           </div>
         </div>
 
-        {/* Classic Discord Centered Floating Unsaved Changes Bar */}
-        <AnimatePresence>
-          {hasUnsavedChanges && (
-            <motion.div
-              initial={{ opacity: 0, y: 24 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: 20 }}
-              transition={{ type: 'spring', stiffness: 420, damping: 28 }}
-              className="fixed bottom-5 inset-x-0 z-40 px-4 flex justify-center pointer-events-none"
-            >
-              <div className="pointer-events-auto mac-glass w-full max-w-[660px] rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 border border-white/20 shadow-2xl">
-                <div className="space-y-0.5">
-                  <p className="text-sm font-medium text-white">
-                    Careful — you have unsaved changes!
-                  </p>
-                  {saveError && (
-                    <p className="text-xs font-medium text-rose-300">{saveError}</p>
-                  )}
-                </div>
-
-                <div className="flex items-center gap-2.5 ml-auto">
-                  <button
-                    type="button"
-                    onClick={handleReset}
-                    className="px-3 py-1.5 rounded-lg text-xs font-medium text-white/75 hover:text-white hover:underline cursor-pointer"
-                  >
-                    Reset
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleSave}
-                    disabled={saving}
-                    className="px-4 py-1.5 rounded-lg text-xs font-semibold text-white bg-neutral-600 hover:bg-neutral-500 border border-white/15 transition-colors shadow-sm cursor-pointer disabled:opacity-60"
-                  >
-                    {saving ? 'Saving...' : 'Save Changes'}
-                  </button>
-                </div>
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
       </main>
+
+      {/* Centered Floating Unsaved Changes Bar portaled to body so it always stays at the bottom */}
+      {typeof document !== 'undefined' &&
+        createPortal(
+          <AnimatePresence>
+            {hasUnsavedChanges && (
+              <motion.div
+                initial={{ opacity: 0, y: 24 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: 20 }}
+                transition={{ type: 'spring', stiffness: 420, damping: 28 }}
+                className="fixed bottom-5 inset-x-0 z-40 px-4 flex justify-center pointer-events-none"
+              >
+                <div className="pointer-events-auto mac-glass w-full max-w-[660px] rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 border border-white/20 shadow-2xl">
+                  <div className="space-y-0.5">
+                    <p className="text-sm font-medium text-white">
+                      Careful — you have unsaved changes!
+                    </p>
+                    {saveError && (
+                      <p className="text-xs font-medium text-rose-300">{saveError}</p>
+                    )}
+                  </div>
+
+                  <div className="flex items-center gap-2.5 ml-auto">
+                    <button
+                      type="button"
+                      onClick={handleReset}
+                      className="px-3 py-1.5 rounded-lg text-xs font-medium text-white/75 hover:text-white hover:underline cursor-pointer whitespace-nowrap"
+                    >
+                      Reset
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleSave}
+                      disabled={saving}
+                      className="px-4 py-1.5 rounded-lg text-xs font-semibold text-white bg-neutral-600 hover:bg-neutral-500 border border-white/15 transition-colors shadow-sm cursor-pointer disabled:opacity-60 whitespace-nowrap"
+                    >
+                      {saving ? 'Saving...' : 'Save Changes'}
+                    </button>
+                  </div>
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>,
+          document.body,
+        )}
 
       {/* Discord-style Crop/Resize Modal */}
       {pendingCrop && (

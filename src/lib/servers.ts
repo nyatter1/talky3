@@ -1,23 +1,20 @@
 import {
-  get,
-  onDisconnect,
-  onValue,
-  ref,
-  remove,
-  serverTimestamp,
-  set,
-  update,
-} from 'firebase/database';
-import { rtdb } from './firebase';
+  dbGet,
+  dbOnDisconnect,
+  dbOnValue,
+  dbRef,
+  dbRemove,
+  dbServerTimestamp,
+  dbSet,
+  dbUpdate,
+} from './rtdb';
 import { removeMediaFromRegistryAndCloudinary } from './cloudinary';
 import {
   DEFAULT_CROP,
-  normalizeStatusMode,
   normalizeUserProfile,
   safeMediaUrl,
   type MediaCrop,
   type UserProfile,
-  type UserStatusMode,
 } from './storage';
 import {
   canAssignRoles,
@@ -65,8 +62,6 @@ export interface ServerProfile {
 
 export interface PresenceRecord {
   online: boolean;
-  status?: UserStatusMode;
-  customStatus?: string;
   lastSeen?: number;
 }
 
@@ -338,12 +333,12 @@ export function isServerOwner(
 }
 
 export async function ensureDefaultServerAndMembership(userId: string): Promise<void> {
-  const serverRef = ref(rtdb, `servers/${DEFAULT_SERVER_ID}`);
-  const serverSnap = await get(serverRef);
+  const serverRef = dbRef(`servers/${DEFAULT_SERVER_ID}`);
+  const serverSnap = await dbGet(serverRef);
   const now = Date.now();
 
   if (!serverSnap.exists()) {
-    const usersSnap = await get(ref(rtdb, 'users'));
+    const usersSnap = await dbGet(dbRef('users'));
     const members: Record<string, { userId: string; joinedAt: number }> = {
       [userId]: { userId, joinedAt: now },
     };
@@ -354,7 +349,7 @@ export async function ensureDefaultServerAndMembership(userId: string): Promise<
       }
     }
 
-    await set(serverRef, {
+    await dbSet(serverRef, {
       ...createDefaultServerProfile(),
       items: createStarterItems('starter'),
       createdAt: now,
@@ -385,15 +380,15 @@ export async function ensureDefaultServerAndMembership(userId: string): Promise<
   }
 
   if (Object.keys(updates).length > 0) {
-    await update(ref(rtdb), updates);
+    await dbUpdate(dbRef(), updates);
   }
 }
 
 export function subscribeToDefaultServer(
   onChange: (server: ServerProfile) => void,
 ): () => void {
-  const serverRef = ref(rtdb, `servers/${DEFAULT_SERVER_ID}`);
-  return onValue(serverRef, (snap) => {
+  const serverRef = dbRef(`servers/${DEFAULT_SERVER_ID}`);
+  return dbOnValue(serverRef, (snap) => {
     if (!snap.exists()) {
       onChange(createDefaultServerProfile());
       return;
@@ -406,8 +401,8 @@ export function subscribeToUserServers(
   user: UserProfile,
   onChange: (servers: ServerProfile[]) => void,
 ): () => void {
-  const serversRef = ref(rtdb, 'servers');
-  return onValue(serversRef, (snap) => {
+  const serversRef = dbRef('servers');
+  return dbOnValue(serversRef, (snap) => {
     if (!snap.exists()) {
       onChange([createDefaultServerProfile()]);
       return;
@@ -532,7 +527,7 @@ export function subscribeToGlobalServers(
     onChange(entries);
   }
 
-  const unsubServers = onValue(ref(rtdb, 'servers'), (snap) => {
+  const unsubServers = dbOnValue(dbRef('servers'), (snap) => {
     rawServers = snap.exists()
       ? (snap.val() as Record<
           string,
@@ -545,7 +540,7 @@ export function subscribeToGlobalServers(
     emit();
   });
 
-  const unsubUsers = onValue(ref(rtdb, 'users'), (snap) => {
+  const unsubUsers = dbOnValue(dbRef('users'), (snap) => {
     allUserIds = snap.exists()
       ? Object.keys(snap.val() as Record<string, unknown>)
       : [];
@@ -566,7 +561,7 @@ export async function joinServer(
     return { ok: false, error: 'You must be signed in to join a server.' };
   }
   try {
-    const serverSnap = await get(ref(rtdb, `servers/${serverId}`));
+    const serverSnap = await dbGet(dbRef(`servers/${serverId}`));
     if (!serverSnap.exists()) {
       return { ok: false, error: 'Server not found.' };
     }
@@ -576,7 +571,7 @@ export async function joinServer(
       return { ok: false, error: 'This server is private.' };
     }
 
-    await set(ref(rtdb, `servers/${serverId}/members/${actingUser.id}`), {
+    await dbSet(dbRef(`servers/${serverId}/members/${actingUser.id}`), {
       userId: actingUser.id,
       joinedAt: Date.now(),
     });
@@ -599,7 +594,7 @@ export async function leaveServer(
     return { ok: false, error: 'Owners cannot leave their own server.' };
   }
   try {
-    await remove(ref(rtdb, `servers/${server.id}/members/${actingUser.id}`));
+    await dbRemove(dbRef(`servers/${server.id}/members/${actingUser.id}`));
     return { ok: true };
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'Could not leave server.';
@@ -633,7 +628,7 @@ export function subscribeToServerMembers(
     onChange(list);
   }
 
-  const unsubMembers = onValue(ref(rtdb, `servers/${serverId}/members`), (snap) => {
+  const unsubMembers = dbOnValue(dbRef(`servers/${serverId}/members`), (snap) => {
     if (!snap.exists()) {
       memberIds = null;
     } else {
@@ -642,7 +637,7 @@ export function subscribeToServerMembers(
     emit();
   });
 
-  const unsubUsers = onValue(ref(rtdb, 'users'), (snap) => {
+  const unsubUsers = dbOnValue(dbRef('users'), (snap) => {
     usersMap = snap.exists()
       ? (snap.val() as Record<string, Partial<UserProfile>>)
       : {};
@@ -655,31 +650,21 @@ export function subscribeToServerMembers(
   };
 }
 
-export function connectUserPresence(
-  userId: string,
-  initialStatus: UserStatusMode = 'online',
-  initialCustomStatus = '',
-): () => void {
-  const connectedRef = ref(rtdb, '.info/connected');
-  const presenceRef = ref(rtdb, `presence/${userId}`);
-  const cleanStatus = normalizeStatusMode(initialStatus);
-  const cleanCustom = initialCustomStatus.trim().slice(0, 60);
+export function connectUserPresence(userId: string): () => void {
+  const connectedRef = dbRef('.info/connected');
+  const presenceRef = dbRef(`presence/${userId}`);
 
-  const unsub = onValue(connectedRef, (snap) => {
+  const unsub = dbOnValue(connectedRef, (snap) => {
     if (snap.val() !== true) return;
-    onDisconnect(presenceRef)
+    dbOnDisconnect(presenceRef)
       .set({
         online: false,
-        status: cleanStatus,
-        customStatus: cleanCustom,
-        lastSeen: serverTimestamp(),
+        lastSeen: dbServerTimestamp(),
       })
       .then(() => {
-        set(presenceRef, {
-          online: cleanStatus !== 'invisible',
-          status: cleanStatus,
-          customStatus: cleanCustom,
-          lastSeen: serverTimestamp(),
+        dbSet(presenceRef, {
+          online: true,
+          lastSeen: dbServerTimestamp(),
         }).catch(() => {});
       })
       .catch(() => {});
@@ -687,39 +672,17 @@ export function connectUserPresence(
 
   return () => {
     unsub();
-    set(presenceRef, {
+    dbSet(presenceRef, {
       online: false,
-      status: cleanStatus,
-      customStatus: cleanCustom,
-      lastSeen: serverTimestamp(),
+      lastSeen: dbServerTimestamp(),
     }).catch(() => {});
   };
-}
-
-export async function syncUserPresence(
-  userId: string,
-  status: UserStatusMode = 'online',
-  customStatus = '',
-): Promise<void> {
-  if (!userId) return;
-  const cleanStatus = normalizeStatusMode(status);
-  const cleanCustom = customStatus.trim().slice(0, 60);
-  try {
-    await update(ref(rtdb, `presence/${userId}`), {
-      online: cleanStatus !== 'invisible',
-      status: cleanStatus,
-      customStatus: cleanCustom,
-      lastSeen: serverTimestamp(),
-    });
-  } catch {
-    // Ignore transient network errors
-  }
 }
 
 export function subscribeToPresence(
   onChange: (presence: Record<string, PresenceRecord>) => void,
 ): () => void {
-  return onValue(ref(rtdb, 'presence'), (snap) => {
+  return dbOnValue(dbRef('presence'), (snap) => {
     if (!snap.exists()) {
       onChange({});
       return;
@@ -774,7 +737,7 @@ export async function createPersonalServer(
   };
 
   try {
-    await set(ref(rtdb, `servers/${serverId}`), payload);
+    await dbSet(dbRef(`servers/${serverId}`), payload);
     return {
       ok: true,
       server: normalizeServerProfile(payload, serverId),
@@ -798,8 +761,8 @@ export async function deletePersonalServer(
 
   try {
     await Promise.all([
-      remove(ref(rtdb, `servers/${server.id}`)),
-      remove(ref(rtdb, `messages/${server.id}`)),
+      dbRemove(dbRef(`servers/${server.id}`)),
+      dbRemove(dbRef(`messages/${server.id}`)),
     ]);
 
     if (server.iconUrl) {
@@ -858,12 +821,12 @@ export async function updateServerSettings(
   };
 
   try {
-    const prevSnap = await get(ref(rtdb, `servers/${serverId}`));
+    const prevSnap = await dbGet(dbRef(`servers/${serverId}`));
     const prevVal = prevSnap.exists()
       ? (prevSnap.val() as { iconUrl?: string | null; bannerUrl?: string | null })
       : null;
 
-    await update(ref(rtdb, `servers/${serverId}`), nextPayload);
+    await dbUpdate(dbRef(`servers/${serverId}`), nextPayload);
 
     if (prevVal?.iconUrl && prevVal.iconUrl !== nextPayload.iconUrl) {
       removeMediaFromRegistryAndCloudinary(prevVal.iconUrl).catch(() => {});
@@ -918,7 +881,7 @@ export async function saveServerItems(
   });
 
   try {
-    await update(ref(rtdb, `servers/${serverId}`), {
+    await dbUpdate(dbRef(`servers/${serverId}`), {
       items: Object.keys(indexed).length > 0 ? indexed : null,
       updatedAt: Date.now(),
     });
@@ -974,7 +937,7 @@ export async function saveServerRoles(
   }
 
   try {
-    await update(ref(rtdb, `servers/${serverId}`), {
+    await dbUpdate(dbRef(`servers/${serverId}`), {
       roles: Object.keys(indexedRoles).length > 0 ? indexedRoles : null,
       memberRoles: Object.keys(cleanedMemberRoles).length > 0 ? cleanedMemberRoles : null,
       updatedAt: Date.now(),
@@ -1011,7 +974,7 @@ export async function updateMemberRoles(
   }
 
   try {
-    await update(ref(rtdb, `servers/${serverId}`), {
+    await dbUpdate(dbRef(`servers/${serverId}`), {
       [`memberRoles/${targetUserId}`]: cleanIds.length > 0 ? cleanIds : null,
       updatedAt: Date.now(),
     });

@@ -3,9 +3,11 @@ import {
   ArrowDown,
   ArrowUp,
   Copy,
+  Palette,
   Plus,
   Search,
   Shield,
+  SlidersHorizontal,
   Trash2,
   Users,
 } from 'lucide-react';
@@ -21,7 +23,7 @@ import {
 import { hexToRgba, SERVER_FONTS } from '../lib/serverStyles';
 import { CustomColorPicker, CustomSlider } from './CustomControls';
 import { AvatarMedia } from './ProfileMedia';
-import { RoleIconGlyph, StatusDot } from './StatusIndicator';
+import { RoleIconGlyph } from './StatusIndicator';
 
 interface RolesSettingsTabProps {
   roles: ServerRole[];
@@ -31,6 +33,8 @@ interface RolesSettingsTabProps {
   accentColor: string;
   onChangeRoles: (nextRoles: ServerRole[], nextMemberRoles?: Record<string, string[]>) => void;
 }
+
+type RoleEditorSection = 'display' | 'style' | 'permissions' | 'members';
 
 export function RolesSettingsTab({
   roles,
@@ -43,7 +47,7 @@ export function RolesSettingsTab({
   const [selectedRoleId, setSelectedRoleId] = useState<string | null>(
     () => roles[0]?.id ?? null,
   );
-  const [subTab, setSubTab] = useState<'customize' | 'members'>('customize');
+  const [activeSection, setActiveSection] = useState<RoleEditorSection>('display');
   const [memberSearch, setMemberSearch] = useState('');
 
   useEffect(() => {
@@ -98,7 +102,7 @@ export function RolesSettingsTab({
     const nextRoles = [...roles, next].map((r, i) => ({ ...r, position: i }));
     onChangeRoles(nextRoles);
     setSelectedRoleId(next.id);
-    setSubTab('customize');
+    setActiveSection('display');
   }
 
   function handleDuplicateRole(role: ServerRole) {
@@ -157,6 +161,15 @@ export function RolesSettingsTab({
     });
   }
 
+  function setAllPermissions(enabled: boolean) {
+    if (!selectedRole) return;
+    const updated: ServerRolePermissions = { ...selectedRole.permissions };
+    for (const item of ROLE_PERMISSION_ITEMS) {
+      updated[item.key] = enabled;
+    }
+    updateSelectedRole({ permissions: updated });
+  }
+
   function toggleMemberRoleAssignment(userId: string, roleId: string) {
     const existing = memberRoles[userId] || [];
     const has = existing.includes(roleId);
@@ -176,6 +189,14 @@ export function RolesSettingsTab({
     ? buildRoleNamePresentation(selectedRole)
     : null;
 
+  const enabledPermissionCount = selectedRole
+    ? ROLE_PERMISSION_ITEMS.filter((p) => Boolean(selectedRole.permissions[p.key])).length
+    : 0;
+
+  const selectedMemberCount = selectedRole
+    ? getRoleMemberCount(selectedRole.id)
+    : 0;
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-4">
@@ -187,7 +208,7 @@ export function RolesSettingsTab({
             Roles &amp; Permissions
           </h1>
           <p className="mt-1 text-xs text-white/55">
-            Create custom roles, style role header colors for the Online Member List, and manage permissions.
+            Organize member groups, customize role header styling, and configure permissions.
           </p>
         </div>
 
@@ -215,163 +236,228 @@ export function RolesSettingsTab({
           <button
             type="button"
             onClick={handleCreateRole}
-            className="mac-glass-button glass-sheen-layer px-4 py-2 rounded-lg text-xs font-semibold text-white inline-flex items-center gap-1.5 cursor-pointer"
+            className="mac-glass-button glass-sheen-layer px-4 py-2 rounded-lg text-xs font-semibold text-white inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
           >
             <Plus className="w-3.5 h-3.5" />
             <span>Create First Role</span>
           </button>
         </div>
       ) : (
-        <div className="grid grid-cols-1 xl:grid-cols-[1fr_290px] gap-6 items-start">
-          {/* Left Column: Role Picker + Selected Role Editor */}
-          <div className="space-y-5 min-w-0">
-            {/* Role Hierarchy List */}
-            <div className="rounded-xl border border-white/10 bg-black/25 p-3 space-y-1.5">
-              <div className="px-1.5 pb-1 flex items-center justify-between">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-white/45">
-                  Role Hierarchy ({roles.length})
-                </span>
-                <span className="text-[11px] text-white/40">
-                  Top role leads the Online List
+        <div className="space-y-5">
+          {/* Role Hierarchy Selector */}
+          <div className="rounded-xl border border-white/10 bg-black/25 p-3.5 space-y-2.5">
+            <div className="px-1 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-xs text-white/75 font-semibold">
+                <span>Role Hierarchy</span>
+                <span className="text-white/35" aria-hidden="true">·</span>
+                <span className="text-white/45 font-normal tabular-nums">
+                  {roles.length} {roles.length === 1 ? 'role' : 'roles'}
                 </span>
               </div>
-
-              <div className="space-y-1 max-h-56 overflow-y-auto pr-0.5">
-                {roles.map((role, index) => {
-                  const isActive = role.id === selectedRole?.id;
-                  const pres = buildRoleNamePresentation(role);
-                  const count = getRoleMemberCount(role.id);
-                  return (
-                    <div
-                      key={role.id}
-                      onClick={() => setSelectedRoleId(role.id)}
-                      role="button"
-                      tabIndex={0}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter' || e.key === ' ') setSelectedRoleId(role.id);
-                      }}
-                      className={`group flex items-center justify-between gap-2 px-3 py-2 rounded-lg border transition-colors cursor-pointer ${
-                        isActive
-                          ? 'bg-white/[0.11] border-white/25'
-                          : 'bg-black/20 border-transparent hover:bg-white/[0.06]'
-                      }`}
-                    >
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <span
-                          className="w-2.5 h-2.5 rounded-full shrink-0"
-                          style={{ backgroundColor: role.colorStart }}
-                        />
-                        <RoleIconGlyph
-                          icon={role.icon}
-                          color={role.colorStart}
-                          className="w-3.5 h-3.5"
-                        />
-                        <span
-                          className={`text-xs font-bold truncate ${pres.className}`}
-                          style={pres.style}
-                        >
-                          {role.name}
-                        </span>
-                      </div>
-
-                      <div className="flex items-center gap-1 shrink-0">
-                        <span className="text-[11px] text-white/45 tabular-nums mr-1.5">
-                          {count} {count === 1 ? 'member' : 'members'}
-                        </span>
-                        <button
-                          type="button"
-                          disabled={index === 0}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleMoveRole(role.id, -1);
-                          }}
-                          title="Move Up"
-                          className="p-1 rounded text-white/45 hover:text-white hover:bg-white/10 disabled:opacity-25 cursor-pointer"
-                        >
-                          <ArrowUp className="w-3.5 h-3.5" />
-                        </button>
-                        <button
-                          type="button"
-                          disabled={index === roles.length - 1}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleMoveRole(role.id, 1);
-                          }}
-                          title="Move Down"
-                          className="p-1 rounded text-white/45 hover:text-white hover:bg-white/10 disabled:opacity-25 cursor-pointer"
-                        >
-                          <ArrowDown className="w-3.5 h-3.5" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleDuplicateRole(role);
-                          }}
-                          title="Duplicate Role"
-                          className="p-1 rounded text-white/45 hover:text-white hover:bg-white/10 cursor-pointer"
-                        >
-                          <Copy className="w-3.5 h-3.5" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleDeleteRole(role.id);
-                          }}
-                          title="Delete Role"
-                          className="p-1 rounded text-white/45 hover:text-rose-300 hover:bg-rose-500/15 cursor-pointer"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
+              <span className="text-[11px] text-white/45">
+                Higher roles appear first on the Online List
+              </span>
             </div>
 
-            {selectedRole && (
-              <div className="rounded-xl border border-white/10 bg-black/25 p-5 space-y-6">
-                {/* Sub-tabs: Customize Role vs Manage Members */}
-                <div className="flex items-center justify-between gap-3 border-b border-white/10 pb-3">
-                  <div className="flex items-center gap-1 p-1 rounded-lg bg-black/40 border border-white/10">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-48 overflow-y-auto pr-0.5">
+              {roles.map((role, index) => {
+                const isActive = role.id === selectedRole?.id;
+                const pres = buildRoleNamePresentation(role);
+                const count = getRoleMemberCount(role.id);
+                return (
+                  <div
+                    key={role.id}
+                    onClick={() => setSelectedRoleId(role.id)}
+                    role="button"
+                    tabIndex={0}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        setSelectedRoleId(role.id);
+                      }
+                    }}
+                    className={`group flex items-center justify-between gap-2 px-3 py-2 rounded-lg border transition-colors cursor-pointer ${
+                      isActive
+                        ? 'bg-white/[0.11] border-white/30'
+                        : 'bg-black/25 border-white/[0.06] hover:bg-white/[0.06]'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span
+                        className="w-2.5 h-2.5 rounded-full shrink-0"
+                        style={{ backgroundColor: role.colorStart }}
+                      />
+                      <RoleIconGlyph
+                        icon={role.icon}
+                        color={role.colorStart}
+                        className="w-3.5 h-3.5 shrink-0"
+                      />
+                      <span
+                        className={`text-xs font-bold truncate ${pres.className}`}
+                        style={pres.style}
+                      >
+                        {role.name || 'Untitled Role'}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center gap-0.5 shrink-0">
+                      <span className="text-[11px] text-white/45 tabular-nums mr-1.5">
+                        {count}
+                      </span>
+                      <button
+                        type="button"
+                        disabled={index === 0}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleMoveRole(role.id, -1);
+                        }}
+                        title="Move Up"
+                        className="p-1 rounded text-white/45 hover:text-white hover:bg-white/10 disabled:opacity-25 cursor-pointer"
+                      >
+                        <ArrowUp className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        disabled={index === roles.length - 1}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleMoveRole(role.id, 1);
+                        }}
+                        title="Move Down"
+                        className="p-1 rounded text-white/45 hover:text-white hover:bg-white/10 disabled:opacity-25 cursor-pointer"
+                      >
+                        <ArrowDown className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleDuplicateRole(role);
+                        }}
+                        title="Duplicate Role"
+                        className="p-1 rounded text-white/45 hover:text-white hover:bg-white/10 cursor-pointer"
+                      >
+                        <Copy className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleDeleteRole(role.id);
+                        }}
+                        title="Delete Role"
+                        className="p-1 rounded text-white/45 hover:text-rose-300 hover:bg-rose-500/15 cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Editor + Live Preview Split */}
+          {selectedRole && previewPresentation && (
+            <div className="grid grid-cols-1 xl:grid-cols-[1fr_280px] gap-6 items-start">
+              {/* Left: Organized Sectioned Role Editor */}
+              <div className="rounded-xl border border-white/10 bg-black/25 overflow-hidden min-w-0">
+                {/* Active Role Summary Header */}
+                <div className="px-5 py-3.5 border-b border-white/10 bg-white/[0.02] flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <span
+                      className="w-3 h-3 rounded-full shrink-0"
+                      style={{ backgroundColor: selectedRole.colorStart }}
+                    />
+                    <RoleIconGlyph
+                      icon={selectedRole.icon}
+                      color={selectedRole.colorStart}
+                      className="w-4 h-4 shrink-0"
+                    />
+                    <span
+                      className={`text-sm font-bold truncate ${previewPresentation.className}`}
+                      style={previewPresentation.style}
+                    >
+                      {selectedRole.name || 'Untitled Role'}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center gap-2 text-xs text-white/45 tabular-nums shrink-0">
+                    <span>{selectedMemberCount} {selectedMemberCount === 1 ? 'member' : 'members'}</span>
+                    <span aria-hidden="true">·</span>
+                    <span>{enabledPermissionCount} {enabledPermissionCount === 1 ? 'permission' : 'permissions'}</span>
+                  </div>
+                </div>
+
+                {/* Section Navigation Buttons */}
+                <div className="px-5 py-3 border-b border-white/10 bg-black/20">
+                  <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
                     <button
                       type="button"
-                      onClick={() => setSubTab('customize')}
-                      className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
-                        subTab === 'customize'
-                          ? 'bg-white/[0.15] text-white'
-                          : 'text-white/55 hover:text-white'
+                      onClick={() => setActiveSection('display')}
+                      className={`px-3 py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
+                        activeSection === 'display'
+                          ? 'bg-white/[0.15] text-white border border-white/25'
+                          : 'bg-black/30 text-white/55 hover:text-white border border-transparent hover:bg-white/[0.06]'
                       }`}
                     >
-                      Customize &amp; Permissions
+                      <SlidersHorizontal className="w-3.5 h-3.5" />
+                      <span>Display</span>
                     </button>
+
                     <button
                       type="button"
-                      onClick={() => setSubTab('members')}
-                      className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-colors cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${
-                        subTab === 'members'
-                          ? 'bg-white/[0.15] text-white'
-                          : 'text-white/55 hover:text-white'
+                      onClick={() => setActiveSection('style')}
+                      className={`px-3 py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
+                        activeSection === 'style'
+                          ? 'bg-white/[0.15] text-white border border-white/25'
+                          : 'bg-black/30 text-white/55 hover:text-white border border-transparent hover:bg-white/[0.06]'
+                      }`}
+                    >
+                      <Palette className="w-3.5 h-3.5" />
+                      <span>Style &amp; Colors</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setActiveSection('permissions')}
+                      className={`px-3 py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
+                        activeSection === 'permissions'
+                          ? 'bg-white/[0.15] text-white border border-white/25'
+                          : 'bg-black/30 text-white/55 hover:text-white border border-transparent hover:bg-white/[0.06]'
+                      }`}
+                    >
+                      <Shield className="w-3.5 h-3.5" />
+                      <span className="tabular-nums">
+                        Permissions ({enabledPermissionCount})
+                      </span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setActiveSection('members')}
+                      className={`px-3 py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
+                        activeSection === 'members'
+                          ? 'bg-white/[0.15] text-white border border-white/25'
+                          : 'bg-black/30 text-white/55 hover:text-white border border-transparent hover:bg-white/[0.06]'
                       }`}
                     >
                       <Users className="w-3.5 h-3.5" />
                       <span className="tabular-nums">
-                        Members ({getRoleMemberCount(selectedRole.id)})
+                        Members ({selectedMemberCount})
                       </span>
                     </button>
                   </div>
                 </div>
 
-                {subTab === 'customize' ? (
-                  <div className="space-y-6">
-                    {/* Role Name + Icon */}
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                {/* Section Content */}
+                <div className="p-5">
+                  {activeSection === 'display' && (
+                    <div className="space-y-6">
                       <div className="space-y-1.5">
                         <label
                           htmlFor="role-name-input"
-                          className="block text-[11px] font-bold uppercase tracking-wider text-white/65"
+                          className="block text-xs font-semibold text-white/75"
                         >
                           Role Name
                         </label>
@@ -384,184 +470,275 @@ export function RolesSettingsTab({
                             updateSelectedRole({ name: e.target.value })
                           }
                           placeholder="Moderator"
-                          className="w-full h-9 px-3 rounded-lg bg-black/45 border border-white/15 text-sm text-white placeholder:text-white/35 focus:outline-none focus:border-white/45 transition-colors"
+                          className="w-full h-10 px-3 rounded-lg bg-black/45 border border-white/15 text-sm text-white placeholder:text-white/35 focus:outline-none focus:border-white/45 transition-colors"
                         />
                       </div>
 
-                      <div className="space-y-1.5">
-                        <label
-                          htmlFor="role-font-select"
-                          className="block text-[11px] font-bold uppercase tracking-wider text-white/65"
-                        >
-                          Role Name Font
-                        </label>
-                        <select
-                          id="role-font-select"
-                          value={selectedRole.font}
-                          onChange={(e) =>
-                            updateSelectedRole({ font: e.target.value })
-                          }
-                          className="w-full h-9 px-3 rounded-lg bg-black/45 border border-white/15 text-sm text-white focus:outline-none focus:border-white/45"
-                        >
-                          {SERVER_FONTS.map((f) => (
-                            <option key={f.id} value={f.id} className="bg-[#121212]">
-                              {f.label}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                    </div>
-
-                    {/* Role Icon Picker */}
-                    <div className="space-y-2">
-                      <span className="block text-[11px] font-bold uppercase tracking-wider text-white/65">
-                        Role Icon
-                      </span>
-                      <div className="flex flex-wrap gap-1.5">
-                        {ROLE_ICONS.map((iconOpt) => {
-                          const active = selectedRole.icon === iconOpt.id;
-                          return (
-                            <button
-                              key={iconOpt.id}
-                              type="button"
-                              onClick={() => updateSelectedRole({ icon: iconOpt.id })}
-                              className={`px-2.5 py-1.5 rounded-lg border text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer ${
-                                active
-                                  ? 'bg-white/[0.15] border-white/40 text-white'
-                                  : 'bg-black/30 border-white/10 text-white/60 hover:text-white'
-                              }`}
-                            >
-                              {iconOpt.id !== 'none' && (
-                                <RoleIconGlyph
-                                  icon={iconOpt.id}
-                                  color={selectedRole.colorStart}
-                                  className="w-3.5 h-3.5"
-                                />
-                              )}
-                              <span>{iconOpt.label}</span>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-
-                    {/* Role Name Color & Gradient */}
-                    <div className="space-y-4 pt-2 border-t border-white/10">
-                      <div className="flex items-center justify-between gap-3">
-                        <span className="text-[11px] font-bold uppercase tracking-wider text-white/65">
-                          Role Name Color &amp; Style
+                      <div className="space-y-2.5 pt-5 border-t border-white/10">
+                        <span className="block text-xs font-semibold text-white/75">
+                          Role Icon
                         </span>
-                        <div className="flex items-center gap-1 p-1 rounded-lg bg-black/40 border border-white/10">
-                          {(['solid', 'gradient'] as const).map((mode) => (
-                            <button
-                              key={mode}
-                              type="button"
-                              onClick={() => updateSelectedRole({ fillMode: mode })}
-                              className={`px-2.5 py-1 rounded text-[11px] font-semibold capitalize cursor-pointer transition-colors ${
-                                selectedRole.fillMode === mode
-                                  ? 'bg-white/[0.16] text-white'
-                                  : 'text-white/55 hover:text-white'
-                              }`}
-                            >
-                              {mode}
-                            </button>
-                          ))}
+                        <div className="grid grid-cols-3 sm:grid-cols-4 gap-1.5">
+                          {ROLE_ICONS.map((iconOpt) => {
+                            const active = selectedRole.icon === iconOpt.id;
+                            return (
+                              <button
+                                key={iconOpt.id}
+                                type="button"
+                                onClick={() => updateSelectedRole({ icon: iconOpt.id })}
+                                className={`px-2.5 py-2 rounded-lg border text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
+                                  active
+                                    ? 'bg-white/[0.15] border-white/40 text-white'
+                                    : 'bg-black/30 border-white/10 text-white/60 hover:text-white'
+                                }`}
+                              >
+                                {iconOpt.id !== 'none' && (
+                                  <RoleIconGlyph
+                                    icon={iconOpt.id}
+                                    color={selectedRole.colorStart}
+                                    className="w-3.5 h-3.5 shrink-0"
+                                  />
+                                )}
+                                <span className="truncate">{iconOpt.label}</span>
+                              </button>
+                            );
+                          })}
                         </div>
                       </div>
 
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                        <CustomColorPicker
-                          label={
-                            selectedRole.fillMode === 'gradient'
-                              ? 'Start Color'
-                              : 'Role Name Color'
-                          }
-                          value={selectedRole.colorStart}
-                          onChange={(color) =>
-                            updateSelectedRole({ colorStart: color })
-                          }
-                        />
-                        {selectedRole.fillMode === 'gradient' && (
+                      <div className="space-y-3 pt-5 border-t border-white/10">
+                        <span className="block text-xs font-semibold text-white/75">
+                          Online List Display
+                        </span>
+
+                        <label className="flex items-center justify-between gap-3 px-3.5 py-3 rounded-lg bg-black/30 border border-white/10 cursor-pointer hover:bg-black/40 transition-colors">
+                          <div>
+                            <p className="text-xs font-semibold text-white">
+                              Display role separately on Online List
+                            </p>
+                            <p className="text-[11px] text-white/50 mt-0.5">
+                              Shows this styled role name as a section header above its members.
+                            </p>
+                          </div>
+                          <input
+                            type="checkbox"
+                            checked={selectedRole.hoist}
+                            onChange={(e) =>
+                              updateSelectedRole({ hoist: e.target.checked })
+                            }
+                            className="accent-emerald-400 shrink-0"
+                          />
+                        </label>
+
+                        <label className="flex items-center justify-between gap-3 px-3.5 py-3 rounded-lg bg-black/30 border border-white/10 cursor-pointer hover:bg-black/40 transition-colors">
+                          <div>
+                            <p className="text-xs font-semibold text-white">
+                              Show role label on member row
+                            </p>
+                            <p className="text-[11px] text-white/50 mt-0.5">
+                              Keeps display names white and adds a colored role tag next to members.
+                            </p>
+                          </div>
+                          <input
+                            type="checkbox"
+                            checked={selectedRole.showTag}
+                            onChange={(e) =>
+                              updateSelectedRole({ showTag: e.target.checked })
+                            }
+                            className="accent-emerald-400 shrink-0"
+                          />
+                        </label>
+                      </div>
+                    </div>
+                  )}
+
+                  {activeSection === 'style' && (
+                    <div className="space-y-6">
+                      {/* Color Mode & Pickers */}
+                      <div className="space-y-4">
+                        <div className="flex items-center justify-between gap-3">
+                          <span className="text-xs font-semibold text-white/75">
+                            Color Fill
+                          </span>
+                          <div className="flex items-center gap-1 p-1 rounded-lg bg-black/40 border border-white/10">
+                            {(['solid', 'gradient'] as const).map((mode) => (
+                              <button
+                                key={mode}
+                                type="button"
+                                onClick={() => updateSelectedRole({ fillMode: mode })}
+                                className={`px-3 py-1 rounded text-xs font-semibold capitalize cursor-pointer transition-colors whitespace-nowrap ${
+                                  selectedRole.fillMode === mode
+                                    ? 'bg-white/[0.16] text-white'
+                                    : 'text-white/55 hover:text-white'
+                                }`}
+                              >
+                                {mode}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                           <CustomColorPicker
-                            label="End Color"
-                            value={selectedRole.colorEnd}
+                            label={
+                              selectedRole.fillMode === 'gradient'
+                                ? 'Start Color'
+                                : 'Role Name Color'
+                            }
+                            value={selectedRole.colorStart}
                             onChange={(color) =>
-                              updateSelectedRole({ colorEnd: color })
+                              updateSelectedRole({ colorStart: color })
                             }
                           />
+                          {selectedRole.fillMode === 'gradient' && (
+                            <CustomColorPicker
+                              label="End Color"
+                              value={selectedRole.colorEnd}
+                              onChange={(color) =>
+                                updateSelectedRole({ colorEnd: color })
+                              }
+                            />
+                          )}
+                        </div>
+
+                        {selectedRole.fillMode === 'gradient' && (
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
+                            <CustomSlider
+                              label="Gradient Angle"
+                              value={selectedRole.gradientAngle}
+                              min={0}
+                              max={360}
+                              step={5}
+                              unit="°"
+                              onChange={(val) =>
+                                updateSelectedRole({ gradientAngle: val })
+                              }
+                            />
+                            <label className="flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-lg bg-black/30 border border-white/10 cursor-pointer">
+                              <span className="text-xs font-medium text-white/85">
+                                Animated Shimmer
+                              </span>
+                              <input
+                                type="checkbox"
+                                checked={selectedRole.animated}
+                                onChange={(e) =>
+                                  updateSelectedRole({ animated: e.target.checked })
+                                }
+                                className="accent-emerald-400"
+                              />
+                            </label>
+                          </div>
                         )}
                       </div>
 
-                      {selectedRole.fillMode === 'gradient' && (
+                      {/* Glow Effects */}
+                      <div className="space-y-4 pt-5 border-t border-white/10">
+                        <span className="block text-xs font-semibold text-white/75">
+                          Glow Effect
+                        </span>
+
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
-                          <CustomSlider
-                            label="Gradient Angle"
-                            value={selectedRole.gradientAngle}
-                            min={0}
-                            max={360}
-                            step={5}
-                            unit="°"
-                            onChange={(val) =>
-                              updateSelectedRole({ gradientAngle: val })
-                            }
-                          />
-                          <label className="flex items-center justify-between gap-3 px-3 py-2 rounded-lg bg-black/30 border border-white/10 cursor-pointer">
+                          <label className="flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-lg bg-black/30 border border-white/10 cursor-pointer">
                             <span className="text-xs font-medium text-white/85">
-                              Animated Shimmer
+                              Outer Glow
                             </span>
                             <input
                               type="checkbox"
-                              checked={selectedRole.animated}
+                              checked={selectedRole.glowEnabled}
                               onChange={(e) =>
-                                updateSelectedRole({ animated: e.target.checked })
+                                updateSelectedRole({ glowEnabled: e.target.checked })
                               }
                               className="accent-emerald-400"
                             />
                           </label>
-                        </div>
-                      )}
 
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
-                        <label className="flex items-center justify-between gap-3 px-3 py-2 rounded-lg bg-black/30 border border-white/10 cursor-pointer">
-                          <span className="text-xs font-medium text-white/85">
-                            Outer Glow
-                          </span>
-                          <input
-                            type="checkbox"
-                            checked={selectedRole.glowEnabled}
-                            onChange={(e) =>
-                              updateSelectedRole({ glowEnabled: e.target.checked })
-                            }
-                            className="accent-emerald-400"
-                          />
-                        </label>
+                          {selectedRole.glowEnabled && (
+                            <CustomColorPicker
+                              label="Glow Color"
+                              value={selectedRole.glowColor}
+                              onChange={(color) =>
+                                updateSelectedRole({ glowColor: color })
+                              }
+                            />
+                          )}
+                        </div>
 
                         {selectedRole.glowEnabled && (
-                          <CustomColorPicker
-                            label="Glow Color"
-                            value={selectedRole.glowColor}
-                            onChange={(color) =>
-                              updateSelectedRole({ glowColor: color })
+                          <CustomSlider
+                            label="Glow Intensity"
+                            value={selectedRole.glowIntensity}
+                            min={2}
+                            max={24}
+                            step={1}
+                            unit="px"
+                            onChange={(val) =>
+                              updateSelectedRole({ glowIntensity: val })
                             }
                           />
                         )}
                       </div>
 
-                      {selectedRole.glowEnabled && (
-                        <CustomSlider
-                          label="Glow Intensity"
-                          value={selectedRole.glowIntensity}
-                          min={2}
-                          max={24}
-                          step={1}
-                          unit="px"
-                          onChange={(val) =>
-                            updateSelectedRole({ glowIntensity: val })
-                          }
-                        />
-                      )}
+                      {/* Typography */}
+                      <div className="space-y-4 pt-5 border-t border-white/10">
+                        <span className="block text-xs font-semibold text-white/75">
+                          Typography
+                        </span>
 
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                          <div className="space-y-1.5">
+                            <label
+                              htmlFor="role-font-select"
+                              className="block text-xs font-medium text-white/65"
+                            >
+                              Role Name Font
+                            </label>
+                            <select
+                              id="role-font-select"
+                              value={selectedRole.font}
+                              onChange={(e) =>
+                                updateSelectedRole({ font: e.target.value })
+                              }
+                              className="w-full h-9 px-3 rounded-lg bg-black/45 border border-white/15 text-sm text-white focus:outline-none focus:border-white/45"
+                            >
+                              {SERVER_FONTS.map((f) => (
+                                <option key={f.id} value={f.id} className="bg-[#121212]">
+                                  {f.label}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+
+                          <div className="space-y-1.5">
+                            <span className="block text-xs font-medium text-white/65">
+                              Letter Case
+                            </span>
+                            <div className="flex gap-1">
+                              {(
+                                [
+                                  { id: 'uppercase', label: 'UPPER' },
+                                  { id: 'none', label: 'Normal' },
+                                  { id: 'capitalize', label: 'Title' },
+                                ] as const
+                              ).map((opt) => (
+                                <button
+                                  key={opt.id}
+                                  type="button"
+                                  onClick={() =>
+                                    updateSelectedRole({ textTransform: opt.id })
+                                  }
+                                  className={`flex-1 h-9 rounded-lg border text-xs font-medium cursor-pointer transition-colors whitespace-nowrap ${
+                                    (selectedRole.textTransform || 'uppercase') === opt.id
+                                      ? 'bg-white/[0.15] border-white/35 text-white'
+                                      : 'bg-black/30 border-white/10 text-white/55 hover:text-white'
+                                  }`}
+                                >
+                                  {opt.label}
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                        </div>
+
                         <CustomSlider
                           label="Letter Spacing"
                           value={selectedRole.letterSpacing ?? 0}
@@ -573,87 +750,34 @@ export function RolesSettingsTab({
                             updateSelectedRole({ letterSpacing: val })
                           }
                         />
-                        <div className="space-y-1.5">
-                          <span className="block text-[11px] font-bold uppercase tracking-wider text-white/65">
-                            Letter Case
-                          </span>
-                          <div className="flex gap-1">
-                            {(
-                              [
-                                { id: 'uppercase', label: 'UPPER' },
-                                { id: 'none', label: 'Normal' },
-                                { id: 'capitalize', label: 'Title' },
-                              ] as const
-                            ).map((opt) => (
-                              <button
-                                key={opt.id}
-                                type="button"
-                                onClick={() =>
-                                  updateSelectedRole({ textTransform: opt.id })
-                                }
-                                className={`flex-1 py-1.5 rounded-lg border text-[11px] font-medium cursor-pointer transition-colors ${
-                                  (selectedRole.textTransform || 'uppercase') === opt.id
-                                    ? 'bg-white/[0.15] border-white/35 text-white'
-                                    : 'bg-black/30 border-white/10 text-white/55 hover:text-white'
-                                }`}
-                              >
-                                {opt.label}
-                              </button>
-                            ))}
-                          </div>
-                        </div>
                       </div>
                     </div>
+                  )}
 
-                    {/* Display Options */}
-                    <div className="space-y-2.5 pt-2 border-t border-white/10">
-                      <span className="block text-[11px] font-bold uppercase tracking-wider text-white/65">
-                        Online List Display
-                      </span>
-                      <label className="flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-lg bg-black/30 border border-white/10 cursor-pointer">
-                        <div>
-                          <p className="text-xs font-semibold text-white">
-                            Display role separately on Online List
-                          </p>
-                          <p className="text-[11px] text-white/50">
-                            Shows this styled role name as a section header above its members.
-                          </p>
+                  {activeSection === 'permissions' && (
+                    <div className="space-y-4">
+                      <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-white/10">
+                        <p className="text-xs text-white/60 tabular-nums">
+                          {enabledPermissionCount} of {ROLE_PERMISSION_ITEMS.length} permissions enabled
+                        </p>
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setAllPermissions(false)}
+                            className="px-2.5 py-1 rounded-md text-xs font-medium text-white/60 hover:text-white hover:bg-white/[0.08] transition-colors cursor-pointer whitespace-nowrap"
+                          >
+                            Clear All
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setAllPermissions(true)}
+                            className="px-2.5 py-1 rounded-md text-xs font-medium text-white/80 bg-white/[0.08] hover:bg-white/[0.14] border border-white/10 transition-colors cursor-pointer whitespace-nowrap"
+                          >
+                            Enable All
+                          </button>
                         </div>
-                        <input
-                          type="checkbox"
-                          checked={selectedRole.hoist}
-                          onChange={(e) =>
-                            updateSelectedRole({ hoist: e.target.checked })
-                          }
-                          className="accent-emerald-400 shrink-0"
-                        />
-                      </label>
+                      </div>
 
-                      <label className="flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-lg bg-black/30 border border-white/10 cursor-pointer">
-                        <div>
-                          <p className="text-xs font-semibold text-white">
-                            Show role label on member row
-                          </p>
-                          <p className="text-[11px] text-white/50">
-                            Keeps display names white and adds a colored role tag next to members.
-                          </p>
-                        </div>
-                        <input
-                          type="checkbox"
-                          checked={selectedRole.showTag}
-                          onChange={(e) =>
-                            updateSelectedRole({ showTag: e.target.checked })
-                          }
-                          className="accent-emerald-400 shrink-0"
-                        />
-                      </label>
-                    </div>
-
-                    {/* Permissions */}
-                    <div className="space-y-2.5 pt-2 border-t border-white/10">
-                      <span className="block text-[11px] font-bold uppercase tracking-wider text-white/65">
-                        Role Permissions
-                      </span>
                       <div className="space-y-2">
                         {ROLE_PERMISSION_ITEMS.map((perm) => {
                           const enabled = Boolean(selectedRole.permissions[perm.key]);
@@ -664,13 +788,13 @@ export function RolesSettingsTab({
                               role="switch"
                               aria-checked={enabled}
                               onClick={() => togglePermission(perm.key)}
-                              className="w-full px-3.5 py-2.5 rounded-lg bg-black/30 hover:bg-black/45 border border-white/10 flex items-center justify-between gap-4 text-left transition-colors cursor-pointer"
+                              className="w-full px-3.5 py-3 rounded-lg bg-black/30 hover:bg-black/45 border border-white/10 flex items-center justify-between gap-4 text-left transition-colors cursor-pointer"
                             >
                               <div className="min-w-0">
                                 <p className="text-xs font-semibold text-white">
                                   {perm.label}
                                 </p>
-                                <p className="text-[11px] text-white/50 leading-snug">
+                                <p className="text-[11px] text-white/50 leading-snug mt-0.5">
                                   {perm.description}
                                 </p>
                               </div>
@@ -692,176 +816,168 @@ export function RolesSettingsTab({
                         })}
                       </div>
                     </div>
-                  </div>
-                ) : (
-                  /* Members Assignment Panel */
-                  <div className="space-y-4">
-                    <div className="relative">
-                      <Search className="w-4 h-4 text-white/45 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                      <input
-                        type="text"
-                        value={memberSearch}
-                        onChange={(e) => setMemberSearch(e.target.value)}
-                        placeholder="Search members by name..."
-                        className="w-full h-9 pl-9 pr-3 rounded-lg bg-black/45 border border-white/15 text-xs text-white placeholder:text-white/35 focus:outline-none focus:border-white/45"
-                      />
-                    </div>
+                  )}
 
-                    <div className="space-y-1.5 max-h-[420px] overflow-y-auto pr-1">
-                      {filteredMembers.map((member) => {
-                        const assigned = (memberRoles[member.id] || []).includes(
-                          selectedRole.id,
-                        );
-                        return (
-                          <button
-                            key={member.id}
-                            type="button"
-                            onClick={() =>
-                              toggleMemberRoleAssignment(member.id, selectedRole.id)
-                            }
-                            className={`w-full px-3 py-2 rounded-lg border flex items-center justify-between gap-3 text-left transition-colors cursor-pointer ${
-                              assigned
-                                ? 'bg-white/[0.1] border-white/25'
-                                : 'bg-black/25 border-white/[0.06] hover:bg-white/[0.05]'
-                            }`}
-                          >
-                            <div className="flex items-center gap-2.5 min-w-0">
-                              <AvatarMedia
-                                avatarUrl={member.avatarUrl}
-                                avatarColor={member.avatarColor}
-                                avatarCrop={member.avatarCrop}
-                                sizeClass="w-8 h-8"
-                                logoClass="w-5 h-5"
-                              />
-                              <div className="min-w-0">
-                                <p className="text-xs font-semibold text-white truncate">
-                                  {member.displayName || member.username}
-                                </p>
-                                <p className="text-[11px] text-white/45 truncate">
-                                  @{member.username}
-                                </p>
-                              </div>
-                            </div>
-
-                            <span
-                              className="px-2.5 py-1 rounded text-[11px] font-semibold shrink-0 whitespace-nowrap"
-                              style={
-                                assigned
-                                  ? {
-                                      color: '#ffffff',
-                                      backgroundColor: hexToRgba(
-                                        selectedRole.colorStart || accentColor,
-                                        0.35,
-                                      ),
-                                      border: `1px solid ${hexToRgba(
-                                        selectedRole.colorStart || accentColor,
-                                        0.6,
-                                      )}`,
-                                    }
-                                  : {
-                                      color: 'rgba(255,255,255,0.55)',
-                                      backgroundColor: 'rgba(255,255,255,0.06)',
-                                      border: '1px solid rgba(255,255,255,0.1)',
-                                    }
-                              }
-                            >
-                              {assigned ? 'Assigned' : 'Assign'}
-                            </span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
-
-          {/* Right Column: Sticky Live Online Member List Preview */}
-          {selectedRole && previewPresentation && (
-            <div className="xl:sticky xl:top-6 rounded-xl border border-white/12 bg-[#111214]/95 overflow-hidden shadow-2xl">
-              <div className="px-4 py-2.5 border-b border-white/[0.08] flex items-center justify-between">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-white/50">
-                  Online List Preview
-                </span>
-                <span className="text-[11px] text-white/40">Live</span>
-              </div>
-
-              <div className="p-3.5 space-y-4">
-                <div className="space-y-1.5">
-                  {/* Role Header on Online List */}
-                  <div className="px-2 flex items-center gap-1.5 min-w-0">
-                    <RoleIconGlyph
-                      icon={selectedRole.icon}
-                      color={selectedRole.colorStart}
-                      className="w-3.5 h-3.5"
-                    />
-                    <span
-                      className={`text-[11px] font-bold tracking-wider truncate ${previewPresentation.className}`}
-                      style={previewPresentation.style}
-                    >
-                      {selectedRole.name || 'Role'}
-                    </span>
-                    <span className="text-[11px] font-bold text-white/45 tabular-nums shrink-0">
-                      — 2
-                    </span>
-                  </div>
-
-                  {/* Sample Member Rows (Display Name stays white) */}
-                  {[
-                    {
-                      name: currentUser.displayName || currentUser.username,
-                      status: 'online' as const,
-                      custom: currentUser.customStatus || 'Working on Talky',
-                    },
-                    {
-                      name: 'Alex',
-                      status: 'idle' as const,
-                      custom: '',
-                    },
-                  ].map((sample, i) => (
-                    <div
-                      key={i}
-                      className="px-2 py-1.5 rounded-md bg-white/[0.04] flex items-center gap-2.5"
-                    >
-                      <div className="relative shrink-0">
-                        <div className="w-8 h-8 rounded-full bg-white/15 flex items-center justify-center text-xs font-bold text-white">
-                          {sample.name[0]?.toUpperCase() || 'U'}
-                        </div>
-                        <StatusDot
-                          status={sample.status}
-                          size="sm"
-                          ringColor="#111214"
-                          className="absolute -bottom-0.5 -right-0.5"
+                  {activeSection === 'members' && (
+                    <div className="space-y-4">
+                      <div className="relative">
+                        <Search className="w-4 h-4 text-white/45 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                        <input
+                          type="text"
+                          value={memberSearch}
+                          onChange={(e) => setMemberSearch(e.target.value)}
+                          placeholder="Search members by name..."
+                          className="w-full h-9 pl-9 pr-3 rounded-lg bg-black/45 border border-white/15 text-xs text-white placeholder:text-white/35 focus:outline-none focus:border-white/45"
                         />
                       </div>
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-1.5 min-w-0">
-                          <span className="text-sm font-medium text-white/90 truncate">
-                            {sample.name}
-                          </span>
-                          {selectedRole.showTag && (
-                            <span
-                              className={`text-[10px] font-bold shrink-0 ${previewPresentation.className}`}
-                              style={previewPresentation.style}
-                            >
-                              {selectedRole.name}
-                            </span>
-                          )}
+
+                      {filteredMembers.length === 0 ? (
+                        <div className="py-8 text-center text-xs text-white/45">
+                          No matching members found.
                         </div>
-                        {sample.custom && (
-                          <p className="text-[11px] text-white/45 truncate">
-                            {sample.custom}
-                          </p>
-                        )}
-                      </div>
+                      ) : (
+                        <div className="space-y-1.5 max-h-[420px] overflow-y-auto pr-1">
+                          {filteredMembers.map((member) => {
+                            const assigned = (memberRoles[member.id] || []).includes(
+                              selectedRole.id,
+                            );
+                            return (
+                              <button
+                                key={member.id}
+                                type="button"
+                                onClick={() =>
+                                  toggleMemberRoleAssignment(member.id, selectedRole.id)
+                                }
+                                className={`w-full px-3 py-2 rounded-lg border flex items-center justify-between gap-3 text-left transition-colors cursor-pointer ${
+                                  assigned
+                                    ? 'bg-white/[0.1] border-white/25'
+                                    : 'bg-black/25 border-white/[0.06] hover:bg-white/[0.05]'
+                                }`}
+                              >
+                                <div className="flex items-center gap-2.5 min-w-0">
+                                  <AvatarMedia
+                                    avatarUrl={member.avatarUrl}
+                                    avatarColor={member.avatarColor}
+                                    avatarCrop={member.avatarCrop}
+                                    sizeClass="w-8 h-8"
+                                    logoClass="w-5 h-5"
+                                  />
+                                  <div className="min-w-0">
+                                    <p className="text-xs font-semibold text-white truncate">
+                                      {member.displayName || member.username}
+                                    </p>
+                                    <p className="text-[11px] text-white/45 truncate">
+                                      @{member.username}
+                                    </p>
+                                  </div>
+                                </div>
+
+                                <span
+                                  className="px-2.5 py-1 rounded text-[11px] font-semibold shrink-0 whitespace-nowrap"
+                                  style={
+                                    assigned
+                                      ? {
+                                          color: '#ffffff',
+                                          backgroundColor: hexToRgba(
+                                            selectedRole.colorStart || accentColor,
+                                            0.35,
+                                          ),
+                                          border: `1px solid ${hexToRgba(
+                                            selectedRole.colorStart || accentColor,
+                                            0.6,
+                                          )}`,
+                                        }
+                                      : {
+                                          color: 'rgba(255,255,255,0.55)',
+                                          backgroundColor: 'rgba(255,255,255,0.06)',
+                                          border: '1px solid rgba(255,255,255,0.1)',
+                                        }
+                                  }
+                                >
+                                  {assigned ? 'Assigned' : 'Assign'}
+                                </span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
                     </div>
-                  ))}
+                  )}
+                </div>
+              </div>
+
+              {/* Right Column: Sticky Live Online Member List Preview */}
+              <div className="xl:sticky xl:top-6 rounded-xl border border-white/12 bg-[#111214]/95 overflow-hidden shadow-2xl">
+                <div className="px-4 py-2.5 border-b border-white/[0.08] flex items-center justify-between">
+                  <span className="text-xs font-semibold text-white/65">
+                    Online List Preview
+                  </span>
+                  <span className="text-[11px] text-white/40">
+                    {selectedRole.hoist ? 'Separate Group' : 'Inline'}
+                  </span>
                 </div>
 
-                <p className="px-2 text-[11px] text-white/45 leading-relaxed border-t border-white/[0.06] pt-3">
-                  Member display names stay clean white while the role header name uses your custom color, gradient, and glow.
-                </p>
+                <div className="p-3.5 space-y-4">
+                  <div className="space-y-1.5">
+                    {/* Role Header on Online List */}
+                    <div className="px-2 flex items-center gap-1.5 min-w-0">
+                      <RoleIconGlyph
+                        icon={selectedRole.icon}
+                        color={selectedRole.colorStart}
+                        className="w-3.5 h-3.5"
+                      />
+                      <span
+                        className={`text-[11px] font-bold tracking-wider truncate ${previewPresentation.className}`}
+                        style={previewPresentation.style}
+                      >
+                        {selectedRole.name || 'Role'}
+                      </span>
+                      <span className="text-[11px] font-bold text-white/45 tabular-nums shrink-0">
+                        — 2
+                      </span>
+                    </div>
+
+                    {/* Sample Member Rows (Display Name stays white) */}
+                    {[
+                      {
+                        name: currentUser.displayName || currentUser.username,
+                      },
+                      {
+                        name: 'Alex',
+                      },
+                    ].map((sample, i) => (
+                      <div
+                        key={i}
+                        className="px-2 py-1.5 rounded-md bg-white/[0.04] flex items-center gap-2.5"
+                      >
+                        <div className="relative shrink-0">
+                          <div className="w-8 h-8 rounded-full bg-white/15 flex items-center justify-center text-xs font-bold text-white">
+                            {sample.name[0]?.toUpperCase() || 'U'}
+                          </div>
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            <span className="text-sm font-medium text-white/90 truncate">
+                              {sample.name}
+                            </span>
+                            {selectedRole.showTag && (
+                              <span
+                                className={`text-[10px] font-bold shrink-0 ${previewPresentation.className}`}
+                                style={previewPresentation.style}
+                              >
+                                {selectedRole.name}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+
+                  <p className="px-2 text-[11px] text-white/45 leading-relaxed border-t border-white/[0.06] pt-3">
+                    Member display names stay clean white while the role header name uses your custom color, gradient, and glow.
+                  </p>
+                </div>
               </div>
             </div>
           )}

@@ -54,10 +54,6 @@ export function DiscordAuthPage({ mode, onChangeMode, onAuthSuccess }: DiscordAu
     try {
       if (mode === 'login') {
         const res = await loginAccount(loginIdentity, loginPassword);
-        if (res.noAccountsExist) {
-          onChangeMode('register');
-          return;
-        }
         if (!res.user) {
           setError(res.error || 'Invalid credentials.');
           return;

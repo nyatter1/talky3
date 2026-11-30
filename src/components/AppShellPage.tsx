@@ -11,18 +11,13 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import {
-  updateUserStatus,
-  type UserProfile,
-  type UserStatusMode,
-} from '../lib/storage';
+import { type UserProfile } from '../lib/storage';
 import {
   DEFAULT_SERVER_ID,
   isServerOwner,
   leaveServer,
   saveServerItems,
   subscribeToGlobalServers,
-  syncUserPresence,
   updateMemberRoles,
   type GlobalServerEntry,
   type PresenceRecord,
@@ -47,12 +42,7 @@ import {
 import { getAvatarDecorationById } from '../lib/vitroCatalog';
 import { AvatarMedia } from './ProfileMedia';
 import { ProfileCard } from './ProfileCard';
-import {
-  getEffectiveStatus,
-  RoleIconGlyph,
-  STATUS_OPTIONS,
-  StatusDot,
-} from './StatusIndicator';
+import { RoleIconGlyph } from './StatusIndicator';
 import {
   ChannelRowView,
   DividerRowView,
@@ -79,7 +69,6 @@ interface AppShellPageProps {
   onSelectChannel?: (channelId: string | null) => void;
   onSelectServer: (serverId: string) => void;
   onServerCreated: (server: ServerProfile) => void;
-  onUserUpdated?: (updated: UserProfile) => void;
   onOpenSettings: () => void;
   onOpenServerSettings: () => void;
 }
@@ -96,7 +85,6 @@ export function AppShellPage({
   onSelectChannel,
   onSelectServer,
   onServerCreated,
-  onUserUpdated,
   onOpenSettings,
   onOpenServerSettings,
 }: AppShellPageProps) {
@@ -106,9 +94,6 @@ export function AppShellPage({
   const [leavingServer, setLeavingServer] = useState(false);
   const [showMembers, setShowMembers] = useState(true);
   const [serverMenuOpen, setServerMenuOpen] = useState(false);
-  const [statusMenuOpen, setStatusMenuOpen] = useState(false);
-  const [statusDraftText, setStatusDraftText] = useState(user.customStatus || '');
-  const [savingStatus, setSavingStatus] = useState(false);
   const [createServerOpen, setCreateServerOpen] = useState(false);
   const [userBarHovered, setUserBarHovered] = useState(false);
   const [hoveredMemberId, setHoveredMemberId] = useState<string | null>(null);
@@ -137,7 +122,6 @@ export function AppShellPage({
   } | null>(null);
 
   const serverMenuRef = useRef<HTMLDivElement>(null);
-  const statusMenuRef = useRef<HTMLDivElement>(null);
   const popoutRef = useRef<HTMLDivElement>(null);
 
   const owner = isServerOwner(user, server);
@@ -179,10 +163,6 @@ export function AppShellPage({
   );
 
   useEffect(() => {
-    setStatusDraftText(user.customStatus || '');
-  }, [user.customStatus]);
-
-  useEffect(() => {
     function handlePointerDown(e: MouseEvent) {
       if (
         serverMenuOpen &&
@@ -190,13 +170,6 @@ export function AppShellPage({
         !serverMenuRef.current.contains(e.target as Node)
       ) {
         setServerMenuOpen(false);
-      }
-      if (
-        statusMenuOpen &&
-        statusMenuRef.current &&
-        !statusMenuRef.current.contains(e.target as Node)
-      ) {
-        setStatusMenuOpen(false);
       }
       if (
         selectedMemberId &&
@@ -212,7 +185,6 @@ export function AppShellPage({
     function handleKeyDown(e: KeyboardEvent) {
       if (e.key === 'Escape') {
         setServerMenuOpen(false);
-        setStatusMenuOpen(false);
         setSelectedMemberId(null);
       }
     }
@@ -222,7 +194,7 @@ export function AppShellPage({
       document.removeEventListener('mousedown', handlePointerDown);
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [serverMenuOpen, statusMenuOpen, selectedMemberId]);
+  }, [serverMenuOpen, selectedMemberId]);
 
   const { onlineMembers, offlineMembers, roleGroups, ungroupedOnline } = useMemo(() => {
     const allMembers = members.some((m) => m.id === user.id)
@@ -233,10 +205,7 @@ export function AppShellPage({
 
     for (const member of allMembers) {
       const p = presence[member.id];
-      const memberStatus = p?.status || member.status || 'online';
-      const isOnline =
-        memberStatus !== 'invisible' &&
-        (p?.online === true || (member.id === user.id && p === undefined));
+      const isOnline = p?.online === true || (member.id === user.id && p === undefined);
       if (isOnline) {
         online.push(member);
       } else {
@@ -320,17 +289,6 @@ export function AppShellPage({
     setServerMenuOpen(false);
     if (res.ok) {
       onSelectServer(DEFAULT_SERVER_ID);
-    }
-  }
-
-  async function handleStatusSave(nextMode: UserStatusMode, nextCustom: string) {
-    if (savingStatus) return;
-    setSavingStatus(true);
-    const res = await updateUserStatus(user, nextMode, nextCustom);
-    await syncUserPresence(user.id, nextMode, nextCustom);
-    setSavingStatus(false);
-    if (res.ok && res.user) {
-      onUserUpdated?.(res.user);
     }
   }
 
@@ -874,97 +832,16 @@ export function AppShellPage({
           </>
         )}
 
-        {/* Classic Discord flush 52px bottom-left user bar + Status Popover */}
+        {/* Flush 52px bottom-left user bar */}
         <div
-          ref={statusMenuRef}
           onMouseEnter={() => setUserBarHovered(true)}
           onMouseLeave={() => setUserBarHovered(false)}
           className="relative h-[52px] shrink-0 px-2.5 bg-[#0e0e0e]/95 border-t border-white/[0.08] flex items-center justify-between gap-2"
         >
-          {statusMenuOpen && (
-            <div className="absolute left-2 right-2 bottom-[60px] z-50 rounded-xl bg-[#0e0f11]/98 backdrop-blur-2xl border border-white/20 shadow-[0_16px_44px_rgba(0,0,0,0.9)] p-3 space-y-3">
-              <div className="space-y-1">
-                <p className="px-1.5 text-[10px] font-bold uppercase tracking-wider text-white/45">
-                  Online Status
-                </p>
-                {STATUS_OPTIONS.map((opt) => {
-                  const active = (user.status || 'online') === opt.id;
-                  const dotStatus = opt.id === 'invisible' ? 'offline' : opt.id;
-                  return (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      onClick={() => handleStatusSave(opt.id, statusDraftText)}
-                      className={`w-full px-2.5 py-2 rounded-lg flex items-center gap-2.5 text-left transition-colors cursor-pointer ${
-                        active
-                          ? 'bg-white/[0.14] text-white'
-                          : 'text-white/80 hover:bg-white/[0.08]'
-                      }`}
-                    >
-                      <StatusDot status={dotStatus} size="sm" ringColor="#0e0f11" />
-                      <div className="min-w-0">
-                        <p className="text-xs font-semibold leading-tight">{opt.label}</p>
-                        <p className="text-[10px] text-white/45 leading-tight">
-                          {opt.description}
-                        </p>
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-
-              <div className="pt-2 border-t border-white/10 space-y-2">
-                <p className="px-0.5 text-[10px] font-bold uppercase tracking-wider text-white/45">
-                  Custom Status
-                </p>
-                <input
-                  type="text"
-                  maxLength={60}
-                  value={statusDraftText}
-                  onChange={(e) => setStatusDraftText(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
-                      e.preventDefault();
-                      handleStatusSave(user.status || 'online', statusDraftText).then(
-                        () => setStatusMenuOpen(false),
-                      );
-                    }
-                  }}
-                  placeholder="Set a custom status..."
-                  className="w-full h-8 px-2.5 rounded-lg bg-black/50 border border-white/15 text-xs text-white placeholder:text-white/35 focus:outline-none focus:border-white/45"
-                />
-                <div className="flex items-center justify-between gap-2">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setStatusDraftText('');
-                      handleStatusSave(user.status || 'online', '');
-                    }}
-                    className="px-2.5 py-1 rounded text-[11px] font-medium text-white/55 hover:text-white cursor-pointer"
-                  >
-                    Clear
-                  </button>
-                  <button
-                    type="button"
-                    disabled={savingStatus}
-                    onClick={() =>
-                      handleStatusSave(user.status || 'online', statusDraftText).then(
-                        () => setStatusMenuOpen(false),
-                      )
-                    }
-                    className="px-3 py-1 rounded-md bg-white/[0.14] hover:bg-white/[0.22] border border-white/15 text-[11px] font-semibold text-white cursor-pointer disabled:opacity-50"
-                  >
-                    {savingStatus ? 'Saving...' : 'Save'}
-                  </button>
-                </div>
-              </div>
-            </div>
-          )}
-
           <button
             type="button"
-            onClick={() => setStatusMenuOpen((v) => !v)}
-            title="Set status"
+            onClick={onOpenSettings}
+            title="User Settings"
             className="flex items-center gap-2.5 min-w-0 flex-1 text-left rounded-md px-1 py-1 -mx-1 hover:bg-white/[0.07] transition-colors cursor-pointer"
           >
             <div className="relative shrink-0">
@@ -977,21 +854,13 @@ export function AppShellPage({
                 decorationAsset={decorationAsset}
                 decorationAnimate={userBarHovered}
               />
-              <StatusDot
-                status={
-                  user.status === 'invisible' ? 'offline' : user.status || 'online'
-                }
-                size="sm"
-                ringColor="#0e0e0e"
-                className="absolute -bottom-0.5 -right-0.5 z-30"
-              />
             </div>
             <div className="min-w-0">
               <p className="text-[13px] font-semibold text-white leading-tight truncate">
                 {user.displayName || user.username}
               </p>
               <p className="text-[11px] text-white/50 leading-tight truncate">
-                {user.customStatus?.trim() || `@${user.username}`}
+                @{user.username}
               </p>
             </div>
           </button>
@@ -1185,7 +1054,6 @@ export function AppShellPage({
                 >
                   <ProfileCard
                     profile={selectedMember}
-                    presence={presence[selectedMember.id]}
                     serverRoles={server.roles}
                     memberRoleIds={server.memberRoles?.[selectedMember.id] || []}
                     canManageRoles={canEditMemberRoles}
@@ -1238,15 +1106,6 @@ export function AppShellPage({
                     member.email.trim().toLowerCase() === server.ownerEmail.toLowerCase();
                   const isHovered = hoveredMemberId === member.id;
                   const isSelected = selectedMemberId === member.id;
-                  const p = presence[member.id];
-                  const effectiveStatus = getEffectiveStatus(
-                    p?.status || member.status,
-                    true,
-                  );
-                  const customText =
-                    (p?.customStatus !== undefined
-                      ? p.customStatus
-                      : member.customStatus) || '';
                   const taggedRole = getMemberRoles(server, member.id).find(
                     (r) => r.showTag,
                   );
@@ -1282,12 +1141,6 @@ export function AppShellPage({
                           decorationAsset={memberDecoAsset}
                           decorationAnimate={isHovered}
                         />
-                        <StatusDot
-                          status={effectiveStatus}
-                          size="sm"
-                          ringColor="#131313"
-                          className="absolute -bottom-0.5 -right-0.5 z-30"
-                        />
                       </div>
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-1.5 min-w-0">
@@ -1308,11 +1161,6 @@ export function AppShellPage({
                             </span>
                           )}
                         </div>
-                        {customText.trim() && (
-                          <p className="text-[11px] text-white/45 truncate leading-tight">
-                            {customText}
-                          </p>
-                        )}
                       </div>
                     </button>
                   );
@@ -1334,15 +1182,6 @@ export function AppShellPage({
                   member.email.trim().toLowerCase() === server.ownerEmail.toLowerCase();
                 const isHovered = hoveredMemberId === member.id;
                 const isSelected = selectedMemberId === member.id;
-                const p = presence[member.id];
-                const effectiveStatus = getEffectiveStatus(
-                  p?.status || member.status,
-                  true,
-                );
-                const customText =
-                  (p?.customStatus !== undefined
-                    ? p.customStatus
-                    : member.customStatus) || '';
                 const taggedRole = getMemberRoles(server, member.id).find(
                   (r) => r.showTag,
                 );
@@ -1378,12 +1217,6 @@ export function AppShellPage({
                         decorationAsset={memberDecoAsset}
                         decorationAnimate={isHovered}
                       />
-                      <StatusDot
-                        status={effectiveStatus}
-                        size="sm"
-                        ringColor="#131313"
-                        className="absolute -bottom-0.5 -right-0.5 z-30"
-                      />
                     </div>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-1.5 min-w-0">
@@ -1404,11 +1237,6 @@ export function AppShellPage({
                           </span>
                         )}
                       </div>
-                      {customText.trim() && (
-                        <p className="text-[11px] text-white/45 truncate leading-tight">
-                          {customText}
-                        </p>
-                      )}
                     </div>
                   </button>
                 );
@@ -1459,12 +1287,6 @@ export function AppShellPage({
                         logoClass="w-6 h-6"
                         decorationAsset={memberDecoAsset}
                         decorationAnimate={isHovered}
-                      />
-                      <StatusDot
-                        status="offline"
-                        size="sm"
-                        ringColor="#131313"
-                        className="absolute -bottom-0.5 -right-0.5 z-30"
                       />
                     </div>
                     <div className="min-w-0 flex-1">

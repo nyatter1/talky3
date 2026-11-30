@@ -1,15 +1,14 @@
 import {
-  limitToLast,
-  onValue,
-  orderByChild,
-  push,
-  query,
-  ref,
-  remove,
-  set,
-  update,
-} from 'firebase/database';
-import { rtdb } from './firebase';
+  dbLimitToLast,
+  dbOnValue,
+  dbOrderByChild,
+  dbPush,
+  dbQuery,
+  dbRef,
+  dbRemove,
+  dbSet,
+  dbUpdate,
+} from './rtdb';
 import { type UserProfile } from './storage';
 
 export interface MessageReplyRef {
@@ -59,13 +58,13 @@ export function subscribeToChannelMessages(
     return () => {};
   }
 
-  const messagesQuery = query(
-    ref(rtdb, `messages/${serverId}/${channelId}`),
-    orderByChild('createdAt'),
-    limitToLast(200),
+  const messagesQuery = dbQuery(
+    dbRef(`messages/${serverId}/${channelId}`),
+    dbOrderByChild('createdAt'),
+    dbLimitToLast(200),
   );
 
-  return onValue(messagesQuery, (snap) => {
+  return dbOnValue(messagesQuery, (snap) => {
     if (!snap.exists()) {
       onChange([]);
       return;
@@ -116,8 +115,8 @@ export async function sendChannelMessage(
   }
 
   try {
-    const channelRef = ref(rtdb, `messages/${serverId}/${channelId}`);
-    const newRef = push(channelRef);
+    const channelRef = dbRef(`messages/${serverId}/${channelId}`);
+    const newRef = dbPush(channelRef);
     const id = newRef.key || `msg_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
     const payload: ChannelMessage = {
       id,
@@ -138,7 +137,7 @@ export async function sendChannelMessage(
         text: replyTo.text.slice(0, 140),
       };
     }
-    await set(newRef, payload);
+    await dbSet(newRef, payload);
     return { ok: true };
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'Failed to send message.';
@@ -167,7 +166,7 @@ export async function editChannelMessage(
   }
 
   try {
-    await update(ref(rtdb, `messages/${serverId}/${channelId}/${message.id}`), {
+    await dbUpdate(dbRef(`messages/${serverId}/${channelId}/${message.id}`), {
       content,
       editedAt: Date.now(),
     });
@@ -190,7 +189,7 @@ export async function deleteChannelMessage(
   }
 
   try {
-    await remove(ref(rtdb, `messages/${serverId}/${channelId}/${message.id}`));
+    await dbRemove(dbRef(`messages/${serverId}/${channelId}/${message.id}`));
     return { ok: true };
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'Failed to delete message.';
@@ -211,16 +210,15 @@ export async function toggleMessageReaction(
   }
 
   const alreadyReacted = Boolean(message.reactions?.[cleanEmoji]?.[actingUserId]);
-  const reactionRef = ref(
-    rtdb,
+  const reactionRef = dbRef(
     `messages/${serverId}/${channelId}/${message.id}/reactions/${cleanEmoji}/${actingUserId}`,
   );
 
   try {
     if (alreadyReacted) {
-      await remove(reactionRef);
+      await dbRemove(reactionRef);
     } else {
-      await set(reactionRef, true);
+      await dbSet(reactionRef, true);
     }
     return { ok: true };
   } catch (err) {

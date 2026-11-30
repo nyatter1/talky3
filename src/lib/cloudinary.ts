@@ -1,11 +1,25 @@
-import { get, ref, remove, set } from 'firebase/database';
-import { rtdb } from './firebase';
+import { dbGet, dbRef, dbRemove, dbSet } from './rtdb';
 import { type MediaKind } from './mediaCompression';
 
 const CLOUDINARY_CLOUD_NAME =
   import.meta.env.VITE_CLOUDINARY_CLOUD_NAME || 'uga4ytvf';
 const CLOUDINARY_UPLOAD_PRESET =
   import.meta.env.VITE_CLOUDINARY_UPLOAD_PRESET || 'talkyv3';
+
+function blobToDataUrl(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        resolve(reader.result);
+      } else {
+        reject(new Error('Could not encode media as data URL.'));
+      }
+    };
+    reader.onerror = () => reject(reader.error || new Error('Failed to read media blob.'));
+    reader.readAsDataURL(blob);
+  });
+}
 
 interface MediaRegistryRecord {
   url: string;
@@ -73,7 +87,7 @@ function normalizeNameKey(rawName: string | undefined): string | null {
 export async function deleteCloudinaryByToken(
   deleteToken: string | null | undefined,
 ): Promise<boolean> {
-  if (!deleteToken) return false;
+  if (!deleteToken || !CLOUDINARY_CLOUD_NAME) return false;
   try {
     const formData = new FormData();
     formData.append('token', deleteToken);
@@ -93,8 +107,8 @@ export async function deleteCloudinaryByToken(
 async function isUrlReferencedInDatabase(targetUrl: string): Promise<boolean> {
   try {
     const [usersSnap, serversSnap] = await Promise.all([
-      get(ref(rtdb, 'users')),
-      get(ref(rtdb, 'servers')),
+      dbGet(dbRef('users')),
+      dbGet(dbRef('servers')),
     ]);
 
     if (usersSnap.exists()) {
@@ -147,7 +161,7 @@ export async function removeMediaFromRegistryAndCloudinary(
 
   try {
     const urlKey = await computeTextSha256Hex(url);
-    const urlSnap = await get(ref(rtdb, `mediaRegistry/byUrl/${urlKey}`));
+    const urlSnap = await dbGet(dbRef(`mediaRegistry/byUrl/${urlKey}`));
     const record = urlSnap.exists() ? (urlSnap.val() as MediaRegistryRecord) : null;
 
     const referencedElsewhere = await isUrlReferencedInDatabase(url);
@@ -162,20 +176,20 @@ export async function removeMediaFromRegistryAndCloudinary(
     }
 
     const removals: Array<Promise<void>> = [
-      remove(ref(rtdb, `mediaRegistry/byUrl/${urlKey}`)),
+      dbRemove(dbRef(`mediaRegistry/byUrl/${urlKey}`)),
     ];
 
     if (record?.hash) {
-      const hashSnap = await get(ref(rtdb, `mediaRegistry/byHash/${record.hash}`));
+      const hashSnap = await dbGet(dbRef(`mediaRegistry/byHash/${record.hash}`));
       if (hashSnap.exists() && (hashSnap.val() as MediaRegistryRecord).url === url) {
-        removals.push(remove(ref(rtdb, `mediaRegistry/byHash/${record.hash}`)));
+        removals.push(dbRemove(dbRef(`mediaRegistry/byHash/${record.hash}`)));
       }
     }
 
     if (record?.nameKey) {
-      const nameSnap = await get(ref(rtdb, `mediaRegistry/byName/${record.nameKey}`));
+      const nameSnap = await dbGet(dbRef(`mediaRegistry/byName/${record.nameKey}`));
       if (nameSnap.exists() && (nameSnap.val() as MediaRegistryRecord).url === url) {
-        removals.push(remove(ref(rtdb, `mediaRegistry/byName/${record.nameKey}`)));
+        removals.push(dbRemove(dbRef(`mediaRegistry/byName/${record.nameKey}`)));
       }
     }
 
@@ -200,14 +214,14 @@ export async function uploadMediaToCloudinary(
 
   // 1. Deduplicate exact image content in RTDB so identical files are never uploaded twice
   try {
-    const existingByHashSnap = await get(ref(rtdb, `mediaRegistry/byHash/${hash}`));
+    const existingByHashSnap = await dbGet(dbRef(`mediaRegistry/byHash/${hash}`));
     if (existingByHashSnap.exists()) {
       const existing = existingByHashSnap.val() as MediaRegistryRecord;
       if (existing?.url && existing.url.startsWith('https://')) {
         // Also if another file with the same name existed with a different hash, clean up the duplicate
         if (nameKey) {
-          const existingByNameSnap = await get(
-            ref(rtdb, `mediaRegistry/byName/${nameKey}`),
+          const existingByNameSnap = await dbGet(
+            dbRef(`mediaRegistry/byName/${nameKey}`),
           );
           if (existingByNameSnap.exists()) {
             const prevNameRec = existingByNameSnap.val() as MediaRegistryRecord;
@@ -215,7 +229,7 @@ export async function uploadMediaToCloudinary(
               await removeMediaFromRegistryAndCloudinary(prevNameRec.url);
             }
           }
-          await set(ref(rtdb, `mediaRegistry/byName/${nameKey}`), {
+          await dbSet(dbRef(`mediaRegistry/byName/${nameKey}`), {
             ...existing,
             nameKey,
             fileName: sourceFileName || existing.fileName,
@@ -226,6 +240,11 @@ export async function uploadMediaToCloudinary(
     }
   } catch {
     // Continue with direct upload if registry check fails
+  }
+
+  // Fallback to inline Data URL when Cloudinary env vars are not configured
+  if (!CLOUDINARY_CLOUD_NAME || !CLOUDINARY_UPLOAD_PRESET) {
+    return blobToDataUrl(blob);
   }
 
   // 2. Upload compressed blob to Cloudinary
@@ -280,8 +299,8 @@ export async function uploadMediaToCloudinary(
 
   try {
     if (effectiveNameKey) {
-      const prevNameSnap = await get(
-        ref(rtdb, `mediaRegistry/byName/${effectiveNameKey}`),
+      const prevNameSnap = await dbGet(
+        dbRef(`mediaRegistry/byName/${effectiveNameKey}`),
       );
       if (prevNameSnap.exists()) {
         const prevRec = prevNameSnap.val() as MediaRegistryRecord;
@@ -293,9 +312,9 @@ export async function uploadMediaToCloudinary(
           }
           const prevUrlKey = await computeTextSha256Hex(prevRec.url);
           await Promise.all([
-            remove(ref(rtdb, `mediaRegistry/byUrl/${prevUrlKey}`)),
+            dbRemove(dbRef(`mediaRegistry/byUrl/${prevUrlKey}`)),
             prevRec.hash && prevRec.hash !== hash
-              ? remove(ref(rtdb, `mediaRegistry/byHash/${prevRec.hash}`))
+              ? dbRemove(dbRef(`mediaRegistry/byHash/${prevRec.hash}`))
               : Promise.resolve(),
           ]);
         }
@@ -304,9 +323,9 @@ export async function uploadMediaToCloudinary(
 
     const urlKey = await computeTextSha256Hex(finalUrl);
     await Promise.all([
-      set(ref(rtdb, `mediaRegistry/byHash/${hash}`), newRecord),
-      set(ref(rtdb, `mediaRegistry/byUrl/${urlKey}`), newRecord),
-      set(ref(rtdb, `mediaRegistry/byName/${effectiveNameKey}`), newRecord),
+      dbSet(dbRef(`mediaRegistry/byHash/${hash}`), newRecord),
+      dbSet(dbRef(`mediaRegistry/byUrl/${urlKey}`), newRecord),
+      dbSet(dbRef(`mediaRegistry/byName/${effectiveNameKey}`), newRecord),
     ]);
   } catch {
     // Non-fatal if registry update fails

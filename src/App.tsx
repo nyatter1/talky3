@@ -28,7 +28,6 @@ import {
   subscribeToPresence,
   subscribeToServerMembers,
   subscribeToUserServers,
-  syncUserPresence,
   type PresenceRecord,
   type ServerProfile,
 } from './lib/servers';
@@ -62,7 +61,7 @@ export default function App() {
       (initial === 'app' || initial === 'settings' || initial === 'server-settings') &&
       !savedUser
     ) {
-      return 'register';
+      return 'login';
     }
     return initial;
   });
@@ -95,8 +94,8 @@ export default function App() {
           setCurrentUser(null);
           const curr = getRouteFromHash();
           if (curr === 'app' || curr === 'settings' || curr === 'server-settings') {
-            window.location.hash = '#/register';
-            setRoute('register');
+            window.location.hash = '#/login';
+            setRoute('login');
           }
           return;
         }
@@ -122,11 +121,7 @@ export default function App() {
       if (!active) return;
       setPresence(livePresence);
     });
-    const disconnectPresence = connectUserPresence(
-      sessionId,
-      currentUser.status,
-      currentUser.customStatus,
-    );
+    const disconnectPresence = connectUserPresence(sessionId);
 
     return () => {
       active = false;
@@ -136,11 +131,6 @@ export default function App() {
       disconnectPresence();
     };
   }, [currentUser?.id, currentUser?.email]);
-
-  useEffect(() => {
-    if (!currentUser?.id) return;
-    syncUserPresence(currentUser.id, currentUser.status, currentUser.customStatus);
-  }, [currentUser?.id, currentUser?.status, currentUser?.customStatus]);
 
   useEffect(() => {
     if (!currentUser?.id) return;
@@ -164,8 +154,8 @@ export default function App() {
         (next === 'app' || next === 'settings' || next === 'server-settings') &&
         !savedUser
       ) {
-        window.location.hash = '#/register';
-        setRoute('register');
+        window.location.hash = '#/login';
+        setRoute('login');
         return;
       }
       setRoute(next);
@@ -183,7 +173,7 @@ export default function App() {
       (next === 'app' || next === 'settings' || next === 'server-settings') &&
       !activeUser
     ) {
-      next = 'register';
+      next = 'login';
     }
     if (next === 'server-settings' && !canManageServer(activeUser, targetServer)) {
       next = 'app';
@@ -255,7 +245,6 @@ export default function App() {
                 );
                 setActiveServerId(created.id);
               }}
-              onUserUpdated={(updated) => setCurrentUser(updated)}
               onOpenSettings={() => navigateTo('settings', currentUser)}
               onOpenServerSettings={() =>
                 navigateTo('server-settings', currentUser, activeServer)
@@ -305,7 +294,6 @@ export default function App() {
                   );
                   setActiveServerId(created.id);
                 }}
-                onUserUpdated={(updated) => setCurrentUser(updated)}
                 onOpenSettings={() => navigateTo('settings', currentUser)}
                 onOpenServerSettings={() =>
                   navigateTo('server-settings', currentUser, activeServer)

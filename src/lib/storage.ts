@@ -1,5 +1,4 @@
-import { get, onValue, ref, update } from 'firebase/database';
-import { rtdb } from './firebase';
+import { dbGet, dbOnValue, dbRef, dbUpdate } from './rtdb';
 import { removeMediaFromRegistryAndCloudinary } from './cloudinary';
 
 export interface MediaCrop {
@@ -8,8 +7,6 @@ export interface MediaCrop {
   y: number; // normalized percentage offset (-50 to 50)
 }
 
-export type UserStatusMode = 'online' | 'idle' | 'dnd' | 'invisible';
-
 export interface UserProfile {
   id: string;
   email: string;
@@ -17,8 +14,6 @@ export interface UserProfile {
   username: string;
   pronouns: string;
   aboutMe: string;
-  status?: UserStatusMode;
-  customStatus?: string;
   avatarColor: string;
   avatarUrl: string | null;
   avatarCrop: MediaCrop;
@@ -137,11 +132,6 @@ export function safeMediaUrl(url: unknown): string | null {
   return null;
 }
 
-export function normalizeStatusMode(raw: unknown): UserStatusMode {
-  if (raw === 'idle' || raw === 'dnd' || raw === 'invisible') return raw;
-  return 'online';
-}
-
 export function normalizeUserProfile(raw: Partial<UserProfile> & { id: string }): UserProfile {
   return {
     id: raw.id,
@@ -150,8 +140,6 @@ export function normalizeUserProfile(raw: Partial<UserProfile> & { id: string })
     username: raw.username ?? 'user',
     pronouns: raw.pronouns ?? '',
     aboutMe: raw.aboutMe ?? '',
-    status: normalizeStatusMode(raw.status),
-    customStatus: typeof raw.customStatus === 'string' ? raw.customStatus.slice(0, 60) : '',
     avatarColor: raw.avatarColor || AVATAR_COLORS[0],
     avatarUrl: safeMediaUrl(raw.avatarUrl),
     avatarCrop: raw.avatarCrop
@@ -219,7 +207,7 @@ export function getCurrentUser(): UserProfile | null {
 }
 
 export async function fetchUserById(userId: string): Promise<UserProfile | null> {
-  const snap = await get(ref(rtdb, `users/${userId}`));
+  const snap = await dbGet(dbRef(`users/${userId}`));
   if (!snap.exists()) {
     return null;
   }
@@ -235,8 +223,8 @@ export function subscribeToUser(
   userId: string,
   onChange: (user: UserProfile | null) => void,
 ): () => void {
-  const userRef = ref(rtdb, `users/${userId}`);
-  return onValue(userRef, (snap) => {
+  const userRef = dbRef(`users/${userId}`);
+  return dbOnValue(userRef, (snap) => {
     if (!snap.exists()) {
       onChange(null);
       return;
@@ -275,8 +263,8 @@ export async function createAccount(params: {
 
   try {
     const [emailSnap, usernameSnap] = await Promise.all([
-      get(ref(rtdb, `index/byEmail/${emailKey}`)),
-      get(ref(rtdb, `index/byUsername/${usernameKey}`)),
+      dbGet(dbRef(`index/byEmail/${emailKey}`)),
+      dbGet(dbRef(`index/byUsername/${usernameKey}`)),
     ]);
 
     if (emailSnap.exists()) {
@@ -299,8 +287,6 @@ export async function createAccount(params: {
       username: cleanUsername,
       pronouns: '',
       aboutMe: '',
-      status: 'online',
-      customStatus: '',
       avatarColor: randomColor,
       avatarUrl: null,
       avatarCrop: { ...DEFAULT_CROP },
@@ -334,7 +320,7 @@ export async function createAccount(params: {
       },
     };
 
-    await update(ref(rtdb), updates);
+    await dbUpdate(dbRef(), updates);
     saveSessionCache(newUser);
     return { user: newUser };
   } catch (err) {
@@ -361,16 +347,16 @@ export async function loginAccount(
     let userId: string | null = null;
 
     if (clean.includes('@')) {
-      const emailSnap = await get(ref(rtdb, `index/byEmail/${key}`));
+      const emailSnap = await dbGet(dbRef(`index/byEmail/${key}`));
       if (emailSnap.exists()) {
         userId = String(emailSnap.val());
       }
     } else {
-      const usernameSnap = await get(ref(rtdb, `index/byUsername/${key}`));
+      const usernameSnap = await dbGet(dbRef(`index/byUsername/${key}`));
       if (usernameSnap.exists()) {
         userId = String(usernameSnap.val());
       } else {
-        const emailSnap = await get(ref(rtdb, `index/byEmail/${key}`));
+        const emailSnap = await dbGet(dbRef(`index/byEmail/${key}`));
         if (emailSnap.exists()) {
           userId = String(emailSnap.val());
         }
@@ -378,7 +364,7 @@ export async function loginAccount(
     }
 
     if (!userId) {
-      const anyUsersSnap = await get(ref(rtdb, 'index/byUsername'));
+      const anyUsersSnap = await dbGet(dbRef('index/byUsername'));
       if (!anyUsersSnap.exists()) {
         return {
           user: null,
@@ -389,7 +375,7 @@ export async function loginAccount(
       return { user: null, error: 'Login or password is invalid.' };
     }
 
-    const authSnap = await get(ref(rtdb, `auth/${userId}`));
+    const authSnap = await dbGet(dbRef(`auth/${userId}`));
     if (!authSnap.exists()) {
       return { user: null, error: 'Login or password is invalid.' };
     }
@@ -426,7 +412,7 @@ export async function updateUserProfile(
     const updates: Record<string, unknown> = {};
 
     if (newKey !== oldKey) {
-      const existingSnap = await get(ref(rtdb, `index/byUsername/${newKey}`));
+      const existingSnap = await dbGet(dbRef(`index/byUsername/${newKey}`));
       if (existingSnap.exists() && String(existingSnap.val()) !== updated.id) {
         return { ok: false, error: 'That username is already taken.' };
       }
@@ -445,7 +431,7 @@ export async function updateUserProfile(
 
     updates[`users/${updated.id}`] = finalUser;
 
-    await update(ref(rtdb), updates);
+    await dbUpdate(dbRef(), updates);
     saveSessionCache(finalUser);
 
     if (previousUser.avatarUrl && previousUser.avatarUrl !== finalUser.avatarUrl) {
@@ -479,7 +465,7 @@ export async function removeUserMedia(
   };
 
   try {
-    await update(ref(rtdb, `users/${user.id}`), {
+    await dbUpdate(dbRef(`users/${user.id}`), {
       [urlField]: null,
       [cropField]: { ...DEFAULT_CROP },
       updatedAt: now,
@@ -493,35 +479,6 @@ export async function removeUserMedia(
     return { ok: true, user: finalUser };
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'Could not remove media.';
-    return { ok: false, error: msg };
-  }
-}
-
-export async function updateUserStatus(
-  user: UserProfile,
-  status: UserStatusMode,
-  customStatus: string,
-): Promise<{ ok: boolean; user?: UserProfile; error?: string }> {
-  const cleanStatus = normalizeStatusMode(status);
-  const cleanCustom = customStatus.trim().slice(0, 60);
-  const now = Date.now();
-  const nextUser: UserProfile = {
-    ...user,
-    status: cleanStatus,
-    customStatus: cleanCustom,
-    updatedAt: now,
-  };
-
-  try {
-    await update(ref(rtdb, `users/${user.id}`), {
-      status: cleanStatus,
-      customStatus: cleanCustom,
-      updatedAt: now,
-    });
-    saveSessionCache(nextUser);
-    return { ok: true, user: nextUser };
-  } catch (err) {
-    const msg = err instanceof Error ? err.message : 'Could not update status.';
     return { ok: false, error: msg };
   }
 }
