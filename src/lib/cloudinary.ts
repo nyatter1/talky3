@@ -1,0 +1,310 @@
+import { get, ref, remove, set } from 'firebase/database';
+import { rtdb } from './firebase';
+import { type MediaKind } from './mediaCompression';
+
+const CLOUDINARY_CLOUD_NAME =
+  import.meta.env.VITE_CLOUDINARY_CLOUD_NAME || 'uga4ytvf';
+const CLOUDINARY_UPLOAD_PRESET =
+  import.meta.env.VITE_CLOUDINARY_UPLOAD_PRESET || 'talkyv3';
+
+interface MediaRegistryRecord {
+  url: string;
+  publicId: string;
+  hash: string;
+  fileName: string;
+  nameKey: string;
+  deleteToken: string | null;
+  uploadedAt: number;
+}
+
+const sessionDeleteTokens = new Map<string, string>();
+
+function optimizeCloudinaryUrl(
+  secureUrl: string,
+  kind: MediaKind,
+  isGif: boolean,
+): string {
+  const marker = '/image/upload/';
+  if (!secureUrl.includes(marker)) return secureUrl;
+
+  const isEmoji = kind === 'channel-emoji';
+  const isSquare = kind === 'avatar' || kind === 'server-icon';
+  const transform = isGif
+    ? isEmoji
+      ? 'f_auto,q_auto:eco,fl_lossy,w_96,h_96,c_limit'
+      : isSquare
+        ? 'f_auto,q_auto:eco,fl_lossy,w_256,c_limit'
+        : 'f_auto,q_auto:eco,fl_lossy,w_680,c_limit'
+    : isEmoji
+      ? 'f_auto,q_auto:good,w_96,h_96,c_limit'
+      : isSquare
+        ? 'f_auto,q_auto:good,w_256,h_256,c_limit'
+        : 'f_auto,q_auto:good,w_680,h_240,c_limit';
+
+  return secureUrl.replace(marker, `${marker}${transform}/`);
+}
+
+function bytesToHex(bytes: Uint8Array): string {
+  return Array.from(bytes)
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
+}
+
+async function computeSha256Hex(buffer: ArrayBuffer): Promise<string> {
+  const digest = await crypto.subtle.digest('SHA-256', buffer);
+  return bytesToHex(new Uint8Array(digest));
+}
+
+async function computeTextSha256Hex(text: string): Promise<string> {
+  const encoded = new TextEncoder().encode(text);
+  return computeSha256Hex(encoded.buffer);
+}
+
+function normalizeNameKey(rawName: string | undefined): string | null {
+  if (!rawName) return null;
+  const trimmed = rawName.trim().toLowerCase();
+  if (!trimmed) return null;
+  return trimmed
+    .replace(/[^a-z0-9._-]/g, '_')
+    .replace(/\./g, ',')
+    .slice(0, 120);
+}
+
+export async function deleteCloudinaryByToken(
+  deleteToken: string | null | undefined,
+): Promise<boolean> {
+  if (!deleteToken) return false;
+  try {
+    const formData = new FormData();
+    formData.append('token', deleteToken);
+    const res = await fetch(
+      `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD_NAME}/delete_by_token`,
+      {
+        method: 'POST',
+        body: formData,
+      },
+    );
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+async function isUrlReferencedInDatabase(targetUrl: string): Promise<boolean> {
+  try {
+    const [usersSnap, serverSnap] = await Promise.all([
+      get(ref(rtdb, 'users')),
+      get(ref(rtdb, 'servers/talky_hq')),
+    ]);
+
+    if (usersSnap.exists()) {
+      const users = usersSnap.val() as Record<
+        string,
+        { avatarUrl?: string | null; bannerUrl?: string | null }
+      >;
+      for (const u of Object.values(users)) {
+        if (u?.avatarUrl === targetUrl || u?.bannerUrl === targetUrl) {
+          return true;
+        }
+      }
+    }
+
+    if (serverSnap.exists()) {
+      const srv = serverSnap.val() as {
+        iconUrl?: string | null;
+        bannerUrl?: string | null;
+        items?: Record<string, { type?: string; emojiUrl?: string | null }>;
+      };
+      if (srv.iconUrl === targetUrl || srv.bannerUrl === targetUrl) {
+        return true;
+      }
+      if (srv.items) {
+        for (const item of Object.values(srv.items)) {
+          if (item?.type === 'channel' && item.emojiUrl === targetUrl) {
+            return true;
+          }
+        }
+      }
+    }
+  } catch {
+    return false;
+  }
+  return false;
+}
+
+export async function removeMediaFromRegistryAndCloudinary(
+  url: string | null | undefined,
+): Promise<void> {
+  if (!url || !url.startsWith('http')) return;
+
+  const memToken = sessionDeleteTokens.get(url) ?? null;
+
+  try {
+    const urlKey = await computeTextSha256Hex(url);
+    const urlSnap = await get(ref(rtdb, `mediaRegistry/byUrl/${urlKey}`));
+    const record = urlSnap.exists() ? (urlSnap.val() as MediaRegistryRecord) : null;
+
+    const referencedElsewhere = await isUrlReferencedInDatabase(url);
+    if (referencedElsewhere) {
+      return;
+    }
+
+    const tokenToDelete = memToken || record?.deleteToken || null;
+    if (tokenToDelete) {
+      await deleteCloudinaryByToken(tokenToDelete);
+      sessionDeleteTokens.delete(url);
+    }
+
+    const removals: Array<Promise<void>> = [
+      remove(ref(rtdb, `mediaRegistry/byUrl/${urlKey}`)),
+    ];
+
+    if (record?.hash) {
+      const hashSnap = await get(ref(rtdb, `mediaRegistry/byHash/${record.hash}`));
+      if (hashSnap.exists() && (hashSnap.val() as MediaRegistryRecord).url === url) {
+        removals.push(remove(ref(rtdb, `mediaRegistry/byHash/${record.hash}`)));
+      }
+    }
+
+    if (record?.nameKey) {
+      const nameSnap = await get(ref(rtdb, `mediaRegistry/byName/${record.nameKey}`));
+      if (nameSnap.exists() && (nameSnap.val() as MediaRegistryRecord).url === url) {
+        removals.push(remove(ref(rtdb, `mediaRegistry/byName/${record.nameKey}`)));
+      }
+    }
+
+    await Promise.all(removals);
+  } catch {
+    if (memToken) {
+      await deleteCloudinaryByToken(memToken);
+      sessionDeleteTokens.delete(url);
+    }
+  }
+}
+
+export async function uploadMediaToCloudinary(
+  blob: Blob,
+  kind: MediaKind,
+  isGif: boolean,
+  sourceFileName?: string,
+): Promise<string> {
+  const buffer = await blob.arrayBuffer();
+  const hash = await computeSha256Hex(buffer);
+  const nameKey = normalizeNameKey(sourceFileName);
+
+  // 1. Deduplicate exact image content in RTDB so identical files are never uploaded twice
+  try {
+    const existingByHashSnap = await get(ref(rtdb, `mediaRegistry/byHash/${hash}`));
+    if (existingByHashSnap.exists()) {
+      const existing = existingByHashSnap.val() as MediaRegistryRecord;
+      if (existing?.url && existing.url.startsWith('https://')) {
+        // Also if another file with the same name existed with a different hash, clean up the duplicate
+        if (nameKey) {
+          const existingByNameSnap = await get(
+            ref(rtdb, `mediaRegistry/byName/${nameKey}`),
+          );
+          if (existingByNameSnap.exists()) {
+            const prevNameRec = existingByNameSnap.val() as MediaRegistryRecord;
+            if (prevNameRec.url && prevNameRec.url !== existing.url) {
+              await removeMediaFromRegistryAndCloudinary(prevNameRec.url);
+            }
+          }
+          await set(ref(rtdb, `mediaRegistry/byName/${nameKey}`), {
+            ...existing,
+            nameKey,
+            fileName: sourceFileName || existing.fileName,
+          });
+        }
+        return existing.url;
+      }
+    }
+  } catch {
+    // Continue with direct upload if registry check fails
+  }
+
+  // 2. Upload compressed blob to Cloudinary
+  const ext = isGif ? 'gif' : blob.type.includes('webp') ? 'webp' : 'png';
+  const cleanUploadName =
+    sourceFileName?.replace(/[^a-zA-Z0-9._-]/g, '_') ||
+    `${kind}_${Date.now()}.${ext}`;
+
+  const formData = new FormData();
+  formData.append('file', blob, cleanUploadName);
+  formData.append('upload_preset', CLOUDINARY_UPLOAD_PRESET);
+
+  const response = await fetch(
+    `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD_NAME}/image/upload`,
+    {
+      method: 'POST',
+      body: formData,
+    },
+  );
+
+  const data = (await response.json()) as {
+    secure_url?: string;
+    public_id?: string;
+    delete_token?: string;
+    original_filename?: string;
+    error?: { message?: string };
+  };
+
+  if (!response.ok || !data.secure_url) {
+    throw new Error(data.error?.message || 'Media upload failed.');
+  }
+
+  const finalUrl = optimizeCloudinaryUrl(data.secure_url, kind, isGif);
+  const deleteToken = data.delete_token ?? null;
+  if (deleteToken) {
+    sessionDeleteTokens.set(finalUrl, deleteToken);
+  }
+
+  // 3. Detect duplicate filename in registry & delete the duplicated older upload
+  const effectiveNameKey =
+    nameKey || normalizeNameKey(data.original_filename) || `${kind}_${hash.slice(0, 12)}`;
+
+  const newRecord: MediaRegistryRecord = {
+    url: finalUrl,
+    publicId: data.public_id || '',
+    hash,
+    fileName: sourceFileName || cleanUploadName,
+    nameKey: effectiveNameKey,
+    deleteToken,
+    uploadedAt: Date.now(),
+  };
+
+  try {
+    if (effectiveNameKey) {
+      const prevNameSnap = await get(
+        ref(rtdb, `mediaRegistry/byName/${effectiveNameKey}`),
+      );
+      if (prevNameSnap.exists()) {
+        const prevRec = prevNameSnap.val() as MediaRegistryRecord;
+        if (prevRec.url && prevRec.url !== finalUrl) {
+          // Delete duplicated older upload with the same detected name from Cloudinary + DB
+          if (prevRec.deleteToken) {
+            await deleteCloudinaryByToken(prevRec.deleteToken);
+            sessionDeleteTokens.delete(prevRec.url);
+          }
+          const prevUrlKey = await computeTextSha256Hex(prevRec.url);
+          await Promise.all([
+            remove(ref(rtdb, `mediaRegistry/byUrl/${prevUrlKey}`)),
+            prevRec.hash && prevRec.hash !== hash
+              ? remove(ref(rtdb, `mediaRegistry/byHash/${prevRec.hash}`))
+              : Promise.resolve(),
+          ]);
+        }
+      }
+    }
+
+    const urlKey = await computeTextSha256Hex(finalUrl);
+    await Promise.all([
+      set(ref(rtdb, `mediaRegistry/byHash/${hash}`), newRecord),
+      set(ref(rtdb, `mediaRegistry/byUrl/${urlKey}`), newRecord),
+      set(ref(rtdb, `mediaRegistry/byName/${effectiveNameKey}`), newRecord),
+    ]);
+  } catch {
+    // Non-fatal if registry update fails
+  }
+
+  return finalUrl;
+}

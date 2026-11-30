@@ -1,0 +1,1146 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
+import { ChevronLeft, ChevronRight, X } from 'lucide-react';
+import {
+  AVATAR_COLORS,
+  DEFAULT_CROP,
+  removeUserMedia,
+  type UserProfile,
+  updateUserProfile,
+} from '../lib/storage';
+import {
+  removeMediaFromRegistryAndCloudinary,
+  uploadMediaToCloudinary,
+} from '../lib/cloudinary';
+import { PROFILE_EFFECTS } from '../lib/profileEffects';
+import { AVATAR_DECORATIONS, PROFILE_FRAMES } from '../lib/vitroCatalog';
+import { ProfileCard } from './ProfileCard';
+import { ProfileEffectOverlay } from './ProfileEffectOverlay';
+import { ProfileFrameOverlay } from './ProfileFrameOverlay';
+import { AvatarMedia } from './ProfileMedia';
+import {
+  MediaCropModal,
+  type CropApplyResult,
+  type CropKind,
+} from './MediaCropModal';
+
+interface SettingsPageProps {
+  user: UserProfile;
+  onUserUpdated: (updated: UserProfile) => void;
+  onClose: () => void;
+}
+
+type SettingsTab =
+  | 'profiles'
+  | 'avatar-decorations'
+  | 'profile-effects'
+  | 'profile-frames';
+
+type UserMediaKind = 'avatar' | 'banner';
+
+interface PendingCrop {
+  kind: UserMediaKind;
+  src: string;
+  isGif: boolean;
+  fileName: string;
+}
+
+export function SettingsPage({ user, onUserUpdated, onClose }: SettingsPageProps) {
+  const [activeTab, setActiveTab] = useState<SettingsTab>('profiles');
+  const [draft, setDraft] = useState<UserProfile>(user);
+  const [pendingCrop, setPendingCrop] = useState<PendingCrop | null>(null);
+  const [saveError, setSaveError] = useState('');
+
+  const [previewDecoIndex, setPreviewDecoIndex] = useState<number>(() => {
+    if (!user.avatarDecorationId) return 0;
+    const idx = AVATAR_DECORATIONS.findIndex((d) => d.sku_id === user.avatarDecorationId);
+    return idx >= 0 ? idx : 0;
+  });
+
+  const [previewEffectIndex, setPreviewEffectIndex] = useState<number>(() => {
+    if (!user.profileEffectId) return 0;
+    const idx = PROFILE_EFFECTS.findIndex((e) => e.sku_id === user.profileEffectId);
+    return idx >= 0 ? idx : 0;
+  });
+
+  const [previewFrameIndex, setPreviewFrameIndex] = useState<number>(() => {
+    if (!user.profileFrameId) return 0;
+    const idx = PROFILE_FRAMES.findIndex((f) => f.sku_id === user.profileFrameId);
+    return idx >= 0 ? idx : 0;
+  });
+
+  const [hoveredSku, setHoveredSku] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  const avatarInputRef = useRef<HTMLInputElement>(null);
+  const bannerInputRef = useRef<HTMLInputElement>(null);
+  const draftRef = useRef<UserProfile>(draft);
+  draftRef.current = draft;
+
+  const pendingUploadsRef = useRef<{
+    avatar?: { previewUrl: string; promise: Promise<string> };
+    banner?: { previewUrl: string; promise: Promise<string> };
+  }>({});
+
+  function revokeBlobUrl(url: string | null | undefined) {
+    if (url && url.startsWith('blob:')) {
+      URL.revokeObjectURL(url);
+    }
+  }
+
+  useEffect(() => {
+    return () => {
+      revokeBlobUrl(pendingUploadsRef.current.avatar?.previewUrl);
+      revokeBlobUrl(pendingUploadsRef.current.banner?.previewUrl);
+    };
+  }, []);
+
+  useEffect(() => {
+    setDraft(user);
+    if (user.avatarDecorationId) {
+      const idx = AVATAR_DECORATIONS.findIndex((d) => d.sku_id === user.avatarDecorationId);
+      if (idx >= 0) setPreviewDecoIndex(idx);
+    }
+    if (user.profileEffectId) {
+      const idx = PROFILE_EFFECTS.findIndex((e) => e.sku_id === user.profileEffectId);
+      if (idx >= 0) setPreviewEffectIndex(idx);
+    }
+    if (user.profileFrameId) {
+      const idx = PROFILE_FRAMES.findIndex((f) => f.sku_id === user.profileFrameId);
+      if (idx >= 0) setPreviewFrameIndex(idx);
+    }
+  }, [user.id]);
+
+  useEffect(() => {
+    function handleKeyDown(e: KeyboardEvent) {
+      if (e.key === 'Escape' && !pendingCrop) {
+        onClose();
+      }
+    }
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [onClose, pendingCrop]);
+
+  const hasUnsavedChanges = useMemo(() => {
+    return (
+      draft.displayName !== user.displayName ||
+      draft.username !== user.username ||
+      draft.pronouns !== user.pronouns ||
+      draft.aboutMe !== user.aboutMe ||
+      draft.avatarUrl !== user.avatarUrl ||
+      draft.bannerUrl !== user.bannerUrl ||
+      draft.bannerColor !== user.bannerColor ||
+      draft.profileEffectId !== user.profileEffectId ||
+      draft.avatarDecorationId !== user.avatarDecorationId ||
+      draft.profileFrameId !== user.profileFrameId ||
+      JSON.stringify(draft.avatarCrop) !== JSON.stringify(user.avatarCrop) ||
+      JSON.stringify(draft.bannerCrop) !== JSON.stringify(user.bannerCrop)
+    );
+  }, [draft, user]);
+
+  function handleFilePicked(kind: UserMediaKind, file: File | undefined) {
+    if (!file) return;
+    const isGif = file.type === 'image/gif' || file.name.toLowerCase().endsWith('.gif');
+    if (!file.type.startsWith('image/') && !isGif) {
+      setSaveError('Please select a PNG, JPG, WEBP, or GIF image.');
+      return;
+    }
+    setSaveError('');
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        setPendingCrop({
+          kind,
+          src: reader.result,
+          isGif,
+          fileName: file.name,
+        });
+      }
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function startBackgroundUpload(
+    kind: UserMediaKind,
+    result: CropApplyResult,
+    fileName: string,
+  ) {
+    const prevPending = pendingUploadsRef.current[kind];
+    if (prevPending) {
+      revokeBlobUrl(prevPending.previewUrl);
+      prevPending.promise
+        .then((oldUrl) => removeMediaFromRegistryAndCloudinary(oldUrl))
+        .catch(() => {});
+    }
+
+    const urlField = kind === 'avatar' ? 'avatarUrl' : 'bannerUrl';
+    const cropField = kind === 'avatar' ? 'avatarCrop' : 'bannerCrop';
+
+    // Boom: show compressed local preview immediately without any uploading notice
+    setDraft((prev) => ({
+      ...prev,
+      [urlField]: result.previewUrl,
+      [cropField]: result.crop,
+    }));
+
+    const uploadPromise = uploadMediaToCloudinary(
+      result.blob,
+      kind,
+      result.isGif,
+      fileName,
+    ).then((cloudUrl) => {
+      // Preload Cloudinary URL before swapping out local blob URL so preview never flickers
+      const preload = new Image();
+      preload.referrerPolicy = 'no-referrer';
+      preload.onload = () => {
+        setDraft((prev) => {
+          if (prev[urlField] !== result.previewUrl) return prev;
+          return {
+            ...prev,
+            [urlField]: cloudUrl,
+          };
+        });
+        revokeBlobUrl(result.previewUrl);
+      };
+      preload.onerror = () => {
+        setDraft((prev) => {
+          if (prev[urlField] !== result.previewUrl) return prev;
+          return {
+            ...prev,
+            [urlField]: cloudUrl,
+          };
+        });
+        revokeBlobUrl(result.previewUrl);
+      };
+      preload.src = cloudUrl;
+      return cloudUrl;
+    });
+
+    // Prevent unhandled rejection noise if the user discards changes before upload finishes
+    uploadPromise.catch(() => {});
+
+    pendingUploadsRef.current[kind] = {
+      previewUrl: result.previewUrl,
+      promise: uploadPromise,
+    };
+  }
+
+  async function handleRemoveMediaImmediate(kind: UserMediaKind) {
+    const urlField = kind === 'avatar' ? 'avatarUrl' : 'bannerUrl';
+    const cropField = kind === 'avatar' ? 'avatarCrop' : 'bannerCrop';
+
+    const pending = pendingUploadsRef.current[kind];
+    if (pending) {
+      revokeBlobUrl(pending.previewUrl);
+      pending.promise
+        .then((oldUrl) => removeMediaFromRegistryAndCloudinary(oldUrl))
+        .catch(() => {});
+      delete pendingUploadsRef.current[kind];
+    }
+
+    const currentDraftUrl = draftRef.current[urlField];
+    setDraft((prev) => ({
+      ...prev,
+      [urlField]: null,
+      [cropField]: { ...DEFAULT_CROP },
+    }));
+
+    const res = await removeUserMedia(user, kind);
+    if (res.ok && res.user) {
+      onUserUpdated(res.user);
+    }
+    if (currentDraftUrl && currentDraftUrl !== user[urlField]) {
+      removeMediaFromRegistryAndCloudinary(currentDraftUrl).catch(() => {});
+    }
+  }
+
+  function handleReset() {
+    if (pendingUploadsRef.current.avatar) {
+      revokeBlobUrl(pendingUploadsRef.current.avatar.previewUrl);
+      pendingUploadsRef.current.avatar.promise
+        .then((oldUrl) => removeMediaFromRegistryAndCloudinary(oldUrl))
+        .catch(() => {});
+    }
+    if (pendingUploadsRef.current.banner) {
+      revokeBlobUrl(pendingUploadsRef.current.banner.previewUrl);
+      pendingUploadsRef.current.banner.promise
+        .then((oldUrl) => removeMediaFromRegistryAndCloudinary(oldUrl))
+        .catch(() => {});
+    }
+    pendingUploadsRef.current = {};
+    setDraft(user);
+    setSaveError('');
+    if (user.avatarDecorationId) {
+      const idx = AVATAR_DECORATIONS.findIndex((d) => d.sku_id === user.avatarDecorationId);
+      if (idx >= 0) setPreviewDecoIndex(idx);
+    }
+    if (user.profileEffectId) {
+      const idx = PROFILE_EFFECTS.findIndex((e) => e.sku_id === user.profileEffectId);
+      if (idx >= 0) setPreviewEffectIndex(idx);
+    }
+    if (user.profileFrameId) {
+      const idx = PROFILE_FRAMES.findIndex((f) => f.sku_id === user.profileFrameId);
+      if (idx >= 0) setPreviewFrameIndex(idx);
+    }
+  }
+
+  async function handleSave() {
+    if (saving) return;
+    setSaving(true);
+    setSaveError('');
+
+    try {
+      let resolvedAvatarUrl = draftRef.current.avatarUrl;
+      let resolvedBannerUrl = draftRef.current.bannerUrl;
+
+      const pendingAvatar = pendingUploadsRef.current.avatar;
+      if (
+        pendingAvatar &&
+        resolvedAvatarUrl &&
+        resolvedAvatarUrl === pendingAvatar.previewUrl
+      ) {
+        resolvedAvatarUrl = await pendingAvatar.promise;
+      }
+
+      const pendingBanner = pendingUploadsRef.current.banner;
+      if (
+        pendingBanner &&
+        resolvedBannerUrl &&
+        resolvedBannerUrl === pendingBanner.previewUrl
+      ) {
+        resolvedBannerUrl = await pendingBanner.promise;
+      }
+
+      const cleanUsername =
+        draftRef.current.username.trim().replace(/^@+/, '') || user.username;
+      const cleanDisplayName = draftRef.current.displayName.trim() || cleanUsername;
+      const nextUser: UserProfile = {
+        ...draftRef.current,
+        username: cleanUsername,
+        displayName: cleanDisplayName,
+        avatarUrl: resolvedAvatarUrl,
+        bannerUrl: resolvedBannerUrl,
+      };
+
+      const res = await updateUserProfile(user, nextUser);
+      if (!res.ok || !res.user) {
+        setSaveError(res.error || 'Could not save changes.');
+        return;
+      }
+
+      pendingUploadsRef.current = {};
+      setDraft(res.user);
+      onUserUpdated(res.user);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Could not save changes.';
+      setSaveError(msg);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const previewedDeco = AVATAR_DECORATIONS[previewDecoIndex];
+  const isDecoSelected = draft.avatarDecorationId === previewedDeco.sku_id;
+
+  const previewedEffect = PROFILE_EFFECTS[previewEffectIndex];
+  const isEffectSelected = draft.profileEffectId === previewedEffect.sku_id;
+
+  const previewedFrame = PROFILE_FRAMES[previewFrameIndex];
+  const isFrameSelected = draft.profileFrameId === previewedFrame.sku_id;
+
+  return (
+    <div className="h-screen w-screen overflow-hidden flex bg-[#080808]/90 backdrop-blur-2xl select-none">
+      {/* Hidden file inputs supporting PNG, JPG, WEBP, and GIF */}
+      <input
+        ref={avatarInputRef}
+        type="file"
+        accept="image/png,image/jpeg,image/webp,image/gif,.gif"
+        className="hidden"
+        onChange={(e) => {
+          handleFilePicked('avatar', e.target.files?.[0]);
+          e.currentTarget.value = '';
+        }}
+      />
+      <input
+        ref={bannerInputRef}
+        type="file"
+        accept="image/png,image/jpeg,image/webp,image/gif,.gif"
+        className="hidden"
+        onChange={(e) => {
+          handleFilePicked('banner', e.target.files?.[0]);
+          e.currentTarget.value = '';
+        }}
+      />
+
+      {/* Left Settings Navigation Column */}
+      <aside className="w-[200px] sm:w-[230px] lg:w-[260px] shrink-0 h-full bg-[#0e0e0e]/92 backdrop-blur-2xl border-r border-white/[0.08] flex justify-end">
+        <div className="w-full max-w-[210px] py-10 px-4 space-y-1">
+          <p className="px-2 pb-1 text-[11px] font-bold uppercase tracking-wider text-white/45">
+            User Settings
+          </p>
+          <button
+            type="button"
+            onClick={() => setActiveTab('profiles')}
+            className={`w-full text-left px-2 py-1.5 text-[15px] bg-transparent transition-colors cursor-pointer ${
+              activeTab === 'profiles'
+                ? 'font-semibold text-white'
+                : 'font-medium text-white/45 hover:text-white/80'
+            }`}
+          >
+            Profiles
+          </button>
+
+          <div className="border-t border-white/[0.08] pt-3 mt-3 space-y-1">
+            <p className="px-2 pb-1 text-[11px] font-bold uppercase tracking-wider text-white/45">
+              Vitro
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                setHoveredSku(null);
+                setActiveTab('avatar-decorations');
+              }}
+              className={`w-full text-left px-2 py-1.5 text-[15px] bg-transparent transition-colors cursor-pointer ${
+                activeTab === 'avatar-decorations'
+                  ? 'font-semibold text-white'
+                  : 'font-medium text-white/45 hover:text-white/80'
+              }`}
+            >
+              Avatar Decorations
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setHoveredSku(null);
+                setActiveTab('profile-effects');
+              }}
+              className={`w-full text-left px-2 py-1.5 text-[15px] bg-transparent transition-colors cursor-pointer ${
+                activeTab === 'profile-effects'
+                  ? 'font-semibold text-white'
+                  : 'font-medium text-white/45 hover:text-white/80'
+              }`}
+            >
+              Profile Effects
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setHoveredSku(null);
+                setActiveTab('profile-frames');
+              }}
+              className={`w-full text-left px-2 py-1.5 text-[15px] bg-transparent transition-colors cursor-pointer ${
+                activeTab === 'profile-frames'
+                  ? 'font-semibold text-white'
+                  : 'font-medium text-white/45 hover:text-white/80'
+              }`}
+            >
+              Profile Frames
+            </button>
+          </div>
+        </div>
+      </aside>
+
+      {/* Main Settings Content Pane */}
+      <main className="flex-1 h-full overflow-y-auto bg-[#161616]/80 backdrop-blur-2xl relative">
+        <div className="max-w-[900px] mx-auto flex items-start justify-between px-6 sm:px-10 py-10 pb-24 gap-8">
+          <div className="flex-1 max-w-[780px]">
+            {activeTab === 'profiles' && (
+              <>
+                <div className="mb-5">
+                  <h1
+                    className="text-[18px] font-bold uppercase tracking-wide text-white"
+                    style={{ fontFamily: 'var(--font-display)' }}
+                  >
+                    Profiles
+                  </h1>
+                </div>
+
+                {/* Two-column Discord Profile Editor + Full-Size Live Preview */}
+                <div className="grid grid-cols-1 lg:grid-cols-[1fr_340px] gap-8 items-start">
+                  <div className="space-y-4">
+                    <div className="space-y-1.5">
+                      <label
+                        htmlFor="profile-display-name"
+                        className="block text-[11px] font-bold uppercase tracking-wider text-white/70"
+                      >
+                        Display Name
+                      </label>
+                      <input
+                        id="profile-display-name"
+                        type="text"
+                        maxLength={32}
+                        value={draft.displayName}
+                        onChange={(e) => setDraft({ ...draft, displayName: e.target.value })}
+                        placeholder={draft.username || 'Display Name'}
+                        className="w-full h-9 px-3 rounded-lg bg-black/35 border border-white/15 text-sm text-white placeholder:text-white/35 focus:outline-none focus:border-white/45 transition-colors"
+                      />
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <label
+                        htmlFor="profile-username"
+                        className="block text-[11px] font-bold uppercase tracking-wider text-white/70"
+                      >
+                        Username
+                      </label>
+                      <input
+                        id="profile-username"
+                        type="text"
+                        maxLength={32}
+                        value={draft.username}
+                        onChange={(e) => setDraft({ ...draft, username: e.target.value })}
+                        placeholder="username"
+                        className="w-full h-9 px-3 rounded-lg bg-black/35 border border-white/15 text-sm text-white placeholder:text-white/35 focus:outline-none focus:border-white/45 transition-colors"
+                      />
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <label
+                        htmlFor="profile-pronouns"
+                        className="block text-[11px] font-bold uppercase tracking-wider text-white/70"
+                      >
+                        Pronouns
+                      </label>
+                      <input
+                        id="profile-pronouns"
+                        type="text"
+                        maxLength={40}
+                        value={draft.pronouns}
+                        onChange={(e) => setDraft({ ...draft, pronouns: e.target.value })}
+                        placeholder="Add your pronouns"
+                        className="w-full h-9 px-3 rounded-lg bg-black/35 border border-white/15 text-sm text-white placeholder:text-white/35 focus:outline-none focus:border-white/45 transition-colors"
+                      />
+                    </div>
+
+                    <div className="border-t border-white/10 pt-4 space-y-2">
+                      <span className="block text-[11px] font-bold uppercase tracking-wider text-white/70">
+                        Avatar
+                      </span>
+                      <div className="flex flex-wrap items-center gap-2.5">
+                        <button
+                          type="button"
+                          onClick={() => avatarInputRef.current?.click()}
+                          className="mac-glass-button glass-sheen-layer px-4 py-1.5 rounded-lg text-xs font-semibold text-white cursor-pointer"
+                        >
+                          Change Avatar
+                        </button>
+                        {draft.avatarUrl && (
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveMediaImmediate('avatar')}
+                            className="px-3 py-1.5 rounded-lg text-xs font-medium text-white/70 hover:text-white hover:bg-white/[0.08] transition-colors cursor-pointer"
+                          >
+                            Remove Avatar
+                          </button>
+                        )}
+                      </div>
+                      <p className="text-[11px] text-white/45">
+                        Supports PNG, JPG, WEBP, and animated .GIF
+                      </p>
+                    </div>
+
+                    <div className="border-t border-white/10 pt-4 space-y-2.5">
+                      <span className="block text-[11px] font-bold uppercase tracking-wider text-white/70">
+                        Profile Banner
+                      </span>
+                      <div className="flex flex-wrap items-center gap-2.5">
+                        <button
+                          type="button"
+                          onClick={() => bannerInputRef.current?.click()}
+                          className="mac-glass-button glass-sheen-layer px-4 py-2 rounded-lg text-xs font-semibold text-white cursor-pointer"
+                        >
+                          Change Banner
+                        </button>
+                        {draft.bannerUrl && (
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveMediaImmediate('banner')}
+                            className="px-3 py-2 rounded-lg text-xs font-medium text-white/70 hover:text-white hover:bg-white/[0.08] transition-colors cursor-pointer"
+                          >
+                            Remove Banner
+                          </button>
+                        )}
+                      </div>
+
+                      <div className="flex items-center gap-2 pt-1">
+                        {AVATAR_COLORS.map((color) => {
+                          const active = draft.bannerColor === color && !draft.bannerUrl;
+                          return (
+                            <button
+                              key={color}
+                              type="button"
+                              aria-label={`Select banner color ${color}`}
+                              onClick={() =>
+                                setDraft({
+                                  ...draft,
+                                  bannerColor: color,
+                                  bannerUrl: null,
+                                  bannerCrop: { ...DEFAULT_CROP },
+                                })
+                              }
+                              className={`w-7 h-7 rounded-md cursor-pointer transition-transform hover:scale-105 ${
+                                active
+                                  ? 'ring-2 ring-white ring-offset-2 ring-offset-[#161616]'
+                                  : ''
+                              }`}
+                              style={{ backgroundColor: color }}
+                            />
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <div className="border-t border-white/10 pt-4 space-y-1.5">
+                      <label
+                        htmlFor="profile-about"
+                        className="block text-[11px] font-bold uppercase tracking-wider text-white/70"
+                      >
+                        About Me
+                      </label>
+                      <div className="relative">
+                        <textarea
+                          id="profile-about"
+                          rows={4}
+                          maxLength={190}
+                          value={draft.aboutMe}
+                          onChange={(e) => setDraft({ ...draft, aboutMe: e.target.value })}
+                          placeholder="You can use this space to share a little about yourself."
+                          className="w-full p-3 pb-7 rounded-lg bg-black/35 border border-white/15 text-sm text-white placeholder:text-white/35 focus:outline-none focus:border-white/45 transition-colors resize-none"
+                        />
+                        <span className="absolute right-3 bottom-2 text-[11px] text-white/45 tabular-nums">
+                          {190 - draft.aboutMe.length}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Live Profile Card Preview */}
+                  <div className="space-y-2.5 lg:sticky lg:top-8">
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-white/60">
+                      Preview
+                    </p>
+                    <ProfileCard
+                      profile={draft}
+                      interactiveMedia
+                      onClickBanner={() => bannerInputRef.current?.click()}
+                      onClickAvatar={() => avatarInputRef.current?.click()}
+                    />
+                  </div>
+                </div>
+              </>
+            )}
+
+            {activeTab === 'avatar-decorations' && (
+              <div className="flex flex-col items-center">
+                <h1
+                  className="text-[20px] font-bold tracking-tight text-white mb-6 text-center"
+                  style={{ fontFamily: 'var(--font-display)' }}
+                >
+                  Avatar Decorations
+                </h1>
+
+                <div className="w-full max-w-[340px]">
+                  <ProfileCard profile={draft} decorationIdOverride={previewedDeco.sku_id} />
+                </div>
+
+                <div className="mt-5 text-center space-y-0.5">
+                  <p className="text-sm font-semibold text-white">{previewedDeco.name}</p>
+                  <p className="text-xs text-white/50 tabular-nums">
+                    {previewedDeco.category_name} · {previewDecoIndex + 1} /{' '}
+                    {AVATAR_DECORATIONS.length}
+                  </p>
+                </div>
+
+                <div className="mt-4 flex items-center justify-center gap-3">
+                  <button
+                    type="button"
+                    aria-label="Previous avatar decoration"
+                    onClick={() =>
+                      setPreviewDecoIndex((idx) =>
+                        idx === 0 ? AVATAR_DECORATIONS.length - 1 : idx - 1,
+                      )
+                    }
+                    className="mac-glass-button w-10 h-10 rounded-xl flex items-center justify-center text-white cursor-pointer"
+                  >
+                    <ChevronLeft className="w-5 h-5" />
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setDraft((prev) => ({
+                        ...prev,
+                        avatarDecorationId: previewedDeco.sku_id,
+                      }))
+                    }
+                    className={`min-w-[132px] h-10 px-6 rounded-xl text-sm font-semibold transition-colors cursor-pointer ${
+                      isDecoSelected
+                        ? 'bg-neutral-600 text-white border border-white/25'
+                        : 'mac-glass-button glass-sheen-layer text-white'
+                    }`}
+                  >
+                    {isDecoSelected ? 'Selected' : 'Select'}
+                  </button>
+
+                  <button
+                    type="button"
+                    aria-label="Next avatar decoration"
+                    onClick={() =>
+                      setPreviewDecoIndex((idx) =>
+                        idx === AVATAR_DECORATIONS.length - 1 ? 0 : idx + 1,
+                      )
+                    }
+                    className="mac-glass-button w-10 h-10 rounded-xl flex items-center justify-center text-white cursor-pointer"
+                  >
+                    <ChevronRight className="w-5 h-5" />
+                  </button>
+                </div>
+
+                {draft.avatarDecorationId && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setDraft((prev) => ({
+                        ...prev,
+                        avatarDecorationId: null,
+                      }))
+                    }
+                    className="mt-3 text-xs font-medium text-white/50 hover:text-white transition-colors cursor-pointer"
+                  >
+                    Remove equipped decoration
+                  </button>
+                )}
+
+                {/* 50 Avatar Decorations Grid: Name on top, Preview underneath (animates only on hover) */}
+                <div className="w-full mt-8 pt-6 border-t border-white/10">
+                  <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3.5">
+                    {AVATAR_DECORATIONS.map((deco, idx) => {
+                      const isHovered = hoveredSku === deco.sku_id;
+                      const isEquipped = draft.avatarDecorationId === deco.sku_id;
+                      const isPreviewed = previewDecoIndex === idx;
+                      const asset = deco.items[0]?.asset ?? null;
+
+                      return (
+                        <button
+                          key={deco.sku_id}
+                          type="button"
+                          onMouseEnter={() => setHoveredSku(deco.sku_id)}
+                          onMouseLeave={() =>
+                            setHoveredSku((curr) => (curr === deco.sku_id ? null : curr))
+                          }
+                          onFocus={() => setHoveredSku(deco.sku_id)}
+                          onBlur={() =>
+                            setHoveredSku((curr) => (curr === deco.sku_id ? null : curr))
+                          }
+                          onClick={() => {
+                            setPreviewDecoIndex(idx);
+                            setDraft((prev) => ({
+                              ...prev,
+                              avatarDecorationId: deco.sku_id,
+                            }));
+                          }}
+                          className={`mac-glass-subtle rounded-xl p-2.5 flex flex-col items-center gap-2.5 transition-colors cursor-pointer ${
+                            isEquipped
+                              ? 'border-white/75 bg-white/[0.11]'
+                              : isPreviewed
+                                ? 'border-white/40 bg-white/[0.06]'
+                                : 'border-white/10 hover:border-white/30'
+                          }`}
+                        >
+                          <span className="w-full text-xs font-semibold text-white text-center truncate px-1">
+                            {deco.name}
+                          </span>
+
+                          <div className="w-full aspect-square rounded-lg bg-black/55 border border-white/10 flex items-center justify-center p-3">
+                            <AvatarMedia
+                              avatarUrl={draft.avatarUrl}
+                              avatarColor={draft.avatarColor}
+                              avatarCrop={draft.avatarCrop}
+                              sizeClass="w-20 h-20"
+                              logoClass="w-12 h-12"
+                              decorationAsset={asset}
+                              decorationAnimate={isHovered}
+                            />
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {activeTab === 'profile-effects' && (
+              <div className="flex flex-col items-center">
+                <h1
+                  className="text-[20px] font-bold tracking-tight text-white mb-6 text-center"
+                  style={{ fontFamily: 'var(--font-display)' }}
+                >
+                  Profile Effects
+                </h1>
+
+                <div className="w-full max-w-[340px]">
+                  <ProfileCard profile={draft} effectIdOverride={previewedEffect.sku_id} />
+                </div>
+
+                <div className="mt-5 text-center space-y-0.5">
+                  <p className="text-sm font-semibold text-white">{previewedEffect.name}</p>
+                  <p className="text-xs text-white/50 tabular-nums">
+                    {previewedEffect.category_name} · {previewEffectIndex + 1} /{' '}
+                    {PROFILE_EFFECTS.length}
+                  </p>
+                </div>
+
+                <div className="mt-4 flex items-center justify-center gap-3">
+                  <button
+                    type="button"
+                    aria-label="Previous profile effect"
+                    onClick={() =>
+                      setPreviewEffectIndex((idx) =>
+                        idx === 0 ? PROFILE_EFFECTS.length - 1 : idx - 1,
+                      )
+                    }
+                    className="mac-glass-button w-10 h-10 rounded-xl flex items-center justify-center text-white cursor-pointer"
+                  >
+                    <ChevronLeft className="w-5 h-5" />
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setDraft((prev) => ({
+                        ...prev,
+                        profileEffectId: previewedEffect.sku_id,
+                      }))
+                    }
+                    className={`min-w-[132px] h-10 px-6 rounded-xl text-sm font-semibold transition-colors cursor-pointer ${
+                      isEffectSelected
+                        ? 'bg-neutral-600 text-white border border-white/25'
+                        : 'mac-glass-button glass-sheen-layer text-white'
+                    }`}
+                  >
+                    {isEffectSelected ? 'Selected' : 'Select'}
+                  </button>
+
+                  <button
+                    type="button"
+                    aria-label="Next profile effect"
+                    onClick={() =>
+                      setPreviewEffectIndex((idx) =>
+                        idx === PROFILE_EFFECTS.length - 1 ? 0 : idx + 1,
+                      )
+                    }
+                    className="mac-glass-button w-10 h-10 rounded-xl flex items-center justify-center text-white cursor-pointer"
+                  >
+                    <ChevronRight className="w-5 h-5" />
+                  </button>
+                </div>
+
+                {draft.profileEffectId && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setDraft((prev) => ({
+                        ...prev,
+                        profileEffectId: null,
+                      }))
+                    }
+                    className="mt-3 text-xs font-medium text-white/50 hover:text-white transition-colors cursor-pointer"
+                  >
+                    Remove equipped effect
+                  </button>
+                )}
+
+                {/* All 50 Profile Effects Grid: Name on top, Preview underneath (plays only on hover) */}
+                <div className="w-full mt-8 pt-6 border-t border-white/10">
+                  <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3.5">
+                    {PROFILE_EFFECTS.map((effect, idx) => {
+                      const isHovered = hoveredSku === effect.sku_id;
+                      const isEquipped = draft.profileEffectId === effect.sku_id;
+                      const isPreviewed = previewEffectIndex === idx;
+                      const staticSrc =
+                        effect.items[0]?.reducedMotionSrc ||
+                        effect.items[0]?.thumbnailPreviewSrc ||
+                        '';
+
+                      return (
+                        <button
+                          key={effect.sku_id}
+                          type="button"
+                          onMouseEnter={() => setHoveredSku(effect.sku_id)}
+                          onMouseLeave={() =>
+                            setHoveredSku((curr) => (curr === effect.sku_id ? null : curr))
+                          }
+                          onFocus={() => setHoveredSku(effect.sku_id)}
+                          onBlur={() =>
+                            setHoveredSku((curr) => (curr === effect.sku_id ? null : curr))
+                          }
+                          onClick={() => {
+                            setPreviewEffectIndex(idx);
+                            setDraft((prev) => ({
+                              ...prev,
+                              profileEffectId: effect.sku_id,
+                            }));
+                          }}
+                          className={`mac-glass-subtle rounded-xl p-2.5 flex flex-col gap-2 text-left transition-colors cursor-pointer ${
+                            isEquipped
+                              ? 'border-white/75 bg-white/[0.11]'
+                              : isPreviewed
+                                ? 'border-white/40 bg-white/[0.06]'
+                                : 'border-white/10 hover:border-white/30'
+                          }`}
+                        >
+                          <span className="w-full text-xs font-semibold text-white text-center truncate px-1">
+                            {effect.name}
+                          </span>
+
+                          <div className="relative w-full aspect-[3/4] rounded-lg overflow-hidden bg-black/55 border border-white/10">
+                            {!isHovered && staticSrc && (
+                              <img
+                                src={staticSrc}
+                                alt={effect.name}
+                                loading="lazy"
+                                referrerPolicy="no-referrer"
+                                draggable={false}
+                                className="w-full h-full object-cover object-top pointer-events-none"
+                              />
+                            )}
+                            {isHovered && <ProfileEffectOverlay effect={effect} />}
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {activeTab === 'profile-frames' && (
+              <div className="flex flex-col items-center">
+                <h1
+                  className="text-[20px] font-bold tracking-tight text-white mb-4 text-center"
+                  style={{ fontFamily: 'var(--font-display)' }}
+                >
+                  Profile Frames
+                </h1>
+
+                <div className="w-full max-w-[340px] pt-2">
+                  <ProfileCard profile={draft} frameIdOverride={previewedFrame.sku_id} />
+                </div>
+
+                <div className="mt-6 text-center space-y-0.5">
+                  <p className="text-sm font-semibold text-white">{previewedFrame.name}</p>
+                  <p className="text-xs text-white/50 tabular-nums">
+                    {previewedFrame.category_name} · {previewFrameIndex + 1} /{' '}
+                    {PROFILE_FRAMES.length}
+                  </p>
+                </div>
+
+                <div className="mt-4 flex items-center justify-center gap-3">
+                  <button
+                    type="button"
+                    aria-label="Previous profile frame"
+                    onClick={() =>
+                      setPreviewFrameIndex((idx) =>
+                        idx === 0 ? PROFILE_FRAMES.length - 1 : idx - 1,
+                      )
+                    }
+                    className="mac-glass-button w-10 h-10 rounded-xl flex items-center justify-center text-white cursor-pointer"
+                  >
+                    <ChevronLeft className="w-5 h-5" />
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setDraft((prev) => ({
+                        ...prev,
+                        profileFrameId: previewedFrame.sku_id,
+                      }))
+                    }
+                    className={`min-w-[132px] h-10 px-6 rounded-xl text-sm font-semibold transition-colors cursor-pointer ${
+                      isFrameSelected
+                        ? 'bg-neutral-600 text-white border border-white/25'
+                        : 'mac-glass-button glass-sheen-layer text-white'
+                    }`}
+                  >
+                    {isFrameSelected ? 'Selected' : 'Select'}
+                  </button>
+
+                  <button
+                    type="button"
+                    aria-label="Next profile frame"
+                    onClick={() =>
+                      setPreviewFrameIndex((idx) =>
+                        idx === PROFILE_FRAMES.length - 1 ? 0 : idx + 1,
+                      )
+                    }
+                    className="mac-glass-button w-10 h-10 rounded-xl flex items-center justify-center text-white cursor-pointer"
+                  >
+                    <ChevronRight className="w-5 h-5" />
+                  </button>
+                </div>
+
+                {draft.profileFrameId && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setDraft((prev) => ({
+                        ...prev,
+                        profileFrameId: null,
+                      }))
+                    }
+                    className="mt-3 text-xs font-medium text-white/50 hover:text-white transition-colors cursor-pointer"
+                  >
+                    Remove equipped frame
+                  </button>
+                )}
+
+                {/* 50 Profile Frames Grid: Name on top, Preview underneath (activates on hover) */}
+                <div className="w-full mt-8 pt-6 border-t border-white/10">
+                  <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3.5">
+                    {PROFILE_FRAMES.map((frame, idx) => {
+                      const isHovered = hoveredSku === frame.sku_id;
+                      const isEquipped = draft.profileFrameId === frame.sku_id;
+                      const isPreviewed = previewFrameIndex === idx;
+
+                      return (
+                        <button
+                          key={frame.sku_id}
+                          type="button"
+                          onMouseEnter={() => setHoveredSku(frame.sku_id)}
+                          onMouseLeave={() =>
+                            setHoveredSku((curr) => (curr === frame.sku_id ? null : curr))
+                          }
+                          onFocus={() => setHoveredSku(frame.sku_id)}
+                          onBlur={() =>
+                            setHoveredSku((curr) => (curr === frame.sku_id ? null : curr))
+                          }
+                          onClick={() => {
+                            setPreviewFrameIndex(idx);
+                            setDraft((prev) => ({
+                              ...prev,
+                              profileFrameId: frame.sku_id,
+                            }));
+                          }}
+                          className={`mac-glass-subtle rounded-xl p-2.5 flex flex-col gap-2 text-left transition-colors cursor-pointer ${
+                            isEquipped
+                              ? 'border-white/75 bg-white/[0.11]'
+                              : isPreviewed
+                                ? 'border-white/40 bg-white/[0.06]'
+                                : 'border-white/10 hover:border-white/30'
+                          }`}
+                        >
+                          <span className="w-full text-xs font-semibold text-white text-center truncate px-1">
+                            {frame.name}
+                          </span>
+
+                          <div className="relative w-full aspect-[3/4] rounded-lg overflow-hidden bg-black/55 border border-white/10 flex items-center justify-center p-3 pt-8">
+                            <div
+                              className={`relative w-[104px] h-[150px] transition-transform duration-200 ${
+                                isHovered ? 'scale-105' : 'scale-100'
+                              }`}
+                            >
+                              <ProfileFrameOverlay
+                                frame={frame}
+                                order="back"
+                                targetWidth={104}
+                              />
+                              <div className="w-full h-full rounded-lg bg-[#161616] border border-white/15 relative z-10 overflow-hidden">
+                                <div className="h-8 bg-white/10" />
+                                <div className="px-2">
+                                  <div className="-mt-3.5 w-7 h-7 rounded-full bg-neutral-700 border-2 border-[#161616]" />
+                                  <div className="mt-2 h-2 w-12 rounded bg-white/15" />
+                                  <div className="mt-1.5 h-1.5 w-16 rounded bg-white/10" />
+                                </div>
+                              </div>
+                              <ProfileFrameOverlay
+                                frame={frame}
+                                order="front"
+                                targetWidth={104}
+                              />
+                            </div>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Classic Discord sticky ESC close circle anchored right beside the content */}
+          <div className="sticky top-10 shrink-0 flex flex-col items-center gap-1 pt-0.5">
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close Settings"
+              className="w-9 h-9 rounded-full border-2 border-white/35 hover:border-white/80 text-white/70 hover:text-white bg-black/30 backdrop-blur-xl flex items-center justify-center transition-colors cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+            <span className="text-[11px] font-bold tracking-wider text-white/50">ESC</span>
+          </div>
+        </div>
+
+        {/* Classic Discord Centered Floating Unsaved Changes Bar */}
+        <AnimatePresence>
+          {hasUnsavedChanges && (
+            <motion.div
+              initial={{ opacity: 0, y: 24 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: 20 }}
+              transition={{ type: 'spring', stiffness: 420, damping: 28 }}
+              className="fixed bottom-5 inset-x-0 z-40 px-4 flex justify-center pointer-events-none"
+            >
+              <div className="pointer-events-auto mac-glass w-full max-w-[660px] rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 border border-white/20 shadow-2xl">
+                <div className="space-y-0.5">
+                  <p className="text-sm font-medium text-white">
+                    Careful — you have unsaved changes!
+                  </p>
+                  {saveError && (
+                    <p className="text-xs font-medium text-rose-300">{saveError}</p>
+                  )}
+                </div>
+
+                <div className="flex items-center gap-2.5 ml-auto">
+                  <button
+                    type="button"
+                    onClick={handleReset}
+                    className="px-3 py-1.5 rounded-lg text-xs font-medium text-white/75 hover:text-white hover:underline cursor-pointer"
+                  >
+                    Reset
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleSave}
+                    disabled={saving}
+                    className="px-4 py-1.5 rounded-lg text-xs font-semibold text-white bg-neutral-600 hover:bg-neutral-500 border border-white/15 transition-colors shadow-sm cursor-pointer disabled:opacity-60"
+                  >
+                    {saving ? 'Saving...' : 'Save Changes'}
+                  </button>
+                </div>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </main>
+
+      {/* Discord-style Crop/Resize Modal */}
+      {pendingCrop && (
+        <MediaCropModal
+          kind={pendingCrop.kind}
+          src={pendingCrop.src}
+          isGif={pendingCrop.isGif}
+          onCancel={() => setPendingCrop(null)}
+          onApply={(result) => {
+            const { kind, fileName } = pendingCrop;
+            setPendingCrop(null);
+            startBackgroundUpload(kind, result, fileName);
+          }}
+        />
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,24 @@
+import { ArrowRight } from 'lucide-react';
+import { motion } from 'motion/react';
+
+interface NavbarProps {
+  onOpenLogin: () => void;
+}
+
+export function Navbar({ onOpenLogin }: NavbarProps) {
+  return (
+    <div className="fixed top-5 right-5 sm:top-6 sm:right-6 z-40">
+      <motion.button
+        type="button"
+        onClick={onOpenLogin}
+        whileHover={{ scale: 1.05, y: -1.5 }}
+        whileTap={{ scale: 0.96 }}
+        transition={{ type: 'spring', stiffness: 420, damping: 22 }}
+        className="mac-glass-button glass-sheen-layer group flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold text-white whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+      >
+        <span>Log in</span>
+        <ArrowRight className="w-4 h-4 text-white/85 transition-transform duration-200 ease-out group-hover:translate-x-1" />
+      </motion.button>
+    </div>
+  );
+}

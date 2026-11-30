@@ -1,0 +1,2319 @@
+[
+  {
+    "sku_id": "1572015833713217556",
+    "product_id": "1572015978613571745",
+    "name": "Hare-Raising",
+    "category_name": "Dark Mode Friday",
+    "summary": "Show this effect when others view your profile.",
+    "items": [
+      {
+        "type": 3,
+        "sku_id": "1572015833713217556",
+        "label": "A stitched bunny head with one X eye and one heart eye wearing a maid headband tops the frame, with ribbons down the sides.",
+        "layers": [
+          {
+            "id": "1572705027733069904",
+            "type": "border",
+            "order": "front",
+            "anchor": "center",
+            "responsive": false
+          },
+          {
+            "id": "1572705033324068974",
+            "type": "staple",
+            "order": "front",
+            "anchor": "top",
+            "responsive": false
+          },
+          {
+            "id": "1572705037853925426",
+            "type": "staple",
+            "order": "back",
+            "anchor": "top",
+            "responsive": false
+          }
+        ],
+        "inner_width": 1200,
+        "overflow_top": 304,
+        "overflow_bottom": 0,
+        "overflow_horizontal": 56
+      }
+    ],
+    "type": 3
+  },
+  {
+    "sku_id": "1572016469808779296",
+    "product_id": "1572016596849918154",
+    "name": "Never Let Go",
+    "category_name": "Dark Mode Friday",
+    "summary": "Elevate and wrap your profile with a frame.",
+    "items": [
+      {
+        "type": 3,
+        "sku_id": "1572016469808779296",
+        "label": "Bony clawed hands grip the profile from all sides, with a black bow tied at the top of the frame.",
+        "layers": [
+          {
+            "id": "1572705140467826828",
+            "type": "staple",
+            "order": "front",
+            "anchor": "top",
+            "responsive": false
+          },
+          {
+            "id": "1572705145362321438",
+            "type": "staple",
+            "order": "front",
+            "anchor": "bottom",
+            "responsive": false
+          },
+          {
+            "id": "1572705151356108920",
+            "type": "staple",
+            "order": "back",
+            "anchor": "top",
+            "responsive": false
+          },
+          {
+            "id": "1572705154967277658",
+            "type": "staple",
+            "order": "back",
+            "anchor": "bottom",
+            "responsive": false
+          }
+        ],
+        "inner_width": 1200,
+        "overflow_top": 215,
+        "overflow_bottom": 212,
+        "overflow_horizontal": 56
+      }
+    ],
+    "type": 3
+  },
+  {
+    "sku_id": "1572016604626292977",
+    "product_id": "1572016701707395083",
+    "name": "Mariposa Noir",
+    "category_name": "Dark Mode Friday",
+    "summary": "Elevate and wrap your profile with a frame.",
+    "items": [
+      {
+        "type": 3,
+        "sku_id": "1572016604626292977",
+        "label": "Glowing butterfly wings spread across the top of the frame, with sparkles and a soft light below.",
+        "layers": [
+          {
+            "id": "1572705220730036404",
+            "type": "staple",
+            "order": "front",
+            "anchor": "top",
+            "responsive": false
+          },
+          {
+            "id": "1572705225394094294",
+            "type": "staple",
+            "order": "front",
+            "anchor": "bottom",
+            "responsive": false
+          },
+          {
+            "id": "1572705229529686026",
+            "type": "staple",
+            "order": "back",
+            "anchor": "top",
+            "responsive": false
+          }
+        ],
+        "inner_width": 1200,
+        "overflow_top": 298,
+        "overflow_bottom": 107,
+        "overflow_horizontal": 56
+      }
+    ],
+    "type": 3
+  },
+  {
+    "sku_id": "1572016718832869377",
+    "product_id": "1572016793722159218",
+    "name": "Vengeance Noir",
+    "category_name": "Dark Mode Friday",
+    "summary": "Elevate and wrap your profile with a frame.",
+    "items": [
+      {
+        "type": 3,
+        "sku_id": "1572016718832869377",
+        "label": "White flames lick up both sides of the profile, flaring out at the top and bottom of the frame.",
+        "layers": [
+          {
+            "id": "1572705288304201808",
+            "type": "rail",
+            "order": "front",
+            "anchor": "top",
+            "responsive": true
+          },
+          {
+            "id": "1572705293534634044",
+            "type": "staple",
+            "order": "front",
+            "anchor": "top",
+            "responsive": false
+          },
+          {
+            "id": "1572705297040941268",
+            "type": "staple",
+            "order": "back",
+            "anchor": "top",
+            "responsive": false
+          }
+        ],
+        "inner_width": 1200,
+        "overflow_top": 304,
+        "overflow_bottom": 0,
+        "overflow_horizontal": 56
+      }
+    ],
+    "type": 3
+  },
+  {
+    "sku_id": "1572016811749154826",
+    "product_id": "1572016924827844688",
+    "name": "Totality Noir",
+    "category_name": "Dark Mode Friday",
+    "summary": "Elevate and wrap your profile with a frame.",
+    "items": [
+      {
+        "type": 3,
+        "sku_id": "1572016811749154826",
+        "label": "A total solar eclipse glows above billowing dark storm clouds at the top and bottom of the frame.",
+        "layers": [
+          {
+            "id": "1572705353508855858",
+            "type": "staple",
+            "order": "front",
+            "anchor": "top",
+            "responsive": false
+          },
+          {
+            "id": "1572705358416314500",
+            "type": "staple",
+            "order": "front",
+            "anchor": "bottom",
+            "responsive": false
+          },
+          {
+            "id": "1572705363898142913",
+            "type": "staple",
+            "order": "back",
+            "anchor": "top",
+            "responsive": false
+          }
+        ],
+        "inner_width": 1200,
+        "overflow_top": 288,
+        "overflow_bottom": 174,
+        "overflow_horizontal": 56
+      }
+    ],
+    "type": 3
+  },
+  {
+    "sku_id": "1572016934189408297",
+    "product_id": "1572017036769501225",
+    "name": "Moonflowers Noir",
+    "category_name": "Dark Mode Friday",
+    "summary": "Elevate and wrap your profile with a frame.",
+    "items": [
+      {
+        "type": 3,
+        "sku_id": "1572016934189408297",
+        "label": "Clusters of white moonflowers and dark leaves bloom along the top and bottom edges of the frame.",
+        "layers": [
+          {
+            "id": "1572705424074080357",
+            "type": "staple",
+            "order": "front",
+            "anchor": "top",
+            "responsive": false
+          },
+          {
+            "id": "1572705429790658560",
+            "type": "staple",
+            "order": "front",
+            "anchor": "bottom",
+            "responsive": false
+          },
+          {
+            "id": "1572705434496798721",
+            "type": "staple",
+            "order": "back",
+            "anchor": "top",
+            "responsive": false
+          },
+          {
+            "id": "1573181761410703473",
+            "type": "staple",
+            "order": "back",
+            "anchor": "bottom",
+            "responsive": false
+          }
+        ],
+        "inner_width": 1200,
+        "overflow_top": 303,
+        "overflow_bottom": 212,
+        "overflow_horizontal": 55
+      }
+    ],
+    "type": 3
+  },
+  {
+    "sku_id": "1572017076632293396",
+    "product_id": "1572017155178758196",
+    "name": "Star Chart Noir",
+    "category_name": "Dark Mode Friday",
+    "summary": "Elevate and wrap your profile with a frame.",
+    "items": [
+      {
+        "type": 3,
+        "sku_id": "1572017076632293396",
+        "label": "A thin ornate celestial border with a crescent moon at the top, star points and fine filigree lines.",
+        "layers": [
+          {
+            "id": "1572705504742875216",
+            "type": "border",
+            "order": "front",
+            "anchor": "center",
+            "responsive": false
+          },
+          {
+            "id": "1572705508433993769",
+            "type": "rail",
+            "order": "front",
+            "anchor": "center",
+            "responsive": true
+          },
+          {
+            "id": "1572705511726514457",
+            "type": "staple",
+            "order": "front",
+            "anchor": "top",
+            "responsive": false
+          },
+          {
+            "id": "1572705515400601692",
+            "type": "staple",
+            "order": "front",
+            "anchor": "bottom",
+            "responsive": false
+          }
+        ],
+        "inner_width": 1200,
+        "overflow_top": 304,
+        "overflow_bottom": 127,
+        "overflow_horizontal": 56
+      }
+    ],
+    "type": 3
+  },
+  {
+    "sku_id": "1572017170089648362",
+    "product_id": "1572017242508623892",
+    "name": "Dragon Noir",
+    "category_name": "Dark Mode Friday",
+    "summary": "Elevate and wrap your profile with a frame.",
+    "items": [
+      {
+        "type": 3,
+        "sku_id": "1572017170089648362",
+        "label": "A scaly Eastern-style dragon coils around the frame, its head rearing up at the top right corner.",
+        "layers": [
+          {
+            "id": "1572705573374271498",
+            "type": "staple",
+            "order": "front",
+            "anchor": "top",
+            "responsive": false
+          },
+          {
+            "id": "1572705578310967327",
+            "type": "staple",
+            "order": "front",
+            "anchor": "bottom",
+            "responsive": false
+          },
+          {
+            "id": "1572705582933082233",
+            "type": "rail",
+            "order": "back",
+            "anchor": "center",
+            "responsive": true
+          },
+          {
+            "id": "1572705591527219220",
+            "type": "staple",
+            "order": "back",
+            "anchor": "top",
+            "responsive": false
+          },
+          {
+            "id": "1572705597999030382",
+            "type": "staple",
+            "order": "back",
+            "anchor": "bottom",
+            "responsive": false
+          }
+        ],
+        "inner_width": 1200,
+        "overflow_top": 304,
+        "overflow_bottom": 178,
+        "overflow_horizontal": 56
+      }
+    ],
+    "type": 3
+  },
+  {
+    "sku_id": "1564421748202410054",
+    "product_id": "1564422266026991747",
+    "name": "Deadpool",
+    "category_name": "Deadpool/Wolverine",
+    "summary": "Elevate and wrap your profile with a frame.",
+    "items": [
+      {
+        "type": 3,
+        "sku_id": "1564421748202410054",
+        "label": "Deadpool lounges on his side along the top edge, above a soft blue glow.",
+        "layers": [
+          {
+            "id": "1567643983323340861",
+            "type": "staple",
+            "order": "front",
+            "anchor": "top",
+            "responsive": false
+          },
+          {
+            "id": "1567643987605585980",
+            "type": "staple",
+            "order": "back",
+            "anchor": "top",
+            "responsive": false
+          }
+        ],
+        "inner_width": 1200,
+        "overflow_top": 304,
+        "overflow_bottom": 0,
+        "overflow_horizontal": 56
+      }
+    ],
+    "type": 3
+  },
+  {
+    "sku_id": "1564422284972654632",
+    "product_id": "1564422467605368962",
+    "name": "Wolverine",
+    "category_name": "Deadpool/Wolverine",
+    "summary": "Elevate and wrap your profile with a frame.",
+    "items": [
+      {
+        "type": 3,
+        "sku_id": "1564422284972654632",
+        "label": "Wolverine leans over the top edge with his claws out, above a soft blue glow.",
+        "layers": [
+          {
+            "id": "1564422391415836784",
+            "type": "staple",
+            "order": "front",
+            "anchor": "top",
+            "responsive": false
+          },
+          {
+            "id": "1564422397216563230",
+            "type": "staple",
+            "order": "back",
+            "anchor": "top",
+            "responsive": false
+          }
+        ],
+        "inner_width": 1200,
+        "overflow_top": 304,
+        "overflow_bottom": 0,
+        "overflow_horizontal": 56
+      }
+    ],
+    "type": 3
+  },
+  {
+    "sku_id": "1564422684522188830",
+    "product_id": "1564422920233816144",
+    "name": "Deadpool Mask",
+    "category_name": "Deadpool/Wolverine",
+    "summary": "Elevate and wrap your profile with a frame.",
+    "items": [
+      {
+        "type": 3,
+        "sku_id": "1564422684522188830",
+        "label": "Weathered red border styled like Deadpool's suit, with his mask eyes peering down from the top.",
+        "layers": [
+          {
+            "id": "1564422776381513748",
+            "type": "border",
+            "order": "front",
+            "anchor": "center",
+            "responsive": false
+          },
+          {
+            "id": "1564422782006337607",
+            "type": "staple",
+            "order": "front",
+            "anchor": "top",
+            "responsive": false
+          },
+          {
+            "id": "1564422786892566568",
+            "type": "staple",
+            "order": "front",
+            "anchor": "bottom",
+            "responsive": false
+          }
+        ],
+        "inner_width": 1200,
+        "overflow_top": 233,
+        "overflow_bottom": 55,
+        "overflow_horizontal": 56
+      }
+    ],
+    "type": 3
+  },
+  {
+    "sku_id": "1564422476820258846",
+    "product_id": "1564422647884816454",
+    "name": "Wolverine Mask",
+    "category_name": "Deadpool/Wolverine",
+    "summary": "Elevate and wrap your profile with a frame.",
+    "items": [
+      {
+        "type": 3,
+        "sku_id": "1564422476820258846",
+        "label": "Weathered yellow border styled like Wolverine's suit, with his pointed mask peering down from the top.",
+        "layers": [
+          {
+            "id": "1564422575323611156",
+            "type": "border",
+            "order": "front",
+            "anchor": "center",
+            "responsive": false
+          },
+          {
+            "id": "1564422584391565332",
+            "type": "staple",
+            "order": "front",
+            "anchor": "top",
+            "responsive": false
+          },
+          {
+            "id": "1564422590662049932",
+            "type": "staple",
+            "order": "front",
+            "anchor": "bottom",
+            "responsive": false
+          }
+        ],
+        "inner_width": 1200,
+        "overflow_top": 300,
+        "overflow_bottom": 55,
+        "overflow_horizontal": 56
+      }
+    ],
+    "type": 3
+  },
+  {
+    "sku_id": "1561806070656270466",
+    "product_id": "1561806258196185239",
+    "name": "Alebrije",
+    "category_name": "Día de Muertos",
+    "summary": "Elevate and wrap your profile with a frame.",
+    "items": [
+      {
+        "type": 3,
+        "sku_id": "1561806070656270466",
+        "label": "An iridescent quetzal wraps around the top and bottom of the profile, its tail feathers trailing into leaves.",
+        "layers": [
+          {
+            "id": "1561806203603132476",
+            "type": "staple",
+            "order": "front",
+            "anchor": "top",
+            "responsive": false
+          },
+          {
+            "id": "1561806207197642893",
+            "type": "staple",
+            "order": "front",
+            "anchor": "bottom",
+            "responsive": false
+          },
+          {
+            "id": "1561806211907588176",
+            "type": "rail",
+            "order": "back",
+            "anchor": "center",
+            "responsive": true
+          },
+          {
+            "id": "1561806215527276664",
+            "type": "staple",
+            "order": "back",
+            "anchor": "top",
+            "responsive": false
+          },
+          {
+            "id": "1561806220204187748",
+            "type": "staple",
+            "order": "back",
+            "anchor": "bottom",
+            "responsive": false
+          }
+        ],
+        "inner_width": 1200,
+        "overflow_top": 304,
+        "overflow_bottom": 212,
+        "overflow_horizontal": 56
+      }
+    ],
+    "type": 3
+  },
+  {
+    "sku_id": "1556803891289526392",
+    "product_id": "1556804092809187350",
+    "name": "The Entity",
+    "category_name": "Dead by Daylight",
+    "summary": "Elevate and wrap your profile with a frame.",
+    "items": [
+      {
+        "type": 3,
+        "sku_id": "1556803891289526392",
+        "label": "Jagged, claw-like blades with glowing orange embers border the top and bottom of the profile.",
+        "layers": [
+          {
+            "id": "1556804044444672091",
+            "type": "rail",
+            "order": "front",
+            "anchor": "center",
+            "responsive": true
+          },
+          {
+            "id": "1556804055202795591",
+            "type": "staple",
+            "order": "front",
+            "anchor": "top",
+            "responsive": false
+          },
+          {
+            "id": "1556804059498029207",
+            "type": "staple",
+            "order": "front",
+            "anchor": "bottom",
+            "responsive": false
+          },
+          {
+            "id": "1556804063751045140",
+            "type": "staple",
+            "order": "back",
+            "anchor": "top",
+            "responsive": false
+          },
+          {
+            "id": "1556804067785965588",
+            "type": "staple",
+            "order": "back",
+            "anchor": "bottom",
+            "responsive": false
+          }
+        ],
+        "inner_width": 1200,
+        "overflow_top": 304,
+        "overflow_bottom": 212,
+        "overflow_horizontal": 56
+      }
+    ],
+    "type": 3
+  },
+  {
+    "sku_id": "1556809649808736266",
+    "product_id": "1556809857389170760",
+    "name": "Dark Moon",
+    "category_name": "Dead by Daylight",
+    "summary": "Elevate and wrap your profile with a frame.",
+    "items": [
+      {
+        "type": 3,
+        "sku_id": "1556809649808736266",
+        "label": "Crows perch on branches with a full moon behind them.",
+        "layers": [
+          {
+            "id": "1556809808865136710",
+            "type": "rail",
+            "order": "front",
+            "anchor": "top",
+            "responsive": true
+          },
+          {
+            "id": "1556809813197983765",
+            "type": "staple",
+            "order": "front",
+            "anchor": "top",
+            "responsive": false
+          },
+          {
+            "id": "1556809825642614794",
+            "type": "staple",
+            "order": "front",
+            "anchor": "bottom",
+            "responsive": false
+          },
+          {
+            "id": "1556809829652234330",
+            "type": "staple",
+            "order": "back",
+            "anchor": "top",
+            "responsive": false
+          },
+          {
+            "id": "1556809833922035752",
+            "type": "staple",
+            "order": "back",
+            "anchor": "bottom",
+            "responsive": false
+          }
+        ],
+        "inner_width": 1200,
+        "overflow_top": 304,
+        "overflow_bottom": 212,
+        "overflow_horizontal": 53
+      }
+    ],
+    "type": 3
+  },
+  {
+    "sku_id": "1551710030410022994",
+    "product_id": "1551710142482096179",
+    "name": "Witch Dust",
+    "category_name": "Cauldron Chaos",
+    "summary": "Elevate and wrap your profile with a frame.",
+    "items": [
+      {
+        "type": 3,
+        "sku_id": "1551710030410022994",
+        "label": "Colorful sparkles and stars line the top and bottom of the profile",
+        "layers": [
+          {
+            "id": "1559997383805501603",
+            "type": "staple",
+            "order": "front",
+            "anchor": "top",
+            "responsive": false
+          },
+          {
+            "id": "1559997389308170333",
+            "type": "staple",
+            "order": "front",
+            "anchor": "bottom",
+            "responsive": false
+          },
+          {
+            "id": "1559997395012558969",
+            "type": "staple",
+            "order": "back",
+            "anchor": "top",
+            "responsive": false
+          },
+          {
+            "id": "1559997400599367730",
+            "type": "staple",
+            "order": "back",
+            "anchor": "bottom",
+            "responsive": false
+          }
+        ],
+        "inner_width": 1200,
+        "overflow_top": 304,
+        "overflow_bottom": 212,
+        "overflow_horizontal": 56
+      }
+    ],
+    "type": 3
+  },
+  {
+    "sku_id": "1551710150480367636",
+    "product_id": "1551710233196363816",
+    "name": "Witchlight",
+    "category_name": "Cauldron Chaos",
+    "summary": "Elevate and wrap your profile with a frame.",
+    "items": [
+      {
+        "type": 3,
+        "sku_id": "1551710150480367636",
+        "label": "Blue lit candles line the top with wax dripping down the bottom of the profile.",
+        "layers": [
+          {
+            "id": "1564365895235805244",
+            "type": "staple",
+            "order": "front",
+            "anchor": "top",
+            "responsive": false
+          },
+          {
+            "id": "1564365899606130888",
+            "type": "staple",
+            "order": "front",
+            "anchor": "bottom",
+            "responsive": false
+          },
+          {
+            "id": "1564365903553110046",
+            "type": "staple",
+            "order": "back",
+            "anchor": "top",
+            "responsive": false
+          }
+        ],
+        "inner_width": 1200,
+        "overflow_top": 304,
+        "overflow_bottom": 149,
+        "overflow_horizontal": 48
+      }
+    ],
+    "type": 3
+  },
+  {
+    "sku_id": "1545193750261923880",
+    "product_id": "1545193854943232061",
+    "name": "Leopard Print",
+    "category_name": "All Ears",
+    "summary": "Elevate and wrap your profile with a frame.",
+    "items": [
+      {
+        "type": 3,
+        "sku_id": "1545193750261923880",
+        "label": "Sparkling snow leopard print fur borders the profile, with a spotted tail curling along the bottom.",
+        "layers": [
+          {
+            "id": "1545193820377849937",
+            "type": "border",
+            "order": "front",
+            "anchor": "center",
+            "responsive": false
+          },
+          {
+            "id": "1545193824370954351",
+            "type": "staple",
+            "order": "front",
+            "anchor": "top",
+            "responsive": false
+          },
+          {
+            "id": "1545193829689200710",
+            "type": "staple",
+            "order": "front",
+            "anchor": "bottom",
+            "responsive": false
+          }
+        ],
+        "inner_width": 1200,
+        "overflow_top": 132,
+        "overflow_bottom": 212,
+        "overflow_horizontal": 56
+      }
+    ],
+    "type": 3
+  },
+  {
+    "sku_id": "1545193867710562406",
+    "product_id": "1545193959360307251",
+    "name": "Alt Raccoon",
+    "category_name": "All Ears",
+    "summary": "Elevate and wrap your profile with a frame.",
+    "items": [
+      {
+        "type": 3,
+        "sku_id": "1545193867710562406",
+        "label": "A raccoon peeks over the top of the profile, with a striped tail along the bottom.",
+        "layers": [
+          {
+            "id": "1545565659092623491",
+            "type": "staple",
+            "order": "front",
+            "anchor": "top",
+            "responsive": false
+          },
+          {
+            "id": "1545565664134037606",
+            "type": "staple",
+            "order": "front",
+            "anchor": "bottom",
+            "responsive": false
+          },
+          {
+            "id": "1547000420180693142",
+            "type": "staple",
+            "order": "back",
+            "anchor": "top",
+            "responsive": false
+          },
+          {
+            "id": "1547000553375137823",
+            "type": "staple",
+            "order": "back",
+            "anchor": "bottom",
+            "responsive": false
+          }
+        ],
+        "inner_width": 1200,
+        "overflow_top": 304,
+        "overflow_bottom": 212,
+        "overflow_horizontal": 56
+      }
+    ],
+    "type": 3
+  },
+  {
+    "sku_id": "1551647831360671905",
+    "product_id": "1551648499941118042",
+    "name": "Tilcayo",
+    "category_name": "All Ears",
+    "summary": "Elevate and wrap your profile with a frame.",
+    "items": [
+      {
+        "type": 3,
+        "sku_id": "1551647831360671905",
+        "label": "Tilcayo cat lying down with paws stretched forward.",
+        "layers": [
+          {
+            "id": "1551648251701100665",
+            "type": "staple",
+            "order": "front",
+            "anchor": "top",
+            "responsive": false
+          }
+        ],
+        "inner_width": 1200,
+        "overflow_top": 304,
+        "overflow_bottom": 0,
+        "overflow_horizontal": 56
+      }
+    ],
+    "type": 3
+  },
+  {
+    "sku_id": "1545538607811534988",
+    "product_id": "1545538977635766392",
+    "name": "Leafy Loaf",
+    "category_name": "Fall Foragers",
+    "summary": "Elevate and wrap your profile with a frame.",
+    "items": [
+      {
+        "type": 3,
+        "sku_id": "1545538607811534988",
+        "label": "A black cat peeks out from a pile of leaves at the top with more autumn leaves along the bottom.",
+        "layers": [
+          {
+            "id": "1549900374805184522",
+            "type": "staple",
+            "order": "front",
+            "anchor": "top",
+            "responsive": false
+          },
+          {
+            "id": "1549900379196624936",
+            "type": "staple",
+            "order": "front",
+            "anchor": "bottom",
+            "responsive": false
+          },
+          {
+            "id": "1549900383076220939",
+            "type": "staple",
+            "order": "back",
+            "anchor": "top",
+            "responsive": false
+          },
+          {
+            "id": "1549900387216269445",
+            "type": "staple",
+            "order": "back",
+            "anchor": "bottom",
+            "responsive": false
+          }
+        ],
+        "inner_width": 1200,
+        "overflow_top": 304,
+        "overflow_bottom": 212,
+        "overflow_horizontal": 56
+      }
+    ],
+    "type": 3
+  },
+  {
+    "sku_id": "1545538988813844600",
+    "product_id": "1545539155281453177",
+    "name": "Autumn Garden",
+    "category_name": "Fall Foragers",
+    "summary": "Elevate and wrap your profile with a frame.",
+    "items": [
+      {
+        "type": 3,
+        "sku_id": "1545538988813844600",
+        "label": "Sunflowers grow along the top with gourds lining the bottom.",
+        "layers": [
+          {
+            "id": "1545539108863090758",
+            "type": "rail",
+            "order": "front",
+            "anchor": "center",
+            "responsive": true
+          },
+          {
+            "id": "1545539113048875008",
+            "type": "staple",
+            "order": "front",
+            "anchor": "top",
+            "responsive": false
+          },
+          {
+            "id": "1545539117490901153",
+            "type": "staple",
+            "order": "front",
+            "anchor": "bottom",
+            "responsive": false
+          },
+          {
+            "id": "1545539123123720262",
+            "type": "rail",
+            "order": "back",
+            "anchor": "center",
+            "responsive": true
+          },
+          {
+            "id": "1545539126810386522",
+            "type": "staple",
+            "order": "back",
+            "anchor": "top",
+            "responsive": false
+          },
+          {
+            "id": "1545539131990478911",
+            "type": "staple",
+            "order": "back",
+            "anchor": "bottom",
+            "responsive": false
+          }
+        ],
+        "inner_width": 1200,
+        "overflow_top": 304,
+        "overflow_bottom": 212,
+        "overflow_horizontal": 56
+      }
+    ],
+    "type": 3
+  },
+  {
+    "sku_id": "1544103549892300830",
+    "product_id": "1544103768818192498",
+    "name": "Pearly Pop",
+    "category_name": "Mermaid Melodies",
+    "summary": "Elevate and wrap your profile with a frame.",
+    "items": [
+      {
+        "type": 3,
+        "sku_id": "1544103549892300830",
+        "label": "Iridescent pearls line the top and bottom of the profile.",
+        "layers": [
+          {
+            "id": "1547368615408566302",
+            "type": "rail",
+            "order": "front",
+            "anchor": "top",
+            "responsive": true
+          },
+          {
+            "id": "1547368619091042364",
+            "type": "staple",
+            "order": "front",
+            "anchor": "top",
+            "responsive": false
+          },
+          {
+            "id": "1547368622840746045",
+            "type": "staple",
+            "order": "front",
+            "anchor": "bottom",
+            "responsive": false
+          },
+          {
+            "id": "1547368626535796888",
+            "type": "rail",
+            "order": "back",
+            "anchor": "top",
+            "responsive": true
+          },
+          {
+            "id": "1547368630142902282",
+            "type": "staple",
+            "order": "back",
+            "anchor": "top",
+            "responsive": false
+          },
+          {
+            "id": "1547368633867571310",
+            "type": "staple",
+            "order": "back",
+            "anchor": "bottom",
+            "responsive": false
+          }
+        ],
+        "inner_width": 1200,
+        "overflow_top": 190,
+        "overflow_bottom": 159,
+        "overflow_horizontal": 56
+      }
+    ],
+    "type": 3
+  },
+  {
+    "sku_id": "1541464541966114826",
+    "product_id": "1541464692411863142",
+    "name": "Bare Branches",
+    "category_name": "Dark Folklore",
+    "summary": "Elevate and wrap your profile with a frame.",
+    "items": [
+      {
+        "type": 3,
+        "sku_id": "1541464541966114826",
+        "label": "Bare, gnarled tree branches form a border around the proflie",
+        "layers": [
+          {
+            "id": "1541464621884510258",
+            "type": "staple",
+            "order": "front",
+            "anchor": "top",
+            "responsive": false
+          },
+          {
+            "id": "1541464626057711706",
+            "type": "staple",
+            "order": "front",
+            "anchor": "bottom",
+            "responsive": false
+          },
+          {
+            "id": "1541464629321011250",
+            "type": "staple",
+            "order": "back",
+            "anchor": "top",
+            "responsive": false
+          },
+          {
+            "id": "1541464632957472842",
+            "type": "staple",
+            "order": "back",
+            "anchor": "bottom",
+            "responsive": false
+          }
+        ],
+        "inner_width": 1200,
+        "overflow_top": 215,
+        "overflow_bottom": 133,
+        "overflow_horizontal": 56
+      }
+    ],
+    "type": 3
+  },
+  {
+    "sku_id": "1541464049919983667",
+    "product_id": "1541464532524863599",
+    "name": "Moonflowers",
+    "category_name": "Dark Folklore",
+    "summary": "Elevate and wrap your profile with a frame.",
+    "items": [
+      {
+        "type": 3,
+        "sku_id": "1541464049919983667",
+        "label": "Pale moonflowers and vines form a border around the profile",
+        "layers": [
+          {
+            "id": "1541464161576423504",
+            "type": "staple",
+            "order": "front",
+            "anchor": "top",
+            "responsive": false
+          },
+          {
+            "id": "1541464165909012671",
+            "type": "staple",
+            "order": "front",
+            "anchor": "bottom",
+            "responsive": false
+          },
+          {
+            "id": "1541464169302335608",
+            "type": "staple",
+            "order": "back",
+            "anchor": "top",
+            "responsive": false
+          },
+          {
+            "id": "1541464173194518649",
+            "type": "staple",
+            "order": "back",
+            "anchor": "bottom",
+            "responsive": false
+          }
+        ],
+        "inner_width": 1200,
+        "overflow_top": 303,
+        "overflow_bottom": 212,
+        "overflow_horizontal": 55
+      }
+    ],
+    "type": 3
+  },
+  {
+    "sku_id": "1541462746032381982",
+    "product_id": "1541463598163959949",
+    "name": "Devil's Thorns",
+    "category_name": "Dark Folklore",
+    "summary": "Elevate and wrap your profile with a frame.",
+    "items": [
+      {
+        "type": 3,
+        "sku_id": "1541462746032381982",
+        "label": "Dark thorny branches form a spiked border around the profile",
+        "layers": [
+          {
+            "id": "1541463498339516477",
+            "type": "rail",
+            "order": "front",
+            "anchor": "top",
+            "responsive": true
+          },
+          {
+            "id": "1541463501657215026",
+            "type": "staple",
+            "order": "front",
+            "anchor": "top",
+            "responsive": false
+          },
+          {
+            "id": "1541463505176109087",
+            "type": "staple",
+            "order": "back",
+            "anchor": "top",
+            "responsive": false
+          }
+        ],
+        "inner_width": 1200,
+        "overflow_top": 270,
+        "overflow_bottom": 0,
+        "overflow_horizontal": 56
+      }
+    ],
+    "type": 3
+  },
+  {
+    "sku_id": "1538992680552636548",
+    "product_id": "1538992876078235719",
+    "name": "Rose Filigree",
+    "category_name": "Pale Reverie",
+    "summary": "Elevate and wrap your profile with a frame.",
+    "items": [
+      {
+        "type": 3,
+        "sku_id": "1538992680552636548",
+        "label": "Pale white roses and curling vines with a soft lavender glow surround the profile",
+        "layers": [
+          {
+            "id": "1538992839197720769",
+            "type": "staple",
+            "order": "front",
+            "anchor": "top",
+            "responsive": false
+          },
+          {
+            "id": "1538992843312464012",
+            "type": "staple",
+            "order": "front",
+            "anchor": "bottom",
+            "responsive": false
+          },
+          {
+            "id": "1538992846814576751",
+            "type": "staple",
+            "order": "back",
+            "anchor": "top",
+            "responsive": false
+          },
+          {
+            "id": "1538992850535059466",
+            "type": "staple",
+            "order": "back",
+            "anchor": "bottom",
+            "responsive": false
+          }
+        ],
+        "inner_width": 1200,
+        "overflow_top": 304,
+        "overflow_bottom": 212,
+        "overflow_horizontal": 56
+      }
+    ],
+    "type": 3
+  },
+  {
+    "sku_id": "1531413285243719880",
+    "product_id": "1531413397034504192",
+    "name": "Totality",
+    "category_name": "Solar Eclipse",
+    "summary": "Elevate and wrap your profile with a frame.",
+    "items": [
+      {
+        "type": 3,
+        "sku_id": "1531413285243719880",
+        "label": "A dark eclipse with dramatic clouds crowns the top of the profile, with glowing fiery light trailing down both sides",
+        "layers": [
+          {
+            "id": "1533986938368036915",
+            "type": "staple",
+            "order": "front",
+            "anchor": "top",
+            "responsive": false
+          },
+          {
+            "id": "1533986943057137715",
+            "type": "staple",
+            "order": "front",
+            "anchor": "bottom",
+            "responsive": false
+          },
+          {
+            "id": "1533986948220321862",
+            "type": "staple",
+            "order": "back",
+            "anchor": "top",
+            "responsive": false
+          }
+        ],
+        "inner_width": 1200,
+        "overflow_top": 304,
+        "overflow_bottom": 212,
+        "overflow_horizontal": 56
+      }
+    ],
+    "type": 3
+  },
+  {
+    "sku_id": "1531413463623139328",
+    "product_id": "1531413529977028668",
+    "name": "Solar Crown",
+    "category_name": "Solar Eclipse",
+    "summary": "Elevate and wrap your profile with a frame.",
+    "items": [
+      {
+        "type": 3,
+        "sku_id": "1531413463623139328",
+        "label": "An ornate gold frame with celestial elements and dangling sun charm pendants",
+        "layers": [
+          {
+            "id": "1532536721248616610",
+            "type": "rail",
+            "order": "front",
+            "anchor": "top",
+            "responsive": true
+          },
+          {
+            "id": "1532536724981547221",
+            "type": "staple",
+            "order": "front",
+            "anchor": "top",
+            "responsive": false
+          },
+          {
+            "id": "1532536729821511811",
+            "type": "staple",
+            "order": "front",
+            "anchor": "bottom",
+            "responsive": false
+          }
+        ],
+        "inner_width": 1200,
+        "overflow_top": 304,
+        "overflow_bottom": 212,
+        "overflow_horizontal": 56
+      }
+    ],
+    "type": 3
+  },
+  {
+    "sku_id": "1526697977513509007",
+    "product_id": "1526698350051721337",
+    "name": "Berry Bunny",
+    "category_name": "Frames",
+    "summary": "Elevate and wrap your profile with a frame.",
+    "items": [
+      {
+        "type": 3,
+        "sku_id": "1526697977513509007",
+        "label": "Three white bunnies peeking over the top holding strawberries surrounded by more strawberries and white flowers",
+        "layers": [
+          {
+            "id": "1526698280728133723",
+            "type": "staple",
+            "order": "front",
+            "anchor": "top",
+            "responsive": false
+          },
+          {
+            "id": "1526698286248099932",
+            "type": "staple",
+            "order": "front",
+            "anchor": "bottom",
+            "responsive": false
+          },
+          {
+            "id": "1526698290215784569",
+            "type": "staple",
+            "order": "back",
+            "anchor": "top",
+            "responsive": false
+          },
+          {
+            "id": "1526698294841970698",
+            "type": "staple",
+            "order": "back",
+            "anchor": "bottom",
+            "responsive": false
+          }
+        ],
+        "inner_width": 1200,
+        "overflow_top": 304,
+        "overflow_bottom": 140,
+        "overflow_horizontal": 56
+      }
+    ],
+    "type": 3
+  },
+  {
+    "sku_id": "1524190883036266636",
+    "product_id": "1524191434809278575",
+    "name": "Star Chart",
+    "category_name": "Frames",
+    "summary": "Elevate and wrap your profile with a frame.",
+    "items": [
+      {
+        "type": 3,
+        "sku_id": "1524190883036266636",
+        "label": "A deep navy and gold border with crescent moons, stars, and diamond accents frames the profile with an ornate celestial crest at the top",
+        "layers": [
+          {
+            "id": "1524191327024320522",
+            "type": "border",
+            "order": "front",
+            "anchor": "center",
+            "responsive": false
+          },
+          {
+            "id": "1524191334083067904",
+            "type": "rail",
+            "order": "front",
+            "anchor": "center",
+            "responsive": true
+          },
+          {
+            "id": "1524191337790836907",
+            "type": "staple",
+            "order": "front",
+            "anchor": "top",
+            "responsive": false
+          },
+          {
+            "id": "1524191342538915931",
+            "type": "staple",
+            "order": "front",
+            "anchor": "bottom",
+            "responsive": false
+          }
+        ],
+        "inner_width": 1200,
+        "overflow_top": 304,
+        "overflow_bottom": 127,
+        "overflow_horizontal": 56
+      }
+    ],
+    "type": 3
+  },
+  {
+    "sku_id": "1526698360080306276",
+    "product_id": "1526699277881966702",
+    "name": "Ocean",
+    "category_name": "Frames",
+    "summary": "Elevate and wrap your profile with a frame.",
+    "items": [
+      {
+        "type": 3,
+        "sku_id": "1526698360080306276",
+        "label": "Bright blue illustrated water crests over the top and pools along the bottom of the profile",
+        "layers": [
+          {
+            "id": "1526698477919146044",
+            "type": "staple",
+            "order": "front",
+            "anchor": "top",
+            "responsive": false
+          },
+          {
+            "id": "1526698483346706442",
+            "type": "staple",
+            "order": "front",
+            "anchor": "bottom",
+            "responsive": false
+          },
+          {
+            "id": "1526698487780212849",
+            "type": "staple",
+            "order": "back",
+            "anchor": "top",
+            "responsive": false
+          },
+          {
+            "id": "1526698492448211005",
+            "type": "staple",
+            "order": "back",
+            "anchor": "bottom",
+            "responsive": false
+          }
+        ],
+        "inner_width": 1200,
+        "overflow_top": 304,
+        "overflow_bottom": 212,
+        "overflow_horizontal": 56
+      }
+    ],
+    "type": 3
+  },
+  {
+    "sku_id": "1524191647854891039",
+    "product_id": "1524192414015684748",
+    "name": "Bunny Bliss",
+    "category_name": "Frames",
+    "summary": "Elevate and wrap your profile with a frame.",
+    "items": [
+      {
+        "type": 3,
+        "sku_id": "1524191647854891039",
+        "label": "A pastel border adorned with a purple ribbon bow, small white bunnies, stars, and crescent moons frames the profile",
+        "layers": [
+          {
+            "id": "1524192390502551724",
+            "type": "staple",
+            "order": "front",
+            "anchor": "top",
+            "responsive": false
+          },
+          {
+            "id": "1524192394801713222",
+            "type": "staple",
+            "order": "front",
+            "anchor": "bottom",
+            "responsive": false
+          }
+        ],
+        "inner_width": 1200,
+        "overflow_top": 126,
+        "overflow_bottom": 116,
+        "overflow_horizontal": 56
+      }
+    ],
+    "type": 3
+  },
+  {
+    "sku_id": "1524191448898080929",
+    "product_id": "1524191638635941938",
+    "name": "Precious Metal",
+    "category_name": "Frames",
+    "summary": "Elevate and wrap your profile with a frame.",
+    "items": [
+      {
+        "type": 3,
+        "sku_id": "1524191448898080929",
+        "label": "A polished silver border with ornate heart and jewel accents surrounds the profile with an iridescent sheen",
+        "layers": [
+          {
+            "id": "1526660575952764958",
+            "type": "border",
+            "order": "front",
+            "anchor": "center",
+            "responsive": false
+          },
+          {
+            "id": "1526660580260188300",
+            "type": "staple",
+            "order": "front",
+            "anchor": "top",
+            "responsive": false
+          },
+          {
+            "id": "1526660586237067364",
+            "type": "staple",
+            "order": "front",
+            "anchor": "bottom",
+            "responsive": false
+          }
+        ],
+        "inner_width": 1200,
+        "overflow_top": 216,
+        "overflow_bottom": 103,
+        "overflow_horizontal": 56
+      }
+    ],
+    "type": 3
+  },
+  {
+    "sku_id": "1527085511544410274",
+    "product_id": "1527085806957756477",
+    "name": "Encore",
+    "category_name": "Frames",
+    "summary": "Elevate and wrap your profile with a frame.",
+    "items": [
+      {
+        "type": 3,
+        "sku_id": "1527085511544410274",
+        "label": "Flowing purple silk drapes across the top and bottom, with a glowing star centered at the top",
+        "layers": [
+          {
+            "id": "1527085678985220128",
+            "type": "staple",
+            "order": "front",
+            "anchor": "top",
+            "responsive": false
+          },
+          {
+            "id": "1527085684559708260",
+            "type": "staple",
+            "order": "front",
+            "anchor": "bottom",
+            "responsive": false
+          },
+          {
+            "id": "1527085689269911692",
+            "type": "staple",
+            "order": "back",
+            "anchor": "top",
+            "responsive": false
+          },
+          {
+            "id": "1527085693535391774",
+            "type": "staple",
+            "order": "back",
+            "anchor": "bottom",
+            "responsive": false
+          }
+        ],
+        "inner_width": 1200,
+        "overflow_top": 304,
+        "overflow_bottom": 212,
+        "overflow_horizontal": 56
+      }
+    ],
+    "type": 3
+  },
+  {
+    "sku_id": "1524193825130811604",
+    "product_id": "1524194055230197850",
+    "name": "Lofi Skyline",
+    "category_name": "Frames",
+    "summary": "Elevate and wrap your profile with a frame.",
+    "items": [
+      {
+        "type": 3,
+        "sku_id": "1524193825130811604",
+        "label": "A glowing neon cityscape in purple, pink, and blue stretches across the top of the profile against a dark night sky",
+        "layers": [
+          {
+            "id": "1524193966818459790",
+            "type": "staple",
+            "order": "back",
+            "anchor": "top",
+            "responsive": false
+          }
+        ],
+        "inner_width": 1200,
+        "overflow_top": 304,
+        "overflow_bottom": 0,
+        "overflow_horizontal": 0
+      }
+    ],
+    "type": 3
+  },
+  {
+    "sku_id": "1526704581168468161",
+    "product_id": "1526704909565694244",
+    "name": "Ribbit",
+    "category_name": "Frames",
+    "summary": "Elevate and wrap your profile with a frame.",
+    "items": [
+      {
+        "type": 3,
+        "sku_id": "1526704581168468161",
+        "label": "A wide-eyed green frog peeks over the top of the profile, its spotted orange legs resting along the bottom",
+        "layers": [
+          {
+            "id": "1526704820344455319",
+            "type": "staple",
+            "order": "front",
+            "anchor": "top",
+            "responsive": false
+          },
+          {
+            "id": "1526704827751596202",
+            "type": "staple",
+            "order": "front",
+            "anchor": "bottom",
+            "responsive": false
+          }
+        ],
+        "inner_width": 1200,
+        "overflow_top": 280,
+        "overflow_bottom": 202,
+        "overflow_horizontal": 56
+      }
+    ],
+    "type": 3
+  },
+  {
+    "sku_id": "1491911825837785238",
+    "product_id": "1491963384772694267",
+    "name": "Pond Pals",
+    "category_name": "Frames",
+    "summary": "Elevate and wrap your profile with a frame.",
+    "items": [
+      {
+        "type": 3,
+        "sku_id": "1491911825837785238",
+        "label": "A lush green border of lily pads and pink lotus flowers with cheerful cartoon frogs resting along the top edge",
+        "layers": [
+          {
+            "id": "1514422210209644636",
+            "type": "staple",
+            "order": "front",
+            "anchor": "top",
+            "responsive": false
+          },
+          {
+            "id": "1514422213829464105",
+            "type": "staple",
+            "order": "front",
+            "anchor": "bottom",
+            "responsive": false
+          },
+          {
+            "id": "1514422217692283042",
+            "type": "staple",
+            "order": "back",
+            "anchor": "top",
+            "responsive": false
+          },
+          {
+            "id": "1514422221584470208",
+            "type": "staple",
+            "order": "back",
+            "anchor": "bottom",
+            "responsive": false
+          }
+        ],
+        "inner_width": 1200,
+        "overflow_top": 304,
+        "overflow_bottom": 212,
+        "overflow_horizontal": 56
+      }
+    ],
+    "type": 3
+  },
+  {
+    "sku_id": "1493974583311859733",
+    "product_id": "1493974844998553661",
+    "name": "Starlight Kingdom",
+    "category_name": "Frames",
+    "summary": "Elevate and wrap your profile with a frame.",
+    "items": [
+      {
+        "type": 3,
+        "sku_id": "1493974583311859733",
+        "label": "An ornate pink and gold border with ribbon bows and jeweled scrollwork frames the profile, with a winged star emblem centered at the top",
+        "layers": [
+          {
+            "id": "1511864755675992145",
+            "type": "border",
+            "order": "front",
+            "anchor": "center",
+            "responsive": false
+          },
+          {
+            "id": "1511864761183244478",
+            "type": "rail",
+            "order": "front",
+            "anchor": "center",
+            "responsive": true
+          },
+          {
+            "id": "1511864765062975640",
+            "type": "staple",
+            "order": "front",
+            "anchor": "top",
+            "responsive": false
+          },
+          {
+            "id": "1511864769370394735",
+            "type": "staple",
+            "order": "front",
+            "anchor": "bottom",
+            "responsive": false
+          }
+        ],
+        "inner_width": 1200,
+        "overflow_top": 156,
+        "overflow_bottom": 63,
+        "overflow_horizontal": 56
+      }
+    ],
+    "type": 3
+  },
+  {
+    "sku_id": "1491908830844424302",
+    "product_id": "1491963379999314000",
+    "name": "Sakura Spring",
+    "category_name": "Frames",
+    "summary": "Elevate and wrap your profile with a frame.",
+    "items": [
+      {
+        "type": 3,
+        "sku_id": "1491908830844424302",
+        "label": "Clusters of pink cherry blossoms bloom along the top and bottom edges of the profile",
+        "layers": [
+          {
+            "id": "1511895595718148197",
+            "type": "staple",
+            "order": "front",
+            "anchor": "top",
+            "responsive": false
+          },
+          {
+            "id": "1511895599232843937",
+            "type": "staple",
+            "order": "front",
+            "anchor": "bottom",
+            "responsive": false
+          },
+          {
+            "id": "1511895603041407016",
+            "type": "staple",
+            "order": "back",
+            "anchor": "top",
+            "responsive": false
+          },
+          {
+            "id": "1511895606392651979",
+            "type": "staple",
+            "order": "back",
+            "anchor": "bottom",
+            "responsive": false
+          }
+        ],
+        "inner_width": 1200,
+        "overflow_top": 274,
+        "overflow_bottom": 209,
+        "overflow_horizontal": 56
+      }
+    ],
+    "type": 3
+  },
+  {
+    "sku_id": "1489398661619384321",
+    "product_id": "1489441242818416762",
+    "name": "Retro Futurism",
+    "category_name": "Frames",
+    "summary": "Elevate and wrap your profile with a frame.",
+    "items": [
+      {
+        "type": 3,
+        "sku_id": "1489398661619384321",
+        "label": "A heavy steel mechanical frame with bolts, dials, and equipment panels lines the top and bottom edges of the profile, resembling a retrofuturistic device",
+        "layers": [
+          {
+            "id": "1511863801518227588",
+            "type": "border",
+            "order": "front",
+            "anchor": "center",
+            "responsive": false
+          },
+          {
+            "id": "1511863804592521317",
+            "type": "staple",
+            "order": "front",
+            "anchor": "top",
+            "responsive": false
+          },
+          {
+            "id": "1511863813127929897",
+            "type": "staple",
+            "order": "front",
+            "anchor": "bottom",
+            "responsive": false
+          }
+        ],
+        "inner_width": 1200,
+        "overflow_top": 271,
+        "overflow_bottom": 182,
+        "overflow_horizontal": 56
+      }
+    ],
+    "type": 3
+  },
+  {
+    "sku_id": "1489396533643448380",
+    "product_id": "1489441238846410902",
+    "name": "Kawaii Cat",
+    "category_name": "Frames",
+    "summary": "Elevate and wrap your profile with a frame.",
+    "items": [
+      {
+        "type": 3,
+        "sku_id": "1489396533643448380",
+        "label": "A soft pink border with cute cat ears, glossy eyes, and a small nose and mouth centered at the top of the profile",
+        "layers": [
+          {
+            "id": "1511832450052133044",
+            "type": "border",
+            "order": "front",
+            "anchor": "center",
+            "responsive": false
+          },
+          {
+            "id": "1511832453369827559",
+            "type": "staple",
+            "order": "front",
+            "anchor": "top",
+            "responsive": false
+          },
+          {
+            "id": "1511832456381071471",
+            "type": "staple",
+            "order": "front",
+            "anchor": "bottom",
+            "responsive": false
+          }
+        ],
+        "inner_width": 1200,
+        "overflow_top": 304,
+        "overflow_bottom": 135,
+        "overflow_horizontal": 56
+      }
+    ],
+    "type": 3
+  },
+  {
+    "sku_id": "1489399523238477855",
+    "product_id": "1489441241283166258",
+    "name": "Dimensional Divide",
+    "category_name": "Frames",
+    "summary": "Elevate and wrap your profile with a frame.",
+    "items": [
+      {
+        "type": 3,
+        "sku_id": "1489399523238477855",
+        "label": "Jagged glowing rocks crackle with orange energy on the left side and blue energy on the right side, framing the profile on the top and bottom",
+        "layers": [
+          {
+            "id": "1517237005921157280",
+            "type": "rail",
+            "order": "front",
+            "anchor": "top",
+            "responsive": true
+          },
+          {
+            "id": "1517237009217753168",
+            "type": "staple",
+            "order": "front",
+            "anchor": "top",
+            "responsive": false
+          },
+          {
+            "id": "1517237013818900621",
+            "type": "staple",
+            "order": "front",
+            "anchor": "bottom",
+            "responsive": false
+          }
+        ],
+        "inner_width": 1200,
+        "overflow_top": 288,
+        "overflow_bottom": 145,
+        "overflow_horizontal": 56
+      }
+    ],
+    "type": 3
+  },
+  {
+    "sku_id": "1484726324592640058",
+    "product_id": "1486878385220227122",
+    "name": "Tiger Guardian",
+    "category_name": "Frames",
+    "summary": "Elevate and wrap your profile with a frame.",
+    "items": [
+      {
+        "type": 3,
+        "sku_id": "1484726324592640058",
+        "label": "A fierce purple and red tiger with its jaws wide open, framing the profile with sharp teeth",
+        "layers": [
+          {
+            "id": "1514422015787012136",
+            "type": "staple",
+            "order": "front",
+            "anchor": "top",
+            "responsive": false
+          },
+          {
+            "id": "1514422019163291710",
+            "type": "staple",
+            "order": "front",
+            "anchor": "bottom",
+            "responsive": false
+          },
+          {
+            "id": "1514422022787043438",
+            "type": "staple",
+            "order": "back",
+            "anchor": "top",
+            "responsive": false
+          },
+          {
+            "id": "1514422025803010048",
+            "type": "staple",
+            "order": "back",
+            "anchor": "bottom",
+            "responsive": false
+          }
+        ],
+        "inner_width": 1200,
+        "overflow_top": 297,
+        "overflow_bottom": 212,
+        "overflow_horizontal": 56
+      }
+    ],
+    "type": 3
+  },
+  {
+    "sku_id": "1527812336750952489",
+    "product_id": "1527812807775617106",
+    "name": "Tropical Symphony",
+    "category_name": "Sunkissed",
+    "summary": "Elevate and wrap your profile with a frame.",
+    "items": [
+      {
+        "type": 3,
+        "sku_id": "1527812336750952489",
+        "label": "Hibiscus flowers, butterflies, and waves on top of the profile with pastel bead garlands and ocean charm pendants along the sides",
+        "layers": [
+          {
+            "id": "1527812760669388840",
+            "type": "rail",
+            "order": "front",
+            "anchor": "center",
+            "responsive": true
+          },
+          {
+            "id": "1527812764574421124",
+            "type": "staple",
+            "order": "front",
+            "anchor": "top",
+            "responsive": false
+          },
+          {
+            "id": "1527812769129304214",
+            "type": "staple",
+            "order": "front",
+            "anchor": "bottom",
+            "responsive": false
+          },
+          {
+            "id": "1527812773143122030",
+            "type": "rail",
+            "order": "back",
+            "anchor": "top",
+            "responsive": true
+          },
+          {
+            "id": "1527812777664708718",
+            "type": "staple",
+            "order": "back",
+            "anchor": "bottom",
+            "responsive": false
+          }
+        ],
+        "inner_width": 1200,
+        "overflow_top": 304,
+        "overflow_bottom": 212,
+        "overflow_horizontal": 56
+      }
+    ],
+    "type": 3
+  },
+  {
+    "sku_id": "1551750127218073670",
+    "product_id": "1551750252070047834",
+    "name": "Wraithling",
+    "category_name": "Night Terrors",
+    "summary": "Elevate and wrap your profile with a frame.",
+    "items": [
+      {
+        "type": 3,
+        "sku_id": "1551750127218073670",
+        "label": "Contorting creature with long hair peers from above with centipede legs and a tail poking out from below the profile.",
+        "layers": [
+          {
+            "id": "1555251340836606012",
+            "type": "rail",
+            "order": "front",
+            "anchor": "center",
+            "responsive": true
+          },
+          {
+            "id": "1555251344544374844",
+            "type": "staple",
+            "order": "front",
+            "anchor": "top",
+            "responsive": false
+          },
+          {
+            "id": "1555251349208436939",
+            "type": "staple",
+            "order": "front",
+            "anchor": "bottom",
+            "responsive": false
+          },
+          {
+            "id": "1555251352794304642",
+            "type": "rail",
+            "order": "back",
+            "anchor": "center",
+            "responsive": true
+          },
+          {
+            "id": "1555251356191821905",
+            "type": "staple",
+            "order": "back",
+            "anchor": "top",
+            "responsive": false
+          },
+          {
+            "id": "1555251359492612126",
+            "type": "staple",
+            "order": "back",
+            "anchor": "bottom",
+            "responsive": false
+          }
+        ],
+        "inner_width": 1200,
+        "overflow_top": 302,
+        "overflow_bottom": 212,
+        "overflow_horizontal": 56
+      }
+    ],
+    "type": 3
+  },
+  {
+    "sku_id": "1551750280960286770",
+    "product_id": "1551750376556990514",
+    "name": "Always Watching",
+    "category_name": "Night Terrors",
+    "summary": "Elevate and wrap your profile with a frame.",
+    "items": [
+      {
+        "type": 3,
+        "sku_id": "1551750280960286770",
+        "label": "Glowing eyes and white smiling teeth peer out from above and below the profile.",
+        "layers": [
+          {
+            "id": "1551750347515633674",
+            "type": "staple",
+            "order": "front",
+            "anchor": "top",
+            "responsive": false
+          },
+          {
+            "id": "1551750351496159263",
+            "type": "staple",
+            "order": "front",
+            "anchor": "bottom",
+            "responsive": false
+          },
+          {
+            "id": "1551750355585335366",
+            "type": "staple",
+            "order": "back",
+            "anchor": "top",
+            "responsive": false
+          },
+          {
+            "id": "1551750358945243236",
+            "type": "staple",
+            "order": "back",
+            "anchor": "bottom",
+            "responsive": false
+          }
+        ],
+        "inner_width": 1200,
+        "overflow_top": 301,
+        "overflow_bottom": 211,
+        "overflow_horizontal": 54
+      }
+    ],
+    "type": 3
+  },
+  {
+    "sku_id": "1536491679949922304",
+    "product_id": "1536492416096280686",
+    "name": "Spider-Man",
+    "category_name": "Spider-Man vs. Venom",
+    "summary": "Elevate and wrap your profile with a frame.",
+    "items": [
+      {
+        "type": 3,
+        "sku_id": "1536491679949922304",
+        "label": "Spider-Man mid-swing stretches across the top of the profile as tangled white webs line the bottom",
+        "layers": [
+          {
+            "id": "1536492376778870896",
+            "type": "staple",
+            "order": "front",
+            "anchor": "top",
+            "responsive": false
+          },
+          {
+            "id": "1536492380520452238",
+            "type": "staple",
+            "order": "front",
+            "anchor": "bottom",
+            "responsive": false
+          },
+          {
+            "id": "1536492384177618954",
+            "type": "staple",
+            "order": "back",
+            "anchor": "top",
+            "responsive": false
+          },
+          {
+            "id": "1536492387927466055",
+            "type": "staple",
+            "order": "back",
+            "anchor": "bottom",
+            "responsive": false
+          }
+        ],
+        "inner_width": 1200,
+        "overflow_top": 285,
+        "overflow_bottom": 190,
+        "overflow_horizontal": 56
+      }
+    ],
+    "type": 3
+  },
+  {
+    "sku_id": "1536492428268281996",
+    "product_id": "1536492975213772923",
+    "name": "Spider-Man's Web",
+    "category_name": "Spider-Man vs. Venom",
+    "summary": "Elevate and wrap your profile with a frame.",
+    "items": [
+      {
+        "type": 3,
+        "sku_id": "1536492428268281996",
+        "label": "Angular white webs stretch across all four corners of the profile",
+        "layers": [
+          {
+            "id": "1536492935170760895",
+            "type": "staple",
+            "order": "front",
+            "anchor": "top",
+            "responsive": false
+          },
+          {
+            "id": "1536492940480872449",
+            "type": "staple",
+            "order": "front",
+            "anchor": "bottom",
+            "responsive": false
+          },
+          {
+            "id": "1536492944750542958",
+            "type": "staple",
+            "order": "back",
+            "anchor": "top",
+            "responsive": false
+          },
+          {
+            "id": "1536492948894515230",
+            "type": "staple",
+            "order": "back",
+            "anchor": "bottom",
+            "responsive": false
+          }
+        ],
+        "inner_width": 1200,
+        "overflow_top": 160,
+        "overflow_bottom": 190,
+        "overflow_horizontal": 56
+      }
+    ],
+    "type": 3
+  },
+  {
+    "sku_id": "1536492991093678183",
+    "product_id": "1536493344417521664",
+    "name": "Venom",
+    "category_name": "Spider-Man vs. Venom",
+    "summary": "Elevate and wrap your profile with a frame.",
+    "items": [
+      {
+        "type": 3,
+        "sku_id": "1536492991093678183",
+        "label": "Venom, a large black symbiote creature with a long red tongue, stretches across the top of the profile",
+        "layers": [
+          {
+            "id": "1536493305460686919",
+            "type": "staple",
+            "order": "front",
+            "anchor": "top",
+            "responsive": false
+          },
+          {
+            "id": "1536493309436895253",
+            "type": "staple",
+            "order": "back",
+            "anchor": "top",
+            "responsive": false
+          },
+          {
+            "id": "1536493313946026135",
+            "type": "staple",
+            "order": "back",
+            "anchor": "bottom",
+            "responsive": false
+          }
+        ],
+        "inner_width": 1200,
+        "overflow_top": 295,
+        "overflow_bottom": 161,
+        "overflow_horizontal": 56
+      }
+    ],
+    "type": 3
+  }
+]

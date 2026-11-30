@@ -1,0 +1,2136 @@
+[
+  {
+    "sku_id": "1572014774433353779",
+    "product_id": "1572015212465361007",
+    "name": "Bad Hare Day",
+    "category_name": "Dark Mode Friday",
+    "summary": "Show this effect when others view your profile.",
+    "items": [
+      {
+        "type": 1,
+        "sku_id": "1572014774433353779",
+        "title": "Bad Hare Day",
+        "description": "Show this effect when others view your profile.",
+        "accessibilityLabel": "A fanged monster bunny lunges out with speed lines; small bunny heads then peek in from the edges.",
+        "animationType": 2,
+        "thumbnailPreviewSrc": "https://cdn.discordapp.com/media/v1/collectibles-shop/1b4a30870e73ee8fbe7a4393c87ed6bd82696787c1004301fee45b48e8c369b6",
+        "reducedMotionSrc": "https://cdn.discordapp.com/media/v1/collectibles-shop/387bcc70d309f26e9bf85b596b82d46df3f532a9a822836430cda4997d885343",
+        "effects": [
+          {
+            "src": "https://cdn.discordapp.com/media/v1/collectibles-shop/0dec475cd8af95777f032c8c4fe0b93ced730d3d2416ea1ba207afe50013b883",
+            "loop": false,
+            "duration": 1083,
+            "start": 500,
+            "loopDelay": 0,
+            "zIndex": 100,
+            "randomizedSources": []
+          },
+          {
+            "src": "https://cdn.discordapp.com/media/v1/collectibles-shop/91ea81d600c2701ef5e9a3d25b052a7dbf58d8f3ccb121c4e266a08b916c5a39",
+            "loop": true,
+            "duration": 4083,
+            "start": 3083,
+            "loopDelay": 3500,
+            "zIndex": 101,
+            "randomizedSources": []
+          }
+        ]
+      }
+    ],
+    "type": 1
+  },
+  {
+    "sku_id": "1572015223584329910",
+    "product_id": "1572015394464596058",
+    "name": "Shattered Wings Noir",
+    "category_name": "Dark Mode Friday",
+    "summary": "Show this effect when others view your profile.",
+    "items": [
+      {
+        "type": 1,
+        "sku_id": "1572015223584329910",
+        "title": "Shattered Wings Noir",
+        "description": "Show this effect when others view your profile.",
+        "accessibilityLabel": "A dark butterfly flutters through a cloud of drifting sparkles, then shatters into glittering fragments.",
+        "animationType": 2,
+        "thumbnailPreviewSrc": "https://cdn.discordapp.com/media/v1/collectibles-shop/40c666a560dba5a47e7e46c7922f849ed2569214453d7e60086865bf76a35c29",
+        "reducedMotionSrc": "https://cdn.discordapp.com/media/v1/collectibles-shop/ae85f5817efdaa05ffb41991f2d15400f3ba4b51390efae20bb1215876d9d0c6",
+        "effects": [
+          {
+            "src": "https://cdn.discordapp.com/media/v1/collectibles-shop/204043b803d2e935cef133c989dbb81c304f511a57ef66c19d80e8eaa75225c7",
+            "loop": false,
+            "duration": 4000,
+            "start": 0,
+            "loopDelay": 0,
+            "zIndex": 100,
+            "randomizedSources": []
+          },
+          {
+            "src": "https://cdn.discordapp.com/media/v1/collectibles-shop/35bed5eb97f1b14b38f5fed7417e1762201f5738f938bb7a4cf6f1c2b1dbc330",
+            "loop": true,
+            "duration": 3000,
+            "start": 6000,
+            "loopDelay": 3000,
+            "zIndex": 101,
+            "randomizedSources": []
+          }
+        ]
+      }
+    ],
+    "type": 1
+  },
+  {
+    "sku_id": "1572015402534576208",
+    "product_id": "1572015534504157325",
+    "name": "Vengeance Noir",
+    "category_name": "Dark Mode Friday",
+    "summary": "Show this effect when others view your profile.",
+    "items": [
+      {
+        "type": 1,
+        "sku_id": "1572015402534576208",
+        "title": "Vengeance Noir",
+        "description": "Show this effect when others view your profile.",
+        "accessibilityLabel": "A flaming skull bursts into a column of white fire; flames then flicker along the top of the profile.",
+        "animationType": 2,
+        "thumbnailPreviewSrc": "https://cdn.discordapp.com/media/v1/collectibles-shop/1a5990f985731010ea74b1e7e6f188185685e372dcba5d852d7043a0939aa102",
+        "reducedMotionSrc": "https://cdn.discordapp.com/media/v1/collectibles-shop/c9b9768f0271ce432d2c19896f3850e1389d624016760f137c1f8a7de7c968d9",
+        "effects": [
+          {
+            "src": "https://cdn.discordapp.com/media/v1/collectibles-shop/80eb67c86afe92cf0d1f9722e511a2587d489f3ce9aec914061b83320b3146c6",
+            "loop": false,
+            "duration": 4000,
+            "start": 0,
+            "loopDelay": 0,
+            "zIndex": 100,
+            "randomizedSources": []
+          },
+          {
+            "src": "https://cdn.discordapp.com/media/v1/collectibles-shop/a6df1bec7380e6bf617b2f048b570dcdfa44609c74b7aa387aa96de6a336193b",
+            "loop": true,
+            "duration": 5333,
+            "start": 4000,
+            "loopDelay": 3500,
+            "zIndex": 101,
+            "randomizedSources": []
+          }
+        ]
+      }
+    ],
+    "type": 1
+  },
+  {
+    "sku_id": "1572015543051886652",
+    "product_id": "1572015692407119922",
+    "name": "Starfall Tides Noir",
+    "category_name": "Dark Mode Friday",
+    "summary": "Show this effect when others view your profile.",
+    "items": [
+      {
+        "type": 1,
+        "sku_id": "1572015543051886652",
+        "title": "Starfall Tides Noir",
+        "description": "Show this effect when others view your profile.",
+        "accessibilityLabel": "A frothy white ocean wave crashes down over the top of the profile, then recedes and rolls in again.",
+        "animationType": 2,
+        "thumbnailPreviewSrc": "https://cdn.discordapp.com/media/v1/collectibles-shop/35c05ef052c17902059deb37052e92eaf11f923de46f60fc6ee95c3f8ad5227d",
+        "reducedMotionSrc": "https://cdn.discordapp.com/media/v1/collectibles-shop/9953ac6570c38fdcf314ac1c1365fd1ebdfc5e039dc9e83f68ade445f51f4202",
+        "effects": [
+          {
+            "src": "https://cdn.discordapp.com/media/v1/collectibles-shop/0411612326f2f9d60eb98e7e5115d13eb486cc311bc6e72489bb265785f15cfe",
+            "loop": false,
+            "duration": 5000,
+            "start": 0,
+            "loopDelay": 0,
+            "zIndex": 100,
+            "randomizedSources": []
+          },
+          {
+            "src": "https://cdn.discordapp.com/media/v1/collectibles-shop/ca625f8b742bde567d1c8d783ef263c7c8457a269a4c81a80d04041e8d986778",
+            "loop": true,
+            "duration": 4250,
+            "start": 6000,
+            "loopDelay": 2500,
+            "zIndex": 101,
+            "randomizedSources": []
+          }
+        ]
+      }
+    ],
+    "type": 1
+  },
+  {
+    "sku_id": "1572015702087311570",
+    "product_id": "1572015826486173786",
+    "name": "Spirit of the Kitsune Noir",
+    "category_name": "Dark Mode Friday",
+    "summary": "Show this effect when others view your profile.",
+    "items": [
+      {
+        "type": 1,
+        "sku_id": "1572015702087311570",
+        "title": "Spirit of the Kitsune Noir",
+        "description": "Show this effect when others view your profile.",
+        "accessibilityLabel": "A full moon rises from drifting clouds as a glowing nine-tailed fox appears, then fades into stardust.",
+        "animationType": 2,
+        "thumbnailPreviewSrc": "https://cdn.discordapp.com/media/v1/collectibles-shop/e7562ee6fb03ff895b536cec342f6dc9d0ca3ff7aa5bd0a289963d8f697d746f",
+        "reducedMotionSrc": "https://cdn.discordapp.com/media/v1/collectibles-shop/1eccb46d2e6211e1017114015b13a8b32c04466562dc1cf126654c88fdbd528e",
+        "effects": [
+          {
+            "src": "https://cdn.discordapp.com/media/v1/collectibles-shop/eb5cc4141b58cabdb2f423c02138fae76539e77c27029043dc0799d3b104cc76",
+            "loop": false,
+            "duration": 6667,
+            "start": 0,
+            "loopDelay": 0,
+            "zIndex": 100,
+            "randomizedSources": []
+          },
+          {
+            "src": "https://cdn.discordapp.com/media/v1/collectibles-shop/4190bb48ab540dde09c8cc1ad47e259a16a62a2235673a99757e62e9ae238f86",
+            "loop": true,
+            "duration": 5833,
+            "start": 8667,
+            "loopDelay": 4500,
+            "zIndex": 101,
+            "randomizedSources": []
+          }
+        ]
+      }
+    ],
+    "type": 1
+  },
+  {
+    "sku_id": "1476290495117525062",
+    "product_id": "1476290946072056029",
+    "name": "Hoshimi Miyabi",
+    "category_name": "Zenless Zone Zero",
+    "summary": "Show this effect when others view your profile.",
+    "items": [
+      {
+        "type": 1,
+        "sku_id": "1476290495117525062",
+        "title": "Hoshimi Miyabi",
+        "description": "Show this effect when others view your profile.",
+        "accessibilityLabel": "Long haired anime character wearing a black dress and blue coat slicing through the screen with a flashing sword.",
+        "animationType": 2,
+        "thumbnailPreviewSrc": "https://cdn.discordapp.com/media/v1/collectibles-shop/ee186b1050dc8a313b68c404c4f8941e49f3565906d6e97e96812c306b1f9ff8",
+        "reducedMotionSrc": "https://cdn.discordapp.com/media/v1/collectibles-shop/f2721e932797711dfeeddca42fdfc01a3dc2caa9697e98a49a8e6e4911a3960a",
+        "effects": [
+          {
+            "duration": 5810,
+            "loop": false,
+            "loopDelay": 0,
+            "randomizedSources": [],
+            "src": "https://cdn.discordapp.com/media/v1/collectibles-shop/c279d81bf3eced5a7b33fb0fb12f9b7c8a54aa20ebeb4f83b5460e46d16df0dd",
+            "start": 0,
+            "zIndex": 100
+          },
+          {
+            "duration": 4067,
+            "loop": true,
+            "loopDelay": 4500,
+            "randomizedSources": [],
+            "src": "https://cdn.discordapp.com/media/v1/collectibles-shop/8d0841804c183f6bb5ee61befdb3c37c84413d33bcb4eed903841bea8878c665",
+            "start": 7500,
+            "zIndex": 101
+          }
+        ]
+      }
+    ],
+    "type": 1
+  },
+  {
+    "sku_id": "1476290961180069988",
+    "product_id": "1476291387442860053",
+    "name": "Ellen Joe",
+    "category_name": "Zenless Zone Zero",
+    "summary": "Show this effect when others view your profile.",
+    "items": [
+      {
+        "type": 1,
+        "sku_id": "1476290961180069988",
+        "title": "Ellen Joe",
+        "description": "Show this effect when others view your profile.",
+        "accessibilityLabel": "A female anime character with shark tail in a dark, gothic maid outfit.",
+        "animationType": 2,
+        "thumbnailPreviewSrc": "https://cdn.discordapp.com/media/v1/collectibles-shop/dfb9387d622f462f83045dc22641204ca388e1cf1aa0100c1b2355a18e3ae818",
+        "reducedMotionSrc": "https://cdn.discordapp.com/media/v1/collectibles-shop/8680e422f0e7b707fd0f13636f8e78fbdc361923217b79cc5905bc472333fccb",
+        "effects": [
+          {
+            "duration": 4814,
+            "loop": false,
+            "loopDelay": 0,
+            "randomizedSources": [],
+            "src": "https://cdn.discordapp.com/media/v1/collectibles-shop/fbf5b162630e321e0fa292e6e664074428190048cb1570f9df48ab4385652b49",
+            "start": 0,
+            "zIndex": 100
+          },
+          {
+            "duration": 3403,
+            "loop": true,
+            "loopDelay": 8000,
+            "randomizedSources": [],
+            "src": "https://cdn.discordapp.com/media/v1/collectibles-shop/9d2f228687db2ba6cec94b43899086e0500b0cbd1472f329e6a5e6bfe23c1019",
+            "start": 5500,
+            "zIndex": 101
+          }
+        ]
+      }
+    ],
+    "type": 1
+  },
+  {
+    "sku_id": "1476291398549635112",
+    "product_id": "1476291810757316719",
+    "name": "Billy Kid",
+    "category_name": "Zenless Zone Zero",
+    "summary": "Show this effect when others view your profile.",
+    "items": [
+      {
+        "type": 1,
+        "sku_id": "1476291398549635112",
+        "title": "Billy Kid",
+        "description": "Show this effect when others view your profile.",
+        "accessibilityLabel": "Male anime character with spiky white hair wearing a dark red jacket shooting a gun with different poses.",
+        "animationType": 2,
+        "thumbnailPreviewSrc": "https://cdn.discordapp.com/media/v1/collectibles-shop/e7778e4b34dd19b88f1ae574c2687a0ac38b0917ad5d0239044336946f8f2ae7",
+        "reducedMotionSrc": "https://cdn.discordapp.com/media/v1/collectibles-shop/39b1281b1b6bad4b86d54206c410cb19699862eba8faf4e3707f0046159f6324",
+        "effects": [
+          {
+            "duration": 5727,
+            "loop": false,
+            "loopDelay": 0,
+            "randomizedSources": [],
+            "src": "https://cdn.discordapp.com/media/v1/collectibles-shop/ad769ba708219400364ec0e8b203244421f09b8dc73d7978a928f6e191b36f01",
+            "start": 0,
+            "zIndex": 100
+          },
+          {
+            "duration": 5063,
+            "loop": true,
+            "loopDelay": 3500,
+            "randomizedSources": [],
+            "src": "https://cdn.discordapp.com/media/v1/collectibles-shop/9eff01d1e81d2385282f45c7f2f718964aafab87796160276cce4e8ec6230383",
+            "start": 7000,
+            "zIndex": 101
+          }
+        ]
+      }
+    ],
+    "type": 1
+  },
+  {
+    "sku_id": "1564419597501989044",
+    "product_id": "1564420839946977300",
+    "name": "Deadpool",
+    "category_name": "Deadpool/Wolverine",
+    "summary": "Show this effect when others view your profile.",
+    "items": [
+      {
+        "type": 1,
+        "sku_id": "1564419597501989044",
+        "title": "Deadpool",
+        "description": "Show this effect when others view your profile.",
+        "accessibilityLabel": "Deadpool drops from a red sky swinging katanas, then peeks upside down from the top edge.",
+        "animationType": 2,
+        "thumbnailPreviewSrc": "https://cdn.discordapp.com/media/v1/collectibles-shop/3cb1a113675ef687485e8b96f427c0fdf9bb5f7b6727601429b7a08cc79b4bb6",
+        "reducedMotionSrc": "https://cdn.discordapp.com/media/v1/collectibles-shop/35e9095125857d9391360654122724228a3b003ae3a4dd1b46874508292679eb",
+        "effects": [
+          {
+            "src": "https://cdn.discordapp.com/media/v1/collectibles-shop/bcaa46b77f4673a24fdf1a272aabe63c086df7fe1e90920a7cd447e7b328b507",
+            "loop": false,
+            "duration": 5000,
+            "start": 0,
+            "loopDelay": 0,
+            "zIndex": 100,
+            "randomizedSources": []
+          },
+          {
+            "src": "https://cdn.discordapp.com/media/v1/collectibles-shop/8e155f8f5457201a07a21fff948dfd0d4f9b59475462314a4b8db24df11aa520",
+            "loop": true,
+            "duration": 5042,
+            "start": 5500,
+            "loopDelay": 3500,
+            "zIndex": 101,
+            "randomizedSources": []
+          }
+        ]
+      }
+    ],
+    "type": 1
+  },
+  {
+    "sku_id": "1564420850902507540",
+    "product_id": "1564421539829387294",
+    "name": "Wolverine",
+    "category_name": "Deadpool/Wolverine",
+    "summary": "Show this effect when others view your profile.",
+    "items": [
+      {
+        "type": 1,
+        "sku_id": "1564420850902507540",
+        "title": "Wolverine",
+        "description": "Show this effect when others view your profile.",
+        "accessibilityLabel": "Wolverine charges from a golden glow and slashes, leaving gold claw marks across the top.",
+        "animationType": 2,
+        "thumbnailPreviewSrc": "https://cdn.discordapp.com/media/v1/collectibles-shop/0b6ecc92fcd612b9d6a82f633e8aab4107f81b1f450c2df3f1e2cdecc2b5d0a6",
+        "reducedMotionSrc": "https://cdn.discordapp.com/media/v1/collectibles-shop/56a58945dc8ca21343968086498aa1ccd2a69bb08f80f0dfeeac4ed429a1ffd5",
+        "effects": [
+          {
+            "src": "https://cdn.discordapp.com/media/v1/collectibles-shop/70ddabaa5801476dd5128e87109379810d66e3b28089e77b43394654f5f99a64",
+            "loop": false,
+            "duration": 5083,
+            "start": 0,
+            "loopDelay": 0,
+            "zIndex": 100,
+            "randomizedSources": []
+          },
+          {
+            "src": "https://cdn.discordapp.com/media/v1/collectibles-shop/59116f2d8ecd250918ae0de188606851cda4e0ae8e9d75e3d3186b130ee80e9f",
+            "loop": true,
+            "duration": 5083,
+            "start": 5583,
+            "loopDelay": 3500,
+            "zIndex": 101,
+            "randomizedSources": []
+          }
+        ]
+      }
+    ],
+    "type": 1
+  },
+  {
+    "sku_id": "1561805807509569566",
+    "product_id": "1561806061424349224",
+    "name": "Papel Picado",
+    "category_name": "Día de Muertos",
+    "summary": "Show this effect when others view your profile.",
+    "items": [
+      {
+        "type": 1,
+        "sku_id": "1561805807509569566",
+        "title": "Papel Picado",
+        "description": "Show this effect when others view your profile.",
+        "accessibilityLabel": "Papel picado banners sway overhead as fireworks burst above the profile.",
+        "animationType": 2,
+        "thumbnailPreviewSrc": "https://cdn.discordapp.com/media/v1/collectibles-shop/231e59dbbbb079cf28597c6532f49cdeb2be83da9fdf65180f868306cdedb691",
+        "reducedMotionSrc": "https://cdn.discordapp.com/media/v1/collectibles-shop/e1a7f4927ed80551149bd7c7c5d4dd9d12355bc6a69dba5bd8a5b2259a4b77fe",
+        "effects": [
+          {
+            "src": "https://cdn.discordapp.com/media/v1/collectibles-shop/aadd0461eb76cb0fed9d077084b0808488afbd7652054fc77c3ab9d6b74003da",
+            "loop": false,
+            "duration": 4981,
+            "start": 0,
+            "loopDelay": 0,
+            "zIndex": 110,
+            "randomizedSources": []
+          },
+          {
+            "src": "https://cdn.discordapp.com/media/v1/collectibles-shop/11ba3e0b85bf79ce6c869e3510f3fcb0a9bd61038a8effff786125e23459c865",
+            "loop": true,
+            "duration": 4981,
+            "start": 7981,
+            "loopDelay": 3000,
+            "zIndex": 100,
+            "randomizedSources": []
+          }
+        ]
+      }
+    ],
+    "type": 1
+  },
+  {
+    "sku_id": "1559633476419059792",
+    "product_id": "1559635162558373948",
+    "name": "Halloween Forever",
+    "category_name": "The Nightmare Before Christmas",
+    "summary": "Show this effect when others view your profile.",
+    "items": [
+      {
+        "type": 1,
+        "sku_id": "1559633476419059792",
+        "title": "Pumpkin King",
+        "description": "Show this effect when others view your profile.",
+        "accessibilityLabel": "Fog rolls through purple Halloween Town gates as spiders drop and bats fly past",
+        "animationType": 1,
+        "thumbnailPreviewSrc": "https://cdn.discordapp.com/media/v1/collectibles-shop/398dd05aaa9c58ef6318699e4173130230767dfbf7de5f4496c20453ca664a31",
+        "reducedMotionSrc": "https://cdn.discordapp.com/media/v1/collectibles-shop/bc967ca0114567bc40c9c1d8e0c75eedcfe9a3beeafe7bb57b97fd8ffc1dcce6",
+        "effects": [
+          {
+            "src": "https://cdn.discordapp.com/media/v1/collectibles-shop/09ec8a99b494791fe4ea5a1b3415a5c7e503dfd330fff50422c56dd891d925c9",
+            "loop": false,
+            "duration": 3000,
+            "start": 0,
+            "loopDelay": 0,
+            "zIndex": 100,
+            "randomizedSources": []
+          },
+          {
+            "src": "https://cdn.discordapp.com/media/v1/collectibles-shop/398f04cb6c9fbc6363ea7050e368f0dca67ed24637fd240eda7bb3dded6dc3b3",
+            "loop": true,
+            "duration": 3000,
+            "start": 2999,
+            "loopDelay": 0,
+            "zIndex": 101,
+            "randomizedSources": []
+          },
+          {
+            "src": "https://cdn.discordapp.com/media/v1/collectibles-shop/89f3fdce84de5c7eaa4f677fcb2e4047d83fdea95ed7264211afff7d502699a6",
+            "loop": true,
+            "duration": 3000,
+            "start": 3500,
+            "loopDelay": 8000,
+            "zIndex": 102,
+            "randomizedSources": []
+          },
+          {
+            "src": "https://cdn.discordapp.com/media/v1/collectibles-shop/67879ec1b314e5602b563b7381df7f779b5c3703ab41b2687c56dc49dd453bcd",
+            "loop": true,
+            "duration": 3000,
+            "start": 10500,
+            "loopDelay": 6000,
+            "zIndex": 103,
+            "randomizedSources": []
+          }
+        ]
+      }
+    ],
+    "type": 1
+  },
+  {
+    "sku_id": "1559647861375766689",
+    "product_id": "1559650304494927872",
+    "name": "Pumpkin King",
+    "category_name": "The Nightmare Before Christmas",
+    "summary": "Show this effect when others view your profile.",
+    "items": [
+      {
+        "type": 1,
+        "sku_id": "1559647861375766689",
+        "title": "Pumpkin King",
+        "description": "Show this effect when others view your profile.",
+        "accessibilityLabel": "Jack Skellington walks to the top of a hill with Zero by his side",
+        "animationType": 2,
+        "thumbnailPreviewSrc": "https://cdn.discordapp.com/media/v1/collectibles-shop/6aeb427ac508cf460f7e81a82d8afdfbf990b04e44c0ff90eed2e4d0cdfe3102",
+        "reducedMotionSrc": "https://cdn.discordapp.com/media/v1/collectibles-shop/9ded7ab3835e2337a61150485a54c0aabaf80207b22d798ceb61e968b3ac2564",
+        "effects": [
+          {
+            "src": "https://cdn.discordapp.com/media/v1/collectibles-shop/eee0f1514dda8c2101518c5e6b8a5b47fee945b3dfe75ed9d77d47b7d085fa4e",
+            "loop": false,
+            "duration": 4833,
+            "start": 0,
+            "loopDelay": 0,
+            "zIndex": 100,
+            "randomizedSources": []
+          },
+          {
+            "src": "https://cdn.discordapp.com/media/v1/collectibles-shop/37587c9bd13f372a5e31c94e2df03ba4ac7e136518dcb864477e3532e16bb1b3",
+            "loop": true,
+            "duration": 3250,
+            "start": 5500,
+            "loopDelay": 8000,
+            "zIndex": 101,
+            "randomizedSources": []
+          },
+          {
+            "src": "https://cdn.discordapp.com/media/v1/collectibles-shop/80593e36c37d0154e0edcbd5cf57e20898df6da6518acdbd225d26f672a8b3fd",
+            "loop": true,
+            "duration": 3250,
+            "start": 11750,
+            "loopDelay": 8000,
+            "zIndex": 102,
+            "randomizedSources": []
+          }
+        ]
+      }
+    ],
+    "type": 1
+  },
+  {
+    "sku_id": "1556803454863937566",
+    "product_id": "1556803859060367480",
+    "name": "Hook",
+    "category_name": "Dead by Daylight",
+    "summary": "Show this effect when others view your profile.",
+    "items": [
+      {
+        "type": 1,
+        "sku_id": "1556803454863937566",
+        "title": "Hook",
+        "description": "Show this effect when others view your profile.",
+        "accessibilityLabel": "A hook stands amid fiery, floating embers.",
+        "animationType": 2,
+        "thumbnailPreviewSrc": "https://cdn.discordapp.com/media/v1/collectibles-shop/cab577b01a214b6b011a12711f9be71cbaa12cd422318075c6ccf06e3060d9d9",
+        "reducedMotionSrc": "https://cdn.discordapp.com/media/v1/collectibles-shop/5e9524b4ddcef93aa2235a6486cbaf26e4264c86b1403f1a3f799902e00965d5",
+        "effects": [
+          {
+            "src": "https://cdn.discordapp.com/media/v1/collectibles-shop/8d3e81b35093e2b431fa53eaaa575bf32522316f56054f7a81fa0ddfa689b7ad",
+            "loop": false,
+            "duration": 4980,
+            "start": 0,
+            "loopDelay": 0,
+            "zIndex": 110,
+            "randomizedSources": []
+          },
+          {
+            "src": "https://cdn.discordapp.com/media/v1/collectibles-shop/41c18f5a837819ef440cd86699b11e1dc201e53d27c327d9dc8d9544f27ef192",
+            "loop": true,
+            "duration": 4068,
+            "start": 7980,
+            "loopDelay": 3000,
+            "zIndex": 100,
+            "randomizedSources": []
+          }
+        ]
+      }
+    ],
+    "type": 1
+  },
+  {
+    "sku_id": "1556809408984391730",
+    "product_id": "1556809631869837312",
+    "name": "Bloodweb",
+    "category_name": "Dead by Daylight",
+    "summary": "Show this effect when others view your profile.",
+    "items": [
+      {
+        "type": 1,
+        "sku_id": "1556809408984391730",
+        "title": "Bloodweb",
+        "description": "Show this effect when others view your profile.",
+        "accessibilityLabel": "Red veins web across the profile, glowing with dark pods.",
+        "animationType": 2,
+        "thumbnailPreviewSrc": "https://cdn.discordapp.com/media/v1/collectibles-shop/5ef5ab33e52bf089d61928b5bb407d474e2812b37c3c4a2e0d92cc66522338e9",
+        "reducedMotionSrc": "https://cdn.discordapp.com/media/v1/collectibles-shop/a5abe06035443feefc1fbce94b6d0c7e11b8fb082fe03c5d1b49daffda903221",
+        "effects": [
+          {
+            "src": "https://cdn.discordapp.com/media/v1/collectibles-shop/66c89674b16a76da71de09b35d219e09da3aa9f7f808247e4e36c7ab5e293aa6",
+            "loop": false,
+            "duration": 2988,
+            "start": 0,
+            "loopDelay": 0,
+            "zIndex": 110,
+            "randomizedSources": []
+          },
+          {
+            "src": "https://cdn.discordapp.com/media/v1/collectibles-shop/b3e6eeebda58d89cbd81b5a521f8f05c7bb4dd0e2d94fa02ef18e3ec865963f9",
+            "loop": true,
+            "duration": 2988,
+            "start": 5988,
+            "loopDelay": 3000,
+            "zIndex": 100,
+            "randomizedSources": []
+          }
+        ]
+      }
+    ],
+    "type": 1
+  },
+  {
+    "sku_id": "1551709318724849664",
+    "product_id": "1551709800604369028",
+    "name": "Lottie's Cauldron",
+    "category_name": "Cauldron Chaos",
+    "summary": "Show this effect when others view your profile.",
+    "items": [
+      {
+        "type": 1,
+        "sku_id": "1551709318724849664",
+        "title": "Lottie's Cauldron",
+        "description": "Show this effect when others view your profile.",
+        "accessibilityLabel": "A witch casts a spell into a cauldron, summoning a crow, cat, or fox.",
+        "animationType": 2,
+        "thumbnailPreviewSrc": "https://cdn.discordapp.com/media/v1/collectibles-shop/1f8b62514a782fe4d54fdd7fe1dbb6b6bf070716eaf8e41b332dba41ae00598f",
+        "reducedMotionSrc": "https://cdn.discordapp.com/media/v1/collectibles-shop/b7e0110143f9022379069cad2e9a87394f89fc22b85a63792711151071717c95",
+        "effects": [
+          {
+            "src": "https://cdn.discordapp.com/media/v1/collectibles-shop/5c8afd0840307d8903249d27c1255b2d892785a71bf4fe9ab5d08000949f190a",
+            "loop": true,
+            "duration": 4980,
+            "start": 7211,
+            "loopDelay": 2124,
+            "zIndex": 100,
+            "randomizedSources": []
+          },
+          {
+            "src": "https://cdn.discordapp.com/media/v1/collectibles-shop/43c477e789ef0df0d29e3ba3a5aa99ae411ac05f78b82e1a8d023498d058bd0f",
+            "loop": false,
+            "duration": 4980,
+            "start": 0,
+            "loopDelay": 0,
+            "zIndex": 110,
+            "randomizedSources": [
+              {
+                "src": "https://cdn.discordapp.com/media/v1/collectibles-shop/43c477e789ef0df0d29e3ba3a5aa99ae411ac05f78b82e1a8d023498d058bd0f"
+              },
+              {
+                "src": "https://cdn.discordapp.com/media/v1/collectibles-shop/ca2f790d22d113d9bee33297ca8fc6406b98f8a764359c175cdd227caf8db102"
+              },
+              {
+                "src": "https://cdn.discordapp.com/media/v1/collectibles-shop/75e5356aa4d51fa5fcb5679fc7b3f4c22cdc346b9950c33bfc856fa17419aa3e"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "type": 1
+  },
+  {
+    "sku_id": "1551709828034994176",
+    "product_id": "1551710006779322429",
+    "name": "Witching Hour",
+    "category_name": "Cauldron Chaos",
+    "summary": "Show this effect when others view your profile.",
+    "items": [
+      {
+        "type": 1,
+        "sku_id": "1551709828034994176",
+        "title": "Witching Hour",
+        "description": "Show this effect when others view your profile.",
+        "accessibilityLabel": "Bats fly across a full moon.",
+        "animationType": 2,
+        "thumbnailPreviewSrc": "https://cdn.discordapp.com/media/v1/collectibles-shop/c3ae886983d03f02a9908fbba63fb3f13ea6cf201c57b87d60ed0fb1ef541dd4",
+        "reducedMotionSrc": "https://cdn.discordapp.com/media/v1/collectibles-shop/13f330a26ce36317cd5091c278cd8748e3cfe6cb0d89f63816ff6601b509636b",
+        "effects": [
+          {
+            "src": "https://cdn.discordapp.com/media/v1/collectibles-shop/a0718b5e1c40d673d7286589f1e54fe6fd09564daf8996bc4bb44fe87e53d4ea",
+            "loop": false,
+            "duration": 4980,
+            "start": 0,
+            "loopDelay": 0,
+            "zIndex": 110,
+            "randomizedSources": []
+          },
+          {
+            "src": "https://cdn.discordapp.com/media/v1/collectibles-shop/a6080d56553bc218f1535706e87be77863ca79e0b843db6f46b21fb6f55e3d80",
+            "loop": true,
+            "duration": 4982,
+            "start": 6784,
+            "loopDelay": 2619,
+            "zIndex": 100,
+            "randomizedSources": []
+          }
+        ]
+      }
+    ],
+    "type": 1
+  },
+  {
+    "sku_id": "1545536891753857144",
+    "product_id": "1545538293016305694",
+    "name": "Autumn Garden",
+    "category_name": "Fall Foragers",
+    "summary": "Show this effect when others view your profile.",
+    "items": [
+      {
+        "type": 1,
+        "sku_id": "1545536891753857144",
+        "title": "Autumn Garden",
+        "description": "Show this effect when others view your profile.",
+        "accessibilityLabel": "Sunflowers bloom and pumpkins grow in the drizzling rain.",
+        "animationType": 1,
+        "thumbnailPreviewSrc": "https://cdn.discordapp.com/media/v1/collectibles-shop/665d257e9ff3475f7d5ca301191bfc7d95180dd1c119293fbc9fb0303abd0a98",
+        "reducedMotionSrc": "https://cdn.discordapp.com/media/v1/collectibles-shop/41e1031b1da05bbb69950cadbdca77c9206a5363d32ca773e473c6a266fac96d",
+        "effects": [
+          {
+            "src": "https://cdn.discordapp.com/media/v1/collectibles-shop/b09bd1d5ff1a75b3c55bacfd013b758df2b4a4bbb175fb7c964407fe67e8544a",
+            "loop": false,
+            "duration": 4980,
+            "start": 0,
+            "loopDelay": 0,
+            "zIndex": 110,
+            "randomizedSources": []
+          },
+          {
+            "src": "https://cdn.discordapp.com/media/v1/collectibles-shop/7379e3f6d88b1d35c7b0180acec64acd2f7b2d39728c7f143aaaa5ad9f4ca4c8",
+            "loop": true,
+            "duration": 4980,
+            "start": 4981,
+            "loopDelay": 0,
+            "zIndex": 100,
+            "randomizedSources": []
+          }
+        ]
+      }
+    ],
+    "type": 1
+  },
+  {
+    "sku_id": "1545538298884259930",
+    "product_id": "1545538596201570304",
+    "name": "Odette",
+    "category_name": "Fall Foragers",
+    "summary": "Show this effect when others view your profile.",
+    "items": [
+      {
+        "type": 1,
+        "sku_id": "1545538298884259930",
+        "title": "Odette",
+        "description": "Show this effect when others view your profile.",
+        "accessibilityLabel": "A swan glides on water as maple leaves fall around it.",
+        "animationType": 2,
+        "thumbnailPreviewSrc": "https://cdn.discordapp.com/media/v1/collectibles-shop/2ea54999168210cb9b989fa7942891211248431b9f807b24ba51eb43e8a4d819",
+        "reducedMotionSrc": "https://cdn.discordapp.com/media/v1/collectibles-shop/7b52cec2f1b08e7d66338e0f741bbb5b0eec804341af1ba4f6d3c9204237eca0",
+        "effects": [
+          {
+            "src": "https://cdn.discordapp.com/media/v1/collectibles-shop/f5a896de812973336955d653b836be862fa38346cc03efec3485eedcaff454c1",
+            "loop": false,
+            "duration": 4981,
+            "start": 0,
+            "loopDelay": 0,
+            "zIndex": 110,
+            "randomizedSources": []
+          },
+          {
+            "src": "https://cdn.discordapp.com/media/v1/collectibles-shop/42b9a68dea261dcde438a0efd924bc131d788d7cd2900ee6f362bbbd3a0416ea",
+            "loop": true,
+            "duration": 4980,
+            "start": 7981,
+            "loopDelay": 3000,
+            "zIndex": 100,
+            "randomizedSources": []
+          }
+        ]
+      }
+    ],
+    "type": 1
+  },
+  {
+    "sku_id": "1544102836437123182",
+    "product_id": "1544103038267039764",
+    "name": "Mer-Bubbles",
+    "category_name": "Mermaid Melodies",
+    "summary": "Show this effect when others view your profile.",
+    "items": [
+      {
+        "type": 1,
+        "sku_id": "1544102836437123182",
+        "title": "Mer-Bubbles",
+        "description": "Show this effect when others view your profile.",
+        "accessibilityLabel": "Iridescent bubbles and heart-shaped bubbles float upward.",
+        "animationType": 2,
+        "thumbnailPreviewSrc": "https://cdn.discordapp.com/media/v1/collectibles-shop/cbcc272d92c12625b122c3ac045007cbf203f4bc03d5e5a18271d711066642ed",
+        "reducedMotionSrc": "https://cdn.discordapp.com/media/v1/collectibles-shop/3dd2c4a42d402fbce611a0ba98a2eb987020a7bcf8971ebe7c32581342f1e52e",
+        "effects": [
+          {
+            "src": "https://cdn.discordapp.com/media/v1/collectibles-shop/d3809919c161a030bc9cc3149b4cbd227bc679a21ac1c4ac086fc1d7d97350b0",
+            "loop": false,
+            "duration": 4907,
+            "start": 0,
+            "loopDelay": 0,
+            "zIndex": 110,
+            "randomizedSources": []
+          },
+          {
+            "src": "https://cdn.discordapp.com/media/v1/collectibles-shop/564b1f2e6a765a912a05f56a0d622503dc7acf56980671e084a9da94c87ce646",
+            "loop": true,
+            "duration": 4907,
+            "start": 7646,
+            "loopDelay": 2600,
+            "zIndex": 100,
+            "randomizedSources": []
+          }
+        ]
+      }
+    ],
+    "type": 1
+  },
+  {
+    "sku_id": "1544103361148755998",
+    "product_id": "1544103542854389900",
+    "name": "Mermaid Muse",
+    "category_name": "Mermaid Melodies",
+    "summary": "Show this effect when others view your profile.",
+    "items": [
+      {
+        "type": 1,
+        "sku_id": "1544103361148755998",
+        "title": "Mermaid Muse",
+        "description": "Show this effect when others view your profile.",
+        "accessibilityLabel": "An iridescent mermaid with flowing hair and a shimmering tail swims past",
+        "animationType": 2,
+        "thumbnailPreviewSrc": "https://cdn.discordapp.com/media/v1/collectibles-shop/76bde72f5d4d168f04e97f1ecaf729e29fe0bc0904deb90b19dd18b9191accaa",
+        "reducedMotionSrc": "https://cdn.discordapp.com/media/v1/collectibles-shop/ec1f24b6228867066e35f3896b377595cb012057b528fed23546be6a6cac7ee1",
+        "effects": [
+          {
+            "src": "https://cdn.discordapp.com/media/v1/collectibles-shop/4a07534b42b61eb73f91d791c1565b266b87944490e418ccac86701cb4b7e1a1",
+            "loop": false,
+            "duration": 4907,
+            "start": 0,
+            "loopDelay": 0,
+            "zIndex": 110,
+            "randomizedSources": []
+          },
+          {
+            "src": "https://cdn.discordapp.com/media/v1/collectibles-shop/5989f529bfa0cc80dad59766a7a140f6216fcf87c75b1f994bdb0602011edfa7",
+            "loop": true,
+            "duration": 4907,
+            "start": 6926,
+            "loopDelay": 2600,
+            "zIndex": 100,
+            "randomizedSources": []
+          }
+        ]
+      }
+    ],
+    "type": 1
+  },
+  {
+    "sku_id": "1544103047083466772",
+    "product_id": "1544103351560699985",
+    "name": "Dancing Dolphins",
+    "category_name": "Mermaid Melodies",
+    "summary": "Show this effect when others view your profile.",
+    "items": [
+      {
+        "type": 1,
+        "sku_id": "1544103047083466772",
+        "title": "Dancing Dolphins",
+        "description": "Show this effect when others view your profile.",
+        "accessibilityLabel": "Dolphins leap above pastel clouds under sparkling stars.",
+        "animationType": 2,
+        "thumbnailPreviewSrc": "https://cdn.discordapp.com/media/v1/collectibles-shop/72a3f56de03275f1f3e9fc4cac238e29984a7336961f79b2f27a979f01cdeb75",
+        "reducedMotionSrc": "https://cdn.discordapp.com/media/v1/collectibles-shop/7548f538530bbfdbb9ba5692647dcab3ebf658a559dc0f4a553bf685083d4eca",
+        "effects": [
+          {
+            "src": "https://cdn.discordapp.com/media/v1/collectibles-shop/b2c710c81e5cd692cbc84717028a9964fd4391d79171e9bdefdb04e61aafd96b",
+            "loop": false,
+            "duration": 4907,
+            "start": 0,
+            "loopDelay": 0,
+            "zIndex": 110,
+            "randomizedSources": []
+          },
+          {
+            "src": "https://cdn.discordapp.com/media/v1/collectibles-shop/68db3457e058112908e0e4a7fd8a3f288cc3013a17e916f2dd1b996ae1bdc73e",
+            "loop": true,
+            "duration": 4901,
+            "start": 8132,
+            "loopDelay": 2800,
+            "zIndex": 100,
+            "randomizedSources": []
+          }
+        ]
+      }
+    ],
+    "type": 1
+  },
+  {
+    "sku_id": "1541462269999972432",
+    "product_id": "1541462485381414963",
+    "name": "Mothman",
+    "category_name": "Dark Folklore",
+    "summary": "Show this effect when others view your profile.",
+    "items": [
+      {
+        "type": 1,
+        "sku_id": "1541462269999972432",
+        "title": "Mothman",
+        "description": "Show this effect when others view your profile.",
+        "accessibilityLabel": "A red-eyed, owl-like creature perches on a bare branch under a full moon",
+        "animationType": 2,
+        "thumbnailPreviewSrc": "https://cdn.discordapp.com/media/v1/collectibles-shop/88278b3768b7a4e2dc71af8f77c136b07169c7eafb0cc752969bb07ada33e112",
+        "reducedMotionSrc": "https://cdn.discordapp.com/media/v1/collectibles-shop/39d61c814965ad280b0bd00a84d0e2689838ed4cf49659dae74c5f606ae57eb5",
+        "effects": [
+          {
+            "src": "https://cdn.discordapp.com/media/v1/collectibles-shop/1f2b91c50cc613ac683138f81c4fd6636445246275d0a43be220105b7426dc37",
+            "loop": false,
+            "duration": 5000,
+            "start": 0,
+            "loopDelay": 0,
+            "zIndex": 100,
+            "randomizedSources": []
+          },
+          {
+            "src": "https://cdn.discordapp.com/media/v1/collectibles-shop/6141bed8d0353c9104a069af0c42dc80967c72a4061c018f7ace53c1f4a359ad",
+            "loop": true,
+            "duration": 5000,
+            "start": 8000,
+            "loopDelay": 3500,
+            "zIndex": 101,
+            "randomizedSources": [
+              {
+                "src": "https://cdn.discordapp.com/media/v1/collectibles-shop/6141bed8d0353c9104a069af0c42dc80967c72a4061c018f7ace53c1f4a359ad"
+              },
+              {
+                "src": "https://cdn.discordapp.com/media/v1/collectibles-shop/018e9aacc0a05f90dd18b4851c7130041321d0dbdc5df32944d7d361d0e65794"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "type": 1
+  },
+  {
+    "sku_id": "1541458389949874236",
+    "product_id": "1541458651586236476",
+    "name": "Jersey Devil",
+    "category_name": "Dark Folklore",
+    "summary": "Show this effect when others view your profile.",
+    "items": [
+      {
+        "type": 1,
+        "sku_id": "1541458389949874236",
+        "title": "Jersey Devil",
+        "description": "Show this effect when others view your profile.",
+        "accessibilityLabel": "A horned devil creature emerges from a foggy forest",
+        "animationType": 2,
+        "thumbnailPreviewSrc": "https://cdn.discordapp.com/media/v1/collectibles-shop/c630a6338341e384a575da9bf2571237ae6b7317f8e77d47216d28b25a58270b",
+        "reducedMotionSrc": "https://cdn.discordapp.com/media/v1/collectibles-shop/ad2578e0962793622563a01bffd01134e2ca1349afd5a688351dc29e0fa47962",
+        "effects": [
+          {
+            "src": "https://cdn.discordapp.com/media/v1/collectibles-shop/4d6f618dbe94a45857e73fd2f66050d91e492bc16494e0bdc2786d545d34b40a",
+            "loop": false,
+            "duration": 5083,
+            "start": 0,
+            "loopDelay": 0,
+            "zIndex": 100,
+            "randomizedSources": []
+          },
+          {
+            "src": "https://cdn.discordapp.com/media/v1/collectibles-shop/5348393692e3b9d3fbee89d482f48589b541d62a41baa3d1c996528d458694b8",
+            "loop": true,
+            "duration": 5000,
+            "start": 8500,
+            "loopDelay": 3500,
+            "zIndex": 101,
+            "randomizedSources": []
+          }
+        ]
+      }
+    ],
+    "type": 1
+  },
+  {
+    "sku_id": "1541462491387662336",
+    "product_id": "1541462695356924115",
+    "name": "La Llorona",
+    "category_name": "Dark Folklore",
+    "summary": "Show this effect when others view your profile.",
+    "items": [
+      {
+        "type": 1,
+        "sku_id": "1541462491387662336",
+        "title": "La Llorona",
+        "description": "Show this effect when others view your profile.",
+        "accessibilityLabel": "A ghostly translucent figure drifts through misty light, trailed by glowing wisps",
+        "animationType": 1,
+        "thumbnailPreviewSrc": "https://cdn.discordapp.com/media/v1/collectibles-shop/daf7dc5e029a14dc6a1b5ae1bc000606d76cd212e2cb232e57f52baf66eda3e5",
+        "reducedMotionSrc": "https://cdn.discordapp.com/media/v1/collectibles-shop/8aac911cd9e9dd94e8282fb2ca18a2b5c0db4afe1ab921bdb7fca46b3a9d64b3",
+        "effects": [
+          {
+            "src": "https://cdn.discordapp.com/media/v1/collectibles-shop/1bbc69db6468dd93e7dc34414108dc3661f756f9c77adcf536e0cf2fb9c1f4f7",
+            "loop": false,
+            "duration": 5000,
+            "start": 0,
+            "loopDelay": 0,
+            "zIndex": 102,
+            "randomizedSources": []
+          },
+          {
+            "src": "https://cdn.discordapp.com/media/v1/collectibles-shop/00dc9fba5a4c13e82ac4b2b2173c4502c74fef3feda61ef4557437331e05349d",
+            "loop": true,
+            "duration": 5000,
+            "start": 8500,
+            "loopDelay": 5000,
+            "zIndex": 103,
+            "randomizedSources": []
+          }
+        ]
+      }
+    ],
+    "type": 1
+  },
+  {
+    "sku_id": "1538992070226608158",
+    "product_id": "1538992277983199242",
+    "name": "Whispering Rose",
+    "category_name": "Pale Reverie",
+    "summary": "Show this effect when others view your profile.",
+    "items": [
+      {
+        "type": 1,
+        "sku_id": "1538992070226608158",
+        "title": "Whispering Rose",
+        "description": "Show this effect when others view your profile.",
+        "accessibilityLabel": "Pale rose petals drift and sparkle across a soft lavender background",
+        "animationType": 2,
+        "thumbnailPreviewSrc": "https://cdn.discordapp.com/media/v1/collectibles-shop/fa324b1c3c17941dd4edb3cbeedc41d288660aa7cae440e1e61fd54651d78055",
+        "reducedMotionSrc": "https://cdn.discordapp.com/media/v1/collectibles-shop/94d15a5c39c60dcbee51bf7e9dc1112db3cb14aae3209ba7d273f9c20cdf7b44",
+        "effects": [
+          {
+            "src": "https://cdn.discordapp.com/media/v1/collectibles-shop/f6798f7dce84fed42daa90be43d3e5852e96baf9de60022065116d3ca137b096",
+            "loop": false,
+            "duration": 3984,
+            "start": 0,
+            "loopDelay": 0,
+            "zIndex": 110,
+            "randomizedSources": []
+          },
+          {
+            "src": "https://cdn.discordapp.com/media/v1/collectibles-shop/c9bafb1182c45452f70b58073d63d139ab6435cd261a63c10c1b6b048b6d9369",
+            "loop": true,
+            "duration": 2988,
+            "start": 5193,
+            "loopDelay": 2900,
+            "zIndex": 100,
+            "randomizedSources": []
+          }
+        ]
+      }
+    ],
+    "type": 1
+  },
+  {
+    "sku_id": "1538992284379652136",
+    "product_id": "1538992491145990214",
+    "name": "Midnight Howl",
+    "category_name": "Pale Reverie",
+    "summary": "Show this effect when others view your profile.",
+    "items": [
+      {
+        "type": 1,
+        "sku_id": "1538992284379652136",
+        "title": "Midnight Howl",
+        "description": "Show this effect when others view your profile.",
+        "accessibilityLabel": "A white wolf howls at a large glowing full moon against a starry night sky",
+        "animationType": 2,
+        "thumbnailPreviewSrc": "https://cdn.discordapp.com/media/v1/collectibles-shop/d54ed9347319264bb42a14757bbd19284570c98622162e1ac57ef4eac41a8204",
+        "reducedMotionSrc": "https://cdn.discordapp.com/media/v1/collectibles-shop/7370ce23b615f9369b369b98a7d71aced9eb1d6835dfe85c7e9ebe99097a8b53",
+        "effects": [
+          {
+            "src": "https://cdn.discordapp.com/media/v1/collectibles-shop/c8eda0d8533d69a251d780152bbfe6bac4fbbaab48be155a7c7dbebe8d74ed05",
+            "loop": false,
+            "duration": 2988,
+            "start": 0,
+            "loopDelay": 0,
+            "zIndex": 110,
+            "randomizedSources": []
+          },
+          {
+            "src": "https://cdn.discordapp.com/media/v1/collectibles-shop/8996b4926f52d07d4e791b6db6e132be07d0a34b2e63dadf32919542b9da004d",
+            "loop": true,
+            "duration": 2988,
+            "start": 5665,
+            "loopDelay": 2900,
+            "zIndex": 100,
+            "randomizedSources": []
+          }
+        ]
+      }
+    ],
+    "type": 1
+  },
+  {
+    "sku_id": "1538992498695872543",
+    "product_id": "1538992659467735101",
+    "name": "Shattered Wings",
+    "category_name": "Pale Reverie",
+    "summary": "Show this effect when others view your profile.",
+    "items": [
+      {
+        "type": 1,
+        "sku_id": "1538992498695872543",
+        "title": "Shattered Wings",
+        "description": "Show this effect when others view your profile.",
+        "accessibilityLabel": "A glowing, pale butterfly shatters like glass in mid-air against a sparkling lavender background",
+        "animationType": 2,
+        "thumbnailPreviewSrc": "https://cdn.discordapp.com/media/v1/collectibles-shop/dc424970b232e08726c601206010cca8fb4e37b8124e4e15f24af32bb18742ba",
+        "reducedMotionSrc": "https://cdn.discordapp.com/media/v1/collectibles-shop/14272d2d6dbd683a4238b4da2744a67b265a133e53e956c349a05bf65b8cce1a",
+        "effects": [
+          {
+            "src": "https://cdn.discordapp.com/media/v1/collectibles-shop/13e64b0456243ed81ae809a507d980cadf31d1b44848bd2c89d3c511604b25ff",
+            "loop": false,
+            "duration": 3984,
+            "start": 0,
+            "loopDelay": 0,
+            "zIndex": 110,
+            "randomizedSources": []
+          },
+          {
+            "src": "https://cdn.discordapp.com/media/v1/collectibles-shop/66349ad1617c21762b446035e03f536391351001a0261f3fc695292a0c00230b",
+            "loop": true,
+            "duration": 2988,
+            "start": 6109,
+            "loopDelay": 3000,
+            "zIndex": 100,
+            "randomizedSources": []
+          }
+        ]
+      }
+    ],
+    "type": 1
+  },
+  {
+    "sku_id": "1536487740575846491",
+    "product_id": "1536488160337465434",
+    "name": "Death's-Head Hawkmoth",
+    "category_name": "Creepy Crawlers",
+    "summary": "Show this effect when others view your profile.",
+    "items": [
+      {
+        "type": 1,
+        "sku_id": "1536487740575846491",
+        "title": "Death's-Head Hawkmoth",
+        "description": "Show this effect when others view your profile.",
+        "accessibilityLabel": "A death's-head hawk moth with a skull pattern on its body hovers beside a blue flower on a dark vine",
+        "animationType": 1,
+        "thumbnailPreviewSrc": "https://cdn.discordapp.com/media/v1/collectibles-shop/e00e481667db450acf22cfa733c7b1e998f3b08ac8eff6a26984ab0f3bb6a5d8",
+        "reducedMotionSrc": "https://cdn.discordapp.com/media/v1/collectibles-shop/e92bcc050f66f5e776fb5aa533663bd894d7d2a6b9dc3d89dae71d8fa1c02445",
+        "effects": [
+          {
+            "src": "https://cdn.discordapp.com/media/v1/collectibles-shop/cc1d801ab6767150f3450eb2003adab63e6ed9655ef67e19e9d09e91d3132743",
+            "loop": false,
+            "duration": 4731,
+            "start": 0,
+            "loopDelay": 0,
+            "zIndex": 110,
+            "randomizedSources": []
+          },
+          {
+            "src": "https://cdn.discordapp.com/media/v1/collectibles-shop/b5bd58a22f5e666768f6c3490246af0b0853473a26b3ea1a6fbd6caef4f2251b",
+            "loop": true,
+            "duration": 4980,
+            "start": 4732,
+            "loopDelay": 0,
+            "zIndex": 100,
+            "randomizedSources": []
+          }
+        ]
+      }
+    ],
+    "type": 1
+  },
+  {
+    "sku_id": "1536488170999521290",
+    "product_id": "1536488531214475284",
+    "name": "Praying Mantis",
+    "category_name": "Creepy Crawlers",
+    "summary": "Show this effect when others view your profile.",
+    "items": [
+      {
+        "type": 1,
+        "sku_id": "1536488170999521290",
+        "title": "Praying Mantis",
+        "description": "Show this effect when others view your profile.",
+        "accessibilityLabel": "A green praying mantis perches on a bare branch with forelegs raised",
+        "animationType": 2,
+        "thumbnailPreviewSrc": "https://cdn.discordapp.com/media/v1/collectibles-shop/2a11bc9d5c98fb52707816bf7a1c81e3170718ed40ad92369fc4374e60881334",
+        "reducedMotionSrc": "https://cdn.discordapp.com/media/v1/collectibles-shop/610694c6ff4f991ae060061fad98a012220a675af1a02eb899278900903b7b22",
+        "effects": [
+          {
+            "src": "https://cdn.discordapp.com/media/v1/collectibles-shop/b854481c862745ddcb07cef40d1bc5ece4d6a96bbb00c8071766190afe25c93c",
+            "loop": false,
+            "duration": 4982,
+            "start": 0,
+            "loopDelay": 0,
+            "zIndex": 120,
+            "randomizedSources": []
+          },
+          {
+            "src": "https://cdn.discordapp.com/media/v1/collectibles-shop/cb4a357faac2fe69673372bf9b57c58c13d155a34d93c41c9bc4eb3216336322",
+            "loop": true,
+            "duration": 4981,
+            "start": 8000,
+            "loopDelay": 11000,
+            "zIndex": 110,
+            "randomizedSources": []
+          },
+          {
+            "src": "https://cdn.discordapp.com/media/v1/collectibles-shop/1c7114d1d2fb7ea2f7a1c512750792b786328e092b8cf4e8ec8d3fffb25cc3b1",
+            "loop": true,
+            "duration": 4981,
+            "start": 16000,
+            "loopDelay": 11000,
+            "zIndex": 100,
+            "randomizedSources": []
+          }
+        ]
+      }
+    ],
+    "type": 1
+  },
+  {
+    "sku_id": "1536488550441291816",
+    "product_id": "1536488727864418404",
+    "name": "Dragonfly",
+    "category_name": "Creepy Crawlers",
+    "summary": "Show this effect when others view your profile.",
+    "items": [
+      {
+        "type": 1,
+        "sku_id": "1536488550441291816",
+        "title": "Dragonfly",
+        "description": "Show this effect when others view your profile.",
+        "accessibilityLabel": "A purple and green dragonfly hovers by",
+        "animationType": 2,
+        "thumbnailPreviewSrc": "https://cdn.discordapp.com/media/v1/collectibles-shop/3ad951dc5ac6b4f2db6cd4e06a5014d59b39b907dd31ffb11a36aaf04f2fe12e",
+        "reducedMotionSrc": "https://cdn.discordapp.com/media/v1/collectibles-shop/a6c737b8272f2ee9e4b225f5bc733fc4ad2602264bd4d5dda2e8155667d74c3e",
+        "effects": [
+          {
+            "src": "https://cdn.discordapp.com/media/v1/collectibles-shop/1f2c0b7e5d24c96e457cb84af14736af9cce121823b879e412c36fdb52e4830d",
+            "loop": false,
+            "duration": 4982,
+            "start": 0,
+            "loopDelay": 0,
+            "zIndex": 110,
+            "randomizedSources": []
+          },
+          {
+            "src": "https://cdn.discordapp.com/media/v1/collectibles-shop/29b8e31aaca559817ef878a7a9b41ec5307b78760d31ed1081c8aad6e6ed2d7b",
+            "loop": true,
+            "duration": 4980,
+            "start": 8000,
+            "loopDelay": 3000,
+            "zIndex": 100,
+            "randomizedSources": []
+          }
+        ]
+      }
+    ],
+    "type": 1
+  },
+  {
+    "sku_id": "1533921966996586707",
+    "product_id": "1533924268684083291",
+    "name": "Hellhound",
+    "category_name": "Underworld",
+    "summary": "Show this effect when others view your profile.",
+    "items": [
+      {
+        "type": 1,
+        "sku_id": "1533921966996586707",
+        "title": "Hellhound",
+        "description": "Show this effect when others view your profile.",
+        "accessibilityLabel": "A snarling 3-headed hellhound with sharp fangs rears up, trailing pink flames",
+        "animationType": 2,
+        "thumbnailPreviewSrc": "https://cdn.discordapp.com/media/v1/collectibles-shop/ee63dbed7337a57ac139ae5bb16f4c35fe2092e5471193bff974d3a14672a664",
+        "reducedMotionSrc": "https://cdn.discordapp.com/media/v1/collectibles-shop/a024aec0a1bc0536ad0fc051fa4dd32bb97db9cb5fca6cc2650e723e9318aeba",
+        "effects": [
+          {
+            "src": "https://cdn.discordapp.com/media/v1/collectibles-shop/db5a61d9fb5b447c626cd59cf00c45cc61e211b042c8d5397be5f17b4151c698",
+            "loop": false,
+            "duration": 4904,
+            "start": 0,
+            "loopDelay": 0,
+            "zIndex": 110,
+            "randomizedSources": []
+          },
+          {
+            "src": "https://cdn.discordapp.com/media/v1/collectibles-shop/36651b3517f1d214876474a0df786edf56a8efd545925c304a8e3155b47aa68b",
+            "loop": true,
+            "duration": 4905,
+            "start": 6686,
+            "loopDelay": 2400,
+            "zIndex": 100,
+            "randomizedSources": []
+          }
+        ]
+      }
+    ],
+    "type": 1
+  },
+  {
+    "sku_id": "1533925148925628628",
+    "product_id": "1533925447077855333",
+    "name": "Those Left Behind",
+    "category_name": "Underworld",
+    "summary": "Show this effect when others view your profile.",
+    "items": [
+      {
+        "type": 1,
+        "sku_id": "1533925148925628628",
+        "title": "Those Left Behind",
+        "description": "Show this effect when others view your profile.",
+        "accessibilityLabel": "Glowing blue spirits fly forward on the profile",
+        "animationType": 2,
+        "thumbnailPreviewSrc": "https://cdn.discordapp.com/media/v1/collectibles-shop/ab1ba7489d93676687c6cf08e8ac002fdf571537f450a07c380d67a96e0ce571",
+        "reducedMotionSrc": "https://cdn.discordapp.com/media/v1/collectibles-shop/2d81941fd2fc1e45e9c842d45acdeab08bc0f57c4aa5089737d6c940d4a2a0f4",
+        "effects": [
+          {
+            "src": "https://cdn.discordapp.com/media/v1/collectibles-shop/c6a804dacf39134b31719166fdf0debfb208c2284ef9aaa0d7a8db670405a092",
+            "loop": false,
+            "duration": 4908,
+            "start": 0,
+            "loopDelay": 0,
+            "zIndex": 110,
+            "randomizedSources": []
+          },
+          {
+            "src": "https://cdn.discordapp.com/media/v1/collectibles-shop/a5d939bee2b05ef76803472b5b8ecc27da965997fce90fc8f9e58d43c9f8970e",
+            "loop": true,
+            "duration": 3906,
+            "start": 7669,
+            "loopDelay": 2900,
+            "zIndex": 100,
+            "randomizedSources": []
+          }
+        ]
+      }
+    ],
+    "type": 1
+  },
+  {
+    "sku_id": "1531412408390914118",
+    "product_id": "1531412659919126749",
+    "name": "Solar Rays",
+    "category_name": "Solar Eclipse",
+    "summary": "Show this effect when others view your profile.",
+    "items": [
+      {
+        "type": 1,
+        "sku_id": "1531412408390914118",
+        "title": "Solar Rays",
+        "description": "Show this effect when others view your profile.",
+        "accessibilityLabel": "A glowing solar eclipse sends rays of golden light downward",
+        "animationType": 2,
+        "thumbnailPreviewSrc": "https://cdn.discordapp.com/media/v1/collectibles-shop/ef28c67f6ee7c03f1115ec62c0e48458b18d26d0391dd4fa58ea8f724ccef64e",
+        "reducedMotionSrc": "https://cdn.discordapp.com/media/v1/collectibles-shop/daecd8662d05312ddeba03f936c86abeea46fccef02f5e894349382100894380",
+        "effects": [
+          {
+            "src": "https://cdn.discordapp.com/media/v1/collectibles-shop/124a87da4f276710bc6f24a9990ef62f1f5e1d6a6c81237c3fa632dbf713aced",
+            "loop": false,
+            "duration": 3984,
+            "start": 0,
+            "loopDelay": 0,
+            "zIndex": 110,
+            "randomizedSources": []
+          },
+          {
+            "src": "https://cdn.discordapp.com/media/v1/collectibles-shop/d049dfe33467c2552ababf82e7dafa41def6133357552deabb1242596ac6248b",
+            "loop": true,
+            "duration": 4482,
+            "start": 6984,
+            "loopDelay": 3000,
+            "zIndex": 100,
+            "randomizedSources": []
+          }
+        ]
+      }
+    ],
+    "type": 1
+  },
+  {
+    "sku_id": "1531412671637880892",
+    "product_id": "1531413025427558571",
+    "name": "Suncatchers",
+    "category_name": "Solar Eclipse",
+    "summary": "Show this effect when others view your profile.",
+    "items": [
+      {
+        "type": 1,
+        "sku_id": "1531412671637880892",
+        "title": "Suncatchers",
+        "description": "Show this effect when others view your profile.",
+        "accessibilityLabel": "Golden crystal pendants hang from delicate chains across the top of the profile",
+        "animationType": 1,
+        "thumbnailPreviewSrc": "https://cdn.discordapp.com/media/v1/collectibles-shop/0f73a1d57c416e5bebc6575666c2f54fa19eb5b40334cbd911e6c321ac8d157c",
+        "reducedMotionSrc": "https://cdn.discordapp.com/media/v1/collectibles-shop/c8362093b7a7b4f711d679d2fa49d8a214e44748776a157e6c6b44f659e5d8d2",
+        "effects": [
+          {
+            "src": "https://cdn.discordapp.com/media/v1/collectibles-shop/728f0c927b5b50a012f73d81783e7814f9b5fea6d9aa4746ab2025081f968afe",
+            "loop": false,
+            "duration": 5905,
+            "start": 0,
+            "loopDelay": 0,
+            "zIndex": 110,
+            "randomizedSources": []
+          },
+          {
+            "src": "https://cdn.discordapp.com/media/v1/collectibles-shop/1a38f54679f592404326b9c7937efdc2d8b7548d510de13127277dea0b214d13",
+            "loop": true,
+            "duration": 5905,
+            "start": 5906,
+            "loopDelay": 0,
+            "zIndex": 100,
+            "randomizedSources": []
+          }
+        ]
+      }
+    ],
+    "type": 1
+  },
+  {
+    "sku_id": "1531413035569254500",
+    "product_id": "1531413256764133476",
+    "name": "Golden Ripples",
+    "category_name": "Solar Eclipse",
+    "summary": "Show this effect when others view your profile.",
+    "items": [
+      {
+        "type": 1,
+        "sku_id": "1531413035569254500",
+        "title": "Golden Ripples",
+        "description": "Show this effect when others view your profile.",
+        "accessibilityLabel": "Concentric golden wave patterns radiate outward",
+        "animationType": 2,
+        "thumbnailPreviewSrc": "https://cdn.discordapp.com/media/v1/collectibles-shop/f06947f99f113b091688d79f3b2d65f1e20c89ef1dcfb13e3481a2853f3ab034",
+        "reducedMotionSrc": "https://cdn.discordapp.com/media/v1/collectibles-shop/1b520b557b5e67a207c1e9e70b2fdca671a2178bb89c79506ee276d3f648987e",
+        "effects": [
+          {
+            "src": "https://cdn.discordapp.com/media/v1/collectibles-shop/7d3664f40f3c620e971a26cf240735d34d6ae8c7236b9b35d06a86e65937e831",
+            "loop": false,
+            "duration": 2988,
+            "start": 0,
+            "loopDelay": 0,
+            "zIndex": 110,
+            "randomizedSources": []
+          },
+          {
+            "src": "https://cdn.discordapp.com/media/v1/collectibles-shop/e6c1639746e2fb16932237221c527488d459713416c9d3a2044b1533d06dc0a1",
+            "loop": true,
+            "duration": 3984,
+            "start": 5988,
+            "loopDelay": 3000,
+            "zIndex": 100,
+            "randomizedSources": []
+          }
+        ]
+      }
+    ],
+    "type": 1
+  },
+  {
+    "sku_id": "1519795377681731806",
+    "product_id": "1519795626429124708",
+    "name": "Shiver",
+    "category_name": "Fin.",
+    "summary": "Show this effect when others view your profile.",
+    "items": [
+      {
+        "type": 1,
+        "sku_id": "1519795377681731806",
+        "title": "Shiver",
+        "description": "Show this effect when others view your profile.",
+        "accessibilityLabel": "Dark shark silhouettes circle overhead in the water as if closing in",
+        "animationType": 1,
+        "thumbnailPreviewSrc": "https://cdn.discordapp.com/media/v1/collectibles-shop/b6f265ce5b8663ac063871c792f2f087a67d4670bc2010214f9ca65114b88f48",
+        "reducedMotionSrc": "https://cdn.discordapp.com/media/v1/collectibles-shop/331c793ab3f70e183a9ae821992aa490fa22767740da0b0f27ba2d4cdb17783a",
+        "effects": [
+          {
+            "src": "https://cdn.discordapp.com/media/v1/collectibles-shop/8274a57f4d55d382e3ab04ea178d274456bc397a7f2846f07962de8e01593b68",
+            "loop": false,
+            "duration": 5000,
+            "start": 0,
+            "loopDelay": 0,
+            "zIndex": 100,
+            "randomizedSources": []
+          },
+          {
+            "src": "https://cdn.discordapp.com/media/v1/collectibles-shop/52385aff9666affe84b73f56e8ebccba906df0978ee93ed56301c7fb1c890af0",
+            "loop": false,
+            "duration": 5000,
+            "start": 8000,
+            "loopDelay": 0,
+            "zIndex": 101,
+            "randomizedSources": []
+          },
+          {
+            "src": "https://cdn.discordapp.com/media/v1/collectibles-shop/ff91e837fc27b6147481ab8bfef2769c45e13bfffaf60bf8931f10def33c10db",
+            "loop": true,
+            "duration": 5000,
+            "start": 13001,
+            "loopDelay": 5000,
+            "zIndex": 102,
+            "randomizedSources": []
+          },
+          {
+            "src": "https://cdn.discordapp.com/media/v1/collectibles-shop/2884b01ea871d48b778e75b202fdb6d2f766b3adba3ae695915c4e4b3be9c322",
+            "loop": true,
+            "duration": 5000,
+            "start": 18002,
+            "loopDelay": 5000,
+            "zIndex": 103,
+            "randomizedSources": []
+          }
+        ]
+      }
+    ],
+    "type": 1
+  },
+  {
+    "sku_id": "1516561413848694894",
+    "product_id": "1516561614831095911",
+    "name": "Always Watching",
+    "category_name": "Night Terrors",
+    "summary": "Show this effect when others view your profile.",
+    "items": [
+      {
+        "type": 1,
+        "sku_id": "1516561413848694894",
+        "title": "Always Watching",
+        "description": "Show this effect when others view your profile.",
+        "accessibilityLabel": "Glowing eyes and white smiling teeth peer out from the shadows",
+        "animationType": 2,
+        "thumbnailPreviewSrc": "https://cdn.discordapp.com/media/v1/collectibles-shop/44073352736ba9910fe5dfb0ca31125d985b281efd72cf19ba1bd9ed073e0df9",
+        "reducedMotionSrc": "https://cdn.discordapp.com/media/v1/collectibles-shop/1ac2c56c5a56365747a5e2e3af40b7c218fcff24f440c5b955fc728eef347c10",
+        "effects": [
+          {
+            "src": "https://cdn.discordapp.com/media/v1/collectibles-shop/4394a572d2d2b1eddbc253c6c77e3725ea55a379ace4a998267afe37b2fe352b",
+            "loop": false,
+            "duration": 4980,
+            "start": 0,
+            "loopDelay": 0,
+            "zIndex": 110,
+            "randomizedSources": []
+          },
+          {
+            "src": "https://cdn.discordapp.com/media/v1/collectibles-shop/41bdd75fdbffcb851d65825cd0f6a13d2876d29c145b888074c0af55b7dfba9c",
+            "loop": true,
+            "duration": 4907,
+            "start": 7907,
+            "loopDelay": 3000,
+            "zIndex": 100,
+            "randomizedSources": []
+          }
+        ]
+      }
+    ],
+    "type": 1
+  },
+  {
+    "sku_id": "1516560602187825362",
+    "product_id": "1516560838687723541",
+    "name": "Let's Play",
+    "category_name": "Night Terrors",
+    "summary": "Show this effect when others view your profile.",
+    "items": [
+      {
+        "type": 1,
+        "sku_id": "1516560602187825362",
+        "title": "Let's Play",
+        "description": "Show this effect when others view your profile.",
+        "accessibilityLabel": "A smiling face with teeth in its eye sockets parts its hair and peeks out",
+        "animationType": 2,
+        "thumbnailPreviewSrc": "https://cdn.discordapp.com/media/v1/collectibles-shop/120627a78de773d458668ba9dc5db233e94df7f70f321e3e2f752b63e4797a3a",
+        "reducedMotionSrc": "https://cdn.discordapp.com/media/v1/collectibles-shop/6ed5df054c6dd16df5f7f5fc5a9f746599cf4ba730ba65fd3af75dfe6db77bcd",
+        "effects": [
+          {
+            "src": "https://cdn.discordapp.com/media/v1/collectibles-shop/84168a5adc7db3805121683b85f398b21ebfd9e0396bc9a2bbf70591acb482fb",
+            "loop": false,
+            "duration": 4904,
+            "start": 0,
+            "loopDelay": 0,
+            "zIndex": 110,
+            "randomizedSources": []
+          },
+          {
+            "src": "https://cdn.discordapp.com/media/v1/collectibles-shop/be67d92063f863236b59b19e84ab4a82c43d9cf99b1640636c69cfecad3dbcb2",
+            "loop": true,
+            "duration": 4906,
+            "start": 7906,
+            "loopDelay": 3000,
+            "zIndex": 100,
+            "randomizedSources": []
+          }
+        ]
+      }
+    ],
+    "type": 1
+  },
+  {
+    "sku_id": "1516560866609467452",
+    "product_id": "1516561405388525618",
+    "name": "Trapped Souls",
+    "category_name": "Night Terrors",
+    "summary": "Show this effect when others view your profile.",
+    "items": [
+      {
+        "type": 1,
+        "sku_id": "1516560866609467452",
+        "title": "Trapped Souls",
+        "description": "Show this effect when others view your profile.",
+        "accessibilityLabel": "Pale hands press against a dark surface beside a screaming face as if trapped",
+        "animationType": 2,
+        "thumbnailPreviewSrc": "https://cdn.discordapp.com/media/v1/collectibles-shop/e2813c660991d5673001a44e5ab7756439dc269531da642f4cf9aa9482e8b2b9",
+        "reducedMotionSrc": "https://cdn.discordapp.com/media/v1/collectibles-shop/ed488d8c0950dde3be8facd759b0ea3d23af991d0d1dc72e5dd918eec98dd7c5",
+        "effects": [
+          {
+            "src": "https://cdn.discordapp.com/media/v1/collectibles-shop/3b74ba84c8941ad0d91afafd00d169b8124cd2956fcaa7fda3b784a6edafcba6",
+            "loop": false,
+            "duration": 4900,
+            "start": 0,
+            "loopDelay": 0,
+            "zIndex": 110,
+            "randomizedSources": []
+          },
+          {
+            "src": "https://cdn.discordapp.com/media/v1/collectibles-shop/ab4385a5a8e984e11ddd60bf8d5378f9ddc0f706bf6c1a0b5ba2a4df666c01fd",
+            "loop": true,
+            "duration": 4908,
+            "start": 7908,
+            "loopDelay": 3000,
+            "zIndex": 100,
+            "randomizedSources": []
+          }
+        ]
+      }
+    ],
+    "type": 1
+  },
+  {
+    "sku_id": "1513672813473435668",
+    "product_id": "1513673398755262595",
+    "name": "Peek a Boo",
+    "category_name": "Toy Story",
+    "summary": "Show this effect when others view your profile.",
+    "items": [
+      {
+        "type": 1,
+        "sku_id": "1513672813473435668",
+        "title": "Peek a Boo",
+        "description": "Show this effect when others view your profile.",
+        "accessibilityLabel": "Toy Story toys ducking down then popping back up",
+        "animationType": 2,
+        "thumbnailPreviewSrc": "https://cdn.discordapp.com/media/v1/collectibles-shop/16388adc433ce477bfaa68a7f5aaf593f8d0335c91b9b246d0559d6839d8086a",
+        "reducedMotionSrc": "https://cdn.discordapp.com/media/v1/collectibles-shop/ab6c60108d07adadfb48d23e6c7026de15c73b21ede87dc101f27e56f6b1dc74",
+        "effects": [
+          {
+            "src": "https://cdn.discordapp.com/media/v1/collectibles-shop/d69b688b886389318d55fa64bdf4b4e9b11b6467f4bb0f4ca6e3936f310db54e",
+            "loop": false,
+            "duration": 4417,
+            "start": 0,
+            "loopDelay": 0,
+            "zIndex": 100,
+            "randomizedSources": []
+          },
+          {
+            "src": "https://cdn.discordapp.com/media/v1/collectibles-shop/cf676f2600591a8f5153a84697739b68757889fa70c0be232cb545b9bf6fb3dd",
+            "loop": true,
+            "duration": 5000,
+            "start": 4450,
+            "loopDelay": 10000,
+            "zIndex": 101,
+            "randomizedSources": []
+          },
+          {
+            "src": "https://cdn.discordapp.com/media/v1/collectibles-shop/8c6312455749b403fc75e4809a31af5c3ce2ea351be57758872f7e466e77f4a2",
+            "loop": true,
+            "duration": 4999,
+            "start": 10000,
+            "loopDelay": 10000,
+            "zIndex": 102,
+            "randomizedSources": []
+          },
+          {
+            "src": "https://cdn.discordapp.com/media/v1/collectibles-shop/e96559eafd44080bd61185d722e57f74ef65e6aea911a6cebcfa415b3d6463d9",
+            "loop": true,
+            "duration": 5000,
+            "start": 12000,
+            "loopDelay": 10000,
+            "zIndex": 103,
+            "randomizedSources": []
+          }
+        ]
+      }
+    ],
+    "type": 1
+  },
+  {
+    "sku_id": "1508886220908925130",
+    "product_id": "1508888735817666802",
+    "name": "First Breath",
+    "category_name": "Twilight Seas",
+    "summary": "Show this effect when others view your profile.",
+    "items": [
+      {
+        "type": 1,
+        "sku_id": "1508886220908925130",
+        "title": "First Breath",
+        "description": "Show this effect when others view your profile.",
+        "accessibilityLabel": "A glowing whale breaching out of a luminous mist with a glowing golden waterfall behind it",
+        "animationType": 2,
+        "thumbnailPreviewSrc": "https://cdn.discordapp.com/media/v1/collectibles-shop/6c2fdc74c56495690285eccd078b1cfaa0a78f263a3d0721aa5b0b58bc2f5806",
+        "reducedMotionSrc": "https://cdn.discordapp.com/media/v1/collectibles-shop/4795c1e0aecff1326784648916d135b35897d2b3d3d3792e8bbc37758fbbd1fc",
+        "effects": [
+          {
+            "src": "https://cdn.discordapp.com/media/v1/collectibles-shop/2d6d0b6be4bfa46478827d2c99c11549aaf6e1c267c3bbf675a836be6e86edaa",
+            "loop": false,
+            "duration": 4920,
+            "start": 0,
+            "loopDelay": 0,
+            "zIndex": 100,
+            "randomizedSources": []
+          },
+          {
+            "src": "https://cdn.discordapp.com/media/v1/collectibles-shop/f95c9dea09bdc82cd4e7cae3ba1f8a68cb6aeeb90451094779a0640ad32d04ec",
+            "loop": true,
+            "duration": 4920,
+            "start": 7200,
+            "loopDelay": 4000,
+            "zIndex": 101,
+            "randomizedSources": []
+          }
+        ]
+      }
+    ],
+    "type": 1
+  },
+  {
+    "sku_id": "1508888749524648027",
+    "product_id": "1508889233136422912",
+    "name": "Falling Stars",
+    "category_name": "Twilight Seas",
+    "summary": "Show this effect when others view your profile.",
+    "items": [
+      {
+        "type": 1,
+        "sku_id": "1508888749524648027",
+        "title": "Falling Stars",
+        "description": "Show this effect when others view your profile.",
+        "accessibilityLabel": "Glowing stars falling from the sky and submerging into a dark ocean",
+        "animationType": 2,
+        "thumbnailPreviewSrc": "https://cdn.discordapp.com/media/v1/collectibles-shop/9f77a88352e50a0e92fc7b55339be67080140ceb332ae92b307df2dc3d7fd0b8",
+        "reducedMotionSrc": "https://cdn.discordapp.com/media/v1/collectibles-shop/542b312bc7287c371a9bbde1719e320a4090fd5fef3fbad53614c104350bdbb7",
+        "effects": [
+          {
+            "src": "https://cdn.discordapp.com/media/v1/collectibles-shop/ad15541b7eeda933a14ff4246562087787aa9ed0ea9e1105dea784077514dd63",
+            "loop": false,
+            "duration": 4920,
+            "start": 0,
+            "loopDelay": 0,
+            "zIndex": 100,
+            "randomizedSources": []
+          },
+          {
+            "src": "https://cdn.discordapp.com/media/v1/collectibles-shop/b4d8e2fcad0a9558d6a1a8160696a29d65c45a58ae421f85e5fee1e88f40f0e8",
+            "loop": true,
+            "duration": 4920,
+            "start": 6400,
+            "loopDelay": 2400,
+            "zIndex": 101,
+            "randomizedSources": []
+          }
+        ]
+      }
+    ],
+    "type": 1
+  },
+  {
+    "sku_id": "1508885191136120943",
+    "product_id": "1508886145742929930",
+    "name": "Midnight Mantas",
+    "category_name": "Twilight Seas",
+    "summary": "Show this effect when others view your profile.",
+    "items": [
+      {
+        "type": 1,
+        "sku_id": "1508885191136120943",
+        "title": "Midnight Mantas",
+        "description": "Show this effect when others view your profile.",
+        "accessibilityLabel": "Glowing golden and blue manta rays gliding upward together",
+        "animationType": 2,
+        "thumbnailPreviewSrc": "https://cdn.discordapp.com/media/v1/collectibles-shop/a5f35813a6da4ec4b1477af023f64b8d343c966e6adc5959f96c8225ecbc14bd",
+        "reducedMotionSrc": "https://cdn.discordapp.com/media/v1/collectibles-shop/8c595f851184b54d0ceb109290a483c9a5aafd89a27cc8af329479ec73527154",
+        "effects": [
+          {
+            "src": "https://cdn.discordapp.com/media/v1/collectibles-shop/1e3b6b40536d7fd750b108c1798dbf4d23b9eb0104de688dfd176e1b098197c5",
+            "loop": false,
+            "duration": 2520,
+            "start": 0,
+            "loopDelay": 0,
+            "zIndex": 110,
+            "randomizedSources": []
+          },
+          {
+            "src": "https://cdn.discordapp.com/media/v1/collectibles-shop/e33db2c2c2cc9d3545ad36df72aeb2fb9b32fa747d69b53ebd226e553879c85c",
+            "loop": true,
+            "duration": 3662,
+            "start": 5629,
+            "loopDelay": 2935,
+            "zIndex": 100,
+            "randomizedSources": []
+          }
+        ]
+      }
+    ],
+    "type": 1
+  },
+  {
+    "sku_id": "1503450343152029737",
+    "product_id": "1503450632592293939",
+    "name": "Soaring Mando",
+    "category_name": "The Mandalorian and Grogu",
+    "summary": "Show this effect when others view your profile.",
+    "items": [
+      {
+        "type": 1,
+        "sku_id": "1503450343152029737",
+        "title": "Soaring Mando",
+        "description": "Show this effect when others view your profile.",
+        "accessibilityLabel": "The Mandalorian, a silver-armored bounty hunter, flying with a jetpack",
+        "animationType": 2,
+        "thumbnailPreviewSrc": "https://cdn.discordapp.com/media/v1/collectibles-shop/9e8bf9f445da885737be4e491cf45d4d21b707bf1197fc35443e478d5e1b00cd",
+        "reducedMotionSrc": "https://cdn.discordapp.com/media/v1/collectibles-shop/298784c2d142f1e0f202c81757522e51cc3f91813a26e16422f25d80594d0f26",
+        "effects": [
+          {
+            "src": "https://cdn.discordapp.com/media/v1/collectibles-shop/1bfe40832101de9935c2dfd9f06eb4b00d1d71e0d1eeba25ddeb8318af8e541a",
+            "loop": false,
+            "duration": 5000,
+            "start": 0,
+            "loopDelay": 0,
+            "zIndex": 100,
+            "randomizedSources": []
+          },
+          {
+            "src": "https://cdn.discordapp.com/media/v1/collectibles-shop/3f6517bf90c8d5901e04410e6e2fb06eab17a7479e8a5366dcb8e4892dc0936f",
+            "loop": true,
+            "duration": 5000,
+            "start": 6500,
+            "loopDelay": 2500,
+            "zIndex": 101,
+            "randomizedSources": []
+          }
+        ]
+      }
+    ],
+    "type": 1
+  },
+  {
+    "sku_id": "1503450640985362544",
+    "product_id": "1503450939682455654",
+    "name": "Hover Pram",
+    "category_name": "The Mandalorian and Grogu",
+    "summary": "Show this effect when others view your profile.",
+    "items": [
+      {
+        "type": 1,
+        "sku_id": "1503450640985362544",
+        "title": "Hover Pram",
+        "description": "Show this effect when others view your profile.",
+        "accessibilityLabel": "Grogu, a small green alien, peeking happily out of his egg-shaped pram as it hovers through the air",
+        "animationType": 2,
+        "thumbnailPreviewSrc": "https://cdn.discordapp.com/media/v1/collectibles-shop/489422a0d7502785671b8c07722e9b8735b0c7b3a9e0b18ad3db199626e73bed",
+        "reducedMotionSrc": "https://cdn.discordapp.com/media/v1/collectibles-shop/21b05a22430e7c4844ccb4300b2df345a0f5b8cee677102eaf5554aa55a7b25d",
+        "effects": [
+          {
+            "src": "https://cdn.discordapp.com/media/v1/collectibles-shop/76f0d180ed5ddbb339efb6b39d441eacc5d130219f1f5047085afa5eda51ed48",
+            "loop": false,
+            "duration": 5000,
+            "start": 0,
+            "loopDelay": 0,
+            "zIndex": 103,
+            "randomizedSources": []
+          },
+          {
+            "src": "https://cdn.discordapp.com/media/v1/collectibles-shop/7ed55285bd5af33d2c32cea5b342225487b24b4bfd62b69610225aba279a2f38",
+            "loop": true,
+            "duration": 5000,
+            "start": 6000,
+            "loopDelay": 8500,
+            "zIndex": 101,
+            "randomizedSources": []
+          },
+          {
+            "src": "https://cdn.discordapp.com/media/v1/collectibles-shop/56fe79907ec2430e3c7395e85f8b7f58271949369cbcf370354323f5709bedbd",
+            "loop": true,
+            "duration": 5000,
+            "start": 11000,
+            "loopDelay": 8600,
+            "zIndex": 102,
+            "randomizedSources": []
+          },
+          {
+            "src": "https://cdn.discordapp.com/media/v1/collectibles-shop/81b940aba9fba403625642fef2978ffc5ded83646fe49d1c6e12ccc5cbbeca90",
+            "loop": true,
+            "duration": 5000,
+            "start": 6200,
+            "loopDelay": 1700,
+            "zIndex": 103,
+            "randomizedSources": []
+          }
+        ]
+      }
+    ],
+    "type": 1
+  },
+  {
+    "sku_id": "1503450959014137976",
+    "product_id": "1503451175859654696",
+    "name": "Mando and Grogu",
+    "category_name": "The Mandalorian and Grogu",
+    "summary": "Show this effect when others view your profile.",
+    "items": [
+      {
+        "type": 1,
+        "sku_id": "1503450959014137976",
+        "title": "Mando and Grogu",
+        "description": "Show this effect when others view your profile.",
+        "accessibilityLabel": "The Mandalorian cradling Grogu against a burst of hyperspace light",
+        "animationType": 1,
+        "thumbnailPreviewSrc": "https://cdn.discordapp.com/media/v1/collectibles-shop/d7a4ce5be02c888e215dd2e13c666e92e1dc691db21bd1220730dd8f94449ef4",
+        "reducedMotionSrc": "https://cdn.discordapp.com/media/v1/collectibles-shop/84af1c085a8a8667b87d0e200da4119862901b033ffa74eb2383939a734a7dea",
+        "effects": [
+          {
+            "src": "https://cdn.discordapp.com/media/v1/collectibles-shop/a6b57317c7eb57133182a65e299e914e19616f56c83ef9e44775c76d7572fec3",
+            "loop": false,
+            "duration": 5000,
+            "start": 0,
+            "loopDelay": 0,
+            "zIndex": 100,
+            "randomizedSources": []
+          },
+          {
+            "src": "https://cdn.discordapp.com/media/v1/collectibles-shop/8b5897b1272fc9e6f9c36990c25793c9624f4ee436523c7c942b59bf27e71dbc",
+            "loop": false,
+            "duration": 5000,
+            "start": 0,
+            "loopDelay": 0,
+            "zIndex": 101,
+            "randomizedSources": []
+          },
+          {
+            "src": "https://cdn.discordapp.com/media/v1/collectibles-shop/a6b57317c7eb57133182a65e299e914e19616f56c83ef9e44775c76d7572fec3",
+            "loop": false,
+            "duration": 5000,
+            "start": 0,
+            "loopDelay": 0,
+            "zIndex": 102,
+            "randomizedSources": []
+          },
+          {
+            "src": "https://cdn.discordapp.com/media/v1/collectibles-shop/8b5897b1272fc9e6f9c36990c25793c9624f4ee436523c7c942b59bf27e71dbc",
+            "loop": true,
+            "duration": 5000,
+            "start": 6800,
+            "loopDelay": 2500,
+            "zIndex": 103,
+            "randomizedSources": []
+          }
+        ]
+      }
+    ],
+    "type": 1
+  },
+  {
+    "sku_id": "1500910942739894372",
+    "product_id": "1500911161707593820",
+    "name": "Starlight Wand",
+    "category_name": "Starlight Magic",
+    "summary": "Show this effect when others view your profile.",
+    "items": [
+      {
+        "type": 1,
+        "sku_id": "1500910942739894372",
+        "title": "Starlight Wand",
+        "description": "Show this effect when others view your profile.",
+        "accessibilityLabel": "Glowing wand topped with a star emitting light trails and pink petals",
+        "animationType": 1,
+        "thumbnailPreviewSrc": "https://cdn.discordapp.com/media/v1/collectibles-shop/b891d1ef7d14aa41fa84878a2b3c55f7cf35156b4737c3954278af3410217d44",
+        "reducedMotionSrc": "https://cdn.discordapp.com/media/v1/collectibles-shop/27e250e7f1172de34d26ef4dd72ab78896113aa3aa25b95cc78ddded3779ed6c",
+        "effects": [
+          {
+            "src": "https://cdn.discordapp.com/media/v1/collectibles-shop/54add6960ac98c5c6af494531dbeec96b9fff71c5ac028b16c05557f8144eca2",
+            "loop": false,
+            "duration": 4000,
+            "start": 0,
+            "loopDelay": 0,
+            "zIndex": 100,
+            "randomizedSources": []
+          },
+          {
+            "src": "https://cdn.discordapp.com/media/v1/collectibles-shop/9cf28c832863d567277d7fdd7cd98e84b71d034552529e2a63e8292b911cc301",
+            "loop": true,
+            "duration": 3000,
+            "start": 7000,
+            "loopDelay": 5000,
+            "zIndex": 101,
+            "randomizedSources": []
+          },
+          {
+            "src": "https://cdn.discordapp.com/media/v1/collectibles-shop/7edde14a780dfef0a6c7ffc8b4d89bde4350cc5a187ac1d5996492ede572fcdf",
+            "loop": true,
+            "duration": 3000,
+            "start": 4001,
+            "loopDelay": 0,
+            "zIndex": 102,
+            "randomizedSources": []
+          }
+        ]
+      }
+    ],
+    "type": 1
+  },
+  {
+    "sku_id": "1500910723621060658",
+    "product_id": "1500910932270911668",
+    "name": "Cosmic Guardian",
+    "category_name": "Starlight Magic",
+    "summary": "Show this effect when others view your profile.",
+    "items": [
+      {
+        "type": 1,
+        "sku_id": "1500910723621060658",
+        "title": "Cosmic Guardian",
+        "description": "Show this effect when others view your profile.",
+        "accessibilityLabel": "Pastel blue bear with wings floating among stars and winking",
+        "animationType": 2,
+        "thumbnailPreviewSrc": "https://cdn.discordapp.com/media/v1/collectibles-shop/8cd9850d53282f56e048ff74571e4b59bb323ecbf304c2ece25e8ea9d52adc9a",
+        "reducedMotionSrc": "https://cdn.discordapp.com/media/v1/collectibles-shop/385c4e0f55c2c7830637ea9d87d3079a3d7432caed4be37affba224eded7309b",
+        "effects": [
+          {
+            "src": "https://cdn.discordapp.com/media/v1/collectibles-shop/62d26c8cffa319cd9d1f7a29fa5833298a1ffcd72fb8ef1c3b644581c4a086b8",
+            "loop": false,
+            "duration": 3000,
+            "start": 0,
+            "loopDelay": 0,
+            "zIndex": 100,
+            "randomizedSources": []
+          },
+          {
+            "src": "https://cdn.discordapp.com/media/v1/collectibles-shop/0350f57d170f2bde273f4d44d4cb2c4dcd63e8abda8d7c1c979496328f63e1bc",
+            "loop": true,
+            "duration": 3000,
+            "start": 5000,
+            "loopDelay": 4000,
+            "zIndex": 101,
+            "randomizedSources": []
+          }
+        ]
+      }
+    ],
+    "type": 1
+  },
+  {
+    "sku_id": "1500910389003816990",
+    "product_id": "1500910710849274018",
+    "name": "Heart Beam",
+    "category_name": "Starlight Magic",
+    "summary": "Show this effect when others view your profile.",
+    "items": [
+      {
+        "type": 1,
+        "sku_id": "1500910389003816990",
+        "title": "Heart Beam",
+        "description": "Show this effect when others view your profile.",
+        "accessibilityLabel": "Radiant beams of hearts projecting outward from a pink heart shaped crystal in the center",
+        "animationType": 2,
+        "thumbnailPreviewSrc": "https://cdn.discordapp.com/media/v1/collectibles-shop/012470a0c0785ba2e4e7f706d864b694236d2f92a99d1cb182549ef08868128f",
+        "reducedMotionSrc": "https://cdn.discordapp.com/media/v1/collectibles-shop/4688ada42d7372ef175fc6184c1174b2d0f2f3269f4873b4d4df6f2dc3b0caa5",
+        "effects": [
+          {
+            "src": "https://cdn.discordapp.com/media/v1/collectibles-shop/4405689265fe62c32d14d468fec4e611058e175566cc09112308b6d62aca7c13",
+            "loop": false,
+            "duration": 3000,
+            "start": 0,
+            "loopDelay": 0,
+            "zIndex": 100,
+            "randomizedSources": []
+          },
+          {
+            "src": "https://cdn.discordapp.com/media/v1/collectibles-shop/6875bb355d9a6c212852104f863a89ed585cf747f0b5b049510c10fd476878c3",
+            "loop": true,
+            "duration": 3000,
+            "start": 5000,
+            "loopDelay": 4000,
+            "zIndex": 101,
+            "randomizedSources": []
+          }
+        ]
+      }
+    ],
+    "type": 1
+  }
+]
