@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { motion } from 'motion/react';
-import { ArrowRight, Lock, Users } from 'lucide-react';
 import { BETA_MAX_ACCOUNTS } from '../lib/storage';
 
 const TITLE_CHARS = Array.from('Talky v3!');
@@ -8,26 +7,17 @@ const TITLE_CHARS = Array.from('Talky v3!');
 interface HeroTitleProps {
   betaCount: number | null;
   maxBetaCount?: number;
-  isSignedIn?: boolean;
-  onOpenLogin: () => void;
-  onOpenRegister: () => void;
-  onOpenApp: () => void;
 }
 
 export function HeroTitle({
   betaCount,
   maxBetaCount = BETA_MAX_ACCOUNTS,
-  isSignedIn = false,
-  onOpenLogin,
-  onOpenRegister,
-  onOpenApp,
 }: HeroTitleProps) {
   const [isHovered, setIsHovered] = useState(false);
 
   const safeCount = betaCount !== null ? Math.min(maxBetaCount, Math.max(0, betaCount)) : null;
   const isFull = safeCount !== null && safeCount >= maxBetaCount;
   const spotsLeft = safeCount !== null ? Math.max(0, maxBetaCount - safeCount) : null;
-  const progressPct = safeCount !== null ? Math.min(100, (safeCount / maxBetaCount) * 100) : 0;
 
   return (
     <section
@@ -105,94 +95,23 @@ export function HeroTitle({
         })}
       </motion.h1>
 
-      {/* Beta Tester Signup Counter & Entry Controls */}
+      {/* Clean Beta Tester Count & Spaces Left directly under Talky v3! */}
       <motion.div
-        initial={{ opacity: 0, y: 10 }}
+        initial={{ opacity: 0, y: 8 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.3, delay: 0.08 }}
-        className="mac-glass w-full max-w-[400px] rounded-2xl p-4 sm:p-5 border border-white/15 shadow-2xl space-y-3.5 mt-1"
+        transition={{ duration: 0.28, delay: 0.06 }}
+        className="text-center space-y-1 tabular-nums"
       >
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-white/75">
-            {isFull ? (
-              <Lock className="w-3.5 h-3.5 text-rose-300 shrink-0" />
-            ) : (
-              <Users className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
-            )}
-            <span>Closed Beta Access</span>
-          </div>
-          <span
-            className={`text-sm font-bold tabular-nums ${
-              isFull ? 'text-rose-300' : 'text-white'
-            }`}
-          >
-            {safeCount !== null ? `${safeCount} / ${maxBetaCount}` : `— / ${maxBetaCount}`}{' '}
-            signed up
-          </span>
-        </div>
-
-        <div className="h-2 w-full rounded-full bg-white/[0.08] overflow-hidden border border-white/[0.08]">
-          <div
-            className={`h-full rounded-full transition-all duration-300 ${
-              isFull
-                ? 'bg-gradient-to-r from-rose-500 to-amber-400'
-                : 'bg-gradient-to-r from-emerald-400 to-sky-400'
-            }`}
-            style={{ width: `${progressPct}%` }}
-          />
-        </div>
-
-        <p className="text-xs text-white/60 leading-relaxed">
-          {safeCount === null
-            ? 'Checking beta tester spots...'
-            : isFull
-              ? `All ${maxBetaCount} beta tester accounts are taken. Signups are currently closed.`
-              : `${spotsLeft} of ${maxBetaCount} beta tester ${
-                  spotsLeft === 1 ? 'spot' : 'spots'
-                } remaining.`}
+        <p className="text-base sm:text-lg font-semibold text-white/90">
+          {safeCount !== null ? `${safeCount} / ${maxBetaCount}` : `— / ${maxBetaCount}`} signed up
         </p>
-
-        {isSignedIn ? (
-          <button
-            type="button"
-            onClick={onOpenApp}
-            className="w-full h-10 mac-glass-button glass-sheen-layer rounded-xl text-xs font-semibold text-white flex items-center justify-center gap-2 cursor-pointer"
-          >
-            <span>Open App</span>
-            <ArrowRight className="w-3.5 h-3.5" />
-          </button>
-        ) : (
-          <div className="grid grid-cols-2 gap-2.5 pt-0.5">
-            <button
-              type="button"
-              disabled={isFull}
-              onClick={onOpenRegister}
-              className={`h-10 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors ${
-                isFull
-                  ? 'bg-white/[0.05] border border-white/10 text-white/40 cursor-not-allowed'
-                  : 'mac-glass-button glass-sheen-layer text-white cursor-pointer'
-              }`}
-            >
-              {isFull ? (
-                <>
-                  <Lock className="w-3.5 h-3.5" />
-                  <span>Beta Full (20/20)</span>
-                </>
-              ) : (
-                <span>Sign Up</span>
-              )}
-            </button>
-
-            <button
-              type="button"
-              onClick={onOpenLogin}
-              className="h-10 rounded-xl bg-black/35 hover:bg-white/[0.1] border border-white/15 text-xs font-semibold text-white/90 hover:text-white flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
-            >
-              <span>Log In</span>
-              <ArrowRight className="w-3.5 h-3.5" />
-            </button>
-          </div>
-        )}
+        <p
+          className={`text-sm sm:text-base font-medium ${
+            isFull ? 'text-rose-300' : 'text-white/60'
+          }`}
+        >
+          Spaces left: {spotsLeft !== null ? spotsLeft : '—'}
+        </p>
       </motion.div>
     </section>
   );

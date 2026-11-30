@@ -7,7 +7,6 @@ import { useEffect, useMemo, useState } from 'react';
 import { MotionConfig } from 'motion/react';
 import { Navbar } from './components/Navbar';
 import { HeroTitle } from './components/HeroTitle';
-import { GlassShowcase } from './components/GlassShowcase';
 import { DiscordAuthPage, type AuthMode } from './components/DiscordAuthPage';
 import { AppShellPage } from './components/AppShellPage';
 import { SettingsPage } from './components/SettingsPage';
@@ -238,12 +237,7 @@ export default function App() {
               <HeroTitle
                 betaCount={betaAccountCount}
                 maxBetaCount={BETA_MAX_ACCOUNTS}
-                isSignedIn={Boolean(currentUser)}
-                onOpenLogin={() => navigateTo('login')}
-                onOpenRegister={() => navigateTo('register')}
-                onOpenApp={() => navigateTo('app', currentUser)}
               />
-              <GlassShowcase userEmail={currentUser?.email ?? null} />
             </main>
           </>
         ) : route === 'app' && currentUser ? (
