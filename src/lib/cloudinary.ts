@@ -41,7 +41,7 @@ function optimizeCloudinaryUrl(
   const marker = '/image/upload/';
   if (!secureUrl.includes(marker)) return secureUrl;
 
-  const isEmoji = kind === 'channel-emoji';
+  const isEmoji = kind === 'channel-emoji' || kind === 'badge';
   const isSquare = kind === 'avatar' || kind === 'server-icon';
   const transform = isGif
     ? isEmoji
@@ -106,9 +106,10 @@ export async function deleteCloudinaryByToken(
 
 async function isUrlReferencedInDatabase(targetUrl: string): Promise<boolean> {
   try {
-    const [usersSnap, serversSnap] = await Promise.all([
+    const [usersSnap, serversSnap, badgesSnap] = await Promise.all([
       dbGet(dbRef('users')),
       dbGet(dbRef('servers')),
+      dbGet(dbRef('badges')),
     ]);
 
     if (usersSnap.exists()) {
@@ -143,6 +144,15 @@ async function isUrlReferencedInDatabase(targetUrl: string): Promise<boolean> {
               return true;
             }
           }
+        }
+      }
+    }
+
+    if (badgesSnap.exists()) {
+      const badges = badgesSnap.val() as Record<string, { imageUrl?: string | null }>;
+      for (const b of Object.values(badges)) {
+        if (b?.imageUrl === targetUrl) {
+          return true;
         }
       }
     }

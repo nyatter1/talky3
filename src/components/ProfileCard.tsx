@@ -7,13 +7,16 @@ import {
 import { hexToRgba } from '../lib/serverStyles';
 import { getProfileEffectById } from '../lib/profileEffects';
 import { getAvatarDecorationById, getProfileFrameById } from '../lib/vitroCatalog';
+import { getUserEquippedBadges, type GlobalBadge } from '../lib/badges';
 import { AvatarMedia, BannerMedia } from './ProfileMedia';
 import { ProfileEffectOverlay } from './ProfileEffectOverlay';
 import { ProfileFrameOverlay } from './ProfileFrameOverlay';
 import { RoleIconGlyph } from './StatusIndicator';
+import { UserBadgesInline } from './BadgeStrip';
 
 interface ProfileCardProps {
   profile: UserProfile;
+  globalBadges?: GlobalBadge[];
   effectIdOverride?: string | null;
   decorationIdOverride?: string | null;
   frameIdOverride?: string | null;
@@ -28,6 +31,7 @@ interface ProfileCardProps {
 
 export function ProfileCard({
   profile,
+  globalBadges = [],
   effectIdOverride,
   decorationIdOverride,
   frameIdOverride,
@@ -39,6 +43,7 @@ export function ProfileCard({
   canManageRoles = false,
   onToggleRole,
 }: ProfileCardProps) {
+  const equippedBadges = getUserEquippedBadges(globalBadges, profile);
   const activeEffectId =
     effectIdOverride !== undefined ? effectIdOverride : profile.profileEffectId;
   const activeEffect = getProfileEffectById(activeEffectId);
@@ -148,9 +153,16 @@ export function ProfileCard({
           <div className="rounded-lg bg-black/35 border border-white/[0.08] p-4 flex-1 flex flex-col justify-between gap-4">
             <div className="space-y-4">
               <div>
-                <p className="text-xl font-bold text-white leading-tight break-words">
-                  {profile.displayName.trim() || profile.username.trim() || 'user'}
-                </p>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <p className="text-xl font-bold text-white leading-tight break-words">
+                    {profile.displayName.trim() || profile.username.trim() || 'user'}
+                  </p>
+                  {equippedBadges.length > 0 && (
+                    <span className="inline-flex items-center px-1.5 py-1 rounded-md bg-white/[0.06] border border-white/10">
+                      <UserBadgesInline badges={equippedBadges} size="sm" />
+                    </span>
+                  )}
+                </div>
                 <p className="text-xs text-white/65 mt-0.5 break-words">
                   @{profile.username.trim().replace(/^@+/, '') || 'user'}
                   {profile.pronouns.trim() ? ` · ${profile.pronouns.trim()}` : ''}

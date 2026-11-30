@@ -15,7 +15,14 @@ import {
 } from '../lib/cloudinary';
 import { PROFILE_EFFECTS } from '../lib/profileEffects';
 import { AVATAR_DECORATIONS, PROFILE_FRAMES } from '../lib/vitroCatalog';
+import {
+  getUserAssignedBadges,
+  isAdminUser,
+  MAX_EQUIPPED_BADGES,
+  type GlobalBadge,
+} from '../lib/badges';
 import { UPDATE_LOG } from '../data/updateLog';
+import { AdminBadgesTab, AdminUsersTab } from './AdminSettingsTabs';
 import { ProfileCard } from './ProfileCard';
 import { ProfileEffectOverlay } from './ProfileEffectOverlay';
 import { ProfileFrameOverlay } from './ProfileFrameOverlay';
@@ -23,11 +30,11 @@ import { AvatarMedia } from './ProfileMedia';
 import {
   MediaCropModal,
   type CropApplyResult,
-  type CropKind,
 } from './MediaCropModal';
 
 interface SettingsPageProps {
   user: UserProfile;
+  globalBadges?: GlobalBadge[];
   onUserUpdated: (updated: UserProfile) => void;
   onClose: () => void;
 }
@@ -38,7 +45,9 @@ type SettingsTab =
   | 'profile-effects'
   | 'profile-frames'
   | 'update-log'
-  | 'bot-auth';
+  | 'bot-auth'
+  | 'admin-users'
+  | 'admin-badges';
 
 type UserMediaKind = 'avatar' | 'banner';
 
@@ -51,9 +60,11 @@ interface PendingCrop {
 
 export function SettingsPage({
   user,
+  globalBadges = [],
   onUserUpdated,
   onClose,
 }: SettingsPageProps) {
+  const isAdmin = isAdminUser(user);
   const [activeTab, setActiveTab] = useState<SettingsTab>('profiles');
   const [draft, setDraft] = useState<UserProfile>(user);
   const [pendingCrop, setPendingCrop] = useState<PendingCrop | null>(null);
@@ -141,10 +152,17 @@ export function SettingsPage({
       draft.profileEffectId !== user.profileEffectId ||
       draft.avatarDecorationId !== user.avatarDecorationId ||
       draft.profileFrameId !== user.profileFrameId ||
+      JSON.stringify(draft.equippedBadgeIds ?? []) !==
+        JSON.stringify(user.equippedBadgeIds ?? []) ||
       JSON.stringify(draft.avatarCrop) !== JSON.stringify(user.avatarCrop) ||
       JSON.stringify(draft.bannerCrop) !== JSON.stringify(user.bannerCrop)
     );
   }, [draft, user]);
+
+  const assignedBadges = useMemo(
+    () => getUserAssignedBadges(globalBadges, user.id),
+    [globalBadges, user.id],
+  );
 
   function handleFilePicked(kind: UserMediaKind, file: File | undefined) {
     if (!file) return;
@@ -485,6 +503,42 @@ export function SettingsPage({
               BotAUTH
             </button>
           </div>
+
+          {isAdmin && (
+            <div className="border-t border-white/[0.08] pt-3 mt-3 space-y-1">
+              <p className="px-2 pb-1 text-[11px] font-bold uppercase tracking-wider text-emerald-400/80">
+                Admin
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  setHoveredSku(null);
+                  setActiveTab('admin-users');
+                }}
+                className={`w-full text-left px-2 py-1.5 text-[15px] bg-transparent transition-colors cursor-pointer ${
+                  activeTab === 'admin-users'
+                    ? 'font-semibold text-white'
+                    : 'font-medium text-white/45 hover:text-white/80'
+                }`}
+              >
+                User Data
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setHoveredSku(null);
+                  setActiveTab('admin-badges');
+                }}
+                className={`w-full text-left px-2 py-1.5 text-[15px] bg-transparent transition-colors cursor-pointer ${
+                  activeTab === 'admin-badges'
+                    ? 'font-semibold text-white'
+                    : 'font-medium text-white/45 hover:text-white/80'
+                }`}
+              >
+                Badges
+              </button>
+            </div>
+          )}
         </div>
       </aside>
 
@@ -660,6 +714,80 @@ export function SettingsPage({
                         </span>
                       </div>
                     </div>
+
+                    {assignedBadges.length > 0 && (
+                      <div className="border-t border-white/10 pt-4 space-y-2.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="block text-[11px] font-bold uppercase tracking-wider text-white/70">
+                            Badges
+                          </span>
+                          <span className="text-[11px] font-semibold text-white/55 tabular-nums">
+                            {(draft.equippedBadgeIds ?? []).length} / {MAX_EQUIPPED_BADGES} Equipped
+                          </span>
+                        </div>
+                        <div className="flex flex-wrap gap-2">
+                          {assignedBadges.map((badge) => {
+                            const currentIds = draft.equippedBadgeIds ?? [];
+                            const isEquipped = currentIds.includes(badge.id);
+                            const atLimit =
+                              !isEquipped && currentIds.length >= MAX_EQUIPPED_BADGES;
+
+                            return (
+                              <button
+                                key={badge.id}
+                                type="button"
+                                disabled={atLimit}
+                                title={
+                                  atLimit
+                                    ? `Maximum of ${MAX_EQUIPPED_BADGES} badges can be equipped`
+                                    : isEquipped
+                                      ? `Unequip ${badge.name}`
+                                      : `Equip ${badge.name}`
+                                }
+                                onClick={() =>
+                                  setDraft((prev) => {
+                                    const ids = prev.equippedBadgeIds ?? [];
+                                    if (ids.includes(badge.id)) {
+                                      return {
+                                        ...prev,
+                                        equippedBadgeIds: ids.filter(
+                                          (id) => id !== badge.id,
+                                        ),
+                                      };
+                                    }
+                                    if (ids.length >= MAX_EQUIPPED_BADGES) {
+                                      return prev;
+                                    }
+                                    return {
+                                      ...prev,
+                                      equippedBadgeIds: [...ids, badge.id],
+                                    };
+                                  })
+                                }
+                                className={`px-2.5 py-1.5 rounded-lg border text-xs font-medium inline-flex items-center gap-2 transition-colors ${
+                                  atLimit
+                                    ? 'opacity-45 cursor-not-allowed border-white/10 bg-black/25 text-white/50'
+                                    : isEquipped
+                                      ? 'cursor-pointer border-emerald-400/50 bg-emerald-500/15 text-white'
+                                      : 'cursor-pointer border-white/12 bg-black/30 text-white/75 hover:border-white/35 hover:text-white'
+                                }`}
+                              >
+                                <img
+                                  src={badge.imageUrl}
+                                  alt={badge.name}
+                                  referrerPolicy="no-referrer"
+                                  className="w-4 h-4 object-contain"
+                                />
+                                <span>{badge.name}</span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                        <p className="text-[11px] text-white/45">
+                          Click a badge to equip or unequip it (up to {MAX_EQUIPPED_BADGES}).
+                        </p>
+                      </div>
+                    )}
                   </div>
 
                   {/* Live Profile Card Preview */}
@@ -669,6 +797,7 @@ export function SettingsPage({
                     </p>
                     <ProfileCard
                       profile={draft}
+                      globalBadges={globalBadges}
                       interactiveMedia
                       onClickBanner={() => bannerInputRef.current?.click()}
                       onClickAvatar={() => avatarInputRef.current?.click()}
@@ -688,7 +817,11 @@ export function SettingsPage({
                 </h1>
 
                 <div className="w-full max-w-[340px]">
-                  <ProfileCard profile={draft} decorationIdOverride={previewedDeco.sku_id} />
+                  <ProfileCard
+                    profile={draft}
+                    globalBadges={globalBadges}
+                    decorationIdOverride={previewedDeco.sku_id}
+                  />
                 </div>
 
                 <div className="mt-5 text-center space-y-0.5">
@@ -828,7 +961,11 @@ export function SettingsPage({
                 </h1>
 
                 <div className="w-full max-w-[340px]">
-                  <ProfileCard profile={draft} effectIdOverride={previewedEffect.sku_id} />
+                  <ProfileCard
+                    profile={draft}
+                    globalBadges={globalBadges}
+                    effectIdOverride={previewedEffect.sku_id}
+                  />
                 </div>
 
                 <div className="mt-5 text-center space-y-0.5">
@@ -973,7 +1110,11 @@ export function SettingsPage({
                 </h1>
 
                 <div className="w-full max-w-[340px] pt-2">
-                  <ProfileCard profile={draft} frameIdOverride={previewedFrame.sku_id} />
+                  <ProfileCard
+                    profile={draft}
+                    globalBadges={globalBadges}
+                    frameIdOverride={previewedFrame.sku_id}
+                  />
                 </div>
 
                 <div className="mt-6 text-center space-y-0.5">
@@ -1190,6 +1331,24 @@ export function SettingsPage({
                   </div>
                 </div>
               </div>
+            )}
+
+            {activeTab === 'admin-users' && isAdmin && (
+              <AdminUsersTab actingUser={user} globalBadges={globalBadges} />
+            )}
+
+            {activeTab === 'admin-badges' && isAdmin && (
+              <AdminBadgesTab
+                actingUser={user}
+                globalBadges={globalBadges}
+                onUserUpdated={onUserUpdated}
+                onSyncDraftEquipped={(badgeIds) =>
+                  setDraft((prev) => ({
+                    ...prev,
+                    equippedBadgeIds: badgeIds,
+                  }))
+                }
+              />
             )}
           </div>
 

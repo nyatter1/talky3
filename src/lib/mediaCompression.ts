@@ -1,7 +1,7 @@
 import { applyPalette, GIFEncoder, quantize } from 'gifenc';
 import { decompressFrames, parseGIF } from 'gifuct-js';
 
-export type MediaKind = 'avatar' | 'banner' | 'server-icon' | 'channel-emoji';
+export type MediaKind = 'avatar' | 'banner' | 'server-icon' | 'channel-emoji' | 'badge';
 
 export interface StaticCropParams {
   img: HTMLImageElement;
@@ -19,9 +19,17 @@ export async function compressStaticCropToBlob({
   offsetY,
 }: StaticCropParams): Promise<Blob> {
   const outW =
-    kind === 'banner' ? 680 : kind === 'channel-emoji' ? 96 : 256;
+    kind === 'banner'
+      ? 680
+      : kind === 'channel-emoji' || kind === 'badge'
+        ? 96
+        : 256;
   const outH =
-    kind === 'banner' ? 240 : kind === 'channel-emoji' ? 96 : 256;
+    kind === 'banner'
+      ? 240
+      : kind === 'channel-emoji' || kind === 'badge'
+        ? 96
+        : 256;
 
   const canvas = document.createElement('canvas');
   canvas.width = outW;
@@ -119,7 +127,11 @@ export async function compressGifFromUrl(
     const srcW = gif.lsd.width || frames[0].dims.width;
     const srcH = gif.lsd.height || frames[0].dims.height;
     const maxDim =
-      kind === 'banner' ? 480 : kind === 'channel-emoji' ? 96 : 240;
+      kind === 'banner'
+        ? 480
+        : kind === 'channel-emoji' || kind === 'badge'
+          ? 96
+          : 240;
     const needsResize = srcW > maxDim || srcH > maxDim;
     const needsSizeTrim = originalBlob.size > 450 * 1024;
 

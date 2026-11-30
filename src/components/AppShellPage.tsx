@@ -41,8 +41,10 @@ import {
   type ServerSidebarItem,
 } from '../lib/serverStyles';
 import { getAvatarDecorationById } from '../lib/vitroCatalog';
+import { getUserEquippedBadges, type GlobalBadge } from '../lib/badges';
 import { AvatarMedia } from './ProfileMedia';
 import { ProfileCard } from './ProfileCard';
+import { UserBadgesInline } from './BadgeStrip';
 import { RoleIconGlyph } from './StatusIndicator';
 import {
   ChannelRowView,
@@ -66,6 +68,7 @@ interface AppShellPageProps {
   server: ServerProfile;
   members: UserProfile[];
   presence: Record<string, PresenceRecord>;
+  globalBadges?: GlobalBadge[];
   activeChannelId?: string | null;
   onSelectChannel?: (channelId: string | null) => void;
   onSelectServer: (serverId: string) => void;
@@ -82,6 +85,7 @@ export function AppShellPage({
   server,
   members,
   presence,
+  globalBadges = [],
   activeChannelId: controlledChannelId,
   onSelectChannel,
   onSelectServer,
@@ -1050,6 +1054,7 @@ export function AppShellPage({
                   server={server}
                   channel={activeChannel}
                   members={members}
+                  globalBadges={globalBadges}
                   onSelectAuthor={(authorId) =>
                     setSelectedMemberId((curr) => (curr === authorId ? null : authorId))
                   }
@@ -1085,6 +1090,7 @@ export function AppShellPage({
                 >
                   <ProfileCard
                     profile={selectedMember}
+                    globalBadges={globalBadges}
                     serverRoles={server.roles}
                     memberRoleIds={server.memberRoles?.[selectedMember.id] || []}
                     canManageRoles={canEditMemberRoles}
@@ -1178,6 +1184,10 @@ export function AppShellPage({
                           <span className="text-sm font-medium text-white/90 truncate">
                             {member.displayName || member.username}
                           </span>
+                          <UserBadgesInline
+                            badges={getUserEquippedBadges(globalBadges, member)}
+                            size="xs"
+                          />
                           {isMemberOwner && (
                             <span title="Server Owner" className="shrink-0">
                               <Crown className="w-3.5 h-3.5 text-amber-400" />
@@ -1254,6 +1264,10 @@ export function AppShellPage({
                         <span className="text-sm font-medium text-white/90 truncate">
                           {member.displayName || member.username}
                         </span>
+                        <UserBadgesInline
+                          badges={getUserEquippedBadges(globalBadges, member)}
+                          size="xs"
+                        />
                         {isMemberOwner && (
                           <span title="Server Owner" className="shrink-0">
                             <Crown className="w-3.5 h-3.5 text-amber-400" />
@@ -1325,6 +1339,10 @@ export function AppShellPage({
                         <span className="text-sm font-medium text-white/85 truncate">
                           {member.displayName || member.username}
                         </span>
+                        <UserBadgesInline
+                          badges={getUserEquippedBadges(globalBadges, member)}
+                          size="xs"
+                        />
                         {isMemberOwner && (
                           <span title="Server Owner" className="shrink-0">
                             <Crown className="w-3.5 h-3.5 text-amber-400" />

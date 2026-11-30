@@ -46,7 +46,9 @@ import {
   type MessageReplyRef,
 } from '../lib/messages';
 import { getAvatarDecorationById } from '../lib/vitroCatalog';
+import { getUserEquippedBadges, type GlobalBadge } from '../lib/badges';
 import { AvatarMedia } from './ProfileMedia';
+import { UserBadgesInline } from './BadgeStrip';
 import { renderChannelGlyph } from './ServerSidebarItemView';
 import { RoleIconGlyph } from './StatusIndicator';
 
@@ -74,6 +76,7 @@ interface ChannelChatViewProps {
   server: ServerProfile;
   channel: ServerChannelItem;
   members: UserProfile[];
+  globalBadges?: GlobalBadge[];
   onSelectAuthor: (authorId: string) => void;
 }
 
@@ -120,6 +123,7 @@ export function ChannelChatView({
   server,
   channel,
   members,
+  globalBadges = [],
   onSelectAuthor,
 }: ChannelChatViewProps) {
   const [messages, setMessages] = useState<ChannelMessage[]>([]);
@@ -495,6 +499,9 @@ export function ChannelChatView({
               const isAuthorOwner = authorProfile
                 ? isServerOwner(authorProfile, server)
                 : false;
+              const authorBadges = authorProfile
+                ? getUserEquippedBadges(globalBadges, authorProfile)
+                : [];
 
               const authorTaggedRole = getMemberRoles(server, msg.authorId).find(
                 (r) => r.showTag,
@@ -669,6 +676,7 @@ export function ChannelChatView({
                           >
                             {displayName}
                           </button>
+                          <UserBadgesInline badges={authorBadges} size="sm" />
                           {isAuthorOwner && (
                             <span title="Server Owner" className="shrink-0">
                               <Crown className="w-3.5 h-3.5 text-amber-400" />

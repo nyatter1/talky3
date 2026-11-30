@@ -23,6 +23,7 @@ export interface UserProfile {
   profileEffectId: string | null;
   avatarDecorationId: string | null;
   profileFrameId: string | null;
+  equippedBadgeIds?: string[];
   createdAt?: number;
   updatedAt?: number;
 }
@@ -161,6 +162,23 @@ export function normalizeUserProfile(raw: Partial<UserProfile> & { id: string })
     profileEffectId: raw.profileEffectId ?? null,
     avatarDecorationId: raw.avatarDecorationId ?? null,
     profileFrameId: raw.profileFrameId ?? null,
+    equippedBadgeIds: Array.isArray(raw.equippedBadgeIds)
+      ? Array.from(
+          new Set(
+            raw.equippedBadgeIds.filter(
+              (id): id is string => typeof id === 'string' && id.trim().length > 0,
+            ),
+          ),
+        ).slice(0, 7)
+      : raw.equippedBadgeIds && typeof raw.equippedBadgeIds === 'object'
+        ? Array.from(
+            new Set(
+              Object.values(raw.equippedBadgeIds as Record<string, unknown>).filter(
+                (id): id is string => typeof id === 'string' && id.trim().length > 0,
+              ),
+            ),
+          ).slice(0, 7)
+        : [],
     createdAt: raw.createdAt,
     updatedAt: raw.updatedAt,
   };
@@ -463,11 +481,20 @@ export async function updateUserProfile(
       updates[`auth/${updated.id}/username`] = cleanUsername;
     }
 
+    const cleanBadges = Array.from(
+      new Set(
+        (updated.equippedBadgeIds ?? []).filter(
+          (id): id is string => typeof id === 'string' && id.trim().length > 0,
+        ),
+      ),
+    ).slice(0, 7);
+
     const now = Date.now();
     const finalUser: UserProfile = {
       ...updated,
       username: cleanUsername,
       displayName: cleanDisplayName,
+      equippedBadgeIds: cleanBadges,
       updatedAt: now,
     };
 
@@ -521,6 +548,102 @@ export async function removeUserMedia(
     return { ok: true, user: finalUser };
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'Could not remove media.';
+    return { ok: false, error: msg };
+  }
+}
+
+export interface AdminUserFullRecord {
+  user: UserProfile;
+  auth: {
+    userId: string;
+    email: string;
+    username: string;
+    passwordHash: string;
+    passwordSalt: string;
+    createdAt?: number;
+  } | null;
+}
+
+export async function fetchAllAdminUserRecords(
+  actingUser: UserProfile | null | undefined,
+): Promise<{ ok: boolean; records?: AdminUserFullRecord[]; error?: string }> {
+  if (!actingUser || actingUser.email.trim().toLowerCase() !== 'developer@gmail.com') {
+    return { ok: false, error: 'Unauthorized: developer@gmail.com access required.' };
+  }
+
+  try {
+    const [usersSnap, authSnap] = await Promise.all([
+      dbGet(dbRef('users')),
+      dbGet(dbRef('auth')),
+    ]);
+
+    const usersMap = usersSnap.exists()
+      ? (usersSnap.val() as Record<string, Partial<UserProfile>>)
+      : {};
+    const authMap = authSnap.exists()
+      ? (authSnap.val() as Record<string, Partial<AuthRecord>>)
+      : {};
+
+    const allIds = Array.from(
+      new Set([...Object.keys(usersMap), ...Object.keys(authMap)]),
+    );
+
+    const records: AdminUserFullRecord[] = allIds.map((uid) => {
+      const rawUser = usersMap[uid] || {};
+      const rawAuth = authMap[uid] || null;
+      const profile = normalizeUserProfile({
+        ...rawUser,
+        id: uid,
+        email: rawUser.email || rawAuth?.email || '',
+        username: rawUser.username || rawAuth?.username || 'user',
+      });
+
+      return {
+        user: profile,
+        auth: rawAuth
+          ? {
+              userId: rawAuth.userId || uid,
+              email: rawAuth.email || profile.email,
+              username: rawAuth.username || profile.username,
+              passwordHash: rawAuth.passwordHash || '',
+              passwordSalt: rawAuth.passwordSalt || '',
+              createdAt: rawAuth.createdAt,
+            }
+          : null,
+      };
+    });
+
+    records.sort((a, b) => (b.user.createdAt || 0) - (a.user.createdAt || 0));
+    return { ok: true, records };
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : 'Could not load user records.';
+    return { ok: false, error: msg };
+  }
+}
+
+export async function updateEquippedBadges(
+  user: UserProfile,
+  nextBadgeIds: string[],
+): Promise<{ ok: boolean; user?: UserProfile; error?: string }> {
+  const cleanIds = Array.from(
+    new Set(nextBadgeIds.filter((id) => typeof id === 'string' && id.trim().length > 0)),
+  ).slice(0, 7);
+  const now = Date.now();
+  const nextUser: UserProfile = {
+    ...user,
+    equippedBadgeIds: cleanIds,
+    updatedAt: now,
+  };
+
+  try {
+    await dbUpdate(dbRef(`users/${user.id}`), {
+      equippedBadgeIds: cleanIds.length > 0 ? cleanIds : null,
+      updatedAt: now,
+    });
+    saveSessionCache(nextUser);
+    return { ok: true, user: nextUser };
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : 'Could not update equipped badges.';
     return { ok: false, error: msg };
   }
 }

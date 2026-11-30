@@ -33,6 +33,7 @@ import {
   type ServerProfile,
 } from './lib/servers';
 import { canManageServer } from './lib/roles';
+import { subscribeToGlobalBadges, type GlobalBadge } from './lib/badges';
 
 type Route = 'home' | 'login' | 'register' | 'app' | 'settings' | 'server-settings';
 
@@ -54,6 +55,7 @@ export default function App() {
   const [activeServerId, setActiveServerId] = useState<string>(DEFAULT_SERVER_ID);
   const [members, setMembers] = useState<UserProfile[]>([]);
   const [presence, setPresence] = useState<Record<string, PresenceRecord>>({});
+  const [globalBadges, setGlobalBadges] = useState<GlobalBadge[]>([]);
   const [betaAccountCount, setBetaAccountCount] = useState<number | null>(null);
 
   const [route, setRoute] = useState<Route>(() => {
@@ -128,6 +130,10 @@ export default function App() {
       if (!active) return;
       setPresence(livePresence);
     });
+    const unsubBadges = subscribeToGlobalBadges((liveBadges) => {
+      if (!active) return;
+      setGlobalBadges(liveBadges);
+    });
     const disconnectPresence = connectUserPresence(sessionId);
 
     return () => {
@@ -135,6 +141,7 @@ export default function App() {
       unsubUser();
       unsubServers();
       unsubPresence();
+      unsubBadges();
       disconnectPresence();
     };
   }, [currentUser?.id, currentUser?.email]);
@@ -248,6 +255,7 @@ export default function App() {
               server={activeServer}
               members={members}
               presence={presence}
+              globalBadges={globalBadges}
               onSelectServer={(serverId) => setActiveServerId(serverId)}
               onServerCreated={(created) => {
                 setServers((prev) =>
@@ -265,6 +273,7 @@ export default function App() {
           <main className="relative z-10">
             <SettingsPage
               user={currentUser}
+              globalBadges={globalBadges}
               onUserUpdated={(updated) => setCurrentUser(updated)}
               onClose={() => navigateTo('app', currentUser)}
             />
@@ -297,6 +306,7 @@ export default function App() {
                 server={activeServer}
                 members={members}
                 presence={presence}
+                globalBadges={globalBadges}
                 onSelectServer={(serverId) => setActiveServerId(serverId)}
                 onServerCreated={(created) => {
                   setServers((prev) =>

@@ -1,0 +1,1049 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Award,
+  Check,
+  Copy,
+  Eye,
+  EyeOff,
+  ImagePlus,
+  RefreshCw,
+  Search,
+  Shield,
+  Trash2,
+  UserCheck,
+  Users,
+} from 'lucide-react';
+import {
+  fetchAllAdminUserRecords,
+  updateEquippedBadges,
+  type AdminUserFullRecord,
+  type UserProfile,
+} from '../lib/storage';
+import {
+  createGlobalBadge,
+  deleteGlobalBadge,
+  isAdminUser,
+  MAX_EQUIPPED_BADGES,
+  updateBadgeAssignments,
+  type GlobalBadge,
+} from '../lib/badges';
+import { compressChannelEmojiImage, compressGifFromUrl } from '../lib/mediaCompression';
+import { uploadMediaToCloudinary } from '../lib/cloudinary';
+import { AvatarMedia } from './ProfileMedia';
+
+interface AdminUsersTabProps {
+  actingUser: UserProfile;
+  globalBadges: GlobalBadge[];
+}
+
+export function AdminUsersTab({ actingUser, globalBadges }: AdminUsersTabProps) {
+  const [records, setRecords] = useState<AdminUserFullRecord[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [search, setSearch] = useState('');
+  const [revealedIds, setRevealedIds] = useState<Record<string, boolean>>({});
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
+
+  async function loadRecords() {
+    setLoading(true);
+    setError('');
+    const res = await fetchAllAdminUserRecords(actingUser);
+    setLoading(false);
+    if (!res.ok || !res.records) {
+      setError(res.error || 'Could not load users.');
+      return;
+    }
+    setRecords(res.records);
+  }
+
+  useEffect(() => {
+    loadRecords();
+  }, [actingUser.id, actingUser.email]);
+
+  const filteredRecords = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return records;
+    return records.filter(({ user, auth }) => {
+      return (
+        user.email.toLowerCase().includes(q) ||
+        user.username.toLowerCase().includes(q) ||
+        user.displayName.toLowerCase().includes(q) ||
+        user.id.toLowerCase().includes(q) ||
+        (auth?.email || '').toLowerCase().includes(q)
+      );
+    });
+  }, [records, search]);
+
+  function handleCopy(key: string, value: string) {
+    if (!value) return;
+    navigator.clipboard?.writeText(value).catch(() => {});
+    setCopiedKey(key);
+    setTimeout(() => {
+      setCopiedKey((curr) => (curr === key ? null : curr));
+    }, 1500);
+  }
+
+  if (!isAdminUser(actingUser)) {
+    return null;
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-white/10 pb-4">
+        <div>
+          <div className="flex items-center gap-2">
+            <Shield className="w-4 h-4 text-emerald-400" />
+            <h1
+              className="text-[18px] font-bold uppercase tracking-wide text-white"
+              style={{ fontFamily: 'var(--font-display)' }}
+            >
+              User Data
+            </h1>
+          </div>
+          <p className="mt-1 text-xs text-white/55">
+            All registered accounts, profile fields, and stored authentication records. Passwords are stored securely as salted PBKDF2-SHA256 hashes.
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={loadRecords}
+          disabled={loading}
+          className="mac-glass-button px-3 py-1.5 rounded-lg text-xs font-semibold text-white inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+        >
+          <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+          <span>Refresh</span>
+        </button>
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="relative flex-1 min-w-[220px]">
+          <Search className="w-3.5 h-3.5 text-white/40 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search by email, username, display name, or ID..."
+            className="w-full h-9 pl-9 pr-3 rounded-lg bg-black/35 border border-white/15 text-xs text-white placeholder:text-white/35 focus:outline-none focus:border-white/45 transition-colors"
+          />
+        </div>
+        <span className="text-[11px] font-bold uppercase tracking-wider text-white/50 tabular-nums">
+          {filteredRecords.length} of {records.length} Users
+        </span>
+      </div>
+
+      {error && (
+        <div className="rounded-xl bg-rose-500/15 border border-rose-400/35 px-4 py-3 text-xs text-rose-200">
+          {error}
+        </div>
+      )}
+
+      {loading && records.length === 0 ? (
+        <div className="mac-glass-subtle rounded-xl p-8 text-center text-xs text-white/55">
+          Loading user records...
+        </div>
+      ) : filteredRecords.length === 0 ? (
+        <div className="mac-glass-subtle rounded-xl p-8 text-center text-xs text-white/55">
+          No matching user records found.
+        </div>
+      ) : (
+        <div className="space-y-3">
+          {filteredRecords.map(({ user, auth }) => {
+            const revealed = Boolean(revealedIds[user.id]);
+            const assignedBadges = globalBadges.filter((b) =>
+              b.assignedUserIds.includes(user.id),
+            );
+            const equippedSet = new Set(user.equippedBadgeIds ?? []);
+
+            return (
+              <article
+                key={user.id}
+                className="mac-glass-subtle rounded-xl p-4 sm:p-5 border border-white/12 space-y-4 select-text"
+              >
+                {/* Header */}
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <AvatarMedia
+                      avatarUrl={user.avatarUrl}
+                      avatarColor={user.avatarColor}
+                      avatarCrop={user.avatarCrop}
+                      sizeClass="w-10 h-10"
+                      logoClass="w-7 h-7"
+                    />
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <h2 className="text-sm font-bold text-white truncate">
+                          {user.displayName || user.username}
+                        </h2>
+                        <span className="text-xs text-white/55">@{user.username}</span>
+                        {user.email.trim().toLowerCase() === 'developer@gmail.com' && (
+                          <span className="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-400/35">
+                            Admin
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-xs text-white/75 truncate">{user.email || '—'}</p>
+                    </div>
+                  </div>
+
+                  <div className="text-right text-[11px] text-white/45 space-y-0.5 tabular-nums">
+                    <p>
+                      Created:{' '}
+                      {user.createdAt
+                        ? new Date(user.createdAt).toLocaleString()
+                        : auth?.createdAt
+                          ? new Date(auth.createdAt).toLocaleString()
+                          : '—'}
+                    </p>
+                    <p>
+                      Updated:{' '}
+                      {user.updatedAt
+                        ? new Date(user.updatedAt).toLocaleString()
+                        : '—'}
+                    </p>
+                  </div>
+                </div>
+
+                {/* Core Account & Auth Fields */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-3 border-t border-white/10 text-xs">
+                  <div className="rounded-lg bg-black/35 border border-white/[0.08] p-3 space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-white/50">
+                        Account & Auth Credentials
+                      </span>
+                      {auth?.passwordHash && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setRevealedIds((prev) => ({
+                              ...prev,
+                              [user.id]: !prev[user.id],
+                            }))
+                          }
+                          className="text-[11px] font-semibold text-white/70 hover:text-white inline-flex items-center gap-1 cursor-pointer"
+                        >
+                          {revealed ? (
+                            <>
+                              <EyeOff className="w-3 h-3" />
+                              <span>Hide Hash</span>
+                            </>
+                          ) : (
+                            <>
+                              <Eye className="w-3 h-3" />
+                              <span>Show Hash</span>
+                            </>
+                          )}
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <DataRow
+                        label="User ID"
+                        value={user.id}
+                        copied={copiedKey === `${user.id}-id`}
+                        onCopy={() => handleCopy(`${user.id}-id`, user.id)}
+                      />
+                      <DataRow
+                        label="Email"
+                        value={auth?.email || user.email || '—'}
+                        copied={copiedKey === `${user.id}-email`}
+                        onCopy={() =>
+                          handleCopy(`${user.id}-email`, auth?.email || user.email)
+                        }
+                      />
+                      <DataRow
+                        label="Username"
+                        value={auth?.username || user.username}
+                        copied={copiedKey === `${user.id}-username`}
+                        onCopy={() =>
+                          handleCopy(`${user.id}-username`, auth?.username || user.username)
+                        }
+                      />
+                      <DataRow
+                        label="Password (PBKDF2 Hash)"
+                        value={
+                          auth?.passwordHash
+                            ? revealed
+                              ? auth.passwordHash
+                              : `${auth.passwordHash.slice(0, 12)}••••••••••••••••${auth.passwordHash.slice(-6)}`
+                            : 'No auth record'
+                        }
+                        mono
+                        copied={copiedKey === `${user.id}-hash`}
+                        onCopy={
+                          auth?.passwordHash
+                            ? () => handleCopy(`${user.id}-hash`, auth.passwordHash)
+                            : undefined
+                        }
+                      />
+                      <DataRow
+                        label="Password Salt"
+                        value={
+                          auth?.passwordSalt
+                            ? revealed
+                              ? auth.passwordSalt
+                              : `${auth.passwordSalt.slice(0, 8)}••••••••`
+                            : '—'
+                        }
+                        mono
+                        copied={copiedKey === `${user.id}-salt`}
+                        onCopy={
+                          auth?.passwordSalt
+                            ? () => handleCopy(`${user.id}-salt`, auth.passwordSalt)
+                            : undefined
+                        }
+                      />
+                    </div>
+                  </div>
+
+                  <div className="rounded-lg bg-black/35 border border-white/[0.08] p-3 space-y-2">
+                    <span className="block text-[10px] font-bold uppercase tracking-wider text-white/50">
+                      Profile & Cosmetics
+                    </span>
+                    <div className="space-y-1.5">
+                      <DataRow label="Display Name" value={user.displayName || '—'} />
+                      <DataRow label="Pronouns" value={user.pronouns || '—'} />
+                      <DataRow label="About Me" value={user.aboutMe || '—'} />
+                      <DataRow
+                        label="Avatar / Banner Colors"
+                        value={`${user.avatarColor} / ${user.bannerColor}`}
+                        mono
+                      />
+                      <DataRow
+                        label="Avatar URL"
+                        value={user.avatarUrl || 'None'}
+                        mono
+                        truncate
+                      />
+                      <DataRow
+                        label="Banner URL"
+                        value={user.bannerUrl || 'None'}
+                        mono
+                        truncate
+                      />
+                      <DataRow
+                        label="Vitro Cosmetics"
+                        value={[
+                          user.avatarDecorationId
+                            ? `Deco: ${user.avatarDecorationId}`
+                            : null,
+                          user.profileEffectId
+                            ? `Effect: ${user.profileEffectId}`
+                            : null,
+                          user.profileFrameId
+                            ? `Frame: ${user.profileFrameId}`
+                            : null,
+                        ]
+                          .filter(Boolean)
+                          .join(' · ') || 'None'}
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Badges summary */}
+                <div className="pt-2 border-t border-white/[0.08] flex flex-wrap items-center gap-2 text-[11px]">
+                  <span className="font-bold uppercase tracking-wider text-white/45">
+                    Badges ({assignedBadges.length} assigned, {(user.equippedBadgeIds ?? []).length}/{MAX_EQUIPPED_BADGES} equipped):
+                  </span>
+                  {assignedBadges.length === 0 ? (
+                    <span className="text-white/40">None</span>
+                  ) : (
+                    assignedBadges.map((badge) => {
+                      const isEquipped = equippedSet.has(badge.id);
+                      return (
+                        <span
+                          key={badge.id}
+                          className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md border ${
+                            isEquipped
+                              ? 'bg-emerald-500/15 border-emerald-400/40 text-emerald-200'
+                              : 'bg-white/[0.05] border-white/10 text-white/70'
+                          }`}
+                        >
+                          <img
+                            src={badge.imageUrl}
+                            alt={badge.name}
+                            referrerPolicy="no-referrer"
+                            className="w-3.5 h-3.5 object-contain"
+                          />
+                          <span>{badge.name}</span>
+                          {isEquipped && (
+                            <span className="text-[9px] uppercase font-bold text-emerald-300">
+                              Equipped
+                            </span>
+                          )}
+                        </span>
+                      );
+                    })
+                  )}
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function DataRow({
+  label,
+  value,
+  mono = false,
+  truncate = false,
+  copied = false,
+  onCopy,
+}: {
+  label: string;
+  value: string;
+  mono?: boolean;
+  truncate?: boolean;
+  copied?: boolean;
+  onCopy?: () => void;
+}) {
+  return (
+    <div className="flex items-start justify-between gap-2 text-[11px]">
+      <span className="text-white/45 shrink-0">{label}:</span>
+      <div className="flex items-center gap-1.5 min-w-0 justify-end">
+        <span
+          className={`text-white/90 text-right ${mono ? 'font-mono text-[10.5px]' : ''} ${
+            truncate ? 'truncate max-w-[200px]' : 'break-all'
+          }`}
+          title={value}
+        >
+          {value}
+        </span>
+        {onCopy && (
+          <button
+            type="button"
+            onClick={onCopy}
+            title={`Copy ${label}`}
+            className="text-white/40 hover:text-white shrink-0 cursor-pointer"
+          >
+            {copied ? (
+              <Check className="w-3 h-3 text-emerald-400" />
+            ) : (
+              <Copy className="w-3 h-3" />
+            )}
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+interface AdminBadgesTabProps {
+  actingUser: UserProfile;
+  globalBadges: GlobalBadge[];
+  onUserUpdated: (updated: UserProfile) => void;
+  onSyncDraftEquipped?: (badgeIds: string[]) => void;
+}
+
+export function AdminBadgesTab({
+  actingUser,
+  globalBadges,
+  onUserUpdated,
+  onSyncDraftEquipped,
+}: AdminBadgesTabProps) {
+  const [allUsers, setAllUsers] = useState<UserProfile[]>([]);
+  const [usersLoading, setUsersLoading] = useState(true);
+  const [badgeName, setBadgeName] = useState('');
+  const [badgeImageUrl, setBadgeImageUrl] = useState('');
+  const [uploadingImage, setUploadingImage] = useState(false);
+  const [selectedUserIds, setSelectedUserIds] = useState<string[]>([actingUser.id]);
+  const [recipientSearch, setRecipientSearch] = useState('');
+  const [creating, setCreating] = useState(false);
+  const [error, setError] = useState('');
+  const [statusMsg, setStatusMsg] = useState('');
+
+  const [editingBadgeId, setEditingBadgeId] = useState<string | null>(null);
+  const [editingUserIds, setEditingUserIds] = useState<string[]>([]);
+  const [savingAssign, setSavingAssign] = useState(false);
+  const [togglingEquipId, setTogglingEquipId] = useState<string | null>(null);
+
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    setSelectedUserIds((prev) =>
+      prev.includes(actingUser.id) ? prev : [actingUser.id, ...prev],
+    );
+  }, [actingUser.id]);
+
+  useEffect(() => {
+    let active = true;
+    setUsersLoading(true);
+    fetchAllAdminUserRecords(actingUser)
+      .then((res) => {
+        if (!active) return;
+        setUsersLoading(false);
+        if (res.ok && res.records) {
+          setAllUsers(res.records.map((r) => r.user));
+        }
+      })
+      .catch(() => {
+        if (active) setUsersLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [actingUser.id, actingUser.email]);
+
+  const filteredUsers = useMemo(() => {
+    const q = recipientSearch.trim().toLowerCase();
+    if (!q) return allUsers;
+    return allUsers.filter(
+      (u) =>
+        u.username.toLowerCase().includes(q) ||
+        u.displayName.toLowerCase().includes(q) ||
+        u.email.toLowerCase().includes(q),
+    );
+  }, [allUsers, recipientSearch]);
+
+  const equippedIds = actingUser.equippedBadgeIds ?? [];
+  const equippedSet = useMemo(() => new Set(equippedIds), [equippedIds]);
+
+  async function handlePickImage(file: File | undefined) {
+    if (!file) return;
+    const isGif =
+      file.type === 'image/gif' || file.name.toLowerCase().endsWith('.gif');
+    if (!file.type.startsWith('image/') && !isGif) {
+      setError('Please pick a PNG, JPG, WEBP, or GIF badge image.');
+      return;
+    }
+
+    setError('');
+    setStatusMsg('');
+    setUploadingImage(true);
+    try {
+      const dataUrl = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          if (typeof reader.result === 'string') resolve(reader.result);
+          else reject(new Error('Could not read file.'));
+        };
+        reader.onerror = () => reject(new Error('Could not read file.'));
+        reader.readAsDataURL(file);
+      });
+
+      const blob = isGif
+        ? await compressGifFromUrl(dataUrl, 'badge')
+        : await compressChannelEmojiImage(dataUrl);
+      const url = await uploadMediaToCloudinary(blob, 'badge', isGif, file.name);
+      setBadgeImageUrl(url);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to upload badge image.');
+    } finally {
+      setUploadingImage(false);
+    }
+  }
+
+  function toggleRecipient(userId: string) {
+    if (userId === actingUser.id) return; // WIP: always assigned to admin
+    setSelectedUserIds((prev) =>
+      prev.includes(userId)
+        ? prev.filter((id) => id !== userId)
+        : [...prev, userId],
+    );
+  }
+
+  async function handleCreateBadge(e: React.FormEvent) {
+    e.preventDefault();
+    if (creating || uploadingImage) return;
+    setError('');
+    setStatusMsg('');
+    setCreating(true);
+
+    const res = await createGlobalBadge(actingUser, {
+      name: badgeName,
+      imageUrl: badgeImageUrl,
+      assignedUserIds: selectedUserIds,
+    });
+    setCreating(false);
+
+    if (!res.ok || !res.badge) {
+      setError(res.error || 'Could not create badge.');
+      return;
+    }
+
+    setBadgeName('');
+    setBadgeImageUrl('');
+    setSelectedUserIds([actingUser.id]);
+    setStatusMsg(`Created badge "${res.badge.name}" and assigned it to you.`);
+  }
+
+  async function handleToggleEquip(badge: GlobalBadge) {
+    if (togglingEquipId) return;
+    setError('');
+    setStatusMsg('');
+
+    const isCurrentlyEquipped = equippedSet.has(badge.id);
+    if (!isCurrentlyEquipped && equippedIds.length >= MAX_EQUIPPED_BADGES) {
+      setError(
+        `You can equip up to ${MAX_EQUIPPED_BADGES} badges. Unequip one first.`,
+      );
+      return;
+    }
+
+    const nextIds = isCurrentlyEquipped
+      ? equippedIds.filter((id) => id !== badge.id)
+      : [...equippedIds, badge.id];
+
+    setTogglingEquipId(badge.id);
+    const res = await updateEquippedBadges(actingUser, nextIds);
+    setTogglingEquipId(null);
+
+    if (!res.ok || !res.user) {
+      setError(res.error || 'Could not update equipped badges.');
+      return;
+    }
+
+    onUserUpdated(res.user);
+    onSyncDraftEquipped?.(res.user.equippedBadgeIds ?? []);
+  }
+
+  async function handleSaveAssignments(badgeId: string) {
+    if (savingAssign) return;
+    setSavingAssign(true);
+    setError('');
+    const res = await updateBadgeAssignments(actingUser, badgeId, editingUserIds);
+    setSavingAssign(false);
+    if (!res.ok) {
+      setError(res.error || 'Could not update recipients.');
+      return;
+    }
+    setEditingBadgeId(null);
+    setStatusMsg('Updated badge recipients.');
+  }
+
+  async function handleDeleteBadge(badge: GlobalBadge) {
+    setError('');
+    setStatusMsg('');
+    const res = await deleteGlobalBadge(actingUser, badge);
+    if (!res.ok) {
+      setError(res.error || 'Could not delete badge.');
+      return;
+    }
+    if (equippedSet.has(badge.id)) {
+      const nextIds = equippedIds.filter((id) => id !== badge.id);
+      const eqRes = await updateEquippedBadges(actingUser, nextIds);
+      if (eqRes.ok && eqRes.user) {
+        onUserUpdated(eqRes.user);
+        onSyncDraftEquipped?.(eqRes.user.equippedBadgeIds ?? []);
+      }
+    }
+    setStatusMsg(`Deleted badge "${badge.name}".`);
+  }
+
+  if (!isAdminUser(actingUser)) {
+    return null;
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-white/10 pb-4">
+        <div>
+          <div className="flex items-center gap-2">
+            <Award className="w-4 h-4 text-amber-300" />
+            <h1
+              className="text-[18px] font-bold uppercase tracking-wide text-white"
+              style={{ fontFamily: 'var(--font-display)' }}
+            >
+              Badges
+            </h1>
+          </div>
+          <p className="mt-1 text-xs text-white/55">
+            Upload badge images, give them a name, and choose people to assign them to. WIP mode automatically assigns every badge to you.
+          </p>
+        </div>
+
+        <div className="px-3 py-1.5 rounded-lg bg-white/[0.06] border border-white/12 text-xs font-semibold text-white tabular-nums">
+          {equippedIds.length} / {MAX_EQUIPPED_BADGES} Equipped
+        </div>
+      </div>
+
+      {error && (
+        <div className="rounded-xl bg-rose-500/15 border border-rose-400/35 px-4 py-3 text-xs text-rose-200">
+          {error}
+        </div>
+      )}
+      {statusMsg && (
+        <div className="rounded-xl bg-emerald-500/15 border border-emerald-400/35 px-4 py-3 text-xs text-emerald-200">
+          {statusMsg}
+        </div>
+      )}
+
+      {/* Create Badge Form */}
+      <form
+        onSubmit={handleCreateBadge}
+        className="mac-glass-subtle rounded-xl p-4 sm:p-5 border border-white/12 space-y-4"
+      >
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-sm font-bold text-white">Create New Badge</h2>
+          <span className="text-[11px] text-emerald-300/90 font-medium">
+            WIP: Assigned to you automatically
+          </span>
+        </div>
+
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="image/png,image/jpeg,image/webp,image/gif,.gif"
+          className="hidden"
+          onChange={(e) => {
+            handlePickImage(e.target.files?.[0]);
+            e.currentTarget.value = '';
+          }}
+        />
+
+        <div className="grid grid-cols-1 sm:grid-cols-[auto_1fr] gap-4 items-center">
+          <button
+            type="button"
+            onClick={() => fileInputRef.current?.click()}
+            disabled={uploadingImage}
+            className="w-24 h-24 rounded-xl bg-black/45 border border-dashed border-white/25 hover:border-white/55 flex flex-col items-center justify-center gap-1.5 text-white/70 hover:text-white transition-colors cursor-pointer shrink-0 overflow-hidden"
+          >
+            {badgeImageUrl ? (
+              <img
+                src={badgeImageUrl}
+                alt="Badge preview"
+                referrerPolicy="no-referrer"
+                className="w-14 h-14 object-contain"
+              />
+            ) : (
+              <>
+                <ImagePlus className="w-5 h-5" />
+                <span className="text-[10px] font-semibold uppercase tracking-wider">
+                  {uploadingImage ? 'Uploading...' : 'Upload Icon'}
+                </span>
+              </>
+            )}
+          </button>
+
+          <div className="space-y-3">
+            <div className="space-y-1.5">
+              <label
+                htmlFor="admin-badge-name"
+                className="block text-[11px] font-bold uppercase tracking-wider text-white/70"
+              >
+                Badge Name
+              </label>
+              <input
+                id="admin-badge-name"
+                type="text"
+                maxLength={40}
+                value={badgeName}
+                onChange={(e) => setBadgeName(e.target.value)}
+                placeholder="e.g. Founder, Early Tester, Verified Dev"
+                className="w-full h-9 px-3 rounded-lg bg-black/35 border border-white/15 text-sm text-white placeholder:text-white/35 focus:outline-none focus:border-white/45 transition-colors"
+              />
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                disabled={uploadingImage}
+                className="mac-glass-button px-3 py-1.5 rounded-lg text-xs font-semibold text-white cursor-pointer disabled:opacity-50"
+              >
+                {badgeImageUrl ? 'Change Image' : 'Choose Image'}
+              </button>
+              <span className="text-[11px] text-white/45">
+                PNG, JPG, WEBP, or animated .GIF
+              </span>
+            </div>
+          </div>
+        </div>
+
+        {/* Assign To People */}
+        <div className="pt-3 border-t border-white/10 space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-white/70 inline-flex items-center gap-1.5">
+              <Users className="w-3.5 h-3.5" />
+              Give Badge To ({selectedUserIds.length} selected)
+            </span>
+
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() =>
+                  setSelectedUserIds(
+                    Array.from(
+                      new Set([actingUser.id, ...allUsers.map((u) => u.id)]),
+                    ),
+                  )
+                }
+                className="text-[11px] text-white/65 hover:text-white cursor-pointer"
+              >
+                Select All
+              </button>
+              <span className="text-white/25">•</span>
+              <button
+                type="button"
+                onClick={() => setSelectedUserIds([actingUser.id])}
+                className="text-[11px] text-white/65 hover:text-white cursor-pointer"
+              >
+                Only Me
+              </button>
+            </div>
+          </div>
+
+          <div className="relative">
+            <Search className="w-3.5 h-3.5 text-white/40 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="text"
+              value={recipientSearch}
+              onChange={(e) => setRecipientSearch(e.target.value)}
+              placeholder="Filter users to assign..."
+              className="w-full h-8 pl-8 pr-3 rounded-lg bg-black/35 border border-white/12 text-xs text-white placeholder:text-white/35 focus:outline-none focus:border-white/40"
+            />
+          </div>
+
+          <div className="max-h-44 overflow-y-auto rounded-lg bg-black/30 border border-white/[0.08] divide-y divide-white/[0.06]">
+            {usersLoading ? (
+              <p className="p-3 text-xs text-white/45">Loading users...</p>
+            ) : filteredUsers.length === 0 ? (
+              <p className="p-3 text-xs text-white/45">No matching users.</p>
+            ) : (
+              filteredUsers.map((u) => {
+                const isSelf = u.id === actingUser.id;
+                const checked = isSelf || selectedUserIds.includes(u.id);
+                return (
+                  <label
+                    key={u.id}
+                    className={`flex items-center justify-between gap-3 px-3 py-2 text-xs ${
+                      isSelf
+                        ? 'bg-emerald-500/[0.07] cursor-default'
+                        : 'hover:bg-white/[0.05] cursor-pointer'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        disabled={isSelf}
+                        onChange={() => toggleRecipient(u.id)}
+                        className="rounded border-white/30 bg-black/50 accent-emerald-400"
+                      />
+                      <span className="font-semibold text-white truncate">
+                        {u.displayName || u.username}
+                      </span>
+                      <span className="text-white/50 truncate">@{u.username}</span>
+                      <span className="text-white/35 truncate hidden sm:inline">
+                        {u.email}
+                      </span>
+                    </div>
+                    {isSelf && (
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-300 shrink-0">
+                        You (WIP)
+                      </span>
+                    )}
+                  </label>
+                );
+              })
+            )}
+          </div>
+        </div>
+
+        <div className="flex justify-end pt-1">
+          <button
+            type="submit"
+            disabled={creating || uploadingImage || !badgeName.trim() || !badgeImageUrl}
+            onClick={() => {
+              // handled by form onSubmit; keep creating spinner accurate
+            }}
+            className="mac-glass-button glass-sheen-layer px-5 py-2 rounded-xl text-xs font-semibold text-white cursor-pointer disabled:opacity-45"
+          >
+            {creating ? 'Adding Badge...' : 'Add Badge'}
+          </button>
+        </div>
+      </form>
+
+      {/* Created Badges + Equip/Unequip (up to 7) */}
+      <div className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-sm font-bold text-white">
+            Your Badges & Global Catalog ({globalBadges.length})
+          </h2>
+          <span className="text-[11px] text-white/50">
+            Equip up to {MAX_EQUIPPED_BADGES} badges (shows in chat, online list & profile card)
+          </span>
+        </div>
+
+        {globalBadges.length === 0 ? (
+          <div className="mac-glass-subtle rounded-xl p-8 text-center text-xs text-white/50 border border-white/10">
+            No badges created yet. Upload an icon above to add your first badge.
+          </div>
+        ) : (
+          <div className="space-y-2.5">
+            {globalBadges.map((badge) => {
+              const isEquipped = equippedSet.has(badge.id);
+              const isEditingRecipients = editingBadgeId === badge.id;
+              const isAssignedToMe = badge.assignedUserIds.includes(actingUser.id);
+
+              return (
+                <div
+                  key={badge.id}
+                  className={`mac-glass-subtle rounded-xl p-3.5 border transition-colors space-y-3 ${
+                    isEquipped
+                      ? 'border-emerald-400/45 bg-emerald-500/[0.06]'
+                      : 'border-white/12'
+                  }`}
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="w-11 h-11 rounded-lg bg-black/50 border border-white/12 flex items-center justify-center shrink-0 p-1.5">
+                        <img
+                          src={badge.imageUrl}
+                          alt={badge.name}
+                          referrerPolicy="no-referrer"
+                          className="w-full h-full object-contain"
+                        />
+                      </div>
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <p className="text-sm font-semibold text-white truncate">
+                            {badge.name}
+                          </p>
+                          {isEquipped && (
+                            <span className="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-400/35">
+                              Equipped
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-[11px] text-white/50">
+                          Assigned to {badge.assignedUserIds.length}{' '}
+                          {badge.assignedUserIds.length === 1 ? 'user' : 'users'}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      {isAssignedToMe && (
+                        <button
+                          type="button"
+                          disabled={togglingEquipId === badge.id}
+                          onClick={() => handleToggleEquip(badge)}
+                          className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50 ${
+                            isEquipped
+                              ? 'bg-neutral-700 hover:bg-neutral-600 text-white border border-white/20'
+                              : 'mac-glass-button glass-sheen-layer text-white'
+                          }`}
+                        >
+                          {togglingEquipId === badge.id
+                            ? 'Saving...'
+                            : isEquipped
+                              ? 'Unequip'
+                              : 'Equip'}
+                        </button>
+                      )}
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (isEditingRecipients) {
+                            setEditingBadgeId(null);
+                          } else {
+                            setEditingBadgeId(badge.id);
+                            setEditingUserIds(
+                              Array.from(
+                                new Set([actingUser.id, ...badge.assignedUserIds]),
+                              ),
+                            );
+                          }
+                        }}
+                        className="px-3 py-1.5 rounded-lg text-xs font-medium text-white/80 hover:text-white bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 inline-flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <UserCheck className="w-3.5 h-3.5" />
+                        <span>{isEditingRecipients ? 'Close' : 'Recipients'}</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteBadge(badge)}
+                        aria-label={`Delete ${badge.name}`}
+                        title="Delete badge"
+                        className="w-8 h-8 rounded-lg flex items-center justify-center text-white/55 hover:text-rose-300 hover:bg-rose-500/15 transition-colors cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+
+                  {isEditingRecipients && (
+                    <div className="pt-3 border-t border-white/10 space-y-2.5">
+                      <p className="text-[11px] font-bold uppercase tracking-wider text-white/60">
+                        Choose Recipients for {badge.name}
+                      </p>
+                      <div className="max-h-40 overflow-y-auto rounded-lg bg-black/35 border border-white/[0.08] divide-y divide-white/[0.06]">
+                        {allUsers.map((u) => {
+                          const isSelf = u.id === actingUser.id;
+                          const checked = isSelf || editingUserIds.includes(u.id);
+                          return (
+                            <label
+                              key={u.id}
+                              className={`flex items-center justify-between gap-3 px-3 py-1.5 text-xs ${
+                                isSelf
+                                  ? 'bg-emerald-500/[0.07] cursor-default'
+                                  : 'hover:bg-white/[0.05] cursor-pointer'
+                              }`}
+                            >
+                              <div className="flex items-center gap-2 min-w-0">
+                                <input
+                                  type="checkbox"
+                                  checked={checked}
+                                  disabled={isSelf}
+                                  onChange={() => {
+                                    if (isSelf) return;
+                                    setEditingUserIds((prev) =>
+                                      prev.includes(u.id)
+                                        ? prev.filter((id) => id !== u.id)
+                                        : [...prev, u.id],
+                                    );
+                                  }}
+                                  className="rounded border-white/30 bg-black/50 accent-emerald-400"
+                                />
+                                <span className="font-semibold text-white truncate">
+                                  {u.displayName || u.username}
+                                </span>
+                                <span className="text-white/50 truncate">
+                                  @{u.username}
+                                </span>
+                              </div>
+                              {isSelf && (
+                                <span className="text-[10px] font-bold uppercase text-emerald-300 shrink-0">
+                                  You
+                                </span>
+                              )}
+                            </label>
+                          );
+                        })}
+                      </div>
+                      <div className="flex justify-end gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setEditingBadgeId(null)}
+                          className="px-3 py-1.5 rounded-lg text-xs text-white/65 hover:text-white cursor-pointer"
+                        >
+                          Cancel
+                        </button>
+                        <button
+                          type="button"
+                          disabled={savingAssign}
+                          onClick={() => handleSaveAssignments(badge.id)}
+                          className="mac-glass-button px-3.5 py-1.5 rounded-lg text-xs font-semibold text-white cursor-pointer disabled:opacity-50"
+                        >
+                          {savingAssign ? 'Saving...' : 'Save Recipients'}
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
