@@ -323,6 +323,12 @@ export function AdminUsersTab({ actingUser, globalBadges }: AdminUsersTabProps) 
                         truncate
                       />
                       <DataRow
+                        label="Backdrop URL"
+                        value={user.profileBgUrl || 'None'}
+                        mono
+                        truncate
+                      />
+                      <DataRow
                         label="Vitro Cosmetics"
                         value={[
                           user.avatarDecorationId

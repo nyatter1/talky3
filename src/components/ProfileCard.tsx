@@ -23,6 +23,7 @@ interface ProfileCardProps {
   interactiveMedia?: boolean;
   onClickBanner?: () => void;
   onClickAvatar?: () => void;
+  onClickProfileBg?: () => void;
   serverRoles?: ServerRole[];
   memberRoleIds?: string[];
   canManageRoles?: boolean;
@@ -38,6 +39,7 @@ export function ProfileCard({
   interactiveMedia = false,
   onClickBanner,
   onClickAvatar,
+  onClickProfileBg,
   serverRoles,
   memberRoleIds,
   canManageRoles = false,
@@ -114,7 +116,40 @@ export function ProfileCard({
           )}
         </div>
 
-        <div className="px-4 pb-4 relative z-10 flex-1 flex flex-col">
+        <div
+          className={`px-4 pb-4 relative z-10 flex-1 flex flex-col ${
+            interactiveMedia ? 'group/bg' : ''
+          }`}
+        >
+          {/* Opaque 2nd Banner / Lower Profile Backdrop (from bottom of top banner to end of profile) */}
+          {profile.profileBgUrl && (
+            <div className="pointer-events-none absolute inset-0 z-0 overflow-hidden bg-[#101012]">
+              <img
+                src={profile.profileBgUrl}
+                alt="Profile backdrop"
+                referrerPolicy="no-referrer"
+                draggable={false}
+                className="w-full h-full object-cover pointer-events-none"
+                style={{
+                  transform: `translate(${profile.profileBgCrop.x}%, ${profile.profileBgCrop.y}%) scale(${profile.profileBgCrop.scale})`,
+                  transformOrigin: 'center center',
+                }}
+              />
+            </div>
+          )}
+
+          {interactiveMedia && onClickProfileBg && (
+            <button
+              type="button"
+              onClick={onClickProfileBg}
+              title="Click to upload or change lower profile backdrop"
+              className="absolute top-2.5 right-3 z-20 px-2.5 py-1 rounded-md bg-black/75 hover:bg-black/90 border border-white/20 text-[10px] font-bold uppercase tracking-wider text-white flex items-center gap-1 opacity-85 md:opacity-0 md:group-hover/bg:opacity-100 transition-opacity cursor-pointer shadow-lg"
+            >
+              <Camera className="w-3 h-3" />
+              <span>{profile.profileBgUrl ? 'Backdrop' : 'Add Backdrop'}</span>
+            </button>
+          )}
+
           {/* Overlapping Avatar + Avatar Decoration + Status */}
           <div
             onClick={interactiveMedia ? onClickAvatar : undefined}
@@ -128,7 +163,7 @@ export function ProfileCard({
                 : undefined
             }
             title={interactiveMedia ? 'Click to upload or change avatar' : undefined}
-            className={`-mt-11 mb-3.5 w-[88px] h-[88px] rounded-full ring-[6px] ring-[#141414] relative overflow-visible shrink-0 ${
+            className={`-mt-11 mb-3.5 w-[88px] h-[88px] rounded-full ring-[6px] ring-[#141414] relative z-20 overflow-visible shrink-0 ${
               interactiveMedia ? 'group cursor-pointer' : ''
             }`}
           >
@@ -150,7 +185,13 @@ export function ProfileCard({
           </div>
 
           {/* Full-Size Inner Profile Details Card */}
-          <div className="rounded-lg bg-black/35 border border-white/[0.08] p-4 flex-1 flex flex-col justify-between gap-4">
+          <div
+            className={`relative z-10 rounded-lg border p-4 flex-1 flex flex-col justify-between gap-4 ${
+              profile.profileBgUrl
+                ? 'bg-black/55 border-white/15'
+                : 'bg-black/35 border-white/[0.08]'
+            }`}
+          >
             <div className="space-y-4">
               <div>
                 <div className="flex items-center gap-2 flex-wrap">

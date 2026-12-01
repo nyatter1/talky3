@@ -183,7 +183,9 @@ export function MediaCropModal({
                 ? 'Avatar'
                 : kind === 'server-icon'
                   ? 'Server Icon'
-                  : 'Banner'}
+                  : kind === 'profile-bg'
+                    ? 'Profile Backdrop'
+                    : 'Banner'}
             </h2>
             {isGif && (
               <span className="text-[11px] font-semibold text-white/60">
@@ -215,7 +217,9 @@ export function MediaCropModal({
               } ${
                 kind === 'avatar' || kind === 'server-icon'
                   ? 'w-[min(280px,calc(100vw-4.5rem))] h-[min(280px,calc(100vw-4.5rem))] rounded-xl'
-                  : 'w-full h-[145px] sm:h-[160px] rounded-xl'
+                  : kind === 'profile-bg'
+                    ? 'w-[min(260px,calc(100vw-4.5rem))] h-[min(288px,calc(100vw-3rem))] rounded-xl'
+                    : 'w-full h-[145px] sm:h-[160px] rounded-xl'
               }`}
             >
               <img
@@ -244,7 +248,7 @@ export function MediaCropModal({
                 />
               )}
 
-              {kind === 'banner' && (
+              {(kind === 'banner' || kind === 'profile-bg') && (
                 <div className="pointer-events-none absolute inset-0 ring-2 ring-inset ring-white/65 rounded-xl" />
               )}
             </div>

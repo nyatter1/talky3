@@ -49,7 +49,7 @@ type SettingsTab =
   | 'admin-users'
   | 'admin-badges';
 
-type UserMediaKind = 'avatar' | 'banner';
+type UserMediaKind = 'avatar' | 'banner' | 'profile-bg';
 
 interface PendingCrop {
   kind: UserMediaKind;
@@ -94,12 +94,14 @@ export function SettingsPage({
 
   const avatarInputRef = useRef<HTMLInputElement>(null);
   const bannerInputRef = useRef<HTMLInputElement>(null);
+  const profileBgInputRef = useRef<HTMLInputElement>(null);
   const draftRef = useRef<UserProfile>(draft);
   draftRef.current = draft;
 
   const pendingUploadsRef = useRef<{
     avatar?: { previewUrl: string; promise: Promise<string> };
     banner?: { previewUrl: string; promise: Promise<string> };
+    'profile-bg'?: { previewUrl: string; promise: Promise<string> };
   }>({});
 
   function revokeBlobUrl(url: string | null | undefined) {
@@ -112,6 +114,7 @@ export function SettingsPage({
     return () => {
       revokeBlobUrl(pendingUploadsRef.current.avatar?.previewUrl);
       revokeBlobUrl(pendingUploadsRef.current.banner?.previewUrl);
+      revokeBlobUrl(pendingUploadsRef.current['profile-bg']?.previewUrl);
     };
   }, []);
 
@@ -150,13 +153,15 @@ export function SettingsPage({
       draft.avatarUrl !== user.avatarUrl ||
       draft.bannerUrl !== user.bannerUrl ||
       draft.bannerColor !== user.bannerColor ||
+      draft.profileBgUrl !== user.profileBgUrl ||
       draft.profileEffectId !== user.profileEffectId ||
       draft.avatarDecorationId !== user.avatarDecorationId ||
       draft.profileFrameId !== user.profileFrameId ||
       JSON.stringify(draft.equippedBadgeIds ?? []) !==
         JSON.stringify(user.equippedBadgeIds ?? []) ||
       JSON.stringify(draft.avatarCrop) !== JSON.stringify(user.avatarCrop) ||
-      JSON.stringify(draft.bannerCrop) !== JSON.stringify(user.bannerCrop)
+      JSON.stringify(draft.bannerCrop) !== JSON.stringify(user.bannerCrop) ||
+      JSON.stringify(draft.profileBgCrop) !== JSON.stringify(user.profileBgCrop)
     );
   }, [draft, user]);
 
@@ -200,8 +205,18 @@ export function SettingsPage({
         .catch(() => {});
     }
 
-    const urlField = kind === 'avatar' ? 'avatarUrl' : 'bannerUrl';
-    const cropField = kind === 'avatar' ? 'avatarCrop' : 'bannerCrop';
+    const urlField =
+      kind === 'avatar'
+        ? 'avatarUrl'
+        : kind === 'banner'
+          ? 'bannerUrl'
+          : 'profileBgUrl';
+    const cropField =
+      kind === 'avatar'
+        ? 'avatarCrop'
+        : kind === 'banner'
+          ? 'bannerCrop'
+          : 'profileBgCrop';
 
     // Boom: show compressed local preview immediately without any uploading notice
     setDraft((prev) => ({
@@ -253,8 +268,18 @@ export function SettingsPage({
   }
 
   async function handleRemoveMediaImmediate(kind: UserMediaKind) {
-    const urlField = kind === 'avatar' ? 'avatarUrl' : 'bannerUrl';
-    const cropField = kind === 'avatar' ? 'avatarCrop' : 'bannerCrop';
+    const urlField =
+      kind === 'avatar'
+        ? 'avatarUrl'
+        : kind === 'banner'
+          ? 'bannerUrl'
+          : 'profileBgUrl';
+    const cropField =
+      kind === 'avatar'
+        ? 'avatarCrop'
+        : kind === 'banner'
+          ? 'bannerCrop'
+          : 'profileBgCrop';
 
     const pending = pendingUploadsRef.current[kind];
     if (pending) {
@@ -294,6 +319,12 @@ export function SettingsPage({
         .then((oldUrl) => removeMediaFromRegistryAndCloudinary(oldUrl))
         .catch(() => {});
     }
+    if (pendingUploadsRef.current['profile-bg']) {
+      revokeBlobUrl(pendingUploadsRef.current['profile-bg'].previewUrl);
+      pendingUploadsRef.current['profile-bg'].promise
+        .then((oldUrl) => removeMediaFromRegistryAndCloudinary(oldUrl))
+        .catch(() => {});
+    }
     pendingUploadsRef.current = {};
     setDraft(user);
     setSaveError('');
@@ -319,6 +350,7 @@ export function SettingsPage({
     try {
       let resolvedAvatarUrl = draftRef.current.avatarUrl;
       let resolvedBannerUrl = draftRef.current.bannerUrl;
+      let resolvedProfileBgUrl = draftRef.current.profileBgUrl;
 
       const pendingAvatar = pendingUploadsRef.current.avatar;
       if (
@@ -338,6 +370,15 @@ export function SettingsPage({
         resolvedBannerUrl = await pendingBanner.promise;
       }
 
+      const pendingProfileBg = pendingUploadsRef.current['profile-bg'];
+      if (
+        pendingProfileBg &&
+        resolvedProfileBgUrl &&
+        resolvedProfileBgUrl === pendingProfileBg.previewUrl
+      ) {
+        resolvedProfileBgUrl = await pendingProfileBg.promise;
+      }
+
       const cleanUsername =
         draftRef.current.username.trim().replace(/^@+/, '') || user.username;
       const cleanDisplayName = draftRef.current.displayName.trim() || cleanUsername;
@@ -347,6 +388,7 @@ export function SettingsPage({
         displayName: cleanDisplayName,
         avatarUrl: resolvedAvatarUrl,
         bannerUrl: resolvedBannerUrl,
+        profileBgUrl: resolvedProfileBgUrl,
       };
 
       const res = await updateUserProfile(user, nextUser);
@@ -412,6 +454,16 @@ export function SettingsPage({
         className="hidden"
         onChange={(e) => {
           handleFilePicked('banner', e.target.files?.[0]);
+          e.currentTarget.value = '';
+        }}
+      />
+      <input
+        ref={profileBgInputRef}
+        type="file"
+        accept="image/png,image/jpeg,image/webp,image/gif,.gif"
+        className="hidden"
+        onChange={(e) => {
+          handleFilePicked('profile-bg', e.target.files?.[0]);
           e.currentTarget.value = '';
         }}
       />
@@ -746,6 +798,33 @@ export function SettingsPage({
                       </div>
                     </div>
 
+                    <div className="border-t border-white/10 pt-4 space-y-2.5">
+                      <span className="block text-[11px] font-bold uppercase tracking-wider text-white/70">
+                        Profile Backdrop (2nd Banner)
+                      </span>
+                      <div className="flex flex-wrap items-center gap-2.5">
+                        <button
+                          type="button"
+                          onClick={() => profileBgInputRef.current?.click()}
+                          className="mac-glass-button glass-sheen-layer px-4 py-2 rounded-lg text-xs font-semibold text-white cursor-pointer"
+                        >
+                          {draft.profileBgUrl ? 'Change Backdrop' : 'Upload Backdrop'}
+                        </button>
+                        {draft.profileBgUrl && (
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveMediaImmediate('profile-bg')}
+                            className="px-3 py-2 rounded-lg text-xs font-medium text-white/70 hover:text-white hover:bg-white/[0.08] transition-colors cursor-pointer"
+                          >
+                            Remove Backdrop
+                          </button>
+                        )}
+                      </div>
+                      <p className="text-[11px] text-white/45">
+                        Fills the lower half of your profile underneath your banner with an opaque PNG, JPG, WEBP, or animated .GIF.
+                      </p>
+                    </div>
+
                     <div className="border-t border-white/10 pt-4 space-y-1.5">
                       <label
                         htmlFor="profile-about"
@@ -855,6 +934,7 @@ export function SettingsPage({
                       interactiveMedia
                       onClickBanner={() => bannerInputRef.current?.click()}
                       onClickAvatar={() => avatarInputRef.current?.click()}
+                      onClickProfileBg={() => profileBgInputRef.current?.click()}
                     />
                   </div>
                 </div>

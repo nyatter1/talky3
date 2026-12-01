@@ -20,6 +20,8 @@ export interface UserProfile {
   bannerColor: string;
   bannerUrl: string | null;
   bannerCrop: MediaCrop;
+  profileBgUrl: string | null;
+  profileBgCrop: MediaCrop;
   profileEffectId: string | null;
   avatarDecorationId: string | null;
   profileFrameId: string | null;
@@ -157,6 +159,14 @@ export function normalizeUserProfile(raw: Partial<UserProfile> & { id: string })
           scale: Number(raw.bannerCrop.scale) || 1,
           x: Number(raw.bannerCrop.x) || 0,
           y: Number(raw.bannerCrop.y) || 0,
+        }
+      : { ...DEFAULT_CROP },
+    profileBgUrl: safeMediaUrl(raw.profileBgUrl),
+    profileBgCrop: raw.profileBgCrop
+      ? {
+          scale: Number(raw.profileBgCrop.scale) || 1,
+          x: Number(raw.profileBgCrop.x) || 0,
+          y: Number(raw.profileBgCrop.y) || 0,
         }
       : { ...DEFAULT_CROP },
     profileEffectId: raw.profileEffectId ?? null,
@@ -353,6 +363,8 @@ export async function createAccount(params: {
       bannerColor: randomColor,
       bannerUrl: null,
       bannerCrop: { ...DEFAULT_CROP },
+      profileBgUrl: null,
+      profileBgCrop: { ...DEFAULT_CROP },
       profileEffectId: null,
       avatarDecorationId: null,
       profileFrameId: null,
@@ -509,6 +521,12 @@ export async function updateUserProfile(
     if (previousUser.bannerUrl && previousUser.bannerUrl !== finalUser.bannerUrl) {
       removeMediaFromRegistryAndCloudinary(previousUser.bannerUrl).catch(() => {});
     }
+    if (
+      previousUser.profileBgUrl &&
+      previousUser.profileBgUrl !== finalUser.profileBgUrl
+    ) {
+      removeMediaFromRegistryAndCloudinary(previousUser.profileBgUrl).catch(() => {});
+    }
 
     return { ok: true, user: finalUser };
   } catch (err) {
@@ -519,10 +537,20 @@ export async function updateUserProfile(
 
 export async function removeUserMedia(
   user: UserProfile,
-  field: 'avatar' | 'banner',
+  field: 'avatar' | 'banner' | 'profile-bg',
 ): Promise<{ ok: boolean; user?: UserProfile; error?: string }> {
-  const urlField = field === 'avatar' ? 'avatarUrl' : 'bannerUrl';
-  const cropField = field === 'avatar' ? 'avatarCrop' : 'bannerCrop';
+  const urlField =
+    field === 'avatar'
+      ? 'avatarUrl'
+      : field === 'banner'
+        ? 'bannerUrl'
+        : 'profileBgUrl';
+  const cropField =
+    field === 'avatar'
+      ? 'avatarCrop'
+      : field === 'banner'
+        ? 'bannerCrop'
+        : 'profileBgCrop';
   const previousUrl = user[urlField];
   const now = Date.now();
 

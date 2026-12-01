@@ -43,17 +43,22 @@ function optimizeCloudinaryUrl(
 
   const isEmoji = kind === 'channel-emoji' || kind === 'badge';
   const isSquare = kind === 'avatar' || kind === 'server-icon';
+  const isProfileBg = kind === 'profile-bg';
   const transform = isGif
     ? isEmoji
       ? 'f_auto,q_auto:eco,fl_lossy,w_96,h_96,c_limit'
       : isSquare
         ? 'f_auto,q_auto:eco,fl_lossy,w_256,c_limit'
-        : 'f_auto,q_auto:eco,fl_lossy,w_680,c_limit'
+        : isProfileBg
+          ? 'f_auto,q_auto:eco,fl_lossy,w_540,c_limit'
+          : 'f_auto,q_auto:eco,fl_lossy,w_680,c_limit'
     : isEmoji
       ? 'f_auto,q_auto:good,w_96,h_96,c_limit'
       : isSquare
         ? 'f_auto,q_auto:good,w_256,h_256,c_limit'
-        : 'f_auto,q_auto:good,w_680,h_240,c_limit';
+        : isProfileBg
+          ? 'f_auto,q_auto:good,w_540,h_600,c_limit'
+          : 'f_auto,q_auto:good,w_680,h_240,c_limit';
 
   return secureUrl.replace(marker, `${marker}${transform}/`);
 }
@@ -115,10 +120,18 @@ async function isUrlReferencedInDatabase(targetUrl: string): Promise<boolean> {
     if (usersSnap.exists()) {
       const users = usersSnap.val() as Record<
         string,
-        { avatarUrl?: string | null; bannerUrl?: string | null }
+        {
+          avatarUrl?: string | null;
+          bannerUrl?: string | null;
+          profileBgUrl?: string | null;
+        }
       >;
       for (const u of Object.values(users)) {
-        if (u?.avatarUrl === targetUrl || u?.bannerUrl === targetUrl) {
+        if (
+          u?.avatarUrl === targetUrl ||
+          u?.bannerUrl === targetUrl ||
+          u?.profileBgUrl === targetUrl
+        ) {
           return true;
         }
       }
