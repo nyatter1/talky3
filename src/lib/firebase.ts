@@ -13,18 +13,30 @@ const firebaseConfig = {
   measurementId: (import.meta.env.VITE_FIREBASE_MEASUREMENT_ID || '').trim(),
 };
 
+const resolvedDatabaseUrl =
+  firebaseConfig.databaseURL ||
+  (firebaseConfig.projectId
+    ? `https://${firebaseConfig.projectId}-default-rtdb.firebaseio.com`
+    : '');
+
+const resolvedFirebaseConfig = {
+  ...firebaseConfig,
+  ...(resolvedDatabaseUrl ? { databaseURL: resolvedDatabaseUrl } : {}),
+};
+
 export const isFirebaseConfigured = Boolean(
-  firebaseConfig.apiKey &&
-    (firebaseConfig.databaseURL || firebaseConfig.projectId),
+  resolvedFirebaseConfig.apiKey && resolvedDatabaseUrl,
 );
 
 export const firebaseApp: FirebaseApp | null = isFirebaseConfigured
   ? getApps().length > 0
     ? getApp()
-    : initializeApp(firebaseConfig)
+    : initializeApp(resolvedFirebaseConfig)
   : null;
 
-export const rtdb: Database | null = firebaseApp ? getDatabase(firebaseApp) : null;
+export const rtdb: Database | null = firebaseApp
+  ? getDatabase(firebaseApp, resolvedDatabaseUrl || undefined)
+  : null;
 
 if (
   typeof window !== 'undefined' &&
