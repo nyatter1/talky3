@@ -682,3 +682,77 @@ export function replaceEmojiShortcodes(text: string): string {
     },
   );
 }
+
+const U200D = '\u200D';
+const UFE0Fg = /\uFE0F/g;
+
+function toCodePoint(unicodeSurrogates: string): string {
+  const parts: string[] = [];
+  let c = 0;
+  let p = 0;
+  let i = 0;
+  while (i < unicodeSurrogates.length) {
+    c = unicodeSurrogates.charCodeAt(i++);
+    if (p) {
+      parts.push((0x10000 + ((p - 0xd800) << 10) + (c - 0xdc00)).toString(16));
+      p = 0;
+    } else if (0xd800 <= c && c <= 0xdbff) {
+      p = c;
+    } else {
+      parts.push(c.toString(16));
+    }
+  }
+  return parts.join('-');
+}
+
+export function emojiToTwemojiCodePoint(emoji: string): string {
+  const cleaned = emoji.includes(U200D) ? emoji : emoji.replace(UFE0Fg, '');
+  return toCodePoint(cleaned);
+}
+
+export function getTwemojiUrl(emoji: string): string {
+  const cp = emojiToTwemojiCodePoint(emoji);
+  return `https://cdn.jsdelivr.net/gh/jdecked/twemoji@latest/assets/svg/${cp}.svg`;
+}
+
+export const EMOJI_TOKEN_REGEX =
+  /(?:[\u{1F1E6}-\u{1F1FF}]{2}|[0-9#*]\uFE0F?\u20E3|\p{Extended_Pictographic}(?:\uFE0F|[\u{1F3FB}-\u{1F3FF}])?(?:\u200D\p{Extended_Pictographic}(?:\uFE0F|[\u{1F3FB}-\u{1F3FF}])?)*)/gu;
+
+export type TextOrEmojiPart =
+  | { type: 'text'; value: string }
+  | { type: 'emoji'; value: string };
+
+export function splitTextByEmojis(text: string): TextOrEmojiPart[] {
+  if (!text) return [];
+  const parts: TextOrEmojiPart[] = [];
+  EMOJI_TOKEN_REGEX.lastIndex = 0;
+  let lastIndex = 0;
+  let match: RegExpExecArray | null;
+  while ((match = EMOJI_TOKEN_REGEX.exec(text)) !== null) {
+    if (match.index > lastIndex) {
+      parts.push({ type: 'text', value: text.slice(lastIndex, match.index) });
+    }
+    parts.push({ type: 'emoji', value: match[0] });
+    lastIndex = EMOJI_TOKEN_REGEX.lastIndex;
+  }
+  if (lastIndex < text.length) {
+    parts.push({ type: 'text', value: text.slice(lastIndex) });
+  }
+  return parts;
+}
+
+export function isJumboEmojiOnly(text: string): boolean {
+  const trimmed = text.trim();
+  if (!trimmed) return false;
+  const parts = splitTextByEmojis(trimmed);
+  let emojiCount = 0;
+  for (const part of parts) {
+    if (part.type === 'text') {
+      if (part.value.trim().length > 0) return false;
+    } else {
+      emojiCount += 1;
+    }
+  }
+  return emojiCount >= 1 && emojiCount <= 6;
+}
+

@@ -1,15 +1,21 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ArrowDown,
+  CheckCircle2,
   Clock,
   CornerUpLeft,
   Crown,
+  Film,
+  ImagePlus,
   Lock,
   Pencil,
+  Play,
   SendHorizontal,
   ShieldAlert,
   Smile,
   SmilePlus,
   Trash2,
+  Upload,
   X,
 } from 'lucide-react';
 import { DEFAULT_CROP, type UserProfile } from '../lib/storage';
@@ -20,6 +26,7 @@ import {
   canReplyMessages,
   canSendInLocked,
   canSendMessages,
+  getMemberHoistedRole,
 } from '../lib/roles';
 import {
   evaluateBannedWords,
@@ -41,26 +48,55 @@ import {
   sendChannelMessage,
   subscribeToChannelMessages,
   toggleMessageReaction,
+  wipeAllServerMessages,
   type ChannelMessage,
+  type MessageAttachment,
   type MessageReplyRef,
 } from '../lib/messages';
+import {
+  isSupportedChatImage,
+  isSupportedChatVideo,
+  uploadChatAttachmentToCloudinary,
+} from '../lib/cloudinary';
 import { getAvatarDecorationById } from '../lib/vitroCatalog';
 import { getUserEquippedBadges, type GlobalBadge } from '../lib/badges';
 import {
   EMOJI_CATALOG,
   extractActiveEmojiQuery,
   getEmojiByShortcode,
+  isJumboEmojiOnly,
   loadRecentEmojis,
   recordRecentEmoji,
   replaceEmojiShortcodes,
   searchEmojis,
   type EmojiEntry,
 } from '../lib/emojis';
+import {
+  doesMessageMentionUser,
+  extractActiveMentionQuery,
+  extractMessageMentions,
+  parseMessageSegments,
+  searchMentionCandidates,
+  type MentionCandidate,
+} from '../lib/mentions';
 import { AvatarMedia } from './ProfileMedia';
 import { UserBadgesInline } from './BadgeStrip';
 import { EmojiAutocompletePopup, EmojiBoard } from './EmojiBoard';
+import { MentionAutocompletePopup } from './MentionAutocompletePopup';
+import { ChatMediaGallery } from './ChatMediaGallery';
+import { TwemojiImg, TwemojiText } from './Twemoji';
 import { renderChannelGlyph } from './ServerSidebarItemView';
 import { FESTIVE_EMOJI_REGEX, triggerSnowBurst } from '../lib/snowfall';
+
+interface PendingAttachment {
+  id: string;
+  file: File;
+  kind: 'image' | 'video';
+  previewUrl: string;
+  progress: number;
+  status: 'queued' | 'uploading' | 'done' | 'error';
+  error?: string;
+}
 
 interface ChannelChatViewProps {
   user: UserProfile;
@@ -128,6 +164,10 @@ export function ChannelChatView({
   const [composerCursor, setComposerCursor] = useState(0);
   const [autocompleteIndex, setAutocompleteIndex] = useState(0);
   const [dismissedTriggerAt, setDismissedTriggerAt] = useState<number | null>(null);
+  const [mentionIndex, setMentionIndex] = useState(0);
+  const [dismissedMentionAt, setDismissedMentionAt] = useState<number | null>(null);
+  const [pendingAttachments, setPendingAttachments] = useState<PendingAttachment[]>([]);
+  const [isDraggingFiles, setIsDraggingFiles] = useState(false);
   const [highlightedMsgId, setHighlightedMsgId] = useState<string | null>(null);
 
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -136,13 +176,21 @@ export function ChannelChatView({
   const [hoveredMsgId, setHoveredMsgId] = useState<string | null>(null);
   const [tappedMsgId, setTappedMsgId] = useState<string | null>(null);
   const [nowTick, setNowTick] = useState(() => Date.now());
+  const [commandNotice, setCommandNotice] = useState('');
+  const [isScrolledUp, setIsScrolledUp] = useState(false);
+
+  const isDeveloper = user.email.trim().toLowerCase() === 'developer@gmail.com';
 
   const scrollContainerRef = useRef<HTMLDivElement>(null);
+  const streamContentRef = useRef<HTMLDivElement>(null);
   const bottomAnchorRef = useRef<HTMLDivElement>(null);
   const composerRef = useRef<HTMLTextAreaElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const editTextareaRef = useRef<HTMLTextAreaElement>(null);
   const messageRefs = useRef<Record<string, HTMLDivElement | null>>({});
   const shouldStickBottomRef = useRef(true);
+  const pendingAttachmentsRef = useRef<PendingAttachment[]>([]);
+  pendingAttachmentsRef.current = pendingAttachments;
 
   const canModerate = canManageMessages(user, server);
   const canSpeakInLocked = canSendInLocked(user, server);
@@ -194,7 +242,35 @@ export function ChannelChatView({
     return map;
   }, [members, user]);
 
+  const allMembersList = useMemo(
+    () => Array.from(memberMap.values()),
+    [memberMap],
+  );
+
   useEffect(() => {
+    return () => {
+      for (const att of pendingAttachmentsRef.current) {
+        if (att.previewUrl.startsWith('blob:')) {
+          URL.revokeObjectURL(att.previewUrl);
+        }
+      }
+    };
+  }, []);
+
+  function scrollToBottom(behavior: ScrollBehavior = 'auto') {
+    const el = scrollContainerRef.current;
+    if (!el) return;
+    shouldStickBottomRef.current = true;
+    setIsScrolledUp(false);
+    if (behavior === 'smooth') {
+      el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
+    } else {
+      el.scrollTop = el.scrollHeight;
+    }
+  }
+
+  useEffect(() => {
+    setMessages([]);
     setEditingId(null);
     setEditingText('');
     setReplyingTo(null);
@@ -202,6 +278,17 @@ export function ChannelChatView({
     setComposerEmojiOpen(false);
     setTappedMsgId(null);
     setSendError('');
+    setCommandNotice('');
+    setIsScrolledUp(false);
+    setDismissedMentionAt(null);
+    setPendingAttachments((prev) => {
+      for (const att of prev) {
+        if (att.previewUrl.startsWith('blob:')) {
+          URL.revokeObjectURL(att.previewUrl);
+        }
+      }
+      return [];
+    });
     shouldStickBottomRef.current = true;
 
     const unsub = subscribeToChannelMessages(server.id, channel.id, (nextMsgs) => {
@@ -210,11 +297,33 @@ export function ChannelChatView({
     return () => unsub();
   }, [server.id, channel.id]);
 
+  const lastMessageId = messages[messages.length - 1]?.id ?? null;
+
   useEffect(() => {
-    if (shouldStickBottomRef.current) {
-      bottomAnchorRef.current?.scrollIntoView({ behavior: 'auto' });
-    }
-  }, [messages.length, channel.id]);
+    if (!shouldStickBottomRef.current) return;
+    const raf1 = requestAnimationFrame(() => {
+      scrollToBottom('auto');
+      requestAnimationFrame(() => {
+        if (shouldStickBottomRef.current) {
+          scrollToBottom('auto');
+        }
+      });
+    });
+    return () => cancelAnimationFrame(raf1);
+  }, [messages.length, lastMessageId, channel.id]);
+
+  useEffect(() => {
+    const contentEl = streamContentRef.current;
+    const scrollEl = scrollContainerRef.current;
+    if (!contentEl || !scrollEl || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(() => {
+      if (shouldStickBottomRef.current) {
+        scrollEl.scrollTop = scrollEl.scrollHeight;
+      }
+    });
+    ro.observe(contentEl);
+    return () => ro.disconnect();
+  }, []);
 
   useEffect(() => {
     if (editingId && editTextareaRef.current) {
@@ -301,6 +410,36 @@ export function ChannelChatView({
     }
   }, [activeEmojiMatch, dismissedTriggerAt]);
 
+  const activeMentionMatch = useMemo(() => {
+    if (!canSpeak) return null;
+    const match = extractActiveMentionQuery(composerText, composerCursor);
+    if (!match) return null;
+    if (dismissedMentionAt !== null && dismissedMentionAt === match.startIndex) {
+      return null;
+    }
+    return match;
+  }, [canSpeak, composerText, composerCursor, dismissedMentionAt]);
+
+  const mentionAutocompleteResults = useMemo<MentionCandidate[]>(() => {
+    if (!activeMentionMatch) return [];
+    return searchMentionCandidates(
+      activeMentionMatch.query,
+      allMembersList,
+      user.id,
+      10,
+    );
+  }, [activeMentionMatch, allMembersList, user.id]);
+
+  useEffect(() => {
+    setMentionIndex(0);
+  }, [activeMentionMatch?.query, activeMentionMatch?.startIndex]);
+
+  useEffect(() => {
+    if (!activeMentionMatch && dismissedMentionAt !== null) {
+      setDismissedMentionAt(null);
+    }
+  }, [activeMentionMatch, dismissedMentionAt]);
+
   function openReactionBoardForMessage(msgId: string) {
     setReactionPickerMsgId((curr) => (curr === msgId ? null : msgId));
     setComposerEmojiOpen(false);
@@ -345,6 +484,91 @@ export function ChannelChatView({
     });
   }
 
+  function applyAutocompleteMention(candidate: MentionCandidate) {
+    if (!activeMentionMatch) return;
+    const before = composerText.slice(0, activeMentionMatch.startIndex);
+    const after = composerText.slice(activeMentionMatch.endIndex);
+    const inserted = `@${candidate.handle}`;
+    const spacer = after.startsWith(' ') ? '' : ' ';
+    const nextText = `${before}${inserted}${spacer}${after}`;
+    const nextCursor = before.length + inserted.length + spacer.length;
+    setComposerText(nextText);
+    setComposerCursor(nextCursor);
+    setDismissedMentionAt(null);
+    requestAnimationFrame(() => {
+      const target = composerRef.current;
+      if (target) {
+        target.focus();
+        target.setSelectionRange(nextCursor, nextCursor);
+      }
+    });
+  }
+
+  function queueAttachmentFiles(files: FileList | File[]) {
+    if (!canSpeak) {
+      setSendError('You do not have permission to upload media in this channel.');
+      return;
+    }
+    const incoming = Array.from(files);
+    if (incoming.length === 0) return;
+
+    const remainingSlots = Math.max(0, 10 - pendingAttachments.length);
+    if (remainingSlots === 0) {
+      setSendError('You can attach up to 10 images or videos per message.');
+      return;
+    }
+
+    const toAdd: PendingAttachment[] = [];
+    const skipped: string[] = [];
+
+    for (const file of incoming.slice(0, remainingSlots)) {
+      const isVideo = isSupportedChatVideo(file);
+      const isImage = !isVideo && isSupportedChatImage(file);
+      if (!isVideo && !isImage) {
+        skipped.push(file.name);
+        continue;
+      }
+      const maxBytes = isVideo ? 50 * 1024 * 1024 : 15 * 1024 * 1024;
+      if (file.size > maxBytes) {
+        setSendError(
+          isVideo
+            ? `"${file.name}" is too large (max 50 MB for videos).`
+            : `"${file.name}" is too large (max 15 MB for images).`,
+        );
+        continue;
+      }
+      toAdd.push({
+        id: `pending_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+        file,
+        kind: isVideo ? 'video' : 'image',
+        previewUrl: URL.createObjectURL(file),
+        progress: 0,
+        status: 'queued',
+      });
+    }
+
+    if (skipped.length > 0) {
+      setSendError(`Skipped unsupported file(s): ${skipped.join(', ')}.`);
+    } else if (toAdd.length > 0) {
+      setSendError('');
+    }
+
+    if (toAdd.length > 0) {
+      setPendingAttachments((prev) => [...prev, ...toAdd].slice(0, 10));
+      requestAnimationFrame(() => composerRef.current?.focus());
+    }
+  }
+
+  function removePendingAttachment(id: string) {
+    setPendingAttachments((prev) => {
+      const target = prev.find((a) => a.id === id);
+      if (target && target.previewUrl.startsWith('blob:')) {
+        URL.revokeObjectURL(target.previewUrl);
+      }
+      return prev.filter((a) => a.id !== id);
+    });
+  }
+
   function handleComposerTextChange(e: React.ChangeEvent<HTMLTextAreaElement>) {
     let nextValue = e.target.value;
     let nextCursor = e.target.selectionStart ?? nextValue.length;
@@ -375,6 +599,9 @@ export function ChannelChatView({
     if (dismissedTriggerAt !== null && nextCursor <= dismissedTriggerAt) {
       setDismissedTriggerAt(null);
     }
+    if (dismissedMentionAt !== null && nextCursor <= dismissedMentionAt) {
+      setDismissedMentionAt(null);
+    }
     if (sendError) setSendError('');
   }
 
@@ -383,6 +610,7 @@ export function ChannelChatView({
     if (!el) return;
     const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
     shouldStickBottomRef.current = distanceFromBottom < 80;
+    setIsScrolledUp(distanceFromBottom > 140);
   }
 
   function jumpToMessage(messageId: string) {
@@ -400,7 +628,11 @@ export function ChannelChatView({
       messageId: msg.id,
       authorId: msg.authorId,
       authorName: authorDisplay,
-      text: msg.content,
+      text:
+        msg.content ||
+        (msg.attachments && msg.attachments.length > 0
+          ? `[${msg.attachments.length} attachment${msg.attachments.length > 1 ? 's' : ''}]`
+          : ''),
     });
     setReactionPickerMsgId(null);
     requestAnimationFrame(() => composerRef.current?.focus());
@@ -457,14 +689,63 @@ export function ChannelChatView({
     requestAnimationFrame(() => composerRef.current?.focus());
   }
 
+  async function handleClearServerChatCommand() {
+    if (sending) return;
+    setComposerEmojiOpen(false);
+    setDismissedMentionAt(null);
+    setDismissedTriggerAt(null);
+
+    if (!isDeveloper) {
+      setSendError('Only developer@gmail.com can use /ear to clear server chat.');
+      return;
+    }
+
+    setSending(true);
+    setSendError('');
+    setCommandNotice('');
+    const wipeRes = await wipeAllServerMessages(server.id, user);
+    setSending(false);
+
+    if (!wipeRes.ok) {
+      setSendError(wipeRes.error || 'Could not clear server messages.');
+      return;
+    }
+
+    setComposerText('');
+    setReplyingTo(null);
+    setPendingAttachments((prev) => {
+      for (const att of prev) {
+        if (att.previewUrl.startsWith('blob:')) {
+          URL.revokeObjectURL(att.previewUrl);
+        }
+      }
+      return [];
+    });
+    setMessages([]);
+    setIsScrolledUp(false);
+    shouldStickBottomRef.current = true;
+    const msg = `Permanently wiped all messages for ${server.name}.`;
+    setCommandNotice(msg);
+    window.setTimeout(() => {
+      setCommandNotice((curr) => (curr === msg ? '' : curr));
+    }, 4500);
+  }
+
   async function handleSend() {
     if (sending) return;
+    const rawTrimmed = composerText.trim();
+    if (rawTrimmed.toLowerCase() === '/ear') {
+      await handleClearServerChatCommand();
+      return;
+    }
+
     if (!canSpeak) {
       setSendError('You do not have permission to send messages in this channel.');
       return;
     }
-    const trimmed = replaceEmojiShortcodes(composerText.trim());
-    if (!trimmed) return;
+    const trimmed = replaceEmojiShortcodes(rawTrimmed);
+    const queuedAttachments = [...pendingAttachments];
+    if (!trimmed && queuedAttachments.length === 0) return;
 
     const autoModRes = evaluateOutgoingMessageAutoMod(
       trimmed,
@@ -481,12 +762,56 @@ export function ChannelChatView({
 
     setSending(true);
     setSendError('');
+    setCommandNotice('');
     setComposerEmojiOpen(false);
     shouldStickBottomRef.current = true;
+    setIsScrolledUp(false);
+
+    let uploadedAttachments: MessageAttachment[] = [];
+    if (queuedAttachments.length > 0) {
+      try {
+        uploadedAttachments = await Promise.all(
+          queuedAttachments.map(async (item) => {
+            setPendingAttachments((curr) =>
+              curr.map((p) =>
+                p.id === item.id ? { ...p, status: 'uploading', progress: 10 } : p,
+              ),
+            );
+            const result = await uploadChatAttachmentToCloudinary(item.file, (pct) => {
+              setPendingAttachments((curr) =>
+                curr.map((p) =>
+                  p.id === item.id ? { ...p, progress: pct } : p,
+                ),
+              );
+            });
+            setPendingAttachments((curr) =>
+              curr.map((p) =>
+                p.id === item.id ? { ...p, status: 'done', progress: 100 } : p,
+              ),
+            );
+            return result;
+          }),
+        );
+      } catch (err) {
+        const msg =
+          err instanceof Error ? err.message : 'Failed to upload attachment(s).';
+        setPendingAttachments((curr) =>
+          curr.map((p) => ({ ...p, status: 'queued', progress: 0 })),
+        );
+        setSendError(msg);
+        setSending(false);
+        return;
+      }
+    }
+
     const prevDraft = composerText;
     const prevReply = replyingTo;
+    const prevAttachments = queuedAttachments;
     setComposerText('');
     setReplyingTo(null);
+    setPendingAttachments([]);
+
+    const resolvedMentions = extractMessageMentions(autoModRes.content, allMembersList);
 
     const res = await sendChannelMessage(
       server.id,
@@ -494,17 +819,28 @@ export function ChannelChatView({
       user,
       autoModRes.content,
       prevReply,
+      {
+        attachments: uploadedAttachments,
+        mentions: resolvedMentions,
+      },
     );
     setSending(false);
 
     if (!res.ok) {
       setComposerText(prevDraft);
       setReplyingTo(prevReply);
+      setPendingAttachments(prevAttachments);
       setSendError(res.error || 'Could not send message.');
       return;
     }
 
-    recordMessageSentForAutoMod(trimmed, user, server);
+    for (const att of prevAttachments) {
+      if (att.previewUrl.startsWith('blob:')) {
+        URL.revokeObjectURL(att.previewUrl);
+      }
+    }
+
+    recordMessageSentForAutoMod(trimmed || 'media', user, server);
     if (FESTIVE_EMOJI_REGEX.test(autoModRes.content)) {
       triggerSnowBurst();
     }
@@ -549,6 +885,33 @@ export function ChannelChatView({
   }
 
   function handleComposerKeyDown(e: React.KeyboardEvent<HTMLTextAreaElement>) {
+    if (activeMentionMatch && mentionAutocompleteResults.length > 0) {
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        setMentionIndex((prev) => (prev + 1) % mentionAutocompleteResults.length);
+        return;
+      }
+      if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        setMentionIndex((prev) =>
+          prev === 0 ? mentionAutocompleteResults.length - 1 : prev - 1,
+        );
+        return;
+      }
+      if (e.key === 'Tab' || (e.key === 'Enter' && !e.shiftKey)) {
+        e.preventDefault();
+        const picked =
+          mentionAutocompleteResults[mentionIndex] ?? mentionAutocompleteResults[0];
+        if (picked) applyAutocompleteMention(picked);
+        return;
+      }
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        setDismissedMentionAt(activeMentionMatch.startIndex);
+        return;
+      }
+    }
+
     if (activeEmojiMatch && emojiAutocompleteResults.length > 0) {
       if (e.key === 'ArrowDown') {
         e.preventDefault();
@@ -606,14 +969,53 @@ export function ChannelChatView({
   }
 
   return (
-    <div className="flex-1 min-h-0 flex flex-col">
+    <div
+      onDragOver={(e) => {
+        if (!canSpeak) return;
+        if (e.dataTransfer?.types?.includes('Files')) {
+          e.preventDefault();
+          setIsDraggingFiles(true);
+        }
+      }}
+      onDragLeave={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node)) {
+          setIsDraggingFiles(false);
+        }
+      }}
+      onDrop={(e) => {
+        if (!canSpeak) return;
+        if (e.dataTransfer?.files?.length) {
+          e.preventDefault();
+          setIsDraggingFiles(false);
+          queueAttachmentFiles(e.dataTransfer.files);
+        }
+      }}
+      className="flex-1 min-h-0 flex flex-col relative"
+    >
+      {/* Drag-and-Drop Media Overlay */}
+      {isDraggingFiles && (
+        <div className="pointer-events-none absolute inset-3 z-40 rounded-2xl border-2 border-dashed border-sky-400/70 bg-black/75 backdrop-blur-md flex flex-col items-center justify-center gap-2 text-center p-6">
+          <div className="w-12 h-12 rounded-2xl bg-sky-500/20 border border-sky-400/40 text-sky-300 flex items-center justify-center">
+            <Upload className="w-6 h-6" />
+          </div>
+          <p className="text-sm font-semibold text-white">
+            Drop images or videos to upload to #{channel.name}
+          </p>
+          <p className="text-xs text-white/55">
+            Supports multiple PNG, JPG, GIF, WebP, MP4, WebM, and MOV files
+          </p>
+        </div>
+      )}
       {/* Scrollable Message Stream */}
       <div
         ref={scrollContainerRef}
         onScroll={handleScroll}
-        className="flex-1 overflow-y-auto px-3 sm:px-6 pt-4 sm:pt-6 pb-3 sm:pb-4 flex flex-col"
+        className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden px-3 sm:px-6 pt-4 sm:pt-6 pb-3 sm:pb-4"
       >
-        <div className="mt-auto space-y-5">
+        <div
+          ref={streamContentRef}
+          className="min-h-full flex flex-col justify-end space-y-5"
+        >
           {/* Classic Discord Welcome Banner at top of channel history */}
           <div className="max-w-xl space-y-2 pb-4 border-b border-white/[0.08]">
             <div
@@ -676,6 +1078,7 @@ export function ChannelChatView({
                 : [];
 
               const isOwn = msg.authorId === user.id;
+              const isMentioningMe = !isOwn && doesMessageMentionUser(msg, user);
               const canDelete = isOwn || canModerate;
               const isEditing = editingId === msg.id;
               const isHovered = hoveredMsgId === msg.id;
@@ -706,21 +1109,27 @@ export function ChannelChatView({
                   }
                   onClick={(e) => {
                     const targetEl = e.target as HTMLElement | null;
-                    if (targetEl?.closest('button, a, textarea, input, [data-reaction-picker="true"]')) {
+                    if (
+                      targetEl?.closest(
+                        'button, a, video, img, textarea, input, [data-reaction-picker="true"]',
+                      )
+                    ) {
                       return;
                     }
                     const sel = window.getSelection()?.toString();
                     if (sel && sel.length > 0) return;
                     setTappedMsgId((curr) => (curr === msg.id ? null : msg.id));
                   }}
-                  className={`group relative rounded-md px-2 -mx-1 sm:-mx-2 transition-colors ${
+                  className={`group relative rounded-md px-2.5 sm:px-3 mx-0 transition-colors ${
                     isHighlighted
                       ? 'bg-emerald-500/15 py-1.5'
                       : isEditing
                         ? 'bg-white/[0.06] py-1.5'
-                        : isTapped
-                          ? 'bg-white/[0.05]'
-                          : 'hover:bg-white/[0.04]'
+                        : isMentioningMe
+                          ? 'border-l-2 border-amber-400 bg-amber-500/[0.11] hover:bg-amber-500/[0.16]'
+                          : isTapped
+                            ? 'bg-white/[0.05]'
+                            : 'hover:bg-white/[0.04]'
                   } ${isGrouped ? 'py-0.5' : 'mt-3.5 pt-1 pb-0.5'}`}
                 >
                   {/* Floating hover / tap toolbar for react / reply / edit / delete */}
@@ -742,9 +1151,9 @@ export function ChannelChatView({
                               onClick={() => handleToggleReaction(msg, quickEmoji)}
                               title={`React with ${quickEmoji}`}
                               aria-label={`React with ${quickEmoji}`}
-                              className="hidden sm:flex w-7 h-7 rounded-md items-center justify-center text-sm hover:bg-white/[0.1] transition-colors cursor-pointer"
+                              className="hidden sm:flex w-7 h-7 rounded-md items-center justify-center hover:bg-white/[0.1] transition-colors cursor-pointer"
                             >
-                              {quickEmoji}
+                              <TwemojiImg emoji={quickEmoji} className="w-4 h-4" />
                             </button>
                           ))}
                           <button
@@ -806,7 +1215,9 @@ export function ChannelChatView({
                       <span className="font-semibold text-white/75 shrink-0">
                         @{msg.replyTo.authorName}
                       </span>
-                      <span className="truncate">{msg.replyTo.text}</span>
+                      <span className="truncate">
+                        <TwemojiText text={msg.replyTo.text} />
+                      </span>
                     </button>
                   )}
 
@@ -906,14 +1317,110 @@ export function ChannelChatView({
                         </div>
                       ) : (
                         <>
-                          <p className="text-[14.5px] leading-[1.4] text-white/90 whitespace-pre-wrap break-words select-text">
-                            {msg.content}
-                            {msg.editedAt ? (
-                              <span className="ml-1.5 text-[10px] text-white/40 select-none">
-                                (edited)
-                              </span>
-                            ) : null}
-                          </p>
+                          {msg.content && (() => {
+                            const hasAttachments = Boolean(
+                              msg.attachments && msg.attachments.length > 0,
+                            );
+                            const jumbo = !hasAttachments && isJumboEmojiOnly(msg.content);
+                            const emojiSize = jumbo
+                              ? 'w-9 h-9 mx-0.5 align-middle'
+                              : 'w-[1.22em] h-[1.22em] align-[-0.22em] mx-[0.04em]';
+                            const segments = parseMessageSegments(
+                              msg.content,
+                              allMembersList,
+                            );
+
+                            return (
+                              <p
+                                className={`${
+                                  jumbo ? 'py-0.5 leading-normal' : 'text-[14.5px] leading-[1.4]'
+                                } text-white/90 whitespace-pre-wrap break-words select-text`}
+                              >
+                                {segments.map((seg, sIdx) => {
+                                  if (seg.type === 'mention-special') {
+                                    return (
+                                      <span
+                                        key={sIdx}
+                                        className="inline-flex items-center px-1 rounded bg-amber-500/25 text-amber-200 font-semibold border border-amber-400/25"
+                                      >
+                                        {seg.raw}
+                                      </span>
+                                    );
+                                  }
+                                  if (seg.type === 'mention-user') {
+                                    const isMe = seg.user.id === user.id;
+                                    const hoisted = getMemberHoistedRole(
+                                      server,
+                                      seg.user.id,
+                                    );
+                                    return (
+                                      <button
+                                        key={sIdx}
+                                        type="button"
+                                        data-member-row="true"
+                                        onClick={() => onSelectAuthor(seg.user.id)}
+                                        style={
+                                          !isMe &&
+                                          hoisted?.colorStart &&
+                                          hoisted.colorStart.toLowerCase() !== '#ffffff'
+                                            ? {
+                                                color: hoisted.colorStart,
+                                                backgroundColor: hexToRgba(
+                                                  hoisted.colorStart,
+                                                  0.16,
+                                                ),
+                                              }
+                                            : undefined
+                                        }
+                                        className={`inline px-1 rounded font-semibold transition-colors cursor-pointer ${
+                                          isMe
+                                            ? 'bg-amber-500/30 text-amber-100 hover:bg-amber-500/40'
+                                            : 'bg-indigo-500/25 text-indigo-200 hover:bg-indigo-500/40'
+                                        }`}
+                                      >
+                                        @{seg.user.displayName || seg.user.username}
+                                      </button>
+                                    );
+                                  }
+                                  if (seg.type === 'url') {
+                                    return (
+                                      <a
+                                        key={sIdx}
+                                        href={seg.url}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="text-sky-300 hover:text-sky-200 underline underline-offset-2 break-all"
+                                      >
+                                        {seg.raw}
+                                      </a>
+                                    );
+                                  }
+                                  return (
+                                    <TwemojiText
+                                      key={sIdx}
+                                      text={seg.value}
+                                      emojiClassName={emojiSize}
+                                    />
+                                  );
+                                })}
+                                {msg.editedAt ? (
+                                  <span className="ml-1.5 text-[10px] text-white/40 select-none">
+                                    (edited)
+                                  </span>
+                                ) : null}
+                              </p>
+                            );
+                          })()}
+
+                          {!msg.content && msg.editedAt ? (
+                            <span className="text-[10px] text-white/40 select-none">
+                              (edited)
+                            </span>
+                          ) : null}
+
+                          {msg.attachments && msg.attachments.length > 0 && (
+                            <ChatMediaGallery attachments={msg.attachments} />
+                          )}
 
                           {reactionEntries.length > 0 && (
                             <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
@@ -931,7 +1438,7 @@ export function ChannelChatView({
                                       : 'bg-white/[0.06] hover:bg-white/[0.12] border-white/10 text-white/80'
                                   }`}
                                 >
-                                  <span>{r.emoji}</span>
+                                  <TwemojiImg emoji={r.emoji} className="w-4 h-4" />
                                   <span className="text-[11px] font-semibold tabular-nums">
                                     {r.count}
                                   </span>
@@ -965,6 +1472,20 @@ export function ChannelChatView({
 
       {/* Bottom Message Composer or Read-Only Notice */}
       <div className="shrink-0 relative px-3 sm:px-6 pt-1 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:pb-5">
+        {/* Jump to Latest Messages floating button when scrolled up */}
+        {isScrolledUp && messages.length > 0 && (
+          <div className="absolute left-1/2 -translate-x-1/2 bottom-full mb-2.5 z-30">
+            <button
+              type="button"
+              onClick={() => scrollToBottom('smooth')}
+              className="px-3.5 py-1.5 rounded-full bg-[#14151a]/95 hover:bg-[#1b1d24] border border-white/20 shadow-xl backdrop-blur-xl text-xs font-semibold text-white inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+            >
+              <span>Jump to latest messages</span>
+              <ArrowDown className="w-3.5 h-3.5 text-emerald-300" />
+            </button>
+          </div>
+        )}
+
         {/* Shared Discord-style Emoji Board Anchor (for composer & message reactions) */}
         {(composerEmojiOpen || reactionPickerMsgId) && (() => {
           const targetMsg = reactionPickerMsgId
@@ -972,7 +1493,7 @@ export function ChannelChatView({
             : null;
           if (reactionPickerMsgId && !targetMsg) return null;
           return (
-            <div className="absolute right-3 sm:right-6 bottom-full mb-2 z-40">
+            <div className="absolute right-2 sm:right-6 bottom-full mb-2 z-40 max-w-[calc(100vw-1rem)]">
               {targetMsg ? (
                 <EmojiBoard
                   title="Add a reaction"
@@ -992,6 +1513,12 @@ export function ChannelChatView({
         {sendError && (
           <p className="text-xs font-medium text-rose-300 mb-1.5 px-1">{sendError}</p>
         )}
+        {commandNotice && (
+          <p className="text-xs font-medium text-emerald-300 mb-1.5 px-1 inline-flex items-center gap-1.5">
+            <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+            <span>{commandNotice}</span>
+          </p>
+        )}
         {!canSpeak ? (
           <div className="mac-glass-subtle rounded-xl px-4 py-3 flex items-center gap-2.5 border border-white/12 text-xs text-white/55">
             <Lock className="w-4 h-4 text-white/50 shrink-0" />
@@ -1003,8 +1530,46 @@ export function ChannelChatView({
           </div>
         ) : (
           <div className="space-y-1.5 relative">
+            {/* Developer /ear Permanent Clear Slash Command Hint */}
+            {isDeveloper && /^\/(?:e(?:a(?:r)?)?)?$/i.test(composerText.trim()) && (
+              <div className="mb-1.5 rounded-xl bg-[#111216]/98 border border-rose-400/30 shadow-2xl backdrop-blur-2xl overflow-hidden">
+                <button
+                  type="button"
+                  onMouseDown={(e) => {
+                    e.preventDefault();
+                    void handleClearServerChatCommand();
+                  }}
+                  className="w-full px-3 py-2 flex items-center justify-between gap-3 text-left hover:bg-rose-500/15 transition-colors cursor-pointer"
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <span className="px-2 py-0.5 rounded-md bg-rose-500/20 border border-rose-400/35 text-xs font-mono font-bold text-rose-200 shrink-0">
+                      /ear
+                    </span>
+                    <span className="text-xs text-white/85 truncate">
+                      Permanently wipe all messages in <strong className="text-white">{server.name}</strong> from Realtime Database
+                    </span>
+                  </div>
+                  <span className="text-[11px] font-medium text-rose-300 shrink-0">
+                    Enter to run
+                  </span>
+                </button>
+              </div>
+            )}
+
+            {/* Composer Mention Autocomplete Popup (@user / @everyone / @here) */}
+            {activeMentionMatch && mentionAutocompleteResults.length > 0 && (
+              <MentionAutocompletePopup
+                query={activeMentionMatch.query}
+                candidates={mentionAutocompleteResults}
+                server={server}
+                selectedIndex={mentionIndex}
+                onHoverIndex={setMentionIndex}
+                onSelect={applyAutocompleteMention}
+              />
+            )}
+
             {/* Composer Emoji Autocomplete Popup (:query or ::) */}
-            {activeEmojiMatch && emojiAutocompleteResults.length > 0 && (
+            {!activeMentionMatch && activeEmojiMatch && emojiAutocompleteResults.length > 0 && (
               <EmojiAutocompletePopup
                 query={activeEmojiMatch.query}
                 results={emojiAutocompleteResults}
@@ -1013,6 +1578,20 @@ export function ChannelChatView({
                 onSelect={applyAutocompleteEmoji}
               />
             )}
+
+            <input
+              ref={fileInputRef}
+              type="file"
+              multiple
+              accept="image/*,video/*,.mp4,.webm,.mov,.m4v,.gif"
+              className="hidden"
+              onChange={(e) => {
+                if (e.target.files) {
+                  queueAttachmentFiles(e.target.files);
+                }
+                e.currentTarget.value = '';
+              }}
+            />
 
             <div className="mac-glass-subtle rounded-xl border border-white/15 focus-within:border-white/35 transition-colors overflow-hidden">
               {replyingTo && (
@@ -1024,7 +1603,7 @@ export function ChannelChatView({
                       {replyingTo.authorName}
                     </span>
                     <span className="text-white/45 truncate">
-                      {replyingTo.text}
+                      <TwemojiText text={replyingTo.text} />
                     </span>
                   </div>
                   <button
@@ -1037,12 +1616,112 @@ export function ChannelChatView({
                   </button>
                 </div>
               )}
-              <div className="px-3 sm:px-3.5 py-1.5 sm:py-2 flex items-end gap-1.5">
+
+              {/* Staged Multi-Image & Video Attachment Strip */}
+              {pendingAttachments.length > 0 && (
+                <div className="px-3 py-2.5 bg-black/30 border-b border-white/[0.08] flex items-center gap-2.5 overflow-x-auto no-scrollbar">
+                  {pendingAttachments.map((att) => (
+                    <div
+                      key={att.id}
+                      className="relative w-24 h-24 rounded-xl bg-black/60 border border-white/15 overflow-hidden shrink-0 group/att"
+                    >
+                      {att.kind === 'video' ? (
+                        <>
+                          <video
+                            src={att.previewUrl}
+                            muted
+                            playsInline
+                            className="w-full h-full object-cover opacity-80"
+                          />
+                          <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+                            <span className="w-7 h-7 rounded-full bg-black/70 border border-white/25 text-white flex items-center justify-center">
+                              <Play className="w-3.5 h-3.5 ml-0.5" />
+                            </span>
+                          </div>
+                          <span className="absolute top-1 left-1 px-1 py-0.5 rounded bg-black/70 text-[9px] font-bold text-sky-300 flex items-center gap-0.5">
+                            <Film className="w-2.5 h-2.5" />
+                            VID
+                          </span>
+                        </>
+                      ) : (
+                        <img
+                          src={att.previewUrl}
+                          alt={att.file.name}
+                          className="w-full h-full object-cover"
+                        />
+                      )}
+
+                      {!sending && (
+                        <button
+                          type="button"
+                          onClick={() => removePendingAttachment(att.id)}
+                          aria-label={`Remove ${att.file.name}`}
+                          className="absolute top-1 right-1 w-5 h-5 rounded-full bg-black/80 hover:bg-rose-500 text-white flex items-center justify-center transition-colors cursor-pointer"
+                        >
+                          <X className="w-3 h-3" />
+                        </button>
+                      )}
+
+                      <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/60 to-transparent px-1.5 py-1">
+                        <p className="text-[10px] text-white/85 truncate">
+                          {att.file.name}
+                        </p>
+                      </div>
+
+                      {att.status === 'uploading' && (
+                        <div className="absolute inset-x-0 bottom-0 h-1 bg-white/15">
+                          <div
+                            className="h-full bg-emerald-400 transition-all duration-150"
+                            style={{ width: `${att.progress}%` }}
+                          />
+                        </div>
+                      )}
+                    </div>
+                  ))}
+
+                  {pendingAttachments.length < 10 && !sending && (
+                    <button
+                      type="button"
+                      onClick={() => fileInputRef.current?.click()}
+                      title="Add more images or videos"
+                      aria-label="Add more images or videos"
+                      className="w-24 h-24 rounded-xl border border-dashed border-white/20 hover:border-white/45 bg-white/[0.03] hover:bg-white/[0.07] text-white/55 hover:text-white flex flex-col items-center justify-center gap-1 shrink-0 transition-colors cursor-pointer"
+                    >
+                      <ImagePlus className="w-5 h-5" />
+                      <span className="text-[10px] font-medium">Add more</span>
+                    </button>
+                  )}
+                </div>
+              )}
+
+              <div className="px-2.5 sm:px-3.5 py-1.5 sm:py-2 flex items-end gap-1.5">
+                <button
+                  type="button"
+                  disabled={sending}
+                  onClick={() => fileInputRef.current?.click()}
+                  aria-label="Upload images or videos"
+                  title="Upload images or videos (multiple supported)"
+                  className="w-10 h-10 md:w-8 md:h-8 md:mb-0.5 rounded-lg flex items-center justify-center text-white/65 hover:text-white hover:bg-white/[0.1] disabled:opacity-35 transition-colors shrink-0 cursor-pointer"
+                >
+                  <ImagePlus className="w-5 h-5 md:w-[18px] md:h-[18px]" />
+                </button>
                 <textarea
                   ref={composerRef}
                   rows={1}
                   value={composerText}
                   onChange={handleComposerTextChange}
+                  onPaste={(e) => {
+                    const files = e.clipboardData?.files;
+                    if (files && files.length > 0) {
+                      const hasMedia = Array.from(files).some(
+                        (f) => isSupportedChatImage(f) || isSupportedChatVideo(f),
+                      );
+                      if (hasMedia) {
+                        e.preventDefault();
+                        queueAttachmentFiles(files);
+                      }
+                    }
+                  }}
                   onClick={(e) =>
                     setComposerCursor(e.currentTarget.selectionStart ?? composerText.length)
                   }
@@ -1056,7 +1735,7 @@ export function ChannelChatView({
                   placeholder={
                     channel.locked
                       ? `Message #${channel.name} (staff only)`
-                      : `Message #${channel.name}`
+                      : `Message #${channel.name} • type @ to mention`
                   }
                   className="flex-1 bg-transparent py-1.5 text-[16px] md:text-[14.5px] leading-[1.4] text-white placeholder:text-white/40 focus:outline-none resize-none max-h-[160px] no-scrollbar select-text"
                 />
@@ -1082,14 +1761,14 @@ export function ChannelChatView({
                   onClick={handleSend}
                   disabled={
                     sending ||
-                    !composerText.trim() ||
+                    (!composerText.trim() && pendingAttachments.length === 0) ||
                     cooldownSecLeft > 0 ||
                     spamMuteSecLeft > 0
                   }
                   aria-label="Send message"
-                  title="Send message"
+                  title={sending && pendingAttachments.length > 0 ? 'Uploading media...' : 'Send message'}
                   style={
-                    composerText.trim() &&
+                    (composerText.trim() || pendingAttachments.length > 0) &&
                     cooldownSecLeft === 0 &&
                     spamMuteSecLeft === 0 &&
                     server.theme?.accentColor

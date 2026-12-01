@@ -609,6 +609,7 @@ export function DividerRowView({
 interface ChannelRowProps extends DragProps {
   item: ServerChannelItem;
   active?: boolean;
+  unreadMentions?: number;
   rowStyle?: ChannelRowStyle;
   accentColor?: string;
   compact?: boolean;
@@ -622,6 +623,7 @@ interface ChannelRowProps extends DragProps {
 export function ChannelRowView({
   item,
   active = false,
+  unreadMentions = 0,
   rowStyle = 'classic',
   accentColor = '#ffffff',
   compact = false,
@@ -750,6 +752,15 @@ export function ChannelRowView({
             }}
           >
             {item.badgeText}
+          </span>
+        )}
+
+        {unreadMentions > 0 && !active && (
+          <span
+            aria-label={`${unreadMentions} unread mention${unreadMentions === 1 ? '' : 's'}`}
+            className="min-w-[18px] h-[18px] px-1.5 rounded-full bg-rose-500 text-white text-[10px] font-bold flex items-center justify-center tabular-nums shrink-0 shadow-[0_0_8px_rgba(244,63,94,0.55)]"
+          >
+            {unreadMentions > 99 ? '99+' : unreadMentions}
           </span>
         )}
       </button>

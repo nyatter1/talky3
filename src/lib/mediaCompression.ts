@@ -602,3 +602,90 @@ export async function compressGifFromUrl(
     return originalBlob;
   }
 }
+
+export async function compressChatImageFile(file: File): Promise<{
+  blob: Blob;
+  isGif: boolean;
+  width?: number;
+  height?: number;
+}> {
+  const isGif =
+    file.type === 'image/gif' || file.name.toLowerCase().endsWith('.gif');
+
+  if (isGif) {
+    const objectUrl = URL.createObjectURL(file);
+    try {
+      const img = new Image();
+      img.src = objectUrl;
+      await new Promise<void>((resolve) => {
+        img.onload = () => resolve();
+        img.onerror = () => resolve();
+      });
+      const width = img.naturalWidth || undefined;
+      const height = img.naturalHeight || undefined;
+      if (file.size <= 4 * 1024 * 1024) {
+        return { blob: file, isGif: true, width, height };
+      }
+      const compressed = await compressGifFromUrl(objectUrl, 'banner');
+      return { blob: compressed, isGif: true, width, height };
+    } finally {
+      URL.revokeObjectURL(objectUrl);
+    }
+  }
+
+  const objectUrl = URL.createObjectURL(file);
+  try {
+    const img = new Image();
+    img.src = objectUrl;
+    await new Promise<void>((resolve, reject) => {
+      img.onload = () => resolve();
+      img.onerror = () => reject(new Error('Could not decode image file.'));
+    });
+
+    const natW = img.naturalWidth || 1200;
+    const natH = img.naturalHeight || 1200;
+    const maxDim = 1600;
+    const scale = Math.min(1, maxDim / Math.max(natW, natH));
+    const outW = Math.max(1, Math.round(natW * scale));
+    const outH = Math.max(1, Math.round(natH * scale));
+
+    // Skip re-encoding reasonably sized WebP/JPEG/PNG files unless oversized
+    if (scale === 1 && file.size <= 1.2 * 1024 * 1024) {
+      return { blob: file, isGif: false, width: natW, height: natH };
+    }
+
+    const canvas = document.createElement('canvas');
+    canvas.width = outW;
+    canvas.height = outH;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) {
+      return { blob: file, isGif: false, width: natW, height: natH };
+    }
+
+    ctx.clearRect(0, 0, outW, outH);
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(img, 0, 0, outW, outH);
+
+    const webpBlob = await new Promise<Blob | null>((resolve) =>
+      canvas.toBlob(resolve, 'image/webp', 0.86),
+    );
+    if (webpBlob && webpBlob.size > 0 && webpBlob.size < file.size) {
+      return { blob: webpBlob, isGif: false, width: outW, height: outH };
+    }
+
+    const pngBlob = await new Promise<Blob | null>((resolve) =>
+      canvas.toBlob(resolve, 'image/png'),
+    );
+    if (pngBlob && pngBlob.size > 0 && pngBlob.size < file.size) {
+      return { blob: pngBlob, isGif: false, width: outW, height: outH };
+    }
+
+    return { blob: file, isGif: false, width: natW, height: natH };
+  } catch {
+    return { blob: file, isGif: false };
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+  }
+}
+

@@ -68,6 +68,20 @@ export default defineConfig(() => {
               },
             },
             {
+              urlPattern: /^https:\/\/cdn\.jsdelivr\.net\/gh\/jdecked\/twemoji\/.*/i,
+              handler: 'CacheFirst',
+              options: {
+                cacheName: 'discord-twemoji-cache',
+                expiration: {
+                  maxEntries: 600,
+                  maxAgeSeconds: 60 * 60 * 24 * 365,
+                },
+                cacheableResponse: {
+                  statuses: [0, 200],
+                },
+              },
+            },
+            {
               urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
               handler: 'CacheFirst',
               options: {

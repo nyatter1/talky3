@@ -1,0 +1,288 @@
+import type { UserProfile } from './storage';
+import type { ChannelMessage, MessageMentions } from './messages';
+
+export type MentionCandidate =
+  | {
+      kind: 'special';
+      id: 'everyone' | 'here';
+      handle: 'everyone' | 'here';
+      label: '@everyone' | '@here';
+      description: string;
+    }
+  | {
+      kind: 'user';
+      id: string;
+      handle: string;
+      label: string;
+      user: UserProfile;
+    };
+
+export interface ActiveMentionQuery {
+  query: string;
+  startIndex: number;
+  endIndex: number;
+}
+
+export function extractActiveMentionQuery(
+  text: string,
+  cursorPos: number,
+): ActiveMentionQuery | null {
+  const clamped = Math.max(0, Math.min(text.length, cursorPos));
+  const before = text.slice(0, clamped);
+  const match = before.match(/(?:^|[\s(])@([a-zA-Z0-9_.-]{0,32})$/);
+  if (!match) return null;
+
+  const query = match[1];
+  const triggerLen = 1 + query.length;
+  return {
+    query,
+    startIndex: clamped - triggerLen,
+    endIndex: clamped,
+  };
+}
+
+export function searchMentionCandidates(
+  query: string,
+  members: UserProfile[],
+  currentUserId: string,
+  limit = 10,
+): MentionCandidate[] {
+  const q = query.trim().toLowerCase();
+  const specials: MentionCandidate[] = [
+    {
+      kind: 'special',
+      id: 'everyone',
+      handle: 'everyone',
+      label: '@everyone',
+      description: 'Notify all members in this channel',
+    },
+    {
+      kind: 'special',
+      id: 'here',
+      handle: 'here',
+      label: '@here',
+      description: 'Notify active members in this channel',
+    },
+  ];
+
+  const matchedSpecials = q
+    ? specials.filter((s) => s.handle.startsWith(q) || s.handle.includes(q))
+    : specials;
+
+  const deduped = new Map<string, UserProfile>();
+  for (const m of members) {
+    if (m?.id) deduped.set(m.id, m);
+  }
+
+  const exact: UserProfile[] = [];
+  const prefix: UserProfile[] = [];
+  const contains: UserProfile[] = [];
+
+  for (const m of deduped.values()) {
+    const uname = (m.username || '').toLowerCase();
+    const dname = (m.displayName || '').toLowerCase();
+    if (!q) {
+      if (m.id !== currentUserId) {
+        prefix.push(m);
+      } else {
+        contains.push(m);
+      }
+      continue;
+    }
+    if (uname === q || dname === q) {
+      exact.push(m);
+    } else if (uname.startsWith(q) || dname.startsWith(q)) {
+      prefix.push(m);
+    } else if (uname.includes(q) || dname.includes(q)) {
+      contains.push(m);
+    }
+  }
+
+  const userCandidates: MentionCandidate[] = [...exact, ...prefix, ...contains].map(
+    (u) => ({
+      kind: 'user',
+      id: u.id,
+      handle: u.username,
+      label: u.displayName || u.username,
+      user: u,
+    }),
+  );
+
+  return [...matchedSpecials, ...userCandidates].slice(0, limit);
+}
+
+const MENTION_TOKEN_REGEX = /(^|[\s(])@([a-zA-Z0-9_.-]{1,32})(?=$|[\s.,!?;:)])/g;
+
+export function extractMessageMentions(
+  content: string,
+  members: UserProfile[],
+): MessageMentions {
+  let everyone = false;
+  const userIdSet = new Set<string>();
+
+  const byUsername = new Map<string, UserProfile>();
+  for (const m of members) {
+    if (m.username) {
+      byUsername.set(m.username.trim().toLowerCase(), m);
+    }
+  }
+
+  MENTION_TOKEN_REGEX.lastIndex = 0;
+  let match: RegExpExecArray | null;
+  while ((match = MENTION_TOKEN_REGEX.exec(content)) !== null) {
+    const handle = match[2].toLowerCase();
+    if (handle === 'everyone' || handle === 'here') {
+      everyone = true;
+    } else {
+      const target = byUsername.get(handle);
+      if (target) {
+        userIdSet.add(target.id);
+      }
+    }
+  }
+
+  const userIds = Array.from(userIdSet);
+  return {
+    ...(everyone ? { everyone: true } : {}),
+    ...(userIds.length > 0 ? { userIds } : {}),
+  };
+}
+
+export function doesMessageMentionUser(
+  msg: ChannelMessage,
+  targetUser: UserProfile,
+): boolean {
+  if (!targetUser?.id) return false;
+  if (msg.mentions?.everyone) return true;
+  if (msg.mentions?.userIds?.includes(targetUser.id)) return true;
+  if (msg.replyTo?.authorId === targetUser.id) return true;
+
+  const targetUsername = (targetUser.username || '').trim().toLowerCase();
+  MENTION_TOKEN_REGEX.lastIndex = 0;
+  let match: RegExpExecArray | null;
+  while ((match = MENTION_TOKEN_REGEX.exec(msg.content || '')) !== null) {
+    const handle = match[2].toLowerCase();
+    if (handle === 'everyone' || handle === 'here') {
+      return true;
+    }
+    if (targetUsername && handle === targetUsername) {
+      return true;
+    }
+  }
+  return false;
+}
+
+export type MessageSegment =
+  | { type: 'text'; value: string }
+  | { type: 'mention-special'; handle: 'everyone' | 'here'; raw: string }
+  | { type: 'mention-user'; user: UserProfile; raw: string }
+  | { type: 'url'; url: string; raw: string };
+
+const INLINE_TOKEN_REGEX =
+  /(@(?:everyone|here|[a-zA-Z0-9_.-]{1,32})(?=$|[\s.,!?;:)])|https?:\/\/[^\s<>()]+[^\s<>().,!?;:'"])/gi;
+
+export function parseMessageSegments(
+  content: string,
+  members: UserProfile[],
+): MessageSegment[] {
+  if (!content) return [];
+
+  const byUsername = new Map<string, UserProfile>();
+  for (const m of members) {
+    if (m.username) {
+      byUsername.set(m.username.trim().toLowerCase(), m);
+    }
+  }
+
+  const segments: MessageSegment[] = [];
+  INLINE_TOKEN_REGEX.lastIndex = 0;
+  let lastIndex = 0;
+  let match: RegExpExecArray | null;
+
+  while ((match = INLINE_TOKEN_REGEX.exec(content)) !== null) {
+    const token = match[0];
+    const start = match.index;
+    const prevChar = start > 0 ? content[start - 1] : '';
+
+    // Require whitespace/start/paren before @mentions so emails like foo@bar.com aren't treated as mentions
+    if (token.startsWith('@') && prevChar && !/[\s(]/.test(prevChar)) {
+      continue;
+    }
+
+    if (start > lastIndex) {
+      segments.push({ type: 'text', value: content.slice(lastIndex, start) });
+    }
+
+    if (token.startsWith('@')) {
+      const handle = token.slice(1).toLowerCase();
+      if (handle === 'everyone' || handle === 'here') {
+        segments.push({ type: 'mention-special', handle, raw: token });
+      } else {
+        const matchedUser = byUsername.get(handle);
+        if (matchedUser) {
+          segments.push({ type: 'mention-user', user: matchedUser, raw: token });
+        } else {
+          segments.push({ type: 'text', value: token });
+        }
+      }
+    } else {
+      segments.push({ type: 'url', url: token, raw: token });
+    }
+
+    lastIndex = INLINE_TOKEN_REGEX.lastIndex;
+  }
+
+  if (lastIndex < content.length) {
+    segments.push({ type: 'text', value: content.slice(lastIndex) });
+  }
+
+  return segments;
+}
+
+export interface SilentMentionToast {
+  id: string;
+  serverId: string;
+  serverName: string;
+  channelId: string;
+  channelName: string;
+  authorId: string;
+  authorName: string;
+  authorAvatarUrl: string | null;
+  authorAvatarColor: string;
+  preview: string;
+  createdAt: number;
+}
+
+function getChannelSeenKey(userId: string): string {
+  return `talky_channel_seen_v1_${userId}`;
+}
+
+export function loadChannelLastSeenMap(userId: string): Record<string, number> {
+  if (!userId) return {};
+  try {
+    const raw = localStorage.getItem(getChannelSeenKey(userId));
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as Record<string, unknown>;
+    const out: Record<string, number> = {};
+    for (const [k, v] of Object.entries(parsed)) {
+      if (typeof v === 'number' && Number.isFinite(v)) {
+        out[k] = v;
+      }
+    }
+    return out;
+  } catch {
+    return {};
+  }
+}
+
+export function saveChannelLastSeenMap(
+  userId: string,
+  map: Record<string, number>,
+): void {
+  if (!userId) return;
+  try {
+    localStorage.setItem(getChannelSeenKey(userId), JSON.stringify(map));
+  } catch {
+    // Ignore storage quota issues
+  }
+}

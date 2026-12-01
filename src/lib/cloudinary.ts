@@ -1,5 +1,6 @@
 import { dbGet, dbRef, dbRemove, dbSet } from './rtdb';
-import { type MediaKind } from './mediaCompression';
+import { compressChatImageFile, type MediaKind } from './mediaCompression';
+import { type MessageAttachment } from './messages';
 
 const CLOUDINARY_CLOUD_NAME =
   import.meta.env.VITE_CLOUDINARY_CLOUD_NAME || 'uga4ytvf';
@@ -356,3 +357,171 @@ export async function uploadMediaToCloudinary(
 
   return finalUrl;
 }
+
+const VIDEO_EXT_REGEX = /\.(mp4|webm|mov|m4v|ogg|ogv)$/i;
+
+export function isSupportedChatVideo(file: File): boolean {
+  return (
+    file.type.startsWith('video/') || VIDEO_EXT_REGEX.test(file.name.toLowerCase())
+  );
+}
+
+export function isSupportedChatImage(file: File): boolean {
+  return (
+    file.type.startsWith('image/') ||
+    /\.(png|jpe?g|webp|gif|bmp|avif)$/i.test(file.name.toLowerCase())
+  );
+}
+
+function optimizeChatDeliveryUrl(
+  secureUrl: string,
+  kind: 'image' | 'video',
+  isGif: boolean,
+): string {
+  if (kind === 'video') {
+    const marker = '/video/upload/';
+    if (!secureUrl.includes(marker)) return secureUrl;
+    return secureUrl.replace(marker, `${marker}q_auto,vc_auto/`);
+  }
+  const marker = '/image/upload/';
+  if (!secureUrl.includes(marker)) return secureUrl;
+  const transform = isGif
+    ? 'f_auto,q_auto:good,w_900,c_limit'
+    : 'f_auto,q_auto:good,w_1600,c_limit';
+  return secureUrl.replace(marker, `${marker}${transform}/`);
+}
+
+function uploadWithProgress(
+  endpoint: string,
+  formData: FormData,
+  onProgress?: (percent: number) => void,
+): Promise<{
+  secure_url?: string;
+  width?: number;
+  height?: number;
+  bytes?: number;
+  error?: { message?: string };
+}> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', endpoint, true);
+
+    xhr.upload.onprogress = (ev) => {
+      if (ev.lengthComputable && ev.total > 0 && onProgress) {
+        onProgress(Math.min(99, Math.round((ev.loaded / ev.total) * 100)));
+      }
+    };
+
+    xhr.onload = () => {
+      try {
+        const json = JSON.parse(xhr.responseText || '{}') as {
+          secure_url?: string;
+          width?: number;
+          height?: number;
+          bytes?: number;
+          error?: { message?: string };
+        };
+        if (xhr.status >= 200 && xhr.status < 300) {
+          onProgress?.(100);
+          resolve(json);
+        } else {
+          reject(new Error(json.error?.message || `Upload failed (${xhr.status}).`));
+        }
+      } catch {
+        reject(new Error('Invalid response from media upload server.'));
+      }
+    };
+
+    xhr.onerror = () => reject(new Error('Network error while uploading attachment.'));
+    xhr.ontimeout = () => reject(new Error('Attachment upload timed out.'));
+    xhr.send(formData);
+  });
+}
+
+export async function uploadChatAttachmentToCloudinary(
+  file: File,
+  onProgress?: (percent: number) => void,
+): Promise<MessageAttachment> {
+  const isVideo = isSupportedChatVideo(file);
+  const isImage = !isVideo && isSupportedChatImage(file);
+
+  if (!isVideo && !isImage) {
+    throw new Error(`Unsupported file "${file.name}". Upload images, GIFs, or videos.`);
+  }
+
+  const maxBytes = isVideo ? 50 * 1024 * 1024 : 15 * 1024 * 1024;
+  if (file.size > maxBytes) {
+    throw new Error(
+      isVideo
+        ? `"${file.name}" exceeds the 50 MB video limit.`
+        : `"${file.name}" exceeds the 15 MB image limit.`,
+    );
+  }
+
+  onProgress?.(5);
+
+  let uploadBlob: Blob = file;
+  let isGif = false;
+  let width: number | undefined;
+  let height: number | undefined;
+
+  if (isImage) {
+    const compressed = await compressChatImageFile(file);
+    uploadBlob = compressed.blob;
+    isGif = compressed.isGif;
+    width = compressed.width;
+    height = compressed.height;
+  }
+
+  if (!CLOUDINARY_CLOUD_NAME || !CLOUDINARY_UPLOAD_PRESET) {
+    if (!isVideo && uploadBlob.size <= 1.5 * 1024 * 1024) {
+      const dataUrl = await blobToDataUrl(uploadBlob);
+      onProgress?.(100);
+      return {
+        id: `att_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        kind: 'image',
+        url: dataUrl,
+        fileName: file.name,
+        mimeType: uploadBlob.type || file.type || 'image/png',
+        size: uploadBlob.size,
+        width,
+        height,
+      };
+    }
+    throw new Error('Cloud media storage is not configured for video uploads.');
+  }
+
+  const cleanName =
+    file.name.replace(/[^a-zA-Z0-9._-]/g, '_') ||
+    (isVideo ? `chat_video_${Date.now()}.mp4` : `chat_image_${Date.now()}.webp`);
+
+  const formData = new FormData();
+  formData.append('file', uploadBlob, cleanName);
+  formData.append('upload_preset', CLOUDINARY_UPLOAD_PRESET);
+
+  const resourceType = isVideo ? 'video' : 'image';
+  const endpoint = `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD_NAME}/${resourceType}/upload`;
+  const data = await uploadWithProgress(endpoint, formData, onProgress);
+
+  if (!data.secure_url) {
+    throw new Error(data.error?.message || 'Attachment upload failed.');
+  }
+
+  const finalUrl = optimizeChatDeliveryUrl(
+    data.secure_url,
+    isVideo ? 'video' : 'image',
+    isGif,
+  );
+
+  return {
+    id: `att_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+    kind: isVideo ? 'video' : 'image',
+    url: finalUrl,
+    fileName: file.name,
+    mimeType: file.type || (isVideo ? 'video/mp4' : 'image/png'),
+    size: data.bytes || uploadBlob.size || file.size,
+    width: data.width || width,
+    height: data.height || height,
+  };
+}
+

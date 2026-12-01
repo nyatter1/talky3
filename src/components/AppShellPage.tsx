@@ -3,6 +3,8 @@ import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   ArrowLeftRight,
+  AtSign,
+  Bell,
   ChevronDown,
   ChevronLeft,
   Compass,
@@ -20,7 +22,7 @@ import {
 } from 'lucide-react';
 import { getChristmasCountdown, useSnowMode } from '../lib/snowfall';
 import { ChristmasLightsBar } from './ChristmasLightsBar';
-import { type UserProfile } from '../lib/storage';
+import { DEFAULT_CROP, type UserProfile } from '../lib/storage';
 import {
   DEFAULT_SERVER_ID,
   isServerOwner,
@@ -77,6 +79,19 @@ import {
   GlobalServerDirectory,
   type DirectoryFilter,
 } from './GlobalServerDirectory';
+import { dbLimitToLast, dbOnValue, dbQuery, dbRef } from '../lib/rtdb';
+import {
+  compareMessageChronology,
+  decodePushIdTimestamp,
+  type ChannelMessage,
+} from '../lib/messages';
+import {
+  doesMessageMentionUser,
+  loadChannelLastSeenMap,
+  saveChannelLastSeenMap,
+  type SilentMentionToast,
+} from '../lib/mentions';
+import { TwemojiText } from './Twemoji';
 
 interface AppShellPageProps {
   user: UserProfile;
@@ -158,6 +173,21 @@ export function AppShellPage({
   const serverMenuRef = useRef<HTMLDivElement>(null);
   const popoutRef = useRef<HTMLDivElement>(null);
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
+  const pendingJumpChannelIdRef = useRef<string | null>(null);
+
+  const sessionStartRef = useRef<number>(Date.now());
+  const notifiedMsgIdsRef = useRef<Set<string>>(new Set());
+  const [lastSeenMap, setLastSeenMap] = useState<Record<string, number>>(() =>
+    loadChannelLastSeenMap(user.id),
+  );
+  const lastSeenMapRef = useRef(lastSeenMap);
+  lastSeenMapRef.current = lastSeenMap;
+
+  const [channelHeads, setChannelHeads] = useState<Record<string, ChannelMessage[]>>({});
+  const [silentToasts, setSilentToasts] = useState<SilentMentionToast[]>([]);
+  const [notifPermission, setNotifPermission] = useState<NotificationPermission>(() =>
+    typeof Notification !== 'undefined' ? Notification.permission : 'denied',
+  );
 
   const [snowMode, , cycleSnowMode] = useSnowMode();
   const countdown = useMemo(() => getChristmasCountdown(), []);
@@ -181,8 +211,21 @@ export function AppShellPage({
   );
 
   useEffect(() => {
+    setLastSeenMap(loadChannelLastSeenMap(user.id));
+    notifiedMsgIdsRef.current.clear();
+  }, [user.id]);
+
+  useEffect(() => {
     if (visibleChannels.length === 0) {
       if (activeChannelId !== null) setActiveChannelId(null);
+      return;
+    }
+    const pendingJump = pendingJumpChannelIdRef.current;
+    if (pendingJump && visibleChannels.some((c) => c.id === pendingJump)) {
+      pendingJumpChannelIdRef.current = null;
+      if (activeChannelId !== pendingJump) {
+        setActiveChannelId(pendingJump);
+      }
       return;
     }
     if (!activeChannelId || !visibleChannels.some((c) => c.id === activeChannelId)) {
@@ -204,6 +247,264 @@ export function AppShellPage({
     () => visibleChannels.find((c) => c.id === activeChannelId) ?? null,
     [visibleChannels, activeChannelId],
   );
+
+  const activeChannelRef = useRef({
+    space: activeSpace,
+    serverId: server.id,
+    channelId: activeChannel?.id ?? null,
+  });
+  activeChannelRef.current = {
+    space: activeSpace,
+    serverId: server.id,
+    channelId: activeChannel?.id ?? null,
+  };
+
+  const memberLookupRef = useRef<Map<string, UserProfile>>(new Map());
+  useEffect(() => {
+    const map = new Map<string, UserProfile>();
+    for (const m of members) map.set(m.id, m);
+    map.set(user.id, user);
+    memberLookupRef.current = map;
+  }, [members, user]);
+
+  function markChannelSeen(srvId: string, chId: string, ts = Date.now()) {
+    const key = `${srvId}/${chId}`;
+    setLastSeenMap((prev) => {
+      if ((prev[key] ?? 0) >= ts) return prev;
+      const next = { ...prev, [key]: ts };
+      saveChannelLastSeenMap(user.id, next);
+      return next;
+    });
+  }
+
+  useEffect(() => {
+    if (activeSpace !== 'server' || !activeChannel?.id) return;
+    const srvId = server.id;
+    const chId = activeChannel.id;
+
+    const markVisible = () => {
+      if (typeof document === 'undefined' || !document.hidden) {
+        markChannelSeen(srvId, chId, Date.now());
+      }
+    };
+    markVisible();
+
+    const onVis = () => markVisible();
+    document.addEventListener('visibilitychange', onVis);
+    window.addEventListener('focus', onVis);
+    return () => {
+      document.removeEventListener('visibilitychange', onVis);
+      window.removeEventListener('focus', onVis);
+    };
+  }, [activeSpace, server.id, activeChannel?.id, user.id]);
+
+  const watchTargetsKey = useMemo(() => {
+    const keys: string[] = [];
+    for (const srv of servers) {
+      for (const item of srv.items || []) {
+        if (item.type === 'channel' && canUserViewChannel(user, srv, item)) {
+          keys.push(`${srv.id}/${item.id}`);
+          if (keys.length >= 40) return keys.join('|');
+        }
+      }
+    }
+    return keys.join('|');
+  }, [servers, user]);
+
+  useEffect(() => {
+    if (!user?.id) return;
+    const unsubs: (() => void)[] = [];
+    const seenKeys = new Set<string>();
+
+    const targets: { srv: ServerProfile; ch: ServerChannelItem }[] = [];
+    for (const srv of servers) {
+      for (const item of srv.items || []) {
+        if (item.type === 'channel' && canUserViewChannel(user, srv, item)) {
+          targets.push({ srv, ch: item });
+          if (targets.length >= 40) break;
+        }
+      }
+      if (targets.length >= 40) break;
+    }
+
+    for (const { srv, ch } of targets) {
+      const key = `${srv.id}/${ch.id}`;
+      seenKeys.add(key);
+      const q = dbQuery(dbRef(`messages/${srv.id}/${ch.id}`), dbLimitToLast(15));
+      const unsub = dbOnValue(q, (snap) => {
+        if (!snap.exists()) {
+          setChannelHeads((prev) => (prev[key] ? { ...prev, [key]: [] } : prev));
+          return;
+        }
+        const raw = snap.val() as Record<string, Partial<ChannelMessage>>;
+        const list: ChannelMessage[] = [];
+        for (const [id, entry] of Object.entries(raw)) {
+          if (!entry || !entry.authorId) continue;
+          const content = typeof entry.content === 'string' ? entry.content : '';
+          const hasAttachments = Array.isArray(entry.attachments) && entry.attachments.length > 0;
+          if (!content && !hasAttachments) continue;
+          const pushTs = decodePushIdTimestamp(id);
+          const rawTs = Number(entry.createdAt) || 0;
+          const createdAt =
+            pushTs && (!rawTs || Math.abs(rawTs - pushTs) > 60_000)
+              ? pushTs
+              : rawTs || pushTs || 0;
+          list.push({
+            id,
+            serverId: entry.serverId || srv.id,
+            channelId: entry.channelId || ch.id,
+            authorId: entry.authorId,
+            authorName: entry.authorName,
+            authorUsername: entry.authorUsername,
+            content,
+            createdAt,
+            replyTo: entry.replyTo ?? null,
+            attachments: entry.attachments,
+            mentions: entry.mentions,
+          });
+        }
+        list.sort(compareMessageChronology);
+        setChannelHeads((prev) => ({ ...prev, [key]: list }));
+
+        const focused =
+          activeChannelRef.current.space === 'server' &&
+          activeChannelRef.current.serverId === srv.id &&
+          activeChannelRef.current.channelId === ch.id &&
+          (typeof document === 'undefined' || !document.hidden);
+
+        const lastMsg = list[list.length - 1];
+        if (focused && lastMsg) {
+          markChannelSeen(srv.id, ch.id, Math.max(Date.now(), lastMsg.createdAt));
+        }
+
+        for (const msg of list) {
+          if (msg.authorId === user.id) continue;
+          if (msg.createdAt <= sessionStartRef.current) continue;
+          if (notifiedMsgIdsRef.current.has(msg.id)) continue;
+          if (!doesMessageMentionUser(msg, user)) continue;
+
+          notifiedMsgIdsRef.current.add(msg.id);
+          if (focused) continue;
+
+          const authorProfile = memberLookupRef.current.get(msg.authorId);
+          const authorName =
+            authorProfile?.displayName ||
+            authorProfile?.username ||
+            msg.authorName ||
+            msg.authorUsername ||
+            'Someone';
+          const previewText =
+            msg.content ||
+            (msg.attachments && msg.attachments.length > 0
+              ? `Sent ${msg.attachments.length} attachment${msg.attachments.length > 1 ? 's' : ''}`
+              : 'Mentioned you');
+
+          const toastId = `toast_${msg.id}`;
+          const newToast: SilentMentionToast = {
+            id: toastId,
+            serverId: srv.id,
+            serverName: srv.name,
+            channelId: ch.id,
+            channelName: ch.name,
+            authorId: msg.authorId,
+            authorName,
+            authorAvatarUrl: authorProfile?.avatarUrl ?? null,
+            authorAvatarColor: authorProfile?.avatarColor ?? '#5865F2',
+            preview: previewText.slice(0, 140),
+            createdAt: msg.createdAt,
+          };
+
+          setSilentToasts((prev) => [newToast, ...prev.filter((t) => t.id !== toastId)].slice(0, 4));
+          window.setTimeout(() => {
+            setSilentToasts((prev) => prev.filter((t) => t.id !== toastId));
+          }, 5500);
+
+          if (
+            typeof document !== 'undefined' &&
+            document.hidden &&
+            typeof Notification !== 'undefined' &&
+            Notification.permission === 'granted'
+          ) {
+            try {
+              const notif = new Notification(`${authorName} mentioned you in #${ch.name}`, {
+                body: previewText.slice(0, 140),
+                silent: true,
+                icon: '/pwa-192x192.png',
+                tag: msg.id,
+              });
+              notif.onclick = () => {
+                window.focus();
+                pendingJumpChannelIdRef.current = ch.id;
+                setActiveSpace('server');
+                onSelectServer(srv.id);
+                setActiveChannelId(ch.id);
+                setMobilePanel('chat');
+                notif.close();
+              };
+            } catch {
+              // Ignore restricted notification contexts
+            }
+          }
+        }
+      });
+      unsubs.push(unsub);
+    }
+
+    return () => {
+      for (const unsub of unsubs) unsub();
+    };
+  }, [watchTargetsKey, user.id]);
+
+  const { unreadMentionsByChannel, unreadMentionsByServer, totalUnreadMentions } = useMemo(() => {
+    const byChannel: Record<string, number> = {};
+    const byServer: Record<string, number> = {};
+    let total = 0;
+
+    for (const [key, list] of Object.entries(channelHeads)) {
+      const slashIdx = key.indexOf('/');
+      if (slashIdx === -1) continue;
+      const srvId = key.slice(0, slashIdx);
+      const chId = key.slice(slashIdx + 1);
+
+      const isFocused =
+        activeSpace === 'server' &&
+        srvId === server.id &&
+        chId === activeChannel?.id &&
+        (typeof document === 'undefined' || !document.hidden);
+      if (isFocused) continue;
+
+      const seenAt = lastSeenMap[key] ?? sessionStartRef.current;
+      let count = 0;
+      for (const msg of list) {
+        if (
+          msg.authorId !== user.id &&
+          msg.createdAt > seenAt &&
+          doesMessageMentionUser(msg, user)
+        ) {
+          count += 1;
+        }
+      }
+      if (count > 0) {
+        byChannel[key] = count;
+        byServer[srvId] = (byServer[srvId] ?? 0) + count;
+        total += count;
+      }
+    }
+
+    return {
+      unreadMentionsByChannel: byChannel,
+      unreadMentionsByServer: byServer,
+      totalUnreadMentions: total,
+    };
+  }, [channelHeads, lastSeenMap, activeSpace, server.id, activeChannel?.id, user]);
+
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    document.title = totalUnreadMentions > 0 ? `(${totalUnreadMentions}) Talky v3` : 'Talky v3';
+    return () => {
+      document.title = 'Talky v3';
+    };
+  }, [totalUnreadMentions]);
 
   useEffect(() => {
     function handlePointerDown(e: MouseEvent) {
@@ -547,6 +848,7 @@ export function AppShellPage({
         <div className="w-full flex-1 overflow-y-auto no-scrollbar flex flex-col items-center gap-2 pb-3">
           {servers.map((srv) => {
             const isActiveSrv = activeSpace === 'server' && srv.id === server.id;
+            const srvMentions = unreadMentionsByServer[srv.id] ?? 0;
             const initials = srv.name
               .trim()
               .split(/\s+/)
@@ -564,7 +866,9 @@ export function AppShellPage({
                   className={`absolute left-0 w-1 rounded-r-full bg-white transition-all duration-150 ${
                     isActiveSrv
                       ? 'h-10 opacity-100'
-                      : 'h-0 opacity-0 group-hover:h-5 group-hover:opacity-100'
+                      : srvMentions > 0
+                        ? 'h-2.5 opacity-100'
+                        : 'h-0 opacity-0 group-hover:h-5 group-hover:opacity-100'
                   }`}
                 />
                 <button
@@ -627,6 +931,14 @@ export function AppShellPage({
                     </span>
                   )}
                 </button>
+                {srvMentions > 0 && (
+                  <span
+                    aria-label={`${srvMentions} unread mention${srvMentions === 1 ? '' : 's'} in ${srv.name}`}
+                    className="pointer-events-none absolute right-1.5 -bottom-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 border-2 border-[#0d0d0d] text-white text-[10px] font-bold flex items-center justify-center tabular-nums shadow-[0_0_8px_rgba(244,63,94,0.6)]"
+                  >
+                    {srvMentions > 99 ? '99+' : srvMentions}
+                  </span>
+                )}
               </div>
             );
           })}
@@ -951,6 +1263,7 @@ export function AppShellPage({
                     key={item.id}
                     item={item}
                     active={activeChannel?.id === item.id}
+                    unreadMentions={unreadMentionsByChannel[`${server.id}/${item.id}`] ?? 0}
                     rowStyle={theme.channelRowStyle}
                     accentColor={theme.accentColor}
                     compact={theme.compactMode}
@@ -1279,6 +1592,21 @@ export function AppShellPage({
                   </div>
 
                   <div className="flex items-center gap-1 shrink-0">
+                    {typeof Notification !== 'undefined' && notifPermission === 'default' && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          Notification.requestPermission()
+                            .then((res) => setNotifPermission(res))
+                            .catch(() => {});
+                        }}
+                        aria-label="Enable silent mention alerts"
+                        title="Enable silent desktop/mobile mention alerts (no sound)"
+                        className="w-10 h-10 md:w-auto md:h-auto md:p-1.5 rounded-lg md:rounded-md flex items-center justify-center text-amber-300/85 hover:text-amber-200 hover:bg-amber-500/15 transition-colors shrink-0 cursor-pointer"
+                      >
+                        <Bell className="w-4 h-4" />
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={cycleSnowMode}
@@ -1741,6 +2069,79 @@ export function AppShellPage({
           <InstallAppModal onClose={() => setInstallModalOpen(false)} />
         )}
       </AnimatePresence>
+
+      {/* Silent Mention Notification Toasts (strictly NO sound) */}
+      {typeof document !== 'undefined' &&
+        silentToasts.length > 0 &&
+        createPortal(
+          <div
+            aria-live="polite"
+            className="fixed top-[max(0.75rem,env(safe-area-inset-top))] right-3 sm:right-4 z-[85] flex flex-col gap-2 w-[min(340px,calc(100vw-1.5rem))] pointer-events-none"
+          >
+            <AnimatePresence>
+              {silentToasts.map((toast) => (
+                <motion.div
+                  key={toast.id}
+                  initial={{ opacity: 0, y: -12, scale: 0.96 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: -8, scale: 0.96 }}
+                  transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+                  className="pointer-events-auto mac-glass rounded-xl p-3 border border-amber-400/35 bg-[#101216]/95 shadow-2xl flex items-start gap-2.5"
+                >
+                  <button
+                    type="button"
+                    onClick={() => {
+                      pendingJumpChannelIdRef.current = toast.channelId;
+                      setActiveSpace('server');
+                      onSelectServer(toast.serverId);
+                      setActiveChannelId(toast.channelId);
+                      setMobilePanel('chat');
+                      markChannelSeen(toast.serverId, toast.channelId, Date.now());
+                      setSilentToasts((prev) => prev.filter((t) => t.id !== toast.id));
+                    }}
+                    className="flex items-start gap-2.5 min-w-0 flex-1 text-left cursor-pointer"
+                  >
+                    <AvatarMedia
+                      avatarUrl={toast.authorAvatarUrl}
+                      avatarColor={toast.authorAvatarColor}
+                      avatarCrop={DEFAULT_CROP}
+                      sizeClass="w-8 h-8 shrink-0 mt-0.5"
+                      logoClass="w-5 h-5"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <AtSign className="w-3 h-3 text-amber-300 shrink-0" />
+                        <span className="text-xs font-semibold text-white truncate">
+                          {toast.authorName}
+                        </span>
+                        <span className="text-[10px] text-white/45 truncate">
+                          in #{toast.channelName}
+                        </span>
+                      </div>
+                      <p className="text-xs text-white/80 line-clamp-2 mt-0.5 break-words">
+                        <TwemojiText text={toast.preview} />
+                      </p>
+                      <p className="text-[10px] text-white/40 truncate mt-0.5">
+                        {toast.serverName} • Silent mention
+                      </p>
+                    </div>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setSilentToasts((prev) => prev.filter((t) => t.id !== toast.id))
+                    }
+                    aria-label="Dismiss notification"
+                    className="w-6 h-6 rounded-md text-white/45 hover:text-white hover:bg-white/[0.1] flex items-center justify-center shrink-0 cursor-pointer"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </motion.div>
+              ))}
+            </AnimatePresence>
+          </div>,
+          document.body,
+        )}
     </div>
   );
 }

@@ -25,6 +25,7 @@ import {
   type EmojiCategoryId,
   type EmojiEntry,
 } from '../lib/emojis';
+import { TwemojiImg } from './Twemoji';
 
 interface EmojiBoardProps {
   onSelect: (emojiChar: string) => void;
@@ -281,9 +282,9 @@ export function EmojiBoard({ onSelect, title, className = '' }: EmojiBoardProps)
                         onClick={() => handlePickEmoji(entry)}
                         title={`:${entry.name}:`}
                         aria-label={entry.name}
-                        className="h-9 w-full rounded-lg hover:bg-white/[0.14] active:scale-95 text-[22px] flex items-center justify-center transition-colors cursor-pointer"
+                        className="h-9 w-full rounded-lg hover:bg-white/[0.14] active:scale-95 flex items-center justify-center transition-colors cursor-pointer"
                       >
-                        {char}
+                        <TwemojiImg emoji={char} className="w-6 h-6" />
                       </button>
                     );
                   })}
@@ -312,9 +313,9 @@ export function EmojiBoard({ onSelect, title, className = '' }: EmojiBoardProps)
                         onClick={() => handlePickEmoji(entry)}
                         title={`:${entry.name}:`}
                         aria-label={entry.name}
-                        className="h-9 w-full rounded-lg hover:bg-white/[0.14] active:scale-95 text-[22px] flex items-center justify-center transition-colors cursor-pointer"
+                        className="h-9 w-full rounded-lg hover:bg-white/[0.14] active:scale-95 flex items-center justify-center transition-colors cursor-pointer"
                       >
-                        {char}
+                        <TwemojiImg emoji={char} className="w-6 h-6" />
                       </button>
                     );
                   })}
@@ -329,9 +330,10 @@ export function EmojiBoard({ onSelect, title, className = '' }: EmojiBoardProps)
       <div className="h-10 px-3 border-t border-white/[0.08] bg-[#0d0e12] flex items-center gap-2.5 shrink-0">
         {previewEmoji ? (
           <>
-            <span className="text-xl leading-none shrink-0">
-              {applySkinTone(previewEmoji, skinTone)}
-            </span>
+            <TwemojiImg
+              emoji={applySkinTone(previewEmoji, skinTone)}
+              className="w-5 h-5 shrink-0"
+            />
             <span className="text-xs font-mono text-white/75 truncate">
               :{previewEmoji.name}:
             </span>
@@ -389,7 +391,7 @@ export function EmojiAutocompletePopup({
               }`}
             >
               <div className="flex items-center gap-2.5 min-w-0">
-                <span className="text-lg leading-none shrink-0">{entry.char}</span>
+                <TwemojiImg emoji={entry.char} className="w-5 h-5 shrink-0" />
                 <span className="text-xs font-mono truncate">:{entry.name}:</span>
               </div>
               {entry.aliases && entry.aliases.length > 0 && (
