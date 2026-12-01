@@ -12,13 +12,7 @@ export default defineConfig(() => {
       tailwindcss(),
       VitePWA({
         registerType: 'autoUpdate',
-        includeAssets: [
-          'logo.png',
-          'apple-touch-icon.png',
-          'pwa-192x192.png',
-          'pwa-512x512.png',
-          'pwa-maskable-512x512.png',
-        ],
+        includeAssets: ['logo.png', 'apple-touch-icon.png'],
         manifest: {
           id: '/',
           name: 'Talky v3',
@@ -52,9 +46,27 @@ export default defineConfig(() => {
           ],
         },
         workbox: {
-          globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
+          // Only precache the lightweight app shell so WebAPK/PWA install completes rapidly;
+          // lazy chunks & fonts are cached automatically on first use via runtimeCaching.
+          globPatterns: [
+            'index.html',
+            'assets/index-*.{js,css}',
+            'assets/workbox-*.js',
+          ],
+          globIgnores: ['**/assets/aistudio/**'],
           maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
           runtimeCaching: [
+            {
+              urlPattern: /\/assets\/.*\.(js|css)$/i,
+              handler: 'StaleWhileRevalidate',
+              options: {
+                cacheName: 'app-chunks-cache',
+                expiration: {
+                  maxEntries: 40,
+                  maxAgeSeconds: 60 * 60 * 24 * 30,
+                },
+              },
+            },
             {
               urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
               handler: 'CacheFirst',

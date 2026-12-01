@@ -3,16 +3,23 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import { MotionConfig } from 'motion/react';
 import { Navbar } from './components/Navbar';
 import { HeroTitle } from './components/HeroTitle';
 import { DiscordAuthPage, type AuthMode } from './components/DiscordAuthPage';
 import { AppShellPage } from './components/AppShellPage';
-import { SettingsPage } from './components/SettingsPage';
-import { ServerSettingsPage } from './components/ServerSettingsPage';
 import { SnowfallOverlay } from './components/SnowfallOverlay';
 import { OfflineIndicator } from './components/PWAInstallModal';
+
+const SettingsPage = lazy(() =>
+  import('./components/SettingsPage').then((m) => ({ default: m.SettingsPage })),
+);
+const ServerSettingsPage = lazy(() =>
+  import('./components/ServerSettingsPage').then((m) => ({
+    default: m.ServerSettingsPage,
+  })),
+);
 import {
   BETA_MAX_ACCOUNTS,
   clearSessionCache,
@@ -364,39 +371,43 @@ export default function App() {
           </main>
         ) : route === 'settings' && currentUser ? (
           <main className="relative z-10">
-            <SettingsPage
-              user={currentUser}
-              savedAccounts={savedAccounts}
-              globalBadges={globalBadges}
-              onUserUpdated={(updated) => {
-                setCurrentUser(updated);
-                setSavedAccounts(getSavedAccounts());
-              }}
-              onSwitchAccount={handleSwitchAccount}
-              onAccountAdded={handleAccountAdded}
-              onRemoveAccount={handleRemoveAccount}
-              onClose={() => navigateTo('app', currentUser)}
-            />
+            <Suspense fallback={<div className="h-dvh w-full bg-[#080808]/90" />}>
+              <SettingsPage
+                user={currentUser}
+                savedAccounts={savedAccounts}
+                globalBadges={globalBadges}
+                onUserUpdated={(updated) => {
+                  setCurrentUser(updated);
+                  setSavedAccounts(getSavedAccounts());
+                }}
+                onSwitchAccount={handleSwitchAccount}
+                onAccountAdded={handleAccountAdded}
+                onRemoveAccount={handleRemoveAccount}
+                onClose={() => navigateTo('app', currentUser)}
+              />
+            </Suspense>
           </main>
         ) : route === 'server-settings' && currentUser ? (
           canManageServer(currentUser, activeServer) ? (
             <main className="relative z-10">
-              <ServerSettingsPage
-                user={currentUser}
-                server={activeServer}
-                members={members}
-                onServerUpdated={(updated) =>
-                  setServers((prev) =>
-                    prev.map((s) => (s.id === updated.id ? updated : s)),
-                  )
-                }
-                onServerDeleted={(deletedId) => {
-                  setServers((prev) => prev.filter((s) => s.id !== deletedId));
-                  setActiveServerId(DEFAULT_SERVER_ID);
-                  navigateTo('app', currentUser, createDefaultServerProfile());
-                }}
-                onClose={() => navigateTo('app', currentUser)}
-              />
+              <Suspense fallback={<div className="h-dvh w-full bg-[#080808]/90" />}>
+                <ServerSettingsPage
+                  user={currentUser}
+                  server={activeServer}
+                  members={members}
+                  onServerUpdated={(updated) =>
+                    setServers((prev) =>
+                      prev.map((s) => (s.id === updated.id ? updated : s)),
+                    )
+                  }
+                  onServerDeleted={(deletedId) => {
+                    setServers((prev) => prev.filter((s) => s.id !== deletedId));
+                    setActiveServerId(DEFAULT_SERVER_ID);
+                    navigateTo('app', currentUser, createDefaultServerProfile());
+                  }}
+                  onClose={() => navigateTo('app', currentUser)}
+                />
+              </Suspense>
             </main>
           ) : (
             <main className="relative z-10">
