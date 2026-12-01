@@ -37,6 +37,8 @@ import {
   PROFILE_FRAMES,
 } from '../lib/vitroCatalog';
 import { AccountSwitcherModal } from './AccountSwitcherModal';
+import { InstallAppContent } from './PWAInstallModal';
+import { usePWAInstall } from '../lib/usePWAInstall';
 import {
   getUserAssignedBadges,
   isAdminUser,
@@ -74,6 +76,7 @@ interface SettingsPageProps {
 type SettingsTab =
   | 'profiles'
   | 'switch-accounts'
+  | 'install-app'
   | 'avatar-decorations'
   | 'profile-effects'
   | 'profile-frames'
@@ -105,6 +108,7 @@ export function SettingsPage({
   onClose,
 }: SettingsPageProps) {
   const isAdmin = isAdminUser(user);
+  const { isInstalled: isAppInstalled } = usePWAInstall();
   const [activeTab, setActiveTab] = useState<SettingsTab>('profiles');
   const [addAccountOpen, setAddAccountOpen] = useState(false);
   const [mobileShowNav, setMobileShowNav] = useState(true);
@@ -536,6 +540,7 @@ export function SettingsPage({
   const activeTabLabel: Record<SettingsTab, string> = {
     profiles: 'Profiles',
     'switch-accounts': 'Switch Accounts',
+    'install-app': 'Install App',
     'avatar-decorations': 'Avatar Decorations',
     'profile-effects': 'Profile Effects',
     'profile-frames': 'Profile Frames',
@@ -646,6 +651,25 @@ export function SettingsPage({
               {savedAccounts.length > 1 && (
                 <span className="px-1.5 py-0.5 rounded bg-emerald-500/20 border border-emerald-400/35 text-[10px] font-bold text-emerald-300 tabular-nums">
                   {savedAccounts.length}
+                </span>
+              )}
+              <ChevronRight className="w-4 h-4 text-white/35 md:hidden" />
+            </div>
+          </button>
+          <button
+            type="button"
+            onClick={() => selectTab('install-app')}
+            className={`w-full text-left px-2.5 md:px-2 py-2.5 md:py-1.5 rounded-lg md:rounded-none text-[15px] flex items-center justify-between transition-colors cursor-pointer ${
+              activeTab === 'install-app'
+                ? 'font-semibold text-white bg-white/[0.06] md:bg-transparent'
+                : 'font-medium text-white/60 md:text-white/45 hover:text-white/80'
+            }`}
+          >
+            <span>Install App</span>
+            <div className="flex items-center gap-1.5 shrink-0">
+              {isAppInstalled && (
+                <span className="px-1.5 py-0.5 rounded bg-emerald-500/20 border border-emerald-400/35 text-[10px] font-bold text-emerald-300">
+                  On
                 </span>
               )}
               <ChevronRight className="w-4 h-4 text-white/35 md:hidden" />
@@ -2017,6 +2041,23 @@ export function SettingsPage({
                     </p>
                   </div>
                 </div>
+              </div>
+            )}
+
+            {activeTab === 'install-app' && (
+              <div className="space-y-6">
+                <div className="border-b border-white/10 pb-4">
+                  <h1
+                    className="text-[18px] font-bold uppercase tracking-wide text-white"
+                    style={{ fontFamily: 'var(--font-display)' }}
+                  >
+                    Install App
+                  </h1>
+                  <p className="mt-1 text-xs text-white/55">
+                    Install Talky v3 onto your Android phone, iPhone, or desktop for instant standalone launch and offline support.
+                  </p>
+                </div>
+                <InstallAppContent />
               </div>
             )}
 

@@ -1,6 +1,7 @@
 import { ArrowRight, Snowflake } from 'lucide-react';
 import { motion } from 'motion/react';
 import { useSnowMode } from '../lib/snowfall';
+import { PWAInstallButton } from './PWAInstallModal';
 
 interface NavbarProps {
   isSignedIn?: boolean;
@@ -19,6 +20,7 @@ export function Navbar({ isSignedIn = false, onOpenLogin }: NavbarProps) {
 
   return (
     <div className="fixed top-[max(1rem,env(safe-area-inset-top))] right-[max(1rem,env(safe-area-inset-right))] sm:top-6 sm:right-6 z-40 flex items-center gap-2">
+      <PWAInstallButton />
       <motion.button
         type="button"
         onClick={cycleSnow}

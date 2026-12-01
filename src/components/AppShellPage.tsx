@@ -7,6 +7,7 @@ import {
   ChevronLeft,
   Compass,
   Crown,
+  Download,
   Lock,
   LogOut,
   MessageSquare,
@@ -70,6 +71,8 @@ import { ChannelDividerModal } from './ChannelDividerModal';
 import { ChannelChatView } from './ChannelChatView';
 import { CreateServerModal } from './CreateServerModal';
 import { AccountSwitcherModal } from './AccountSwitcherModal';
+import { InstallAppModal } from './PWAInstallModal';
+import { usePWAInstall } from '../lib/usePWAInstall';
 import {
   GlobalServerDirectory,
   type DirectoryFilter,
@@ -124,6 +127,8 @@ export function AppShellPage({
   const [serverMenuOpen, setServerMenuOpen] = useState(false);
   const [createServerOpen, setCreateServerOpen] = useState(false);
   const [accountSwitcherOpen, setAccountSwitcherOpen] = useState(false);
+  const [installModalOpen, setInstallModalOpen] = useState(false);
+  const { isInstallable, isInstalled, install: triggerPWAInstall } = usePWAInstall();
   const [userBarHovered, setUserBarHovered] = useState(false);
   const [hoveredMemberId, setHoveredMemberId] = useState<string | null>(null);
   const [selectedMemberId, setSelectedMemberId] = useState<string | null>(null);
@@ -668,6 +673,36 @@ export function AppShellPage({
               <Compass className="w-5 h-5" />
             </button>
           </div>
+
+          {/* Download / Install Mobile & Desktop App Button (under Global) */}
+          {!isInstalled && (
+            <div className="relative w-full flex items-center justify-center group shrink-0">
+              <button
+                type="button"
+                onClick={async () => {
+                  if (isInstallable) {
+                    const accepted = await triggerPWAInstall();
+                    if (!accepted) {
+                      setInstallModalOpen(true);
+                    }
+                  } else {
+                    setInstallModalOpen(true);
+                  }
+                }}
+                title="Download / Install App"
+                aria-label="Download / Install App"
+                className="relative w-12 h-12 rounded-[24px] hover:rounded-[16px] bg-white/[0.06] hover:bg-sky-500/20 border border-white/[0.1] hover:border-sky-400/45 text-sky-300/90 hover:text-sky-100 flex items-center justify-center transition-all duration-150 cursor-pointer"
+              >
+                <Download className="w-5 h-5" />
+                {isInstallable && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.9)]"
+                  />
+                )}
+              </button>
+            </div>
+          )}
         </div>
       </nav>
 
@@ -1697,6 +1732,13 @@ export function AppShellPage({
             onRemoveAccount={onRemoveAccount}
             onClose={() => setAccountSwitcherOpen(false)}
           />
+        )}
+      </AnimatePresence>
+
+      {/* Install Mobile / Desktop App Modal */}
+      <AnimatePresence>
+        {installModalOpen && (
+          <InstallAppModal onClose={() => setInstallModalOpen(false)} />
         )}
       </AnimatePresence>
     </div>

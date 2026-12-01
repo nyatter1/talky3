@@ -12,6 +12,7 @@ import { AppShellPage } from './components/AppShellPage';
 import { SettingsPage } from './components/SettingsPage';
 import { ServerSettingsPage } from './components/ServerSettingsPage';
 import { SnowfallOverlay } from './components/SnowfallOverlay';
+import { OfflineIndicator } from './components/PWAInstallModal';
 import {
   BETA_MAX_ACCOUNTS,
   clearSessionCache,
@@ -437,6 +438,8 @@ export default function App() {
             />
           </main>
         )}
+
+        <OfflineIndicator />
       </div>
     </MotionConfig>
   );
