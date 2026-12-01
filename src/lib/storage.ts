@@ -214,8 +214,12 @@ export function normalizeUserProfile(raw: Partial<UserProfile> & { id: string })
             ),
           ).slice(0, 7)
         : [],
-    createdAt: raw.createdAt,
-    updatedAt: raw.updatedAt,
+    ...(typeof raw.createdAt === 'number' && Number.isFinite(raw.createdAt)
+      ? { createdAt: raw.createdAt }
+      : {}),
+    ...(typeof raw.updatedAt === 'number' && Number.isFinite(raw.updatedAt)
+      ? { updatedAt: raw.updatedAt }
+      : {}),
   };
 }
 
@@ -672,9 +676,15 @@ export async function updateUserProfile(
       ...updated,
       username: cleanUsername,
       displayName: cleanDisplayName,
+      profileTheme: updated.profileTheme ?? null,
+      nameStyle: updated.nameStyle ?? null,
+      profileCloseAnimationId: updated.profileCloseAnimationId ?? null,
       equippedBadgeIds: cleanBadges,
       updatedAt: now,
     };
+    if (typeof finalUser.createdAt !== 'number' || !Number.isFinite(finalUser.createdAt)) {
+      delete finalUser.createdAt;
+    }
 
     updates[`users/${updated.id}`] = finalUser;
 

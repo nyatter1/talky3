@@ -513,6 +513,19 @@ export async function uploadChatAttachmentToCloudinary(
     isGif,
   );
 
+  const resolvedWidth =
+    typeof data.width === 'number' && Number.isFinite(data.width)
+      ? data.width
+      : typeof width === 'number' && Number.isFinite(width)
+        ? width
+        : undefined;
+  const resolvedHeight =
+    typeof data.height === 'number' && Number.isFinite(data.height)
+      ? data.height
+      : typeof height === 'number' && Number.isFinite(height)
+        ? height
+        : undefined;
+
   return {
     id: `att_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
     kind: isVideo ? 'video' : 'image',
@@ -520,8 +533,8 @@ export async function uploadChatAttachmentToCloudinary(
     fileName: file.name,
     mimeType: file.type || (isVideo ? 'video/mp4' : 'image/png'),
     size: data.bytes || uploadBlob.size || file.size,
-    width: data.width || width,
-    height: data.height || height,
+    ...(resolvedWidth !== undefined ? { width: resolvedWidth } : {}),
+    ...(resolvedHeight !== undefined ? { height: resolvedHeight } : {}),
   };
 }
 

@@ -766,9 +766,15 @@ export function normalizeServerProfile(
     autoMod: normalizeServerAutoMod(raw?.autoMod),
     onboarding: normalizeServerOnboarding(raw?.onboarding),
     onboardingProgress: normalizeOnboardingProgressMap(raw?.onboardingProgress),
-    templateVersion: typeof raw?.templateVersion === 'number' ? raw.templateVersion : undefined,
-    createdAt: raw?.createdAt,
-    updatedAt: raw?.updatedAt,
+    ...(typeof raw?.templateVersion === 'number' && Number.isFinite(raw.templateVersion)
+      ? { templateVersion: raw.templateVersion }
+      : {}),
+    ...(typeof raw?.createdAt === 'number' && Number.isFinite(raw.createdAt)
+      ? { createdAt: raw.createdAt }
+      : {}),
+    ...(typeof raw?.updatedAt === 'number' && Number.isFinite(raw.updatedAt)
+      ? { updatedAt: raw.updatedAt }
+      : {}),
   };
 }
 

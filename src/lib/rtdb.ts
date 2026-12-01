@@ -99,6 +99,42 @@ function splitPath(path = ''): string[] {
   return path.split('/').filter(Boolean);
 }
 
+function isServerValueSentinel(value: unknown): boolean {
+  if (!value || typeof value !== 'object') return false;
+  return Object.prototype.hasOwnProperty.call(value, '.sv');
+}
+
+function sanitizeForFirebase(value: unknown): unknown {
+  if (value === undefined) return undefined;
+  if (value === null) return null;
+  if (typeof value !== 'object') {
+    if (typeof value === 'number' && !Number.isFinite(value)) return null;
+    return value;
+  }
+  if (isServerValueSentinel(value)) {
+    return value;
+  }
+  if (Array.isArray(value)) {
+    const out: unknown[] = [];
+    for (const item of value) {
+      const cleaned = sanitizeForFirebase(item);
+      if (cleaned !== undefined) {
+        out.push(cleaned);
+      }
+    }
+    return out;
+  }
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+    if (v === undefined) continue;
+    const cleaned = sanitizeForFirebase(v);
+    if (cleaned !== undefined) {
+      out[k] = cleaned;
+    }
+  }
+  return out;
+}
+
 function resolveTimestamps(value: unknown): unknown {
   if (value === null || value === undefined) return value;
   if (typeof value === 'object') {
@@ -107,12 +143,17 @@ function resolveTimestamps(value: unknown): unknown {
       return Date.now();
     }
     if (Array.isArray(value)) {
-      return value.map((item) => resolveTimestamps(item));
+      return value
+        .map((item) => resolveTimestamps(item))
+        .filter((item) => item !== undefined);
     }
     const out: Record<string, unknown> = {};
     for (const [k, v] of Object.entries(obj)) {
       if (v !== undefined) {
-        out[k] = resolveTimestamps(v);
+        const resolved = resolveTimestamps(v);
+        if (resolved !== undefined) {
+          out[k] = resolved;
+        }
       }
     }
     return out;
@@ -272,7 +313,8 @@ export async function dbGet(target: RtdbRef | RtdbQuery): Promise<LocalDataSnaps
 
 export async function dbSet(target: RtdbRef, value: unknown): Promise<void> {
   if (isFirebaseConfigured) {
-    await fbSet(target as DatabaseReference, value);
+    const sanitized = sanitizeForFirebase(value);
+    await fbSet(target as DatabaseReference, sanitized === undefined ? null : sanitized);
     return;
   }
   const localTarget = target as LocalRef;
@@ -287,7 +329,16 @@ export async function dbUpdate(
   updates: Record<string, unknown>,
 ): Promise<void> {
   if (isFirebaseConfigured) {
-    await fbUpdate(target as DatabaseReference, updates);
+    const sanitizedUpdates: Record<string, unknown> = {};
+    for (const [relPath, val] of Object.entries(updates)) {
+      if (val === undefined) continue;
+      const cleaned = sanitizeForFirebase(val);
+      if (cleaned !== undefined) {
+        sanitizedUpdates[relPath] = cleaned;
+      }
+    }
+    if (Object.keys(sanitizedUpdates).length === 0) return;
+    await fbUpdate(target as DatabaseReference, sanitizedUpdates);
     return;
   }
   const localTarget = target as LocalRef;
@@ -295,6 +346,7 @@ export async function dbUpdate(
   const mutatedPaths: string[][] = [];
 
   for (const [relPath, val] of Object.entries(updates)) {
+    if (val === undefined) continue;
     const combined = [...localTarget.segments, ...splitPath(relPath)];
     setAtSegments(tree, combined, val);
     mutatedPaths.push(combined);
@@ -367,9 +419,17 @@ export function dbQuery(target: RtdbRef, ...constraints: RtdbConstraint[]): Rtdb
 export function dbOnValue(
   target: RtdbRef | RtdbQuery,
   callback: (snap: LocalDataSnapshot | DataSnapshot) => void,
+  onError?: (error: Error) => void,
 ): () => void {
   if (isFirebaseConfigured) {
-    return fbOnValue(target as Query, callback as (snap: DataSnapshot) => void);
+    return fbOnValue(
+      target as Query,
+      callback as (snap: DataSnapshot) => void,
+      (error) => {
+        console.warn('[RTDB] Listener error:', error.message);
+        onError?.(error);
+      },
+    );
   }
   const entry: ListenerEntry = {
     target: target as LocalRef | LocalQuery,

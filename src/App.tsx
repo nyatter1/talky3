@@ -139,7 +139,9 @@ export default function App() {
       }
     });
 
-    ensureDefaultServerAndMembership(sessionId).catch(() => {});
+    ensureDefaultServerAndMembership(sessionId).catch((err) => {
+      console.warn('[Server] Failed to sync Talky HQ membership:', err);
+    });
     const unsubServers = subscribeToUserServers(currentUser, (liveServers) => {
       if (!active) return;
       userServersCacheRef.current.set(sessionId, liveServers);
