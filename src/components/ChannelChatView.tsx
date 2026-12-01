@@ -7,6 +7,7 @@ import {
   Pencil,
   SendHorizontal,
   ShieldAlert,
+  Smile,
   SmilePlus,
   Trash2,
   X,
@@ -14,13 +15,11 @@ import {
 import { DEFAULT_CROP, type UserProfile } from '../lib/storage';
 import { isServerOwner, type ServerProfile } from '../lib/servers';
 import {
-  buildRoleNamePresentation,
   canAddReactions,
   canManageMessages,
   canReplyMessages,
   canSendInLocked,
   canSendMessages,
-  getMemberRoles,
 } from '../lib/roles';
 import {
   evaluateBannedWords,
@@ -47,29 +46,20 @@ import {
 } from '../lib/messages';
 import { getAvatarDecorationById } from '../lib/vitroCatalog';
 import { getUserEquippedBadges, type GlobalBadge } from '../lib/badges';
+import {
+  EMOJI_CATALOG,
+  extractActiveEmojiQuery,
+  getEmojiByShortcode,
+  loadRecentEmojis,
+  recordRecentEmoji,
+  replaceEmojiShortcodes,
+  searchEmojis,
+  type EmojiEntry,
+} from '../lib/emojis';
 import { AvatarMedia } from './ProfileMedia';
 import { UserBadgesInline } from './BadgeStrip';
+import { EmojiAutocompletePopup, EmojiBoard } from './EmojiBoard';
 import { renderChannelGlyph } from './ServerSidebarItemView';
-import { RoleIconGlyph } from './StatusIndicator';
-
-const QUICK_REACTIONS = [
-  '👍',
-  '❤️',
-  '😂',
-  '🔥',
-  '👀',
-  '🎉',
-  '✨',
-  '💯',
-  '😭',
-  '🙏',
-  '🚀',
-  '💀',
-  '✅',
-  '⭐',
-  '😮',
-  '🤝',
-];
 
 interface ChannelChatViewProps {
   user: UserProfile;
@@ -133,6 +123,10 @@ export function ChannelChatView({
 
   const [replyingTo, setReplyingTo] = useState<MessageReplyRef | null>(null);
   const [reactionPickerMsgId, setReactionPickerMsgId] = useState<string | null>(null);
+  const [composerEmojiOpen, setComposerEmojiOpen] = useState(false);
+  const [composerCursor, setComposerCursor] = useState(0);
+  const [autocompleteIndex, setAutocompleteIndex] = useState(0);
+  const [dismissedTriggerAt, setDismissedTriggerAt] = useState<number | null>(null);
   const [highlightedMsgId, setHighlightedMsgId] = useState<string | null>(null);
 
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -204,6 +198,7 @@ export function ChannelChatView({
     setEditingText('');
     setReplyingTo(null);
     setReactionPickerMsgId(null);
+    setComposerEmojiOpen(false);
     setTappedMsgId(null);
     setSendError('');
     shouldStickBottomRef.current = true;
@@ -239,19 +234,148 @@ export function ChannelChatView({
   }, [composerText]);
 
   useEffect(() => {
-    if (!reactionPickerMsgId && !tappedMsgId) return;
+    if (!reactionPickerMsgId && !composerEmojiOpen && !tappedMsgId) return;
     function closePicker(e: MouseEvent) {
       const target = e.target as HTMLElement | null;
       if (reactionPickerMsgId && !target?.closest('[data-reaction-picker="true"]')) {
         setReactionPickerMsgId(null);
       }
+      if (
+        composerEmojiOpen &&
+        !target?.closest('[data-composer-emoji="true"]') &&
+        !target?.closest('[data-reaction-picker="true"]')
+      ) {
+        setComposerEmojiOpen(false);
+      }
       if (tappedMsgId && !target?.closest(`[data-msg-id="${tappedMsgId}"]`)) {
         setTappedMsgId(null);
       }
     }
+    function handleEsc(e: KeyboardEvent) {
+      if (e.key === 'Escape') {
+        setReactionPickerMsgId(null);
+        setComposerEmojiOpen(false);
+      }
+    }
     document.addEventListener('mousedown', closePicker);
-    return () => document.removeEventListener('mousedown', closePicker);
-  }, [reactionPickerMsgId, tappedMsgId]);
+    window.addEventListener('keydown', handleEsc);
+    return () => {
+      document.removeEventListener('mousedown', closePicker);
+      window.removeEventListener('keydown', handleEsc);
+    };
+  }, [reactionPickerMsgId, composerEmojiOpen, tappedMsgId]);
+
+  const activeEmojiMatch = useMemo(() => {
+    if (!canSpeak) return null;
+    const match = extractActiveEmojiQuery(composerText, composerCursor);
+    if (!match) return null;
+    if (dismissedTriggerAt !== null && dismissedTriggerAt === match.startIndex) {
+      return null;
+    }
+    return match;
+  }, [canSpeak, composerText, composerCursor, dismissedTriggerAt]);
+
+  const emojiAutocompleteResults = useMemo<EmojiEntry[]>(() => {
+    if (!activeEmojiMatch) return [];
+    if (!activeEmojiMatch.query) {
+      const recent = loadRecentEmojis();
+      const byChar = new Map(EMOJI_CATALOG.map((e) => [e.char, e]));
+      const list: EmojiEntry[] = [];
+      for (const ch of recent) {
+        const found = byChar.get(ch);
+        if (found) list.push(found);
+      }
+      return (list.length > 0 ? list : EMOJI_CATALOG).slice(0, 8);
+    }
+    return searchEmojis(activeEmojiMatch.query, 8);
+  }, [activeEmojiMatch]);
+
+  useEffect(() => {
+    setAutocompleteIndex(0);
+  }, [activeEmojiMatch?.query, activeEmojiMatch?.startIndex]);
+
+  useEffect(() => {
+    if (!activeEmojiMatch && dismissedTriggerAt !== null) {
+      setDismissedTriggerAt(null);
+    }
+  }, [activeEmojiMatch, dismissedTriggerAt]);
+
+  function openReactionBoardForMessage(msgId: string) {
+    setReactionPickerMsgId((curr) => (curr === msgId ? null : msgId));
+    setComposerEmojiOpen(false);
+  }
+
+  function insertEmojiIntoComposer(emojiChar: string) {
+    const el = composerRef.current;
+    const start = el?.selectionStart ?? composerText.length;
+    const end = el?.selectionEnd ?? composerText.length;
+    const nextText =
+      composerText.slice(0, start) + emojiChar + composerText.slice(end);
+    const nextCursor = start + emojiChar.length;
+    setComposerText(nextText);
+    setComposerCursor(nextCursor);
+    if (sendError) setSendError('');
+    requestAnimationFrame(() => {
+      const target = composerRef.current;
+      if (target) {
+        target.focus();
+        target.setSelectionRange(nextCursor, nextCursor);
+      }
+    });
+  }
+
+  function applyAutocompleteEmoji(entry: EmojiEntry) {
+    if (!activeEmojiMatch) return;
+    recordRecentEmoji(entry.char);
+    const before = composerText.slice(0, activeEmojiMatch.startIndex);
+    const after = composerText.slice(activeEmojiMatch.endIndex);
+    const spacer = after.startsWith(' ') ? '' : ' ';
+    const nextText = `${before}${entry.char}${spacer}${after}`;
+    const nextCursor = before.length + entry.char.length + spacer.length;
+    setComposerText(nextText);
+    setComposerCursor(nextCursor);
+    setDismissedTriggerAt(null);
+    requestAnimationFrame(() => {
+      const target = composerRef.current;
+      if (target) {
+        target.focus();
+        target.setSelectionRange(nextCursor, nextCursor);
+      }
+    });
+  }
+
+  function handleComposerTextChange(e: React.ChangeEvent<HTMLTextAreaElement>) {
+    let nextValue = e.target.value;
+    let nextCursor = e.target.selectionStart ?? nextValue.length;
+
+    // Live convert completed `:shortcode:` or `::shortcode:` right when closing colon is typed
+    const beforeCursor = nextValue.slice(0, nextCursor);
+    const completedMatch = beforeCursor.match(/(^|[\s(])::?([a-zA-Z0-9_+-]{1,32}):$/);
+    if (completedMatch) {
+      const found = getEmojiByShortcode(completedMatch[2]);
+      if (found) {
+        recordRecentEmoji(found.char);
+        const tokenLen = completedMatch[0].length - completedMatch[1].length;
+        const replaceStart = nextCursor - tokenLen;
+        nextValue =
+          nextValue.slice(0, replaceStart) + found.char + nextValue.slice(nextCursor);
+        nextCursor = replaceStart + found.char.length;
+        requestAnimationFrame(() => {
+          const target = composerRef.current;
+          if (target) {
+            target.setSelectionRange(nextCursor, nextCursor);
+          }
+        });
+      }
+    }
+
+    setComposerText(nextValue);
+    setComposerCursor(nextCursor);
+    if (dismissedTriggerAt !== null && nextCursor <= dismissedTriggerAt) {
+      setDismissedTriggerAt(null);
+    }
+    if (sendError) setSendError('');
+  }
 
   function handleScroll() {
     const el = scrollContainerRef.current;
@@ -297,7 +421,7 @@ export function ChannelChatView({
 
   async function commitEdit(msg: ChannelMessage) {
     if (savingEdit) return;
-    const trimmed = editingText.trim();
+    const trimmed = replaceEmojiShortcodes(editingText.trim());
     if (!trimmed) {
       return;
     }
@@ -338,7 +462,7 @@ export function ChannelChatView({
       setSendError('You do not have permission to send messages in this channel.');
       return;
     }
-    const trimmed = composerText.trim();
+    const trimmed = replaceEmojiShortcodes(composerText.trim());
     if (!trimmed) return;
 
     const autoModRes = evaluateOutgoingMessageAutoMod(
@@ -356,6 +480,7 @@ export function ChannelChatView({
 
     setSending(true);
     setSendError('');
+    setComposerEmojiOpen(false);
     shouldStickBottomRef.current = true;
     const prevDraft = composerText;
     const prevReply = replyingTo;
@@ -401,6 +526,7 @@ export function ChannelChatView({
 
   async function handleToggleReaction(msg: ChannelMessage, emoji: string) {
     if (!canReact) return;
+    recordRecentEmoji(emoji);
     setReactionPickerMsgId(null);
     const res = await toggleMessageReaction(
       server.id,
@@ -416,6 +542,39 @@ export function ChannelChatView({
   }
 
   function handleComposerKeyDown(e: React.KeyboardEvent<HTMLTextAreaElement>) {
+    if (activeEmojiMatch && emojiAutocompleteResults.length > 0) {
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        setAutocompleteIndex((prev) => (prev + 1) % emojiAutocompleteResults.length);
+        return;
+      }
+      if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        setAutocompleteIndex((prev) =>
+          prev === 0 ? emojiAutocompleteResults.length - 1 : prev - 1,
+        );
+        return;
+      }
+      if (e.key === 'Tab' || (e.key === 'Enter' && !e.shiftKey)) {
+        e.preventDefault();
+        const picked =
+          emojiAutocompleteResults[autocompleteIndex] ?? emojiAutocompleteResults[0];
+        if (picked) applyAutocompleteEmoji(picked);
+        return;
+      }
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        setDismissedTriggerAt(activeEmojiMatch.startIndex);
+        return;
+      }
+    }
+
+    if (e.key === 'Escape' && composerEmojiOpen) {
+      e.preventDefault();
+      setComposerEmojiOpen(false);
+      return;
+    }
+
     if (e.key === 'Escape' && replyingTo) {
       e.preventDefault();
       setReplyingTo(null);
@@ -509,13 +668,6 @@ export function ChannelChatView({
                 ? getUserEquippedBadges(globalBadges, authorProfile)
                 : [];
 
-              const authorTaggedRole = getMemberRoles(server, msg.authorId).find(
-                (r) => r.showTag,
-              );
-              const taggedRolePres = authorTaggedRole
-                ? buildRoleNamePresentation(authorTaggedRole)
-                : null;
-
               const isOwn = msg.authorId === user.id;
               const canDelete = isOwn || canModerate;
               const isEditing = editingId === msg.id;
@@ -575,19 +727,29 @@ export function ChannelChatView({
                       }`}
                     >
                       {canReact && (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setReactionPickerMsgId((curr) =>
-                              curr === msg.id ? null : msg.id,
-                            )
-                          }
-                          title="Add Reaction"
-                          aria-label="Add reaction"
-                          className="w-8 h-8 md:w-7 md:h-7 rounded-md flex items-center justify-center text-white/75 hover:text-white hover:bg-white/[0.1] transition-colors cursor-pointer"
-                        >
-                          <SmilePlus className="w-4 h-4 md:w-3.5 md:h-3.5" />
-                        </button>
+                        <>
+                          {['👍', '❤️', '😂'].map((quickEmoji) => (
+                            <button
+                              key={quickEmoji}
+                              type="button"
+                              onClick={() => handleToggleReaction(msg, quickEmoji)}
+                              title={`React with ${quickEmoji}`}
+                              aria-label={`React with ${quickEmoji}`}
+                              className="hidden sm:flex w-7 h-7 rounded-md items-center justify-center text-sm hover:bg-white/[0.1] transition-colors cursor-pointer"
+                            >
+                              {quickEmoji}
+                            </button>
+                          ))}
+                          <button
+                            type="button"
+                            onClick={() => openReactionBoardForMessage(msg.id)}
+                            title="Add Reaction"
+                            aria-label="Open reaction emoji board"
+                            className="w-8 h-8 md:w-7 md:h-7 rounded-md flex items-center justify-center text-white/75 hover:text-white hover:bg-white/[0.1] transition-colors cursor-pointer"
+                          >
+                            <SmilePlus className="w-4 h-4 md:w-3.5 md:h-3.5" />
+                          </button>
+                        </>
                       )}
 
                       {canReply && (
@@ -623,21 +785,6 @@ export function ChannelChatView({
                         >
                           <Trash2 className="w-4 h-4 md:w-3.5 md:h-3.5" />
                         </button>
-                      )}
-
-                      {pickerOpen && (
-                        <div className="absolute right-0 top-10 md:top-9 z-30 w-[224px] max-w-[calc(100vw-2rem)] p-2 rounded-xl bg-[#0e0f11]/98 border border-white/20 shadow-2xl grid grid-cols-4 gap-1">
-                          {QUICK_REACTIONS.map((emoji) => (
-                            <button
-                              key={emoji}
-                              type="button"
-                              onClick={() => handleToggleReaction(msg, emoji)}
-                              className="h-10 md:h-9 rounded-lg hover:bg-white/[0.12] text-lg flex items-center justify-center transition-colors cursor-pointer"
-                            >
-                              {emoji}
-                            </button>
-                          ))}
-                        </div>
                       )}
                     </div>
                   )}
@@ -699,23 +846,6 @@ export function ChannelChatView({
                           {isAuthorOwner && (
                             <span title="Server Owner" className="shrink-0">
                               <Crown className="w-3.5 h-3.5 text-amber-400" />
-                            </span>
-                          )}
-                          {authorTaggedRole && taggedRolePres && (
-                            <span
-                              className="inline-flex items-center gap-1 text-[10.5px] font-bold shrink-0"
-                            >
-                              <RoleIconGlyph
-                                icon={authorTaggedRole.icon}
-                                color={authorTaggedRole.colorStart}
-                                className="w-3 h-3"
-                              />
-                              <span
-                                className={taggedRolePres.className}
-                                style={taggedRolePres.style}
-                              >
-                                {authorTaggedRole.name}
-                              </span>
                             </span>
                           )}
                           <span className="text-[11px] text-white/40 tabular-nums select-none">
@@ -800,6 +930,18 @@ export function ChannelChatView({
                                   </span>
                                 </button>
                               ))}
+                              {canReact && (
+                                <button
+                                  type="button"
+                                  data-reaction-picker="true"
+                                  onClick={() => openReactionBoardForMessage(msg.id)}
+                                  title="Add reaction"
+                                  aria-label="Add reaction from emoji board"
+                                  className="px-2 py-0.5 rounded-md border border-white/10 bg-white/[0.04] hover:bg-white/[0.12] text-white/60 hover:text-white inline-flex items-center justify-center transition-colors cursor-pointer"
+                                >
+                                  <SmilePlus className="w-3.5 h-3.5" />
+                                </button>
+                              )}
                             </div>
                           )}
                         </>
@@ -815,7 +957,31 @@ export function ChannelChatView({
       </div>
 
       {/* Bottom Message Composer or Read-Only Notice */}
-      <div className="shrink-0 px-3 sm:px-6 pt-1 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:pb-5">
+      <div className="shrink-0 relative px-3 sm:px-6 pt-1 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:pb-5">
+        {/* Shared Discord-style Emoji Board Anchor (for composer & message reactions) */}
+        {(composerEmojiOpen || reactionPickerMsgId) && (() => {
+          const targetMsg = reactionPickerMsgId
+            ? messages.find((m) => m.id === reactionPickerMsgId)
+            : null;
+          if (reactionPickerMsgId && !targetMsg) return null;
+          return (
+            <div className="absolute right-3 sm:right-6 bottom-full mb-2 z-40">
+              {targetMsg ? (
+                <EmojiBoard
+                  title="Add a reaction"
+                  onSelect={(emojiChar) => handleToggleReaction(targetMsg, emojiChar)}
+                />
+              ) : (
+                <EmojiBoard
+                  onSelect={(emojiChar) => {
+                    insertEmojiIntoComposer(emojiChar);
+                  }}
+                />
+              )}
+            </div>
+          );
+        })()}
+
         {sendError && (
           <p className="text-xs font-medium text-rose-300 mb-1.5 px-1">{sendError}</p>
         )}
@@ -829,7 +995,18 @@ export function ChannelChatView({
             </span>
           </div>
         ) : (
-          <div className="space-y-1.5">
+          <div className="space-y-1.5 relative">
+            {/* Composer Emoji Autocomplete Popup (:query or ::) */}
+            {activeEmojiMatch && emojiAutocompleteResults.length > 0 && (
+              <EmojiAutocompletePopup
+                query={activeEmojiMatch.query}
+                results={emojiAutocompleteResults}
+                selectedIndex={autocompleteIndex}
+                onHoverIndex={setAutocompleteIndex}
+                onSelect={applyAutocompleteEmoji}
+              />
+            )}
+
             <div className="mac-glass-subtle rounded-xl border border-white/15 focus-within:border-white/35 transition-colors overflow-hidden">
               {replyingTo && (
                 <div className="px-3.5 py-2 bg-white/[0.05] border-b border-white/[0.08] flex items-center justify-between gap-3">
@@ -853,15 +1030,21 @@ export function ChannelChatView({
                   </button>
                 </div>
               )}
-              <div className="px-3 sm:px-3.5 py-1.5 sm:py-2 flex items-end gap-2">
+              <div className="px-3 sm:px-3.5 py-1.5 sm:py-2 flex items-end gap-1.5">
                 <textarea
                   ref={composerRef}
                   rows={1}
                   value={composerText}
-                  onChange={(e) => {
-                    setComposerText(e.target.value);
-                    if (sendError) setSendError('');
-                  }}
+                  onChange={handleComposerTextChange}
+                  onClick={(e) =>
+                    setComposerCursor(e.currentTarget.selectionStart ?? composerText.length)
+                  }
+                  onKeyUp={(e) =>
+                    setComposerCursor(e.currentTarget.selectionStart ?? composerText.length)
+                  }
+                  onSelect={(e) =>
+                    setComposerCursor(e.currentTarget.selectionStart ?? composerText.length)
+                  }
                   onKeyDown={handleComposerKeyDown}
                   placeholder={
                     channel.locked
@@ -870,6 +1053,23 @@ export function ChannelChatView({
                   }
                   className="flex-1 bg-transparent py-1.5 text-[16px] md:text-[14.5px] leading-[1.4] text-white placeholder:text-white/40 focus:outline-none resize-none max-h-[160px] no-scrollbar select-text"
                 />
+                <button
+                  type="button"
+                  data-composer-emoji="true"
+                  onClick={() => {
+                    setComposerEmojiOpen((v) => !v);
+                    setReactionPickerMsgId(null);
+                  }}
+                  aria-label="Open emoji board"
+                  title="Emoji board (or type ::)"
+                  className={`w-10 h-10 md:w-8 md:h-8 md:mb-0.5 rounded-lg flex items-center justify-center transition-colors shrink-0 cursor-pointer ${
+                    composerEmojiOpen
+                      ? 'text-white bg-white/[0.15]'
+                      : 'text-white/65 hover:text-white hover:bg-white/[0.1]'
+                  }`}
+                >
+                  <Smile className="w-5 h-5 md:w-[18px] md:h-[18px]" />
+                </button>
                 <button
                   type="button"
                   onClick={handleSend}

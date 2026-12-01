@@ -1,0 +1,406 @@
+import { useMemo, useRef, useState } from 'react';
+import {
+  Clock,
+  Flag,
+  Heart,
+  Leaf,
+  Lightbulb,
+  Plane,
+  Search,
+  Smile,
+  Trophy,
+  Utensils,
+  X,
+} from 'lucide-react';
+import {
+  EMOJI_CATALOG,
+  EMOJI_CATEGORIES,
+  SKIN_TONES,
+  applySkinTone,
+  loadRecentEmojis,
+  loadSavedSkinTone,
+  recordRecentEmoji,
+  saveSkinTone,
+  searchEmojis,
+  type EmojiCategoryId,
+  type EmojiEntry,
+} from '../lib/emojis';
+
+interface EmojiBoardProps {
+  onSelect: (emojiChar: string) => void;
+  title?: string;
+  className?: string;
+}
+
+function renderCategoryIcon(id: EmojiCategoryId, className = 'w-4 h-4') {
+  switch (id) {
+    case 'recent':
+      return <Clock className={className} />;
+    case 'smileys':
+      return <Smile className={className} />;
+    case 'nature':
+      return <Leaf className={className} />;
+    case 'food':
+      return <Utensils className={className} />;
+    case 'activity':
+      return <Trophy className={className} />;
+    case 'travel':
+      return <Plane className={className} />;
+    case 'objects':
+      return <Lightbulb className={className} />;
+    case 'symbols':
+      return <Heart className={className} />;
+    case 'flags':
+      return <Flag className={className} />;
+  }
+}
+
+export function EmojiBoard({ onSelect, title, className = '' }: EmojiBoardProps) {
+  const [search, setSearch] = useState('');
+  const [activeCategory, setActiveCategory] = useState<EmojiCategoryId>('recent');
+  const [skinTone, setSkinTone] = useState<number>(() => loadSavedSkinTone());
+  const [tonePickerOpen, setTonePickerOpen] = useState(false);
+  const [recentChars, setRecentChars] = useState<string[]>(() => loadRecentEmojis());
+  const [hoveredEmoji, setHoveredEmoji] = useState<EmojiEntry | null>(null);
+
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const sectionRefs = useRef<Record<string, HTMLDivElement | null>>({});
+
+  const charToEntry = useMemo(() => {
+    const map = new Map<string, EmojiEntry>();
+    for (const item of EMOJI_CATALOG) {
+      map.set(item.char, item);
+    }
+    return map;
+  }, []);
+
+  const recentEntries = useMemo(() => {
+    return recentChars.map((ch) => {
+      const known = charToEntry.get(ch);
+      if (known) return known;
+      return {
+        char: ch,
+        name: 'emoji',
+        category: 'smileys' as const,
+      };
+    });
+  }, [recentChars, charToEntry]);
+
+  const groupedSections = useMemo(() => {
+    const sections: { id: EmojiCategoryId; label: string; items: EmojiEntry[] }[] = [];
+    if (recentEntries.length > 0) {
+      sections.push({
+        id: 'recent',
+        label: 'Frequently Used',
+        items: recentEntries,
+      });
+    }
+    for (const cat of EMOJI_CATEGORIES) {
+      if (cat.id === 'recent') continue;
+      const items = EMOJI_CATALOG.filter((e) => e.category === cat.id);
+      if (items.length > 0) {
+        sections.push({
+          id: cat.id,
+          label: cat.label,
+          items,
+        });
+      }
+    }
+    return sections;
+  }, [recentEntries]);
+
+  const searchResults = useMemo(() => {
+    const q = search.trim();
+    if (!q) return null;
+    return searchEmojis(q, 120);
+  }, [search]);
+
+  const previewEmoji = hoveredEmoji ?? searchResults?.[0] ?? recentEntries[0] ?? EMOJI_CATALOG[0];
+
+  function handlePickEmoji(entry: EmojiEntry) {
+    const resolved = applySkinTone(entry, skinTone);
+    const updated = recordRecentEmoji(resolved);
+    setRecentChars(updated);
+    onSelect(resolved);
+  }
+
+  function handleJumpToCategory(catId: EmojiCategoryId) {
+    setSearch('');
+    setActiveCategory(catId);
+    requestAnimationFrame(() => {
+      const target = sectionRefs.current[catId];
+      if (target && scrollRef.current) {
+        scrollRef.current.scrollTo({
+          top: target.offsetTop - 4,
+          behavior: 'smooth',
+        });
+      }
+    });
+  }
+
+  return (
+    <div
+      data-reaction-picker="true"
+      className={`w-[min(368px,calc(100vw-1.5rem))] h-[380px] sm:h-[400px] rounded-xl bg-[#111216]/98 border border-white/15 shadow-2xl backdrop-blur-2xl flex flex-col overflow-hidden select-none ${className}`}
+    >
+      {/* Top Search + Skin Tone Bar */}
+      <div className="px-2.5 py-2 border-b border-white/[0.08] flex items-center gap-2 shrink-0 bg-[#15161b]">
+        <div className="relative flex-1 min-w-0">
+          <Search className="w-3.5 h-3.5 text-white/45 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder={title || 'Find the perfect emoji'}
+            aria-label="Search emojis"
+            className="w-full h-9 md:h-8 rounded-lg bg-black/55 border border-white/12 pl-8 pr-7 text-[16px] md:text-[13px] text-white placeholder:text-white/40 focus:outline-none focus:border-white/35"
+          />
+          {search && (
+            <button
+              type="button"
+              onClick={() => setSearch('')}
+              aria-label="Clear search"
+              className="absolute right-1.5 top-1/2 -translate-y-1/2 w-6 h-6 rounded flex items-center justify-center text-white/50 hover:text-white cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          )}
+        </div>
+
+        {/* Skin Tone Switcher */}
+        <div className="relative shrink-0">
+          <button
+            type="button"
+            onClick={() => setTonePickerOpen((v) => !v)}
+            title="Select skin tone"
+            aria-label="Select skin tone"
+            className="h-9 w-9 md:h-8 md:w-8 rounded-lg bg-black/45 border border-white/12 hover:border-white/30 flex items-center justify-center transition-colors cursor-pointer"
+          >
+            <span
+              className="w-4 h-4 rounded-full border border-white/25"
+              style={{ backgroundColor: SKIN_TONES[skinTone]?.swatch || '#FFCC4D' }}
+            />
+          </button>
+
+          {tonePickerOpen && (
+            <div className="absolute right-0 top-10 z-30 p-1.5 rounded-lg bg-[#16171d] border border-white/20 shadow-xl flex items-center gap-1">
+              {SKIN_TONES.map((tone) => (
+                <button
+                  key={tone.id}
+                  type="button"
+                  onClick={() => {
+                    setSkinTone(tone.id);
+                    saveSkinTone(tone.id);
+                    setTonePickerOpen(false);
+                  }}
+                  title={tone.label}
+                  aria-label={tone.label}
+                  className={`w-7 h-7 rounded-md flex items-center justify-center hover:bg-white/[0.1] cursor-pointer ${
+                    skinTone === tone.id ? 'ring-2 ring-white bg-white/[0.12]' : ''
+                  }`}
+                >
+                  <span
+                    className="w-4 h-4 rounded-full border border-white/20"
+                    style={{ backgroundColor: tone.swatch }}
+                  />
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Main Split: Left Category Rail + Scrollable Grid */}
+      <div className="flex-1 min-h-0 flex">
+        {/* Left Category Rail */}
+        <div
+          aria-label="Emoji categories"
+          className="w-10 shrink-0 border-r border-white/[0.08] bg-[#0d0e12]/90 py-1.5 flex flex-col items-center gap-1 overflow-y-auto no-scrollbar"
+        >
+          {EMOJI_CATEGORIES.map((cat) => {
+            const isActive = !searchResults && activeCategory === cat.id;
+            return (
+              <button
+                key={cat.id}
+                type="button"
+                onClick={() => handleJumpToCategory(cat.id)}
+                title={cat.label}
+                aria-label={cat.label}
+                className={`w-8 h-8 rounded-lg flex items-center justify-center transition-colors shrink-0 cursor-pointer ${
+                  isActive
+                    ? 'bg-white/[0.15] text-white'
+                    : 'text-white/45 hover:text-white/90 hover:bg-white/[0.08]'
+                }`}
+              >
+                {renderCategoryIcon(cat.id, 'w-4 h-4')}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Emoji Grid */}
+        <div
+          ref={scrollRef}
+          onScroll={() => {
+            if (searchResults || !scrollRef.current) return;
+            const top = scrollRef.current.scrollTop;
+            let current: EmojiCategoryId = groupedSections[0]?.id || 'recent';
+            for (const sec of groupedSections) {
+              const el = sectionRefs.current[sec.id];
+              if (el && el.offsetTop - 24 <= top) {
+                current = sec.id;
+              }
+            }
+            if (current !== activeCategory) {
+              setActiveCategory(current);
+            }
+          }}
+          className="flex-1 min-w-0 overflow-y-auto px-2 py-2 space-y-3"
+        >
+          {searchResults ? (
+            searchResults.length === 0 ? (
+              <div className="h-full flex flex-col items-center justify-center text-center px-4">
+                <p className="text-xs font-semibold text-white/75">No matching emojis</p>
+                <p className="text-[11px] text-white/45 mt-1">
+                  Try another keyword like fire, laugh, heart, or star.
+                </p>
+              </div>
+            ) : (
+              <div>
+                <p className="px-1 pb-1.5 text-[11px] font-bold uppercase tracking-wider text-white/45">
+                  Search Results ({searchResults.length})
+                </p>
+                <div className="grid grid-cols-7 sm:grid-cols-8 gap-0.5">
+                  {searchResults.map((entry) => {
+                    const char = applySkinTone(entry, skinTone);
+                    return (
+                      <button
+                        key={`${entry.name}_${entry.char}`}
+                        type="button"
+                        onMouseEnter={() => setHoveredEmoji(entry)}
+                        onClick={() => handlePickEmoji(entry)}
+                        title={`:${entry.name}:`}
+                        aria-label={entry.name}
+                        className="h-9 w-full rounded-lg hover:bg-white/[0.14] active:scale-95 text-[22px] flex items-center justify-center transition-colors cursor-pointer"
+                      >
+                        {char}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )
+          ) : (
+            groupedSections.map((section) => (
+              <div
+                key={section.id}
+                ref={(el) => {
+                  sectionRefs.current[section.id] = el;
+                }}
+              >
+                <p className="sticky top-0 z-10 bg-[#111216]/95 backdrop-blur-md px-1 py-1 text-[11px] font-bold uppercase tracking-wider text-white/50">
+                  {section.label}
+                </p>
+                <div className="grid grid-cols-7 sm:grid-cols-8 gap-0.5 mt-0.5">
+                  {section.items.map((entry, idx) => {
+                    const char = applySkinTone(entry, skinTone);
+                    return (
+                      <button
+                        key={`${section.id}_${entry.name}_${idx}`}
+                        type="button"
+                        onMouseEnter={() => setHoveredEmoji(entry)}
+                        onClick={() => handlePickEmoji(entry)}
+                        title={`:${entry.name}:`}
+                        aria-label={entry.name}
+                        className="h-9 w-full rounded-lg hover:bg-white/[0.14] active:scale-95 text-[22px] flex items-center justify-center transition-colors cursor-pointer"
+                      >
+                        {char}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+      </div>
+
+      {/* Bottom Preview Bar (like Discord) */}
+      <div className="h-10 px-3 border-t border-white/[0.08] bg-[#0d0e12] flex items-center gap-2.5 shrink-0">
+        {previewEmoji ? (
+          <>
+            <span className="text-xl leading-none shrink-0">
+              {applySkinTone(previewEmoji, skinTone)}
+            </span>
+            <span className="text-xs font-mono text-white/75 truncate">
+              :{previewEmoji.name}:
+            </span>
+          </>
+        ) : (
+          <span className="text-xs text-white/45">Pick an emoji</span>
+        )}
+      </div>
+    </div>
+  );
+}
+
+interface EmojiAutocompletePopupProps {
+  query: string;
+  results: EmojiEntry[];
+  selectedIndex: number;
+  onHoverIndex: (idx: number) => void;
+  onSelect: (entry: EmojiEntry) => void;
+}
+
+export function EmojiAutocompletePopup({
+  query,
+  results,
+  selectedIndex,
+  onHoverIndex,
+  onSelect,
+}: EmojiAutocompletePopupProps) {
+  if (results.length === 0) return null;
+
+  return (
+    <div
+      data-reaction-picker="true"
+      className="mb-1.5 rounded-xl bg-[#111216]/98 border border-white/15 shadow-2xl backdrop-blur-2xl overflow-hidden"
+    >
+      <div className="px-3 py-1.5 border-b border-white/[0.08] flex items-center justify-between text-[11px] text-white/50">
+        <span className="font-semibold uppercase tracking-wider">
+          {query ? `Emojis matching :${query}` : 'Quick Emojis'}
+        </span>
+        <span className="hidden sm:inline text-white/35">Tab or Enter to insert</span>
+      </div>
+      <div className="max-h-56 overflow-y-auto p-1 space-y-0.5">
+        {results.map((entry, idx) => {
+          const active = idx === selectedIndex;
+          return (
+            <button
+              key={`${entry.name}_${entry.char}`}
+              type="button"
+              onMouseEnter={() => onHoverIndex(idx)}
+              onMouseDown={(e) => {
+                e.preventDefault();
+                onSelect(entry);
+              }}
+              className={`w-full px-2.5 py-1.5 rounded-lg flex items-center justify-between gap-3 text-left transition-colors cursor-pointer ${
+                active ? 'bg-white/[0.14] text-white' : 'text-white/80 hover:bg-white/[0.07]'
+              }`}
+            >
+              <div className="flex items-center gap-2.5 min-w-0">
+                <span className="text-lg leading-none shrink-0">{entry.char}</span>
+                <span className="text-xs font-mono truncate">:{entry.name}:</span>
+              </div>
+              {entry.aliases && entry.aliases.length > 0 && (
+                <span className="text-[11px] font-mono text-white/35 truncate shrink-0">
+                  :{entry.aliases[0]}:
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}

@@ -42,21 +42,7 @@ import {
 
 export const DEFAULT_SERVER_ID = 'talky_hq';
 export const DEFAULT_SERVER_OWNER_EMAIL = 'developer@gmail.com';
-export const TALKY_HQ_TEMPLATE_VERSION = 1;
-
-const STAFF_ROLE_IDS = [
-  'role_developer',
-  'role_head_admin',
-  'role_admin',
-  'role_moderator',
-  'role_staff',
-];
-
-const SENIOR_STAFF_ROLE_IDS = [
-  'role_developer',
-  'role_head_admin',
-  'role_admin',
-];
+export const TALKY_HQ_TEMPLATE_VERSION = 2;
 
 export interface ServerProfile {
   id: string;
@@ -248,42 +234,6 @@ export function createDefaultDividerItem(
   }
   return base;
 }
-
-const TALKY_HQ_NAME_STYLE: ServerTextStyle = {
-  font: 'outfit',
-  fillMode: 'gradient',
-  colorStart: '#ffffff',
-  colorMid: '#e4e4e7',
-  colorEnd: '#a1a1aa',
-  gradientAngle: 120,
-  animated: true,
-  glowEnabled: true,
-  glowColor: '#ffffff',
-  glowIntensity: 14,
-  letterSpacing: 0.4,
-  textTransform: 'none',
-  italic: false,
-};
-
-const TALKY_HQ_THEME: ServerThemeConfig = {
-  accentColor: '#ffffff',
-  sidebarColor: '#0c0d10',
-  chatColor: '#121318',
-  memberListColor: '#0c0d10',
-  surfaceOpacity: 0.88,
-  backgroundEffect: 'spotlight',
-  backgroundEffectColor: '#ffffff',
-  backgroundPatternOpacity: 0.14,
-  bannerHeight: 'standard',
-  bannerBlur: 0,
-  channelRowStyle: 'glass',
-  railStyle: 'glow',
-  compactMode: false,
-  showDescriptionBanner: true,
-};
-
-const TALKY_HQ_DESCRIPTION =
-  'Official Talky community & beta headquarters. Announcements, showcases, feedback, and live hangouts.';
 
 function createTalkyHqRolesList(): ServerRole[] {
   const fullPerms = {
@@ -556,324 +506,6 @@ function createTalkyHqRolesList(): ServerRole[] {
   return defs.map((def, idx) => createDefaultRole(idx, { ...def, position: idx }));
 }
 
-function createTalkyHqItemsMap(): Record<string, ServerSidebarItem> {
-  const whiteGlowChannel: Partial<ServerChannelItem> = {
-    fillMode: 'gradient',
-    color: '#ffffff',
-    colorMid: '#f4f4f5',
-    colorEnd: '#a1a1aa',
-    gradientAngle: 95,
-    animated: true,
-    glowEnabled: true,
-    glowColor: '#ffffff',
-    glowIntensity: 10,
-    iconColor: '#f4f4f5',
-  };
-
-  const entries: ServerSidebarItem[] = [
-    createDefaultDividerItem(0, {
-      id: 'div_hq_info',
-      label: 'Information',
-      dividerStyle: 'fade-banner',
-      align: 'left',
-      font: 'outfit',
-      fillMode: 'gradient',
-      colorStart: '#ffffff',
-      colorEnd: '#a1a1aa',
-      lineColor: '#ffffff',
-      animated: true,
-      glowEnabled: true,
-      glowColor: '#ffffff',
-      glowIntensity: 10,
-      letterSpacing: 2,
-      spacingTop: 'compact',
-      icon: 'sparkles',
-      uppercase: true,
-    }),
-    createDefaultChannelItem(1, {
-      ...whiteGlowChannel,
-      id: 'ch_hq_welcome',
-      name: 'welcome',
-      kind: 'announcement',
-      locked: true,
-      font: 'outfit',
-      iconStyle: 'sparkles',
-      iconColor: '#ffffff',
-      badgeText: 'START',
-      badgeColor: '#ffffff',
-      borderStyle: 'subtle',
-      borderColor: '#ffffff',
-      glowIntensity: 12,
-      topic: 'Welcome to Talky HQ — your beta community hub.',
-      welcomeMessage:
-        'Welcome to Talky HQ! Beta members receive the OG role automatically. Say hello in #general.',
-    }),
-    createDefaultChannelItem(2, {
-      ...whiteGlowChannel,
-      id: 'ch_hq_announcements',
-      name: 'announcements',
-      kind: 'announcement',
-      locked: true,
-      font: 'outfit',
-      iconStyle: 'default',
-      badgeText: 'NEWS',
-      badgeColor: '#ffffff',
-      topic: 'Official Talky announcements, milestones, and releases.',
-      welcomeMessage: 'Official Talky HQ announcements and major feature drops live here.',
-    }),
-    createDefaultChannelItem(3, {
-      ...whiteGlowChannel,
-      id: 'ch_hq_rules',
-      name: 'rules',
-      kind: 'text',
-      locked: true,
-      font: 'sans',
-      iconStyle: 'shield',
-      iconColor: '#e4e4e7',
-      badgeText: 'READ',
-      badgeColor: '#d4d4d8',
-      topic: 'Community guidelines to keep Talky welcoming and fun.',
-      welcomeMessage:
-        '1. Be respectful. 2. Keep chats clean and spam-free. 3. Report issues in #bug-reports. 4. Enjoy Beta!',
-    }),
-    createDefaultChannelItem(4, {
-      ...whiteGlowChannel,
-      id: 'ch_hq_updates',
-      name: 'updates',
-      kind: 'announcement',
-      locked: true,
-      font: 'sans',
-      iconStyle: 'bolt',
-      iconColor: '#ffffff',
-      badgeText: 'BETA',
-      badgeColor: '#ffffff',
-      topic: 'Live patch notes, UI upgrades, and shipped improvements.',
-      welcomeMessage: 'Follow every Talky Beta patch note and changelog update here.',
-    }),
-
-    createDefaultDividerItem(5, {
-      id: 'div_hq_community',
-      label: 'Community',
-      dividerStyle: 'gradient-line',
-      align: 'center',
-      font: 'bricolage',
-      fillMode: 'gradient',
-      colorStart: '#ffffff',
-      colorEnd: '#9ca3af',
-      lineColor: '#ffffff',
-      lineOpacity: 0.45,
-      animated: true,
-      glowEnabled: true,
-      glowColor: '#ffffff',
-      glowIntensity: 10,
-      letterSpacing: 2,
-      spacingTop: 'spacious',
-      icon: 'star',
-      uppercase: true,
-    }),
-    createDefaultChannelItem(6, {
-      ...whiteGlowChannel,
-      id: 'ch_starter_general',
-      name: 'general',
-      kind: 'text',
-      font: 'bricolage',
-      iconStyle: 'sparkles',
-      iconColor: '#ffffff',
-      borderStyle: 'left-bar',
-      borderColor: '#ffffff',
-      glowIntensity: 12,
-      topic: 'Main lounge for everything Talky.',
-      welcomeMessage: 'Welcome to #general — jump in and chat with the Talky Beta crew.',
-    }),
-    createDefaultChannelItem(7, {
-      ...whiteGlowChannel,
-      id: 'ch_hq_introductions',
-      name: 'introductions',
-      kind: 'text',
-      font: 'sans',
-      iconStyle: 'compass',
-      iconColor: '#e4e4e7',
-      topic: 'Introduce yourself and meet fellow Talky OGs.',
-      welcomeMessage: 'Tell everyone who you are and what you love building or hanging out for!',
-    }),
-    createDefaultChannelItem(8, {
-      ...whiteGlowChannel,
-      id: 'ch_hq_showcase',
-      name: 'showcase',
-      kind: 'text',
-      font: 'outfit',
-      iconStyle: 'star',
-      iconColor: '#ffffff',
-      badgeText: 'COOL',
-      badgeColor: '#ffffff',
-      glowIntensity: 11,
-      topic: 'Show off your profile cards, animated banners, badges, and servers.',
-      welcomeMessage: 'Drop screenshots of your custom Talky profiles, badges, and server themes!',
-    }),
-    createDefaultChannelItem(9, {
-      ...whiteGlowChannel,
-      id: 'ch_hq_media',
-      name: 'media',
-      kind: 'text',
-      font: 'sans',
-      iconStyle: 'dot',
-      iconColor: '#ffffff',
-      topic: 'Photos, GIFs, clips, and memes.',
-      welcomeMessage: 'Share images, GIFs, and highlights with the community.',
-    }),
-    createDefaultChannelItem(10, {
-      ...whiteGlowChannel,
-      id: 'ch_hq_off_topic',
-      name: 'off-topic',
-      kind: 'text',
-      font: 'sans',
-      iconStyle: 'flame',
-      iconColor: '#e4e4e7',
-      topic: 'Games, music, tech, and late-night hangouts.',
-      welcomeMessage: 'Talk about anything off-topic while keeping things chill.',
-    }),
-
-    createDefaultDividerItem(11, {
-      id: 'div_hq_beta',
-      label: 'Beta Lab',
-      dividerStyle: 'neon-bar',
-      align: 'left',
-      font: 'jetbrains',
-      fillMode: 'gradient',
-      colorStart: '#ffffff',
-      colorEnd: '#a1a1aa',
-      lineColor: '#ffffff',
-      lineOpacity: 0.4,
-      animated: true,
-      glowEnabled: true,
-      glowColor: '#ffffff',
-      glowIntensity: 10,
-      letterSpacing: 2,
-      spacingTop: 'spacious',
-      icon: 'terminal',
-      uppercase: true,
-    }),
-    createDefaultChannelItem(12, {
-      ...whiteGlowChannel,
-      id: 'ch_hq_suggestions',
-      name: 'suggestions',
-      kind: 'text',
-      font: 'sans',
-      iconStyle: 'bolt',
-      iconColor: '#ffffff',
-      slowmodeSeconds: 10,
-      topic: 'Pitch new ideas and features for Talky.',
-      welcomeMessage: 'Have an idea to make Talky better? Share it right here.',
-    }),
-    createDefaultChannelItem(13, {
-      ...whiteGlowChannel,
-      id: 'ch_hq_bug_reports',
-      name: 'bug-reports',
-      kind: 'text',
-      font: 'jetbrains',
-      iconStyle: 'terminal',
-      iconColor: '#e4e4e7',
-      topic: 'Report layout glitches or bugs on desktop and mobile.',
-      welcomeMessage: 'Spot an issue? Share clear repro steps and whether you saw it on mobile or desktop.',
-    }),
-
-    createDefaultDividerItem(14, {
-      id: 'div_hq_staff',
-      label: 'Staff Only',
-      dividerStyle: 'chevron-ribbon',
-      align: 'center',
-      font: 'outfit',
-      fillMode: 'gradient',
-      colorStart: '#ffffff',
-      colorEnd: '#d4d4d8',
-      lineColor: '#ffffff',
-      lineOpacity: 0.5,
-      animated: true,
-      glowEnabled: true,
-      glowColor: '#ffffff',
-      glowIntensity: 11,
-      letterSpacing: 2,
-      spacingTop: 'spacious',
-      icon: 'shield',
-      showCount: true,
-      uppercase: true,
-    }),
-    createDefaultChannelItem(15, {
-      ...whiteGlowChannel,
-      id: 'ch_hq_staff_chat',
-      name: 'staff-chat',
-      kind: 'text',
-      font: 'outfit',
-      iconStyle: 'shield',
-      iconColor: '#ffffff',
-      badgeText: 'STAFF',
-      badgeColor: '#ffffff',
-      borderStyle: 'left-bar',
-      borderColor: '#ffffff',
-      glowIntensity: 11,
-      isPrivate: true,
-      allowedRoleIds: STAFF_ROLE_IDS,
-      topic: 'Private coordination room for Talky staff.',
-      welcomeMessage: 'Welcome to Staff Chat — private coordination for Helpers, Moderators, Admins, and Developers.',
-    }),
-    createDefaultChannelItem(16, {
-      ...whiteGlowChannel,
-      id: 'ch_hq_staff_briefings',
-      name: 'staff-briefings',
-      kind: 'announcement',
-      locked: true,
-      font: 'outfit',
-      iconStyle: 'lock',
-      iconColor: '#f4f4f5',
-      badgeText: 'HQ',
-      badgeColor: '#ffffff',
-      isPrivate: true,
-      allowedRoleIds: STAFF_ROLE_IDS,
-      topic: 'Internal leadership announcements and moderation guidelines.',
-      welcomeMessage: 'Internal staff briefings and policy updates.',
-    }),
-    createDefaultChannelItem(17, {
-      ...whiteGlowChannel,
-      id: 'ch_hq_mod_queue',
-      name: 'mod-queue',
-      kind: 'text',
-      font: 'jetbrains',
-      iconStyle: 'terminal',
-      iconColor: '#e4e4e7',
-      badgeText: 'MOD',
-      badgeColor: '#e4e4e7',
-      isPrivate: true,
-      allowedRoleIds: STAFF_ROLE_IDS,
-      topic: 'Escalations, member reports, and moderation logs.',
-      welcomeMessage: 'Track member reports and moderation notes here.',
-    }),
-    createDefaultChannelItem(18, {
-      ...whiteGlowChannel,
-      id: 'ch_hq_dev_console',
-      name: 'dev-console',
-      kind: 'text',
-      font: 'jetbrains',
-      iconStyle: 'terminal',
-      iconColor: '#ffffff',
-      badgeText: 'DEV',
-      badgeColor: '#ffffff',
-      borderStyle: 'subtle',
-      borderColor: '#ffffff',
-      glowIntensity: 12,
-      isPrivate: true,
-      allowedRoleIds: SENIOR_STAFF_ROLE_IDS,
-      topic: 'Developer & Admin room for builds, deployments, and server architecture.',
-      welcomeMessage: 'Private Developer & Admin engineering channel.',
-    }),
-  ];
-
-  const indexed: Record<string, ServerSidebarItem> = {};
-  for (const item of entries) {
-    indexed[item.id] = item;
-  }
-  return indexed;
-}
-
 function createStarterItems(prefix = 'starter'): Record<string, ServerSidebarItem> {
   const div = createDefaultDividerItem(0, {
     id: `div_${prefix}_general`,
@@ -919,7 +551,7 @@ export function createDefaultServerProfile(): ServerProfile {
   return {
     id: DEFAULT_SERVER_ID,
     name: 'Talky HQ',
-    description: TALKY_HQ_DESCRIPTION,
+    description: '',
     ownerId: null,
     ownerEmail: DEFAULT_SERVER_OWNER_EMAIL,
     isPrivate: false,
@@ -927,9 +559,9 @@ export function createDefaultServerProfile(): ServerProfile {
     iconCrop: { ...DEFAULT_CROP },
     bannerUrl: null,
     bannerCrop: { ...DEFAULT_CROP },
-    nameStyle: { ...TALKY_HQ_NAME_STYLE },
-    theme: { ...TALKY_HQ_THEME },
-    items: Object.values(createTalkyHqItemsMap()),
+    nameStyle: { ...DEFAULT_SERVER_TEXT_STYLE },
+    theme: { ...DEFAULT_SERVER_THEME },
+    items: Object.values(createStarterItems('starter')),
     roles: createTalkyHqRolesList(),
     memberRoles: {},
     autoMod: { ...DEFAULT_SERVER_AUTOMOD },
@@ -951,7 +583,7 @@ export function normalizeServerProfile(
   return {
     id,
     name: raw?.name?.trim() ? raw.name : isDefault ? 'Talky HQ' : 'My Server',
-    description: raw?.description ?? (isDefault ? TALKY_HQ_DESCRIPTION : ''),
+    description: raw?.description ?? '',
     ownerId: raw?.ownerId ?? null,
     ownerEmail: (
       raw?.ownerEmail || (isDefault ? DEFAULT_SERVER_OWNER_EMAIL : '')
@@ -975,16 +607,12 @@ export function normalizeServerProfile(
           y: Number(raw.bannerCrop.y) || 0,
         }
       : { ...DEFAULT_CROP },
-    nameStyle: normalizeServerTextStyle(
-      raw?.nameStyle ?? (isDefault ? TALKY_HQ_NAME_STYLE : undefined),
-    ),
-    theme: normalizeServerTheme(raw?.theme ?? (isDefault ? TALKY_HQ_THEME : undefined)),
+    nameStyle: normalizeServerTextStyle(raw?.nameStyle),
+    theme: normalizeServerTheme(raw?.theme),
     items:
       raw && raw.items !== undefined
         ? normalizeSidebarItems(raw.items)
-        : isDefault
-          ? Object.values(createTalkyHqItemsMap())
-          : Object.values(createStarterItems(id)),
+        : Object.values(createStarterItems(id)),
     roles:
       raw?.roles !== undefined
         ? normalizeServerRoles(raw.roles)
@@ -1058,7 +686,7 @@ export async function ensureDefaultServerAndMembership(userId: string): Promise<
 
     await dbSet(serverRef, {
       ...createDefaultServerProfile(),
-      items: createTalkyHqItemsMap(),
+      items: createStarterItems('starter'),
       roles: rolesMap,
       memberRoles,
       autoAssignedUsers,
@@ -1132,12 +760,10 @@ export async function ensureDefaultServerAndMembership(userId: string): Promise<
     }
 
     updates[`servers/${DEFAULT_SERVER_ID}/name`] = 'Talky HQ';
-    if (!val.description?.trim()) {
-      updates[`servers/${DEFAULT_SERVER_ID}/description`] = TALKY_HQ_DESCRIPTION;
-    }
-    updates[`servers/${DEFAULT_SERVER_ID}/nameStyle`] = TALKY_HQ_NAME_STYLE;
-    updates[`servers/${DEFAULT_SERVER_ID}/theme`] = TALKY_HQ_THEME;
-    updates[`servers/${DEFAULT_SERVER_ID}/items`] = createTalkyHqItemsMap();
+    updates[`servers/${DEFAULT_SERVER_ID}/description`] = '';
+    updates[`servers/${DEFAULT_SERVER_ID}/nameStyle`] = { ...DEFAULT_SERVER_TEXT_STYLE };
+    updates[`servers/${DEFAULT_SERVER_ID}/theme`] = { ...DEFAULT_SERVER_THEME };
+    updates[`servers/${DEFAULT_SERVER_ID}/items`] = createStarterItems('starter');
     updates[`servers/${DEFAULT_SERVER_ID}/roles`] = rolesMap;
     updates[`servers/${DEFAULT_SERVER_ID}/memberRoles`] = nextMemberRoles;
     updates[`servers/${DEFAULT_SERVER_ID}/members`] = nextMembers;
@@ -1180,7 +806,7 @@ export async function ensureDefaultServerAndMembership(userId: string): Promise<
     }
 
     if (val.items === undefined) {
-      updates[`servers/${DEFAULT_SERVER_ID}/items`] = createTalkyHqItemsMap();
+      updates[`servers/${DEFAULT_SERVER_ID}/items`] = createStarterItems('starter');
     }
   }
 
