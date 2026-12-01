@@ -1,20 +1,29 @@
-import { useState } from 'react';
-import { getTwemojiUrl, splitTextByEmojis } from '../lib/emojis';
+import { useMemo, useState } from 'react';
+import { getTwemojiUrlCandidates, splitTextByEmojis } from '../lib/emojis';
 
 interface TwemojiImgProps {
   emoji: string;
   className?: string;
   alt?: string;
+  eager?: boolean;
 }
 
 export function TwemojiImg({
   emoji,
   className = 'w-5 h-5',
   alt,
+  eager = false,
 }: TwemojiImgProps) {
-  const [failed, setFailed] = useState(false);
+  const candidates = useMemo(() => getTwemojiUrlCandidates(emoji), [emoji]);
+  const [errorState, setErrorState] = useState<{ emoji: string; idx: number }>({
+    emoji,
+    idx: 0,
+  });
 
-  if (failed || !emoji) {
+  const activeIdx = errorState.emoji === emoji ? errorState.idx : 0;
+  const src = candidates[activeIdx];
+
+  if (!emoji || !src) {
     return (
       <span
         className={`inline-flex items-center justify-center leading-none select-none ${className}`}
@@ -27,12 +36,17 @@ export function TwemojiImg({
 
   return (
     <img
-      src={getTwemojiUrl(emoji)}
+      src={src}
       alt={alt || emoji}
       draggable={false}
-      loading="lazy"
+      loading={eager ? 'eager' : 'lazy'}
       decoding="async"
-      onError={() => setFailed(true)}
+      onError={() =>
+        setErrorState((prev) => ({
+          emoji,
+          idx: prev.emoji === emoji ? prev.idx + 1 : 1,
+        }))
+      }
       className={`inline-block object-contain select-none pointer-events-none ${className}`}
     />
   );
@@ -54,7 +68,7 @@ export function TwemojiText({
     <>
       {parts.map((part, idx) =>
         part.type === 'emoji' ? (
-          <TwemojiImg key={idx} emoji={part.value} className={emojiClassName} />
+          <TwemojiImg key={`${idx}_${part.value}`} emoji={part.value} className={emojiClassName} />
         ) : (
           <span key={idx}>{part.value}</span>
         ),

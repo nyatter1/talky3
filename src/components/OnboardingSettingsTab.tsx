@@ -10,7 +10,8 @@ import {
   Trash2,
 } from 'lucide-react';
 import {
-  createStarterOnboardingConfig,
+  createOnboardingPresetConfig,
+  type OnboardingPresetId,
   type OnboardingPrompt,
   type OnboardingPromptOption,
   type ServerOnboardingConfig,
@@ -221,23 +222,30 @@ export function OnboardingSettingsTab({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {onboarding.prompts.length === 0 && (
+          {(
+            [
+              { id: 'community', label: 'Community Preset' },
+              { id: 'gaming', label: 'Gaming Preset' },
+              { id: 'creator', label: 'Creator Preset' },
+            ] as { id: OnboardingPresetId; label: string }[]
+          ).map((preset) => (
             <button
+              key={preset.id}
               type="button"
               onClick={() =>
                 onChangeOnboarding(
-                  createStarterOnboardingConfig(serverName, items, roles),
+                  createOnboardingPresetConfig(preset.id, serverName, items, roles),
                 )
               }
-              className="mac-glass-button glass-sheen-layer px-3.5 py-2 rounded-lg text-xs font-semibold text-white inline-flex items-center gap-1.5 cursor-pointer"
+              className="px-3 py-2 rounded-lg text-xs font-semibold text-white/85 bg-white/[0.06] hover:bg-white/[0.14] border border-white/12 inline-flex items-center gap-1.5 transition-colors cursor-pointer"
             >
               <Sparkles className="w-3.5 h-3.5 text-sky-300" />
-              <span>Load Starter Questions</span>
+              <span>{preset.label}</span>
             </button>
-          )}
+          ))}
           <button
             type="button"
-            disabled={onboarding.prompts.length === 0}
+            disabled={onboarding.prompts.length === 0 && channels.length === 0}
             onClick={onPreviewOnboarding}
             className="px-3.5 py-2 rounded-lg text-xs font-semibold text-white bg-white/[0.08] hover:bg-white/[0.15] border border-white/15 disabled:opacity-40 inline-flex items-center gap-1.5 transition-colors cursor-pointer"
           >
@@ -406,18 +414,31 @@ export function OnboardingSettingsTab({
               </p>
             </div>
             <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
-              <button
-                type="button"
-                onClick={() =>
-                  onChangeOnboarding(
-                    createStarterOnboardingConfig(serverName, items, roles),
-                  )
-                }
-                className="mac-glass-button glass-sheen-layer px-4 py-2 rounded-lg text-xs font-semibold text-white inline-flex items-center gap-1.5 cursor-pointer"
-              >
-                <Sparkles className="w-3.5 h-3.5 text-sky-300" />
-                <span>Load Starter Questions</span>
-              </button>
+              {(
+                [
+                  { id: 'community', label: 'Community Template' },
+                  { id: 'gaming', label: 'Gaming Template' },
+                  { id: 'creator', label: 'Creator Template' },
+                ] as { id: OnboardingPresetId; label: string }[]
+              ).map((preset, idx) => (
+                <button
+                  key={preset.id}
+                  type="button"
+                  onClick={() =>
+                    onChangeOnboarding(
+                      createOnboardingPresetConfig(preset.id, serverName, items, roles),
+                    )
+                  }
+                  className={
+                    idx === 0
+                      ? 'mac-glass-button glass-sheen-layer px-4 py-2 rounded-lg text-xs font-semibold text-white inline-flex items-center gap-1.5 cursor-pointer'
+                      : 'px-3.5 py-2 rounded-lg text-xs font-semibold text-white/85 bg-white/[0.08] hover:bg-white/[0.14] border border-white/15 inline-flex items-center gap-1.5 cursor-pointer'
+                  }
+                >
+                  <Sparkles className="w-3.5 h-3.5 text-sky-300" />
+                  <span>{preset.label}</span>
+                </button>
+              ))}
               <button
                 type="button"
                 onClick={addPrompt}

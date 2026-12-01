@@ -11,6 +11,7 @@ import {
   DEFAULT_SERVER_ID,
   deletePersonalServer,
   isServerOwner,
+  saveServerAutoMod,
   saveServerItems,
   saveServerOnboarding,
   saveServerRoles,
@@ -18,9 +19,12 @@ import {
   updateServerSettings,
 } from '../lib/servers';
 import {
+  canAccessServerSettings,
+  canManageAutoMod,
+  canManageChannels,
   canManageOnboarding,
+  canManageRoles,
   canManageServer,
-  getUserServerPermissions,
 } from '../lib/roles';
 import {
   buildServerNameTextPresentation,
@@ -124,17 +128,29 @@ export function ServerSettingsPage({
   }>({});
 
   const owner = isServerOwner(user, server);
-  const perms = getUserServerPermissions(user, server);
-  const hasFullServerEdit = owner || perms.administrator || perms.manageServer;
+  const canEditOverview = canManageServer(user, server);
+  const canEditChannels = canManageChannels(user, server);
+  const canEditRoles = canManageRoles(user, server);
   const canEditOnboarding = canManageOnboarding(user, server);
-  const canEditServer = canManageServer(user, server);
+  const canEditAutoMod = canManageAutoMod(user, server);
+  const canEditServer = canAccessServerSettings(user, server);
   const [previewOnboardingOpen, setPreviewOnboardingOpen] = useState(false);
 
+  const allowedTabs = useMemo<ServerSettingsTab[]>(() => {
+    const tabs: ServerSettingsTab[] = [];
+    if (canEditOverview) tabs.push('overview', 'name-style', 'theme');
+    if (canEditChannels) tabs.push('channels');
+    if (canEditRoles) tabs.push('roles');
+    if (canEditOnboarding) tabs.push('onboarding');
+    if (canEditAutoMod) tabs.push('automod');
+    return tabs;
+  }, [canEditOverview, canEditChannels, canEditRoles, canEditOnboarding, canEditAutoMod]);
+
   useEffect(() => {
-    if (!hasFullServerEdit && canEditOnboarding) {
-      setActiveTab('onboarding');
+    if (allowedTabs.length > 0 && !allowedTabs.includes(activeTab)) {
+      setActiveTab(allowedTabs[0]);
     }
-  }, [hasFullServerEdit, canEditOnboarding, server.id]);
+  }, [allowedTabs, activeTab, server.id]);
 
   function revokeBlobUrl(url: string | null | undefined) {
     if (url && url.startsWith('blob:')) {
@@ -317,7 +333,7 @@ export function ServerSettingsPage({
 
       let finalServer: ServerProfile = draftSnapshot;
 
-      if (hasFullServerEdit) {
+      if (canEditOverview) {
         const nextServer: ServerProfile = {
           ...draftSnapshot,
           name:
@@ -334,39 +350,43 @@ export function ServerSettingsPage({
           return;
         }
         finalServer = res.server;
+      }
 
-        if (JSON.stringify(draftSnapshot.items) !== JSON.stringify(serverSnapshot.items)) {
-          const itemsRes = await saveServerItems(user, finalServer, draftSnapshot.items);
-          if (!itemsRes.ok) {
-            setSaveError(itemsRes.error || 'Could not save channels & dividers.');
-            return;
-          }
-          if (itemsRes.items) {
-            finalServer = { ...finalServer, items: itemsRes.items };
-          }
+      if (
+        canEditChannels &&
+        JSON.stringify(draftSnapshot.items) !== JSON.stringify(serverSnapshot.items)
+      ) {
+        const itemsRes = await saveServerItems(user, finalServer, draftSnapshot.items);
+        if (!itemsRes.ok) {
+          setSaveError(itemsRes.error || 'Could not save channels & dividers.');
+          return;
         }
+        if (itemsRes.items) {
+          finalServer = { ...finalServer, items: itemsRes.items };
+        }
+      }
 
-        if (
-          JSON.stringify(draftSnapshot.roles) !== JSON.stringify(serverSnapshot.roles) ||
+      if (
+        canEditRoles &&
+        (JSON.stringify(draftSnapshot.roles) !== JSON.stringify(serverSnapshot.roles) ||
           JSON.stringify(draftSnapshot.memberRoles) !==
-            JSON.stringify(serverSnapshot.memberRoles)
-        ) {
-          const rolesRes = await saveServerRoles(
-            user,
-            finalServer,
-            draftSnapshot.roles,
-            draftSnapshot.memberRoles,
-          );
-          if (!rolesRes.ok) {
-            setSaveError(rolesRes.error || 'Could not save server roles.');
-            return;
-          }
-          finalServer = {
-            ...finalServer,
-            roles: rolesRes.roles ?? finalServer.roles,
-            memberRoles: rolesRes.memberRoles ?? finalServer.memberRoles,
-          };
+            JSON.stringify(serverSnapshot.memberRoles))
+      ) {
+        const rolesRes = await saveServerRoles(
+          user,
+          finalServer,
+          draftSnapshot.roles,
+          draftSnapshot.memberRoles,
+        );
+        if (!rolesRes.ok) {
+          setSaveError(rolesRes.error || 'Could not save server roles.');
+          return;
         }
+        finalServer = {
+          ...finalServer,
+          roles: rolesRes.roles ?? finalServer.roles,
+          memberRoles: rolesRes.memberRoles ?? finalServer.memberRoles,
+        };
       }
 
       if (
@@ -386,6 +406,26 @@ export function ServerSettingsPage({
         finalServer = {
           ...finalServer,
           onboarding: onboardingRes.onboarding ?? finalServer.onboarding,
+        };
+      }
+
+      if (
+        canEditAutoMod &&
+        JSON.stringify(draftSnapshot.autoMod) !==
+          JSON.stringify(serverSnapshot.autoMod)
+      ) {
+        const autoModRes = await saveServerAutoMod(
+          user,
+          finalServer,
+          draftSnapshot.autoMod,
+        );
+        if (!autoModRes.ok) {
+          setSaveError(autoModRes.error || 'Could not save AutoMod configuration.');
+          return;
+        }
+        finalServer = {
+          ...finalServer,
+          autoMod: autoModRes.autoMod ?? finalServer.autoMod,
         };
       }
 
@@ -555,90 +595,102 @@ export function ServerSettingsPage({
           <p className="px-2 pb-1 text-[11px] font-bold uppercase tracking-wider text-white/45 truncate">
             {draft.name || 'Talky HQ'}
           </p>
-          <button
-            type="button"
-            onClick={() => selectServerTab('overview')}
-            className={`w-full text-left px-2.5 md:px-2 py-2.5 md:py-1.5 rounded-lg md:rounded-none text-[15px] flex items-center justify-between transition-colors cursor-pointer ${
-              activeTab === 'overview'
-                ? 'font-semibold text-white bg-white/[0.06] md:bg-transparent'
-                : 'font-medium text-white/60 md:text-white/45 hover:text-white/80'
-            }`}
-          >
-            <span>Overview</span>
-            <ChevronRight className="w-4 h-4 text-white/35 md:hidden" />
-          </button>
-          <button
-            type="button"
-            onClick={() => selectServerTab('name-style')}
-            className={`w-full text-left px-2.5 md:px-2 py-2.5 md:py-1.5 rounded-lg md:rounded-none text-[15px] flex items-center justify-between transition-colors cursor-pointer ${
-              activeTab === 'name-style'
-                ? 'font-semibold text-white bg-white/[0.06] md:bg-transparent'
-                : 'font-medium text-white/60 md:text-white/45 hover:text-white/80'
-            }`}
-          >
-            <span>Server Name</span>
-            <ChevronRight className="w-4 h-4 text-white/35 md:hidden" />
-          </button>
-          <button
-            type="button"
-            onClick={() => selectServerTab('theme')}
-            className={`w-full text-left px-2.5 md:px-2 py-2.5 md:py-1.5 rounded-lg md:rounded-none text-[15px] flex items-center justify-between transition-colors cursor-pointer ${
-              activeTab === 'theme'
-                ? 'font-semibold text-white bg-white/[0.06] md:bg-transparent'
-                : 'font-medium text-white/60 md:text-white/45 hover:text-white/80'
-            }`}
-          >
-            <span>Appearance &amp; Theme</span>
-            <ChevronRight className="w-4 h-4 text-white/35 md:hidden" />
-          </button>
-          <button
-            type="button"
-            onClick={() => selectServerTab('channels')}
-            className={`w-full text-left px-2.5 md:px-2 py-2.5 md:py-1.5 rounded-lg md:rounded-none text-[15px] flex items-center justify-between transition-colors cursor-pointer ${
-              activeTab === 'channels'
-                ? 'font-semibold text-white bg-white/[0.06] md:bg-transparent'
-                : 'font-medium text-white/60 md:text-white/45 hover:text-white/80'
-            }`}
-          >
-            <span>Channels &amp; Dividers</span>
-            <ChevronRight className="w-4 h-4 text-white/35 md:hidden" />
-          </button>
-          <button
-            type="button"
-            onClick={() => selectServerTab('roles')}
-            className={`w-full text-left px-2.5 md:px-2 py-2.5 md:py-1.5 rounded-lg md:rounded-none text-[15px] flex items-center justify-between transition-colors cursor-pointer ${
-              activeTab === 'roles'
-                ? 'font-semibold text-white bg-white/[0.06] md:bg-transparent'
-                : 'font-medium text-white/60 md:text-white/45 hover:text-white/80'
-            }`}
-          >
-            <span>Roles</span>
-            <ChevronRight className="w-4 h-4 text-white/35 md:hidden" />
-          </button>
-          <button
-            type="button"
-            onClick={() => selectServerTab('onboarding')}
-            className={`w-full text-left px-2.5 md:px-2 py-2.5 md:py-1.5 rounded-lg md:rounded-none text-[15px] flex items-center justify-between transition-colors cursor-pointer ${
-              activeTab === 'onboarding'
-                ? 'font-semibold text-white bg-white/[0.06] md:bg-transparent'
-                : 'font-medium text-white/60 md:text-white/45 hover:text-white/80'
-            }`}
-          >
-            <span>Onboarding</span>
-            <ChevronRight className="w-4 h-4 text-white/35 md:hidden" />
-          </button>
-          <button
-            type="button"
-            onClick={() => selectServerTab('automod')}
-            className={`w-full text-left px-2.5 md:px-2 py-2.5 md:py-1.5 rounded-lg md:rounded-none text-[15px] flex items-center justify-between transition-colors cursor-pointer ${
-              activeTab === 'automod'
-                ? 'font-semibold text-white bg-white/[0.06] md:bg-transparent'
-                : 'font-medium text-white/60 md:text-white/45 hover:text-white/80'
-            }`}
-          >
-            <span>AutoMod</span>
-            <ChevronRight className="w-4 h-4 text-white/35 md:hidden" />
-          </button>
+          {canEditOverview && (
+            <>
+              <button
+                type="button"
+                onClick={() => selectServerTab('overview')}
+                className={`w-full text-left px-2.5 md:px-2 py-2.5 md:py-1.5 rounded-lg md:rounded-none text-[15px] flex items-center justify-between transition-colors cursor-pointer ${
+                  activeTab === 'overview'
+                    ? 'font-semibold text-white bg-white/[0.06] md:bg-transparent'
+                    : 'font-medium text-white/60 md:text-white/45 hover:text-white/80'
+                }`}
+              >
+                <span>Overview</span>
+                <ChevronRight className="w-4 h-4 text-white/35 md:hidden" />
+              </button>
+              <button
+                type="button"
+                onClick={() => selectServerTab('name-style')}
+                className={`w-full text-left px-2.5 md:px-2 py-2.5 md:py-1.5 rounded-lg md:rounded-none text-[15px] flex items-center justify-between transition-colors cursor-pointer ${
+                  activeTab === 'name-style'
+                    ? 'font-semibold text-white bg-white/[0.06] md:bg-transparent'
+                    : 'font-medium text-white/60 md:text-white/45 hover:text-white/80'
+                }`}
+              >
+                <span>Server Name</span>
+                <ChevronRight className="w-4 h-4 text-white/35 md:hidden" />
+              </button>
+              <button
+                type="button"
+                onClick={() => selectServerTab('theme')}
+                className={`w-full text-left px-2.5 md:px-2 py-2.5 md:py-1.5 rounded-lg md:rounded-none text-[15px] flex items-center justify-between transition-colors cursor-pointer ${
+                  activeTab === 'theme'
+                    ? 'font-semibold text-white bg-white/[0.06] md:bg-transparent'
+                    : 'font-medium text-white/60 md:text-white/45 hover:text-white/80'
+                }`}
+              >
+                <span>Appearance &amp; Theme</span>
+                <ChevronRight className="w-4 h-4 text-white/35 md:hidden" />
+              </button>
+            </>
+          )}
+          {canEditChannels && (
+            <button
+              type="button"
+              onClick={() => selectServerTab('channels')}
+              className={`w-full text-left px-2.5 md:px-2 py-2.5 md:py-1.5 rounded-lg md:rounded-none text-[15px] flex items-center justify-between transition-colors cursor-pointer ${
+                activeTab === 'channels'
+                  ? 'font-semibold text-white bg-white/[0.06] md:bg-transparent'
+                  : 'font-medium text-white/60 md:text-white/45 hover:text-white/80'
+              }`}
+            >
+              <span>Channels &amp; Dividers</span>
+              <ChevronRight className="w-4 h-4 text-white/35 md:hidden" />
+            </button>
+          )}
+          {canEditRoles && (
+            <button
+              type="button"
+              onClick={() => selectServerTab('roles')}
+              className={`w-full text-left px-2.5 md:px-2 py-2.5 md:py-1.5 rounded-lg md:rounded-none text-[15px] flex items-center justify-between transition-colors cursor-pointer ${
+                activeTab === 'roles'
+                  ? 'font-semibold text-white bg-white/[0.06] md:bg-transparent'
+                  : 'font-medium text-white/60 md:text-white/45 hover:text-white/80'
+              }`}
+            >
+              <span>Roles</span>
+              <ChevronRight className="w-4 h-4 text-white/35 md:hidden" />
+            </button>
+          )}
+          {canEditOnboarding && (
+            <button
+              type="button"
+              onClick={() => selectServerTab('onboarding')}
+              className={`w-full text-left px-2.5 md:px-2 py-2.5 md:py-1.5 rounded-lg md:rounded-none text-[15px] flex items-center justify-between transition-colors cursor-pointer ${
+                activeTab === 'onboarding'
+                  ? 'font-semibold text-white bg-white/[0.06] md:bg-transparent'
+                  : 'font-medium text-white/60 md:text-white/45 hover:text-white/80'
+              }`}
+            >
+              <span>Onboarding</span>
+              <ChevronRight className="w-4 h-4 text-white/35 md:hidden" />
+            </button>
+          )}
+          {canEditAutoMod && (
+            <button
+              type="button"
+              onClick={() => selectServerTab('automod')}
+              className={`w-full text-left px-2.5 md:px-2 py-2.5 md:py-1.5 rounded-lg md:rounded-none text-[15px] flex items-center justify-between transition-colors cursor-pointer ${
+                activeTab === 'automod'
+                  ? 'font-semibold text-white bg-white/[0.06] md:bg-transparent'
+                  : 'font-medium text-white/60 md:text-white/45 hover:text-white/80'
+              }`}
+            >
+              <span>AutoMod</span>
+              <ChevronRight className="w-4 h-4 text-white/35 md:hidden" />
+            </button>
+          )}
         </div>
       </aside>
 
@@ -691,11 +743,11 @@ export function ServerSettingsPage({
                 : 'max-w-[780px]'
             }`}
           >
-            {!canEditServer || (!hasFullServerEdit && activeTab !== 'onboarding') ? (
+            {!canEditServer || !allowedTabs.includes(activeTab) ? (
               <div className="mac-glass rounded-xl p-6 text-sm text-white/75">
                 {!canEditServer
                   ? 'You do not have permission to modify server settings.'
-                  : 'You only have permission to manage Server Onboarding in this server.'}
+                  : 'You do not have permission to modify this section of server settings.'}
               </div>
             ) : activeTab === 'overview' ? (
               <div className="space-y-8">

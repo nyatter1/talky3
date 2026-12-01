@@ -710,6 +710,29 @@ export function emojiToTwemojiCodePoint(emoji: string): string {
   return toCodePoint(cleaned);
 }
 
+export function getTwemojiUrlCandidates(emoji: string): string[] {
+  if (!emoji) return [];
+  const primaryCp = emojiToTwemojiCodePoint(emoji);
+  const strippedCp = toCodePoint(emoji.replace(UFE0Fg, ''));
+  const rawCp = toCodePoint(emoji);
+
+  const codepoints = Array.from(
+    new Set([primaryCp, strippedCp, rawCp].filter((cp) => cp.length > 0)),
+  );
+
+  const urls: string[] = [];
+  for (const cp of codepoints) {
+    urls.push(`https://cdn.jsdelivr.net/gh/jdecked/twemoji@latest/assets/svg/${cp}.svg`);
+  }
+  for (const cp of codepoints) {
+    urls.push(`https://cdn.jsdelivr.net/gh/jdecked/twemoji@15.1.0/assets/svg/${cp}.svg`);
+  }
+  for (const cp of codepoints) {
+    urls.push(`https://cdnjs.cloudflare.com/ajax/libs/twemoji/14.0.2/svg/${cp}.svg`);
+  }
+  return urls;
+}
+
 export function getTwemojiUrl(emoji: string): string {
   const cp = emojiToTwemojiCodePoint(emoji);
   return `https://cdn.jsdelivr.net/gh/jdecked/twemoji@latest/assets/svg/${cp}.svg`;

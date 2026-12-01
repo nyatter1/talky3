@@ -62,6 +62,17 @@ import {
   MediaCropModal,
   type CropApplyResult,
 } from './MediaCropModal';
+import { CustomColorPicker } from './CustomControls';
+import {
+  DEFAULT_USER_NAME_STYLE,
+  USER_NAME_EFFECTS,
+  USER_NAME_FONTS,
+  USER_NAME_STYLE_PRESETS,
+  USER_PROFILE_THEME_PRESETS,
+  buildUserNamePresentation,
+  type UserNameStyle,
+  type UserProfileTheme,
+} from '../lib/userStyles';
 
 interface SettingsPageProps {
   user: UserProfile;
@@ -247,6 +258,10 @@ export function SettingsPage({
       draft.bannerUrl !== user.bannerUrl ||
       draft.bannerColor !== user.bannerColor ||
       draft.profileBgUrl !== user.profileBgUrl ||
+      JSON.stringify(draft.profileTheme ?? null) !==
+        JSON.stringify(user.profileTheme ?? null) ||
+      JSON.stringify(draft.nameStyle ?? null) !==
+        JSON.stringify(user.nameStyle ?? null) ||
       draft.profileEffectId !== user.profileEffectId ||
       draft.avatarDecorationId !== user.avatarDecorationId ||
       draft.profileFrameId !== user.profileFrameId ||
@@ -1096,6 +1111,292 @@ export function SettingsPage({
                       <p className="text-[11px] text-white/45">
                         Fills the lower half of your profile underneath your banner with an opaque PNG, JPG, WEBP, or animated .GIF.
                       </p>
+                    </div>
+
+                    {/* Nitro Two-Tone Profile Theme */}
+                    <div className="border-t border-white/10 pt-4 space-y-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <div>
+                          <span className="block text-[11px] font-bold uppercase tracking-wider text-white/70">
+                            Profile Theme
+                          </span>
+                          <p className="text-[11px] text-white/45 mt-0.5">
+                            Pick two colors to tint your entire profile card like Discord Nitro.
+                          </p>
+                        </div>
+                        {draft.profileTheme && (
+                          <button
+                            type="button"
+                            onClick={() => setDraft({ ...draft, profileTheme: null })}
+                            className="px-2.5 py-1 rounded-md text-[11px] font-medium text-white/65 hover:text-white bg-white/[0.06] hover:bg-white/[0.12] border border-white/12 cursor-pointer"
+                          >
+                            Reset
+                          </button>
+                        )}
+                      </div>
+
+                      <div className="flex flex-wrap gap-2">
+                        {USER_PROFILE_THEME_PRESETS.map((preset) => {
+                          const active =
+                            draft.profileTheme?.presetId === preset.id ||
+                            (draft.profileTheme?.primaryColor.toLowerCase() ===
+                              preset.primaryColor.toLowerCase() &&
+                              draft.profileTheme?.accentColor.toLowerCase() ===
+                                preset.accentColor.toLowerCase());
+                          return (
+                            <button
+                              key={preset.id}
+                              type="button"
+                              title={preset.name}
+                              aria-label={`Apply ${preset.name} profile theme`}
+                              onClick={() =>
+                                setDraft({
+                                  ...draft,
+                                  profileTheme: {
+                                    primaryColor: preset.primaryColor,
+                                    accentColor: preset.accentColor,
+                                    presetId: preset.id,
+                                  },
+                                })
+                              }
+                              className={`group flex items-center gap-2 px-2.5 py-1.5 rounded-lg border text-xs font-medium transition-all cursor-pointer ${
+                                active
+                                  ? 'border-white bg-white/[0.12] text-white'
+                                  : 'border-white/12 bg-black/30 text-white/70 hover:border-white/30 hover:text-white'
+                              }`}
+                            >
+                              <span
+                                className="w-4 h-4 rounded-full border border-white/30 shrink-0"
+                                style={{
+                                  background: `linear-gradient(135deg, ${preset.primaryColor} 50%, ${preset.accentColor} 50%)`,
+                                }}
+                              />
+                              <span>{preset.name}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-3 pt-1">
+                        <CustomColorPicker
+                          label="Primary Color"
+                          value={draft.profileTheme?.primaryColor ?? '#363969'}
+                          onChange={(hex) => {
+                            const current: UserProfileTheme = draft.profileTheme ?? {
+                              primaryColor: '#363969',
+                              accentColor: '#7a4b9e',
+                            };
+                            setDraft({
+                              ...draft,
+                              profileTheme: {
+                                ...current,
+                                primaryColor: hex,
+                                presetId: null,
+                              },
+                            });
+                          }}
+                        />
+                        <CustomColorPicker
+                          label="Accent Color"
+                          align="right"
+                          value={draft.profileTheme?.accentColor ?? '#7a4b9e'}
+                          onChange={(hex) => {
+                            const current: UserProfileTheme = draft.profileTheme ?? {
+                              primaryColor: '#363969',
+                              accentColor: '#7a4b9e',
+                            };
+                            setDraft({
+                              ...draft,
+                              profileTheme: {
+                                ...current,
+                                accentColor: hex,
+                                presetId: null,
+                              },
+                            });
+                          }}
+                        />
+                      </div>
+                    </div>
+
+                    {/* Discord Display Name Styles */}
+                    <div className="border-t border-white/10 pt-4 space-y-3">
+                      {(() => {
+                        const activeNameStyle: UserNameStyle =
+                          draft.nameStyle ?? DEFAULT_USER_NAME_STYLE;
+                        const namePreview = buildUserNamePresentation(draft.nameStyle);
+                        const updateNameStyle = (patch: Partial<UserNameStyle>) =>
+                          setDraft((prev) => ({
+                            ...prev,
+                            nameStyle: {
+                              ...(prev.nameStyle ?? DEFAULT_USER_NAME_STYLE),
+                              ...patch,
+                            },
+                          }));
+
+                        return (
+                          <>
+                            <div className="flex items-center justify-between gap-2">
+                              <div>
+                                <span className="block text-[11px] font-bold uppercase tracking-wider text-white/70">
+                                  Display Name Style
+                                </span>
+                                <p className="text-[11px] text-white/45 mt-0.5">
+                                  Customize your font, effect, and colors across chat, members, and your profile.
+                                </p>
+                              </div>
+                              {draft.nameStyle && (
+                                <button
+                                  type="button"
+                                  onClick={() => setDraft({ ...draft, nameStyle: null })}
+                                  className="px-2.5 py-1 rounded-md text-[11px] font-medium text-white/65 hover:text-white bg-white/[0.06] hover:bg-white/[0.12] border border-white/12 cursor-pointer"
+                                >
+                                  Reset
+                                </button>
+                              )}
+                            </div>
+
+                            <div className="rounded-xl bg-black/45 border border-white/10 px-4 py-3 flex items-center justify-between gap-3">
+                              <span className="text-[11px] font-semibold uppercase tracking-wider text-white/45">
+                                Live Name
+                              </span>
+                              <span
+                                className={`text-lg font-bold text-white truncate ${namePreview.className}`}
+                                style={namePreview.style}
+                              >
+                                {draft.displayName.trim() || draft.username.trim() || 'Display Name'}
+                              </span>
+                            </div>
+
+                            {/* Quick Style Presets */}
+                            <div className="flex flex-wrap gap-1.5">
+                              {USER_NAME_STYLE_PRESETS.map((preset) => {
+                                const pres = buildUserNamePresentation(preset.style, {
+                                  compact: true,
+                                });
+                                return (
+                                  <button
+                                    key={preset.id}
+                                    type="button"
+                                    onClick={() =>
+                                      setDraft({ ...draft, nameStyle: { ...preset.style } })
+                                    }
+                                    className="px-2.5 py-1 rounded-lg bg-black/35 hover:bg-white/[0.08] border border-white/12 hover:border-white/25 text-xs font-bold transition-colors cursor-pointer"
+                                  >
+                                    <span className={pres.className} style={pres.style}>
+                                      {preset.name}
+                                    </span>
+                                  </button>
+                                );
+                              })}
+                            </div>
+
+                            {/* Font Picker */}
+                            <div className="space-y-1.5">
+                              <span className="block text-[10px] font-bold uppercase tracking-wider text-white/55">
+                                Font
+                              </span>
+                              <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5">
+                                {USER_NAME_FONTS.map((f) => {
+                                  const selected = activeNameStyle.font === f.id;
+                                  return (
+                                    <button
+                                      key={f.id}
+                                      type="button"
+                                      onClick={() => updateNameStyle({ font: f.id })}
+                                      style={{ fontFamily: f.fontFamily }}
+                                      className={`px-2 py-2 rounded-lg border text-xs font-semibold truncate transition-colors cursor-pointer ${
+                                        selected
+                                          ? 'bg-white/[0.14] border-white/55 text-white'
+                                          : 'bg-black/35 border-white/10 text-white/70 hover:text-white hover:border-white/25'
+                                      }`}
+                                    >
+                                      {f.label}
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            </div>
+
+                            {/* Effect Selector */}
+                            <div className="space-y-1.5">
+                              <span className="block text-[10px] font-bold uppercase tracking-wider text-white/55">
+                                Effect
+                              </span>
+                              <div className="grid grid-cols-5 gap-1.5">
+                                {USER_NAME_EFFECTS.map((eff) => {
+                                  const selected = activeNameStyle.effect === eff.id;
+                                  return (
+                                    <button
+                                      key={eff.id}
+                                      type="button"
+                                      title={eff.description}
+                                      onClick={() =>
+                                        updateNameStyle({
+                                          effect: eff.id,
+                                          animated:
+                                            eff.id === 'gradient'
+                                              ? activeNameStyle.animated
+                                              : false,
+                                        })
+                                      }
+                                      className={`px-2 py-1.5 rounded-lg border text-xs font-semibold transition-colors cursor-pointer ${
+                                        selected
+                                          ? 'bg-white/[0.14] border-white/55 text-white'
+                                          : 'bg-black/35 border-white/10 text-white/65 hover:text-white hover:border-white/25'
+                                      }`}
+                                    >
+                                      {eff.label}
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            </div>
+
+                            {/* Colors & Animation */}
+                            <div className="grid grid-cols-2 gap-3 pt-1">
+                              <CustomColorPicker
+                                label={
+                                  activeNameStyle.effect === 'solid'
+                                    ? 'Name Color'
+                                    : activeNameStyle.effect === 'gradient'
+                                      ? 'Gradient Start'
+                                      : 'Primary Color'
+                                }
+                                value={activeNameStyle.colorStart}
+                                onChange={(hex) => updateNameStyle({ colorStart: hex })}
+                              />
+                              {activeNameStyle.effect !== 'solid' && (
+                                <CustomColorPicker
+                                  label={
+                                    activeNameStyle.effect === 'gradient'
+                                      ? 'Gradient End'
+                                      : activeNameStyle.effect === 'neon'
+                                        ? 'Glow Color'
+                                        : 'Shadow Color'
+                                  }
+                                  align="right"
+                                  value={activeNameStyle.colorEnd}
+                                  onChange={(hex) => updateNameStyle({ colorEnd: hex })}
+                                />
+                              )}
+                            </div>
+
+                            {activeNameStyle.effect === 'gradient' && (
+                              <label className="inline-flex items-center gap-2 text-xs text-white/75 cursor-pointer select-none pt-0.5">
+                                <input
+                                  type="checkbox"
+                                  checked={Boolean(activeNameStyle.animated)}
+                                  onChange={(e) =>
+                                    updateNameStyle({ animated: e.target.checked })
+                                  }
+                                  className="rounded border-white/25 bg-black/40 accent-sky-400 cursor-pointer"
+                                />
+                                <span>Animated shimmer</span>
+                              </label>
+                            )}
+                          </>
+                        );
+                      })()}
                     </div>
 
                     <div className="border-t border-white/10 pt-4 space-y-1.5">

@@ -22,6 +22,8 @@ import {
   canAddReactions,
   canAttachFiles,
   canCreatePolls,
+  canDeleteOwnMessages,
+  canEditOwnMessages,
   canManageMessages,
   canMentionEveryone,
   canPinMessages,
@@ -29,6 +31,7 @@ import {
   canSendInLocked,
   canSendMessages,
   canUseSlashCommands,
+  checkIsOwner,
 } from '../lib/roles';
 import {
   evaluateBannedWords,
@@ -70,10 +73,12 @@ import {
   EMOJI_CATALOG,
   extractActiveEmojiQuery,
   getEmojiByShortcode,
+  getTwemojiUrlCandidates,
   loadRecentEmojis,
   recordRecentEmoji,
   replaceEmojiShortcodes,
   searchEmojis,
+  splitTextByEmojis,
   type EmojiEntry,
 } from '../lib/emojis';
 import {
@@ -117,7 +122,240 @@ const SLASH_TEXT_COMMANDS: Record<string, string> = {
   '/tableflip': '(╯°□°)╯︵ ┻━┻',
   '/unflip': '┬─┬ノ( º _ ºノ)',
   '/lenny': '( ͡° ͜ʖ ͡°)',
+  '/smirk': '(¬‿¬)',
+  '/disapproval': '(ಠ_ಠ)',
+  '/crying': '(ಥ﹏ಥ)',
+  '/unimpressed': '(; —_—)',
+  '/fight': "(ง'̀-'́)ง",
+  '/rageflip': '(ノಠ益ಠ)ノ彡┻━┻',
 };
+
+function createComposerEmojiNode(emoji: string): HTMLImageElement {
+  const img = document.createElement('img');
+  img.alt = emoji;
+  img.dataset.emoji = emoji;
+  img.draggable = false;
+  img.className =
+    'inline-block w-[1.22em] h-[1.22em] align-[-0.22em] mx-[0.04em] select-none pointer-events-none';
+  const candidates = getTwemojiUrlCandidates(emoji);
+  let candidateIdx = 0;
+  if (candidates.length > 0) {
+    img.src = candidates[0];
+  }
+  img.onerror = () => {
+    candidateIdx += 1;
+    if (candidateIdx < candidates.length) {
+      img.src = candidates[candidateIdx];
+    } else {
+      img.replaceWith(document.createTextNode(emoji));
+    }
+  };
+  return img;
+}
+
+function getComposerNodeTextLength(node: Node): number {
+  if (node.nodeType === Node.TEXT_NODE) {
+    return (node.nodeValue || '').replace(/\u200B/g, '').length;
+  }
+  if (node.nodeType === Node.ELEMENT_NODE) {
+    const el = node as HTMLElement;
+    if (el.tagName === 'IMG') {
+      return (el.dataset.emoji || el.getAttribute('alt') || '').length;
+    }
+    if (el.tagName === 'BR') {
+      return el.dataset.trailing === 'true' ? 0 : 1;
+    }
+  }
+  return 0;
+}
+
+function serializeComposerDom(root: HTMLElement): string {
+  let out = '';
+  const children = Array.from(root.childNodes);
+  for (let i = 0; i < children.length; i += 1) {
+    const node = children[i];
+    if (node.nodeType === Node.TEXT_NODE) {
+      out += (node.nodeValue || '').replace(/\u200B/g, '');
+    } else if (node.nodeType === Node.ELEMENT_NODE) {
+      const el = node as HTMLElement;
+      const tag = el.tagName;
+      if (tag === 'IMG') {
+        out += el.dataset.emoji || el.getAttribute('alt') || '';
+      } else if (tag === 'BR') {
+        if (el.dataset.trailing !== 'true') {
+          out += '\n';
+        }
+      } else if (tag === 'DIV' || tag === 'P' || tag === 'LI') {
+        if (i > 0 && !out.endsWith('\n')) {
+          out += '\n';
+        }
+        out += serializeComposerDom(el);
+      } else {
+        out += serializeComposerDom(el);
+      }
+    }
+  }
+  return out;
+}
+
+function composerDomNeedsRender(root: HTMLElement, targetText: string): boolean {
+  if (serializeComposerDom(root) !== targetText) return true;
+  if (root.querySelector('div, p, span, font, b, i, u')) return true;
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  let curr = walker.nextNode();
+  while (curr) {
+    const val = curr.nodeValue || '';
+    if (val && splitTextByEmojis(val).some((p) => p.type === 'emoji')) {
+      return true;
+    }
+    curr = walker.nextNode();
+  }
+  return false;
+}
+
+function getComposerSelectionOffsets(root: HTMLElement): { start: number; end: number } {
+  const sel = window.getSelection();
+  if (!sel || sel.rangeCount === 0) {
+    const len = serializeComposerDom(root).length;
+    return { start: len, end: len };
+  }
+  const range = sel.getRangeAt(0);
+  if (!root.contains(range.startContainer) || !root.contains(range.endContainer)) {
+    const len = serializeComposerDom(root).length;
+    return { start: len, end: len };
+  }
+
+  function resolvePoint(container: Node, offset: number): number {
+    if (container === root) {
+      let total = 0;
+      const limit = Math.min(offset, root.childNodes.length);
+      for (let i = 0; i < limit; i += 1) {
+        total += getComposerNodeTextLength(root.childNodes[i]);
+      }
+      return total;
+    }
+
+    let total = 0;
+    let found = false;
+    function walk(node: Node): void {
+      if (found) return;
+      if (node === container) {
+        if (node.nodeType === Node.TEXT_NODE) {
+          const slice = (node.nodeValue || '').slice(0, offset).replace(/\u200B/g, '');
+          total += slice.length;
+        } else {
+          const limit = Math.min(offset, node.childNodes.length);
+          for (let i = 0; i < limit; i += 1) {
+            total += getComposerNodeTextLength(node.childNodes[i]);
+          }
+        }
+        found = true;
+        return;
+      }
+      if (node.nodeType === Node.TEXT_NODE) {
+        total += (node.nodeValue || '').replace(/\u200B/g, '').length;
+        return;
+      }
+      if (node.nodeType === Node.ELEMENT_NODE) {
+        const el = node as HTMLElement;
+        if (el.tagName === 'IMG' || el.tagName === 'BR') {
+          total += getComposerNodeTextLength(el);
+          return;
+        }
+      }
+      for (const child of Array.from(node.childNodes)) {
+        walk(child);
+        if (found) return;
+      }
+    }
+
+    for (const child of Array.from(root.childNodes)) {
+      walk(child);
+      if (found) break;
+    }
+    return total;
+  }
+
+  const start = resolvePoint(range.startContainer, range.startOffset);
+  const end = range.collapsed
+    ? start
+    : resolvePoint(range.endContainer, range.endOffset);
+  return { start: Math.min(start, end), end: Math.max(start, end) };
+}
+
+function setComposerCaretOffset(root: HTMLElement, rawOffset: number): void {
+  const sel = window.getSelection();
+  if (!sel) return;
+  const totalLen = serializeComposerDom(root).length;
+  const target = Math.max(0, Math.min(rawOffset, totalLen));
+  const range = document.createRange();
+
+  let remaining = target;
+  const children = Array.from(root.childNodes);
+  for (let i = 0; i < children.length; i += 1) {
+    const child = children[i];
+    if (child.nodeType === Node.TEXT_NODE) {
+      const len = (child.nodeValue || '').length;
+      if (remaining <= len) {
+        range.setStart(child, remaining);
+        range.collapse(true);
+        sel.removeAllRanges();
+        sel.addRange(range);
+        return;
+      }
+      remaining -= len;
+    } else if (child.nodeType === Node.ELEMENT_NODE) {
+      const el = child as HTMLElement;
+      const len = getComposerNodeTextLength(el);
+      if (remaining === 0) {
+        range.setStart(root, i);
+        range.collapse(true);
+        sel.removeAllRanges();
+        sel.addRange(range);
+        return;
+      }
+      if (remaining <= len) {
+        range.setStart(root, i + 1);
+        range.collapse(true);
+        sel.removeAllRanges();
+        sel.addRange(range);
+        return;
+      }
+      remaining -= len;
+    }
+  }
+
+  range.selectNodeContents(root);
+  range.collapse(false);
+  sel.removeAllRanges();
+  sel.addRange(range);
+}
+
+function renderComposerDom(root: HTMLElement, text: string): void {
+  root.innerHTML = '';
+  if (!text) return;
+  const lines = text.split('\n');
+  lines.forEach((line, lineIdx) => {
+    if (lineIdx > 0) {
+      root.appendChild(document.createElement('br'));
+    }
+    if (line.length > 0) {
+      const parts = splitTextByEmojis(line);
+      for (const part of parts) {
+        if (part.type === 'emoji') {
+          root.appendChild(createComposerEmojiNode(part.value));
+        } else if (part.value.length > 0) {
+          root.appendChild(document.createTextNode(part.value));
+        }
+      }
+    }
+  });
+  if (text.endsWith('\n')) {
+    const trailing = document.createElement('br');
+    trailing.dataset.trailing = 'true';
+    root.appendChild(trailing);
+  }
+}
 
 export function ChannelChatView({
   user,
@@ -161,7 +399,9 @@ export function ChannelChatView({
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const streamContentRef = useRef<HTMLDivElement>(null);
   const bottomAnchorRef = useRef<HTMLDivElement>(null);
-  const composerRef = useRef<HTMLTextAreaElement>(null);
+  const composerRef = useRef<HTMLDivElement>(null);
+  const desiredCursorRef = useRef<{ offset: number; focus: boolean } | null>(null);
+  const isComposingRef = useRef(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const editTextareaRef = useRef<HTMLTextAreaElement>(null);
   const messageRefs = useRef<Record<string, HTMLDivElement | null>>({});
@@ -177,6 +417,8 @@ export function ChannelChatView({
   onMessagesChangeRef.current = onMessagesChange;
 
   const canModerate = canManageMessages(user, server);
+  const canEditOwn = canEditOwnMessages(user, server);
+  const canDeleteOwn = canDeleteOwnMessages(user, server);
   const canPin = canPinMessages(user, server);
   const canSpeakInLocked = canSendInLocked(user, server);
   const canSendBase = canSendMessages(user, server);
@@ -211,16 +453,24 @@ export function ChannelChatView({
     return getRemainingSpamMuteMs(user, server);
   }, [user, server, nowTick]);
 
+  const modTimeoutMsLeft = useMemo(() => {
+    void nowTick;
+    if (checkIsOwner(user, server)) return 0;
+    const until = server.memberTimeouts?.[user.id] ?? 0;
+    return until > Date.now() ? until - Date.now() : 0;
+  }, [user, server, nowTick]);
+
   const cooldownSecLeft = Math.ceil(cooldownMsLeft / 1000);
   const spamMuteSecLeft = Math.ceil(spamMuteMsLeft / 1000);
+  const modTimeoutSecLeft = Math.ceil(modTimeoutMsLeft / 1000);
 
   useEffect(() => {
-    if (cooldownMsLeft <= 0 && spamMuteMsLeft <= 0) return;
+    if (cooldownMsLeft <= 0 && spamMuteMsLeft <= 0 && modTimeoutMsLeft <= 0) return;
     const id = window.setInterval(() => {
       setNowTick(Date.now());
     }, 450);
     return () => window.clearInterval(id);
-  }, [cooldownMsLeft > 0, spamMuteMsLeft > 0]);
+  }, [cooldownMsLeft > 0, spamMuteMsLeft > 0, modTimeoutMsLeft > 0]);
 
   const memberMap = useMemo(() => {
     const map = new Map<string, UserProfile>();
@@ -408,9 +658,27 @@ export function ChannelChatView({
 
   useEffect(() => {
     const el = composerRef.current;
-    if (!el) return;
-    el.style.height = 'auto';
-    el.style.height = `${Math.min(el.scrollHeight, 160)}px`;
+    if (!el || isComposingRef.current) return;
+    const pendingCursor = desiredCursorRef.current;
+    if (composerDomNeedsRender(el, composerText)) {
+      const wasFocused = document.activeElement === el;
+      const prevCursor = pendingCursor?.offset ?? getComposerSelectionOffsets(el).start;
+      renderComposerDom(el, composerText);
+      if (pendingCursor?.focus) {
+        el.focus();
+      }
+      if (wasFocused || pendingCursor?.focus) {
+        setComposerCaretOffset(el, prevCursor);
+      }
+    } else if (pendingCursor) {
+      if (pendingCursor.focus) {
+        el.focus();
+      }
+      if (document.activeElement === el || pendingCursor.focus) {
+        setComposerCaretOffset(el, pendingCursor.offset);
+      }
+    }
+    desiredCursorRef.current = null;
   }, [composerText]);
 
   useEffect(() => {
@@ -533,21 +801,19 @@ export function ChannelChatView({
 
   function insertEmojiIntoComposer(emojiChar: string) {
     const el = composerRef.current;
-    const start = el?.selectionStart ?? composerText.length;
-    const end = el?.selectionEnd ?? composerText.length;
+    const offsets =
+      el && document.activeElement === el
+        ? getComposerSelectionOffsets(el)
+        : { start: composerCursor, end: composerCursor };
+    const start = Math.max(0, Math.min(offsets.start, composerText.length));
+    const end = Math.max(start, Math.min(offsets.end, composerText.length));
     const nextText =
       composerText.slice(0, start) + emojiChar + composerText.slice(end);
     const nextCursor = start + emojiChar.length;
+    desiredCursorRef.current = { offset: nextCursor, focus: true };
     setComposerText(nextText);
     setComposerCursor(nextCursor);
     if (sendError) setSendError('');
-    requestAnimationFrame(() => {
-      const target = composerRef.current;
-      if (target) {
-        target.focus();
-        target.setSelectionRange(nextCursor, nextCursor);
-      }
-    });
   }
 
   function applyAutocompleteEmoji(entry: EmojiEntry) {
@@ -558,16 +824,10 @@ export function ChannelChatView({
     const spacer = after.startsWith(' ') ? '' : ' ';
     const nextText = `${before}${entry.char}${spacer}${after}`;
     const nextCursor = before.length + entry.char.length + spacer.length;
+    desiredCursorRef.current = { offset: nextCursor, focus: true };
     setComposerText(nextText);
     setComposerCursor(nextCursor);
     setDismissedTriggerAt(null);
-    requestAnimationFrame(() => {
-      const target = composerRef.current;
-      if (target) {
-        target.focus();
-        target.setSelectionRange(nextCursor, nextCursor);
-      }
-    });
   }
 
   function applyAutocompleteMention(candidate: MentionCandidate) {
@@ -578,16 +838,10 @@ export function ChannelChatView({
     const spacer = after.startsWith(' ') ? '' : ' ';
     const nextText = `${before}${inserted}${spacer}${after}`;
     const nextCursor = before.length + inserted.length + spacer.length;
+    desiredCursorRef.current = { offset: nextCursor, focus: true };
     setComposerText(nextText);
     setComposerCursor(nextCursor);
     setDismissedMentionAt(null);
-    requestAnimationFrame(() => {
-      const target = composerRef.current;
-      if (target) {
-        target.focus();
-        target.setSelectionRange(nextCursor, nextCursor);
-      }
-    });
   }
 
   function queueAttachmentFiles(files: FileList | File[]) {
@@ -655,9 +909,16 @@ export function ChannelChatView({
     });
   }
 
-  function handleComposerTextChange(e: React.ChangeEvent<HTMLTextAreaElement>) {
-    let nextValue = e.target.value;
-    let nextCursor = e.target.selectionStart ?? nextValue.length;
+  function syncComposerCursorFromDom() {
+    const el = composerRef.current;
+    if (!el) return;
+    const { start } = getComposerSelectionOffsets(el);
+    setComposerCursor(start);
+  }
+
+  function applyRawComposerText(rawValue: string, rawCursor: number, focus = false) {
+    let nextValue = rawValue;
+    let nextCursor = rawCursor;
 
     const beforeCursor = nextValue.slice(0, nextCursor);
     const completedMatch = beforeCursor.match(/(^|[\s(])::?([a-zA-Z0-9_+-]{1,32}):$/);
@@ -670,15 +931,10 @@ export function ChannelChatView({
         nextValue =
           nextValue.slice(0, replaceStart) + found.char + nextValue.slice(nextCursor);
         nextCursor = replaceStart + found.char.length;
-        requestAnimationFrame(() => {
-          const target = composerRef.current;
-          if (target) {
-            target.setSelectionRange(nextCursor, nextCursor);
-          }
-        });
       }
     }
 
+    desiredCursorRef.current = { offset: nextCursor, focus };
     setComposerText(nextValue);
     setComposerCursor(nextCursor);
     if (dismissedTriggerAt !== null && nextCursor <= dismissedTriggerAt) {
@@ -694,6 +950,15 @@ export function ChannelChatView({
     } else if (nextValue.trim().length === 0) {
       clearLocalTyping();
     }
+  }
+
+  function handleComposerDomInput() {
+    if (isComposingRef.current) return;
+    const el = composerRef.current;
+    if (!el) return;
+    const rawValue = serializeComposerDom(el);
+    const { start } = getComposerSelectionOffsets(el);
+    applyRawComposerText(rawValue, start, false);
   }
 
   function handleScroll() {
@@ -723,13 +988,13 @@ export function ChannelChatView({
 
   const startEditing = useCallback(
     (msg: ChannelMessage) => {
-      if (msg.authorId !== user.id) return;
+      if (msg.authorId !== user.id || !canEditOwn) return;
       setEditingId(msg.id);
       setEditingText(msg.content);
       setReactionPickerMsgId(null);
       setSendError('');
     },
-    [user.id],
+    [user.id, canEditOwn],
   );
 
   const cancelEditing = useCallback(() => {
@@ -893,6 +1158,9 @@ export function ChannelChatView({
   }
 
   async function handleSendPoll(poll: MessagePoll) {
+    if (modTimeoutMsLeft > 0) {
+      throw new Error(`You are timed out for ${modTimeoutSecLeft}s.`);
+    }
     if (!canSpeak || !canStartPoll) {
       throw new Error('You do not have permission to create polls here.');
     }
@@ -933,12 +1201,17 @@ export function ChannelChatView({
       await handleClearServerChatCommand();
       return;
     }
+    if (modTimeoutSecLeft > 0) {
+      setSendError(`You are timed out by a moderator for ${modTimeoutSecLeft}s.`);
+      return;
+    }
     if (lowerCmd === '/poll') {
       if (!canSpeak || !canStartPoll) {
         setSendError('You do not have permission to create polls in this channel.');
         return;
       }
       setComposerText('');
+      setComposerCursor(0);
       clearLocalTyping();
       setPollModalOpen(true);
       return;
@@ -1068,7 +1341,7 @@ export function ChannelChatView({
     setNowTick(Date.now());
   }
 
-  function handleComposerKeyDown(e: React.KeyboardEvent<HTMLTextAreaElement>) {
+  function handleComposerKeyDown(e: React.KeyboardEvent<HTMLDivElement>) {
     if (activeMentionMatch && mentionAutocompleteResults.length > 0) {
       if (e.key === 'ArrowDown') {
         e.preventDefault();
@@ -1135,13 +1408,26 @@ export function ChannelChatView({
       return;
     }
 
+    if (e.key === 'Enter' && e.shiftKey) {
+      e.preventDefault();
+      const el = composerRef.current;
+      const offsets = el
+        ? getComposerSelectionOffsets(el)
+        : { start: composerText.length, end: composerText.length };
+      const start = Math.max(0, Math.min(offsets.start, composerText.length));
+      const end = Math.max(start, Math.min(offsets.end, composerText.length));
+      const nextText = `${composerText.slice(0, start)}\n${composerText.slice(end)}`;
+      applyRawComposerText(nextText, start + 1, true);
+      return;
+    }
+
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
       handleSend();
       return;
     }
 
-    if (e.key === 'ArrowUp' && composerText.length === 0) {
+    if (e.key === 'ArrowUp' && composerText.length === 0 && canEditOwn) {
       const latestOwn = [...messages]
         .reverse()
         .find((m) => m.authorId === user.id && m.content);
@@ -1170,7 +1456,7 @@ export function ChannelChatView({
     composerText.startsWith('/') &&
     !composerText.includes(' ') &&
     !composerText.includes('\n') &&
-    composerText.length <= 14;
+    composerText.length <= 18;
 
   return (
     <div
@@ -1280,6 +1566,8 @@ export function ChannelChatView({
                   membersByUsername={membersByUsername}
                   canReact={canReact}
                   canReply={canReply}
+                  canEditOwn={canEditOwn}
+                  canDeleteOwn={canDeleteOwn}
                   canModerate={canModerate}
                   canPin={canPin}
                   isEditing={isEditingThis}
@@ -1431,9 +1719,12 @@ export function ChannelChatView({
                         type="button"
                         onMouseDown={(e) => {
                           e.preventDefault();
+                          desiredCursorRef.current = {
+                            offset: cmd.length + 1,
+                            focus: true,
+                          };
                           setComposerText(`${cmd} `);
                           setComposerCursor(cmd.length + 1);
-                          composerRef.current?.focus();
                         }}
                         className="w-full px-3 py-2 flex items-center justify-between gap-3 text-left hover:bg-white/[0.08] transition-colors cursor-pointer"
                       >
@@ -1616,40 +1907,70 @@ export function ChannelChatView({
                     <BarChart2 className="w-5 h-5 md:w-[18px] md:h-[18px]" />
                   </button>
                 )}
-                <textarea
-                  ref={composerRef}
-                  rows={1}
-                  value={composerText}
-                  onChange={handleComposerTextChange}
-                  onPaste={(e) => {
-                    const files = e.clipboardData?.files;
-                    if (files && files.length > 0) {
-                      const hasMedia = Array.from(files).some(
-                        (f) => isSupportedChatImage(f) || isSupportedChatVideo(f),
-                      );
-                      if (hasMedia) {
-                        e.preventDefault();
-                        queueAttachmentFiles(files);
-                      }
+                <div className="relative flex-1 min-w-0">
+                  {composerText.length === 0 && (
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-0 py-2 md:py-1.5 px-1 text-[16px] md:text-[14.5px] leading-[1.35] text-white/40 truncate select-none"
+                    >
+                      {channel.locked
+                        ? `Message #${channel.name} (staff only)`
+                        : `Message #${channel.name} • @mention or /poll`}
+                    </span>
+                  )}
+                  <div
+                    ref={composerRef}
+                    role="textbox"
+                    aria-multiline="true"
+                    aria-label={
+                      channel.locked
+                        ? `Message #${channel.name} (staff only)`
+                        : `Message #${channel.name}`
                     }
-                  }}
-                  onClick={(e) =>
-                    setComposerCursor(e.currentTarget.selectionStart ?? composerText.length)
-                  }
-                  onKeyUp={(e) =>
-                    setComposerCursor(e.currentTarget.selectionStart ?? composerText.length)
-                  }
-                  onSelect={(e) =>
-                    setComposerCursor(e.currentTarget.selectionStart ?? composerText.length)
-                  }
-                  onKeyDown={handleComposerKeyDown}
-                  placeholder={
-                    channel.locked
-                      ? `Message #${channel.name} (staff only)`
-                      : `Message #${channel.name} • @mention or /poll`
-                  }
-                  className="flex-1 bg-transparent min-h-[36px] md:min-h-[32px] py-2 md:py-1.5 px-1 text-[16px] md:text-[14.5px] leading-[1.35] text-white placeholder:text-white/40 focus:outline-none resize-none max-h-[160px] no-scrollbar select-text"
-                />
+                    contentEditable
+                    suppressContentEditableWarning
+                    onInput={handleComposerDomInput}
+                    onCompositionStart={() => {
+                      isComposingRef.current = true;
+                    }}
+                    onCompositionEnd={() => {
+                      isComposingRef.current = false;
+                      handleComposerDomInput();
+                    }}
+                    onPaste={(e) => {
+                      const files = e.clipboardData?.files;
+                      if (files && files.length > 0) {
+                        const hasMedia = Array.from(files).some(
+                          (f) => isSupportedChatImage(f) || isSupportedChatVideo(f),
+                        );
+                        if (hasMedia) {
+                          e.preventDefault();
+                          queueAttachmentFiles(files);
+                          return;
+                        }
+                      }
+                      const pastedText = e.clipboardData?.getData('text/plain');
+                      if (typeof pastedText === 'string' && pastedText.length > 0) {
+                        e.preventDefault();
+                        const el = composerRef.current;
+                        const offsets = el
+                          ? getComposerSelectionOffsets(el)
+                          : { start: composerText.length, end: composerText.length };
+                        const start = Math.max(0, Math.min(offsets.start, composerText.length));
+                        const end = Math.max(start, Math.min(offsets.end, composerText.length));
+                        const nextText =
+                          composerText.slice(0, start) +
+                          pastedText +
+                          composerText.slice(end);
+                        applyRawComposerText(nextText, start + pastedText.length, true);
+                      }
+                    }}
+                    onClick={syncComposerCursorFromDom}
+                    onKeyUp={syncComposerCursorFromDom}
+                    onKeyDown={handleComposerKeyDown}
+                    className="w-full min-h-[36px] md:min-h-[32px] py-2 md:py-1.5 px-1 text-[16px] md:text-[14.5px] leading-[1.35] text-white focus:outline-none max-h-[160px] overflow-y-auto no-scrollbar whitespace-pre-wrap break-words select-text"
+                  />
+                </div>
                 <button
                   type="button"
                   data-composer-emoji="true"
@@ -1674,7 +1995,8 @@ export function ChannelChatView({
                     sending ||
                     (!composerText.trim() && pendingAttachments.length === 0) ||
                     cooldownSecLeft > 0 ||
-                    spamMuteSecLeft > 0
+                    spamMuteSecLeft > 0 ||
+                    modTimeoutSecLeft > 0
                   }
                   aria-label="Send message"
                   title={sending && pendingAttachments.length > 0 ? 'Uploading media...' : 'Send message'}
@@ -1682,6 +2004,7 @@ export function ChannelChatView({
                     (composerText.trim() || pendingAttachments.length > 0) &&
                     cooldownSecLeft === 0 &&
                     spamMuteSecLeft === 0 &&
+                    modTimeoutSecLeft === 0 &&
                     server.theme?.accentColor
                       ? { color: server.theme.accentColor }
                       : undefined
@@ -1712,7 +2035,12 @@ export function ChannelChatView({
               </div>
 
               <div className="shrink-0">
-                {spamMuteSecLeft > 0 ? (
+                {modTimeoutSecLeft > 0 ? (
+                  <span className="inline-flex items-center gap-1.5 text-rose-300 font-medium tabular-nums">
+                    <ShieldAlert className="w-3.5 h-3.5 shrink-0" />
+                    Timed out by moderator: {modTimeoutSecLeft}s
+                  </span>
+                ) : spamMuteSecLeft > 0 ? (
                   <span className="inline-flex items-center gap-1.5 text-amber-300 font-medium tabular-nums">
                     <ShieldAlert className="w-3.5 h-3.5 shrink-0" />
                     AutoMod timeout: {spamMuteSecLeft}s

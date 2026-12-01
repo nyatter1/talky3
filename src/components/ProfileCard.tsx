@@ -1,10 +1,12 @@
-import { Camera, Lock, Plus } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Camera, Check, ChevronDown, Lock, Plus, X } from 'lucide-react';
 import type { UserProfile } from '../lib/storage';
 import {
   buildRoleNamePresentation,
   type ServerRole,
 } from '../lib/roles';
 import { hexToRgba } from '../lib/serverStyles';
+import { buildUserNamePresentation } from '../lib/userStyles';
 import { getProfileEffectById } from '../lib/profileEffects';
 import { getAvatarDecorationById, getProfileFrameById } from '../lib/vitroCatalog';
 import { getUserEquippedBadges, type GlobalBadge } from '../lib/badges';
@@ -47,6 +49,39 @@ export function ProfileCard({
   canToggleRole,
   onToggleRole,
 }: ProfileCardProps) {
+  const [roleDropdownOpen, setRoleDropdownOpen] = useState(false);
+  const [roleSearch, setRoleSearch] = useState('');
+  const roleDropdownRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    setRoleDropdownOpen(false);
+    setRoleSearch('');
+  }, [profile.id]);
+
+  useEffect(() => {
+    if (!roleDropdownOpen) return;
+    function handleOutside(e: MouseEvent) {
+      if (
+        roleDropdownRef.current &&
+        !roleDropdownRef.current.contains(e.target as Node)
+      ) {
+        setRoleDropdownOpen(false);
+      }
+    }
+    function handleEsc(e: KeyboardEvent) {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        setRoleDropdownOpen(false);
+      }
+    }
+    document.addEventListener('mousedown', handleOutside);
+    window.addEventListener('keydown', handleEsc, true);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      window.removeEventListener('keydown', handleEsc, true);
+    };
+  }, [roleDropdownOpen]);
+
   const equippedBadges = getUserEquippedBadges(globalBadges, profile);
   const activeEffectId =
     effectIdOverride !== undefined ? effectIdOverride : profile.profileEffectId;
@@ -74,6 +109,38 @@ export function ProfileCard({
           .sort((a, b) => a.position - b.position)
       : [];
 
+  const assignableRoles =
+    serverRoles && canManageRoles && onToggleRole
+      ? serverRoles
+          .filter((r) => (canToggleRole ? canToggleRole(r) : true))
+          .sort((a, b) => a.position - b.position)
+      : [];
+
+  const filteredAssignableRoles = roleSearch.trim()
+    ? assignableRoles.filter((r) =>
+        r.name.toLowerCase().includes(roleSearch.trim().toLowerCase()),
+      )
+    : assignableRoles;
+
+  const profileTheme = profile.profileTheme ?? null;
+  const namePres = buildUserNamePresentation(profile.nameStyle);
+
+  const themedOuterStyle = profileTheme
+    ? {
+        background: `linear-gradient(180deg, ${hexToRgba(profileTheme.primaryColor, 0.96)} 0%, ${hexToRgba(profileTheme.accentColor, 0.94)} 100%)`,
+        borderColor: hexToRgba(profileTheme.accentColor, 0.55),
+      }
+    : undefined;
+
+  const themedInnerStyle = profileTheme
+    ? {
+        background: profile.profileBgUrl
+          ? 'rgba(10, 12, 18, 0.68)'
+          : 'linear-gradient(180deg, rgba(10, 12, 18, 0.6) 0%, rgba(10, 12, 18, 0.72) 100%)',
+        borderColor: hexToRgba(profileTheme.accentColor, 0.3),
+      }
+    : undefined;
+
   return (
     <div
       className="relative overflow-visible w-full"
@@ -85,7 +152,10 @@ export function ProfileCard({
       {/* Back layers of Profile Frame */}
       <ProfileFrameOverlay frame={activeFrame} order="back" targetWidth={targetWidth} />
 
-      <div className="mac-glass rounded-xl overflow-hidden border border-white/15 relative z-10 min-h-[490px] flex flex-col">
+      <div
+        className="mac-glass rounded-xl overflow-hidden border border-white/15 relative z-10 min-h-[490px] flex flex-col"
+        style={themedOuterStyle}
+      >
         {/* Looping Profile Effect Overlay */}
         <ProfileEffectOverlay effect={activeEffect} />
 
@@ -152,7 +222,7 @@ export function ProfileCard({
             </button>
           )}
 
-          {/* Overlapping Avatar + Avatar Decoration + Status */}
+          {/* Overlapping Avatar + Avatar Decoration */}
           <div
             onClick={interactiveMedia ? onClickAvatar : undefined}
             role={interactiveMedia ? 'button' : undefined}
@@ -165,7 +235,16 @@ export function ProfileCard({
                 : undefined
             }
             title={interactiveMedia ? 'Click to upload or change avatar' : undefined}
-            className={`-mt-11 mb-3.5 w-[88px] h-[88px] rounded-full ring-[6px] ring-[#141414] relative z-20 overflow-visible shrink-0 ${
+            style={
+              profileTheme
+                ? {
+                    boxShadow: `0 0 0 6px ${profileTheme.primaryColor}`,
+                  }
+                : undefined
+            }
+            className={`-mt-11 mb-3.5 w-[88px] h-[88px] rounded-full ${
+              profileTheme ? '' : 'ring-[6px] ring-[#141414]'
+            } relative z-20 overflow-visible shrink-0 ${
               interactiveMedia ? 'group cursor-pointer' : ''
             }`}
           >
@@ -188,16 +267,22 @@ export function ProfileCard({
 
           {/* Full-Size Inner Profile Details Card */}
           <div
+            style={themedInnerStyle}
             className={`relative z-10 rounded-lg border p-4 flex-1 flex flex-col justify-between gap-4 ${
-              profile.profileBgUrl
-                ? 'bg-black/55 border-white/15'
-                : 'bg-black/35 border-white/[0.08]'
+              profileTheme
+                ? ''
+                : profile.profileBgUrl
+                  ? 'bg-black/55 border-white/15'
+                  : 'bg-black/35 border-white/[0.08]'
             }`}
           >
             <div className="space-y-4">
               <div>
                 <div className="flex items-center gap-2 flex-wrap">
-                  <p className="text-xl font-bold text-white leading-tight break-words">
+                  <p
+                    className={`text-xl font-bold text-white leading-tight break-words ${namePres.className}`}
+                    style={namePres.style}
+                  >
                     {profile.displayName.trim() || profile.username.trim() || 'user'}
                   </p>
                   {equippedBadges.length > 0 && (
@@ -212,107 +297,148 @@ export function ProfileCard({
                 </p>
               </div>
 
-              {(assignedRoles.length > 0 || (canManageRoles && (serverRoles?.length ?? 0) > 0)) && (
+              {(assignedRoles.length > 0 || assignableRoles.length > 0) && (
                 <div className="pt-3 border-t border-white/10 space-y-2">
                   <p className="text-[11px] font-bold uppercase tracking-wider text-white/60">
                     Roles
                   </p>
-                  <div className="flex flex-wrap gap-1.5">
-                    {serverRoles && canManageRoles && onToggleRole
-                      ? serverRoles.map((role) => {
-                          const has = memberRoleIds?.includes(role.id) ?? false;
-                          const allowed = canToggleRole ? canToggleRole(role) : true;
-                          const pres = buildRoleNamePresentation(role);
-                          if (!allowed && !has) {
-                            return (
-                              <span
-                                key={role.id}
-                                title={`Locked: "${role.name}" is ranked equal to or above your highest role`}
-                                className="px-2 py-1 rounded-md text-[11px] font-semibold flex items-center gap-1.5 border bg-black/25 border-white/[0.08] opacity-35 cursor-not-allowed"
-                              >
-                                <Lock className="w-2.5 h-2.5 text-white/55" />
-                                <RoleIconGlyph
-                                  icon={role.icon}
-                                  color={role.colorStart}
-                                  className="w-3 h-3"
-                                />
-                                <span className={pres.className} style={pres.style}>
-                                  {role.name}
-                                </span>
-                              </span>
-                            );
-                          }
-                          return (
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {assignedRoles.map((role) => {
+                      const allowed = Boolean(
+                        canManageRoles &&
+                          onToggleRole &&
+                          (canToggleRole ? canToggleRole(role) : true),
+                      );
+                      const pres = buildRoleNamePresentation(role);
+                      return (
+                        <span
+                          key={role.id}
+                          style={{
+                            borderColor: hexToRgba(role.colorStart, 0.45),
+                            backgroundColor: hexToRgba(role.colorStart, 0.14),
+                          }}
+                          className="px-2 py-1 rounded-md text-[11px] font-semibold inline-flex items-center gap-1.5 border"
+                        >
+                          <RoleIconGlyph
+                            icon={role.icon}
+                            color={role.colorStart}
+                            className="w-3 h-3"
+                          />
+                          <span className={pres.className} style={pres.style}>
+                            {role.name}
+                          </span>
+                          {allowed ? (
                             <button
-                              key={role.id}
                               type="button"
-                              disabled={!allowed}
-                              onClick={() => {
-                                if (allowed) onToggleRole(role.id);
-                              }}
-                              title={
-                                !allowed
-                                  ? `Locked: "${role.name}" is ranked equal to or above your highest role`
-                                  : has
-                                    ? `Remove ${role.name}`
-                                    : `Assign ${role.name}`
-                              }
-                              className={`px-2 py-1 rounded-md text-[11px] font-semibold flex items-center gap-1.5 border transition-colors ${
-                                !allowed
-                                  ? 'cursor-not-allowed'
-                                  : 'cursor-pointer'
-                              } ${
-                                has
-                                  ? 'bg-white/[0.09] border-white/25'
-                                  : 'bg-black/30 border-white/10 opacity-45 hover:opacity-100'
-                              }`}
-                              style={
-                                has
-                                  ? {
-                                      borderColor: hexToRgba(role.colorStart, 0.5),
-                                      backgroundColor: hexToRgba(role.colorStart, 0.14),
-                                    }
-                                  : undefined
-                              }
+                              onClick={() => onToggleRole?.(role.id)}
+                              title={`Remove ${role.name}`}
+                              aria-label={`Remove ${role.name}`}
+                              className="ml-0.5 w-4 h-4 rounded hover:bg-white/15 text-white/60 hover:text-white inline-flex items-center justify-center transition-colors cursor-pointer"
                             >
-                              {!allowed ? (
-                                <Lock className="w-2.5 h-2.5 text-white/55" />
-                              ) : !has ? (
-                                <Plus className="w-2.5 h-2.5 text-white/60" />
-                              ) : null}
-                              <RoleIconGlyph
-                                icon={role.icon}
-                                color={role.colorStart}
-                                className="w-3 h-3"
-                              />
-                              <span className={pres.className} style={pres.style}>
-                                {role.name}
-                              </span>
+                              <X className="w-2.5 h-2.5" />
                             </button>
-                          );
-                        })
-                      : assignedRoles.map((role) => {
-                          const pres = buildRoleNamePresentation(role);
-                          return (
+                          ) : canManageRoles ? (
                             <span
-                              key={role.id}
-                              className="px-2 py-1 rounded-md text-[11px] font-semibold inline-flex items-center gap-1.5 border"
-                              style={{
-                                borderColor: hexToRgba(role.colorStart, 0.45),
-                                backgroundColor: hexToRgba(role.colorStart, 0.14),
-                              }}
+                              title={`Locked: "${role.name}" is ranked equal to or above your highest role`}
+                              className="text-white/45 inline-flex items-center"
                             >
-                              <RoleIconGlyph
-                                icon={role.icon}
-                                color={role.colorStart}
-                                className="w-3 h-3"
-                              />
-                              <span className={pres.className} style={pres.style}>
-                                {role.name}
-                              </span>
+                              <Lock className="w-2.5 h-2.5" />
                             </span>
-                          );
-                        })}
+                          ) : null}
+                        </span>
+                      );
+                    })}
+
+                    {assignableRoles.length > 0 && onToggleRole && (
+                      <div ref={roleDropdownRef} className="relative">
+                        <button
+                          type="button"
+                          aria-expanded={roleDropdownOpen}
+                          aria-haspopup="menu"
+                          onClick={() => setRoleDropdownOpen((v) => !v)}
+                          className="px-2.5 py-1 rounded-md text-[11px] font-semibold inline-flex items-center gap-1 border border-white/18 bg-white/[0.06] hover:bg-white/[0.14] text-white/85 hover:text-white transition-colors cursor-pointer"
+                        >
+                          <Plus className="w-3 h-3" />
+                          <span>Add Role</span>
+                          <ChevronDown
+                            className={`w-3 h-3 text-white/60 transition-transform ${
+                              roleDropdownOpen ? 'rotate-180' : ''
+                            }`}
+                          />
+                        </button>
+
+                        {roleDropdownOpen && (
+                          <div
+                            role="menu"
+                            className="absolute left-0 top-full mt-1.5 z-40 w-60 rounded-xl bg-[#101218]/98 backdrop-blur-xl border border-white/15 shadow-[0_18px_48px_rgba(0,0,0,0.85)] p-1.5 space-y-1"
+                          >
+                            {assignableRoles.length > 5 && (
+                              <input
+                                type="text"
+                                value={roleSearch}
+                                onChange={(e) => setRoleSearch(e.target.value)}
+                                placeholder="Search roles..."
+                                autoFocus
+                                className="w-full h-7 px-2 rounded-md bg-black/50 border border-white/12 text-xs text-white placeholder:text-white/35 focus:outline-none focus:border-white/35"
+                              />
+                            )}
+                            <div className="max-h-52 overflow-y-auto space-y-0.5 pr-0.5">
+                              {filteredAssignableRoles.length === 0 ? (
+                                <p className="px-2 py-2 text-[11px] text-white/45 text-center">
+                                  No matching roles
+                                </p>
+                              ) : (
+                                filteredAssignableRoles.map((role) => {
+                                  const has = memberRoleIds?.includes(role.id) ?? false;
+                                  const pres = buildRoleNamePresentation(role);
+                                  return (
+                                    <button
+                                      key={role.id}
+                                      type="button"
+                                      role="menuitemcheckbox"
+                                      aria-checked={has}
+                                      onClick={() => onToggleRole(role.id)}
+                                      className={`w-full px-2 py-1.5 rounded-lg text-left text-xs font-semibold flex items-center justify-between gap-2 transition-colors cursor-pointer ${
+                                        has
+                                          ? 'bg-white/[0.1] hover:bg-white/[0.14]'
+                                          : 'hover:bg-white/[0.08]'
+                                      }`}
+                                    >
+                                      <div className="flex items-center gap-2 min-w-0">
+                                        <span
+                                          className="w-2.5 h-2.5 rounded-full shrink-0 border border-white/20"
+                                          style={{ backgroundColor: role.colorStart }}
+                                        />
+                                        <RoleIconGlyph
+                                          icon={role.icon}
+                                          color={role.colorStart}
+                                          className="w-3.5 h-3.5 shrink-0"
+                                        />
+                                        <span
+                                          className={`truncate ${pres.className}`}
+                                          style={pres.style}
+                                        >
+                                          {role.name}
+                                        </span>
+                                      </div>
+                                      <span
+                                        className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 ${
+                                          has
+                                            ? 'bg-emerald-500 border-emerald-400 text-black'
+                                            : 'border-white/25 bg-black/40 text-transparent'
+                                        }`}
+                                      >
+                                        <Check className="w-2.5 h-2.5 stroke-[3]" />
+                                      </span>
+                                    </button>
+                                  );
+                                })
+                              )}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    )}
                   </div>
                 </div>
               )}
@@ -364,4 +490,3 @@ export function ProfileCard({
     </div>
   );
 }
-

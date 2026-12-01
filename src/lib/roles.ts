@@ -22,6 +22,8 @@ export interface ServerRolePermissions {
   viewChannels: boolean;
   sendMessages: boolean;
   replyMessages: boolean;
+  editOwnMessages: boolean;
+  deleteOwnMessages: boolean;
   addReactions: boolean;
   attachFiles: boolean;
   embedLinks: boolean;
@@ -30,12 +32,15 @@ export interface ServerRolePermissions {
   mentionEveryone: boolean;
   administrator: boolean;
   manageServer: boolean;
+  manageRoles: boolean;
+  manageAutoMod: boolean;
   manageChannels: boolean;
   manageMessages: boolean;
   pinMessages: boolean;
   sendInLocked: boolean;
   assignRoles: boolean;
   kickMembers: boolean;
+  timeoutMembers: boolean;
   manageOnboarding: boolean;
   bypassSlowmode: boolean;
   bypassAutoMod: boolean;
@@ -103,6 +108,18 @@ export const ROLE_PERMISSION_ITEMS: {
     category: 'basic',
   },
   {
+    key: 'editOwnMessages',
+    label: 'Edit Own Messages',
+    description: 'Modify messages posted by yourself in text channels.',
+    category: 'basic',
+  },
+  {
+    key: 'deleteOwnMessages',
+    label: 'Delete Own Messages',
+    description: 'Remove your own messages from text channels.',
+    category: 'basic',
+  },
+  {
     key: 'addReactions',
     label: 'Add Reactions',
     description: 'React to messages with emojis.',
@@ -157,6 +174,12 @@ export const ROLE_PERMISSION_ITEMS: {
     category: 'moderation',
   },
   {
+    key: 'timeoutMembers',
+    label: 'Timeout Members',
+    description: 'Temporarily mute lower-ranked members from sending messages or polls.',
+    category: 'moderation',
+  },
+  {
     key: 'kickMembers',
     label: 'Kick Members',
     description: 'Remove members with lower roles from this server.',
@@ -181,9 +204,21 @@ export const ROLE_PERMISSION_ITEMS: {
     category: 'admin',
   },
   {
+    key: 'manageRoles',
+    label: 'Manage Roles',
+    description: 'Create, edit, and reorder roles strictly below your highest role.',
+    category: 'admin',
+  },
+  {
     key: 'assignRoles',
     label: 'Assign Lower Member Roles',
     description: 'Add or remove roles strictly below your highest role on members.',
+    category: 'admin',
+  },
+  {
+    key: 'manageAutoMod',
+    label: 'Manage AutoMod',
+    description: 'Configure banned word filters, link blocking, and anti-spam rules.',
     category: 'admin',
   },
   {
@@ -194,8 +229,8 @@ export const ROLE_PERMISSION_ITEMS: {
   },
   {
     key: 'manageServer',
-    label: 'Manage Server & Lower Roles',
-    description: 'Open Server Settings, customize appearance, and edit roles below yours.',
+    label: 'Manage Server',
+    description: 'Customize server appearance, branding, themes, and general settings.',
     category: 'admin',
   },
   {
@@ -210,6 +245,8 @@ export const DEFAULT_ROLE_PERMISSIONS: ServerRolePermissions = {
   viewChannels: true,
   sendMessages: true,
   replyMessages: true,
+  editOwnMessages: true,
+  deleteOwnMessages: true,
   addReactions: true,
   attachFiles: true,
   embedLinks: true,
@@ -218,12 +255,15 @@ export const DEFAULT_ROLE_PERMISSIONS: ServerRolePermissions = {
   mentionEveryone: false,
   administrator: false,
   manageServer: false,
+  manageRoles: false,
+  manageAutoMod: false,
   manageChannels: false,
   manageMessages: false,
   pinMessages: false,
   sendInLocked: false,
   assignRoles: false,
   kickMembers: false,
+  timeoutMembers: false,
   manageOnboarding: false,
   bypassSlowmode: false,
   bypassAutoMod: false,
@@ -233,6 +273,8 @@ const ALL_TRUE_PERMISSIONS: ServerRolePermissions = {
   viewChannels: true,
   sendMessages: true,
   replyMessages: true,
+  editOwnMessages: true,
+  deleteOwnMessages: true,
   addReactions: true,
   attachFiles: true,
   embedLinks: true,
@@ -241,12 +283,15 @@ const ALL_TRUE_PERMISSIONS: ServerRolePermissions = {
   mentionEveryone: true,
   administrator: true,
   manageServer: true,
+  manageRoles: true,
+  manageAutoMod: true,
   manageChannels: true,
   manageMessages: true,
   pinMessages: true,
   sendInLocked: true,
   assignRoles: true,
   kickMembers: true,
+  timeoutMembers: true,
   manageOnboarding: true,
   bypassSlowmode: true,
   bypassAutoMod: true,
@@ -256,6 +301,8 @@ const ALL_FALSE_PERMISSIONS: ServerRolePermissions = {
   viewChannels: false,
   sendMessages: false,
   replyMessages: false,
+  editOwnMessages: false,
+  deleteOwnMessages: false,
   addReactions: false,
   attachFiles: false,
   embedLinks: false,
@@ -264,12 +311,15 @@ const ALL_FALSE_PERMISSIONS: ServerRolePermissions = {
   mentionEveryone: false,
   administrator: false,
   manageServer: false,
+  manageRoles: false,
+  manageAutoMod: false,
   manageChannels: false,
   manageMessages: false,
   pinMessages: false,
   sendInLocked: false,
   assignRoles: false,
   kickMembers: false,
+  timeoutMembers: false,
   manageOnboarding: false,
   bypassSlowmode: false,
   bypassAutoMod: false,
@@ -498,7 +548,7 @@ export function canManageSpecificRoleDefinition(
 ): boolean {
   if (!actingUser || !server || !role) return false;
   if (checkIsOwner(actingUser, server)) return true;
-  if (!canManageServer(actingUser, server)) return false;
+  if (!canManageRoles(actingUser, server)) return false;
   return isRoleBelowActor(actingUser, server, role.position);
 }
 
@@ -528,10 +578,15 @@ export function isPrivilegedStaffRole(role: ServerRole | null | undefined): bool
   return Boolean(
     p.administrator ||
       p.manageServer ||
+      p.manageRoles ||
+      p.manageAutoMod ||
       p.manageChannels ||
       p.manageMessages ||
+      p.pinMessages ||
+      p.sendInLocked ||
       p.assignRoles ||
       p.kickMembers ||
+      p.timeoutMembers ||
       p.manageOnboarding,
   );
 }
@@ -558,6 +613,8 @@ export function getUserServerPermissions(
     if (role.permissions.viewChannels) merged.viewChannels = true;
     if (role.permissions.sendMessages) merged.sendMessages = true;
     if (role.permissions.replyMessages) merged.replyMessages = true;
+    if (role.permissions.editOwnMessages) merged.editOwnMessages = true;
+    if (role.permissions.deleteOwnMessages) merged.deleteOwnMessages = true;
     if (role.permissions.addReactions) merged.addReactions = true;
     if (role.permissions.attachFiles) merged.attachFiles = true;
     if (role.permissions.embedLinks) merged.embedLinks = true;
@@ -565,12 +622,15 @@ export function getUserServerPermissions(
     if (role.permissions.useSlashCommands) merged.useSlashCommands = true;
     if (role.permissions.mentionEveryone) merged.mentionEveryone = true;
     if (role.permissions.manageServer) merged.manageServer = true;
+    if (role.permissions.manageRoles) merged.manageRoles = true;
+    if (role.permissions.manageAutoMod) merged.manageAutoMod = true;
     if (role.permissions.manageChannels) merged.manageChannels = true;
     if (role.permissions.manageMessages) merged.manageMessages = true;
     if (role.permissions.pinMessages) merged.pinMessages = true;
     if (role.permissions.sendInLocked) merged.sendInLocked = true;
     if (role.permissions.assignRoles) merged.assignRoles = true;
     if (role.permissions.kickMembers) merged.kickMembers = true;
+    if (role.permissions.timeoutMembers) merged.timeoutMembers = true;
     if (role.permissions.manageOnboarding) merged.manageOnboarding = true;
     if (role.permissions.bypassSlowmode) merged.bypassSlowmode = true;
     if (role.permissions.bypassAutoMod) merged.bypassAutoMod = true;
@@ -703,12 +763,59 @@ export function canUserViewChannel(
   return true;
 }
 
+export function canEditOwnMessages(
+  user: UserProfile | null | undefined,
+  server: RoleOwnerCheckTarget | null | undefined,
+): boolean {
+  const p = getUserServerPermissions(user, server);
+  return p.administrator || p.editOwnMessages;
+}
+
+export function canDeleteOwnMessages(
+  user: UserProfile | null | undefined,
+  server: RoleOwnerCheckTarget | null | undefined,
+): boolean {
+  const p = getUserServerPermissions(user, server);
+  return p.administrator || p.deleteOwnMessages;
+}
+
 export function canManageServer(
   user: UserProfile | null | undefined,
   server: RoleOwnerCheckTarget | null | undefined,
 ): boolean {
   const p = getUserServerPermissions(user, server);
-  return p.administrator || p.manageServer || p.manageOnboarding;
+  return p.administrator || p.manageServer;
+}
+
+export function canManageRoles(
+  user: UserProfile | null | undefined,
+  server: RoleOwnerCheckTarget | null | undefined,
+): boolean {
+  const p = getUserServerPermissions(user, server);
+  return p.administrator || p.manageRoles || p.manageServer;
+}
+
+export function canManageAutoMod(
+  user: UserProfile | null | undefined,
+  server: RoleOwnerCheckTarget | null | undefined,
+): boolean {
+  const p = getUserServerPermissions(user, server);
+  return p.administrator || p.manageAutoMod || p.manageServer;
+}
+
+export function canAccessServerSettings(
+  user: UserProfile | null | undefined,
+  server: RoleOwnerCheckTarget | null | undefined,
+): boolean {
+  const p = getUserServerPermissions(user, server);
+  return (
+    p.administrator ||
+    p.manageServer ||
+    p.manageRoles ||
+    p.manageChannels ||
+    p.manageOnboarding ||
+    p.manageAutoMod
+  );
 }
 
 export function canManageOnboarding(
@@ -756,7 +863,7 @@ export function canAssignRoles(
   server: RoleOwnerCheckTarget | null | undefined,
 ): boolean {
   const p = getUserServerPermissions(user, server);
-  return p.administrator || p.assignRoles || p.manageServer;
+  return p.administrator || p.assignRoles || p.manageRoles || p.manageServer;
 }
 
 export function canKickMembers(
@@ -765,4 +872,12 @@ export function canKickMembers(
 ): boolean {
   const p = getUserServerPermissions(user, server);
   return p.administrator || p.kickMembers;
+}
+
+export function canTimeoutMembers(
+  user: UserProfile | null | undefined,
+  server: RoleOwnerCheckTarget | null | undefined,
+): boolean {
+  const p = getUserServerPermissions(user, server);
+  return p.administrator || p.timeoutMembers;
 }

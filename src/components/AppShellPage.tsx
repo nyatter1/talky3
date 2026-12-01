@@ -8,6 +8,7 @@ import {
   Bell,
   ChevronDown,
   ChevronLeft,
+  Clock,
   Compass,
   Crown,
   Download,
@@ -37,6 +38,7 @@ import {
   leaveServer,
   saveServerItems,
   subscribeToGlobalServers,
+  timeoutServerMember,
   updateMemberRoles,
   type GlobalServerEntry,
   type PresenceRecord,
@@ -44,18 +46,20 @@ import {
 } from '../lib/servers';
 import {
   buildRoleNamePresentation,
+  canAccessServerSettings,
   canActOnMemberHierarchy,
   canAssignRoles,
   canAssignSpecificRole,
   canKickMembers,
   canManageChannels,
-  canManageServer,
   canPinMessages,
+  canTimeoutMembers,
   canUserViewChannel,
   getMemberHoistedRole,
   getMemberRoles,
   type ServerRole,
 } from '../lib/roles';
+import { buildUserNamePresentation } from '../lib/userStyles';
 import { loadLocalOnboardingProgress } from '../lib/onboarding';
 import {
   buildChannelTextPresentation,
@@ -207,6 +211,8 @@ export function AppShellPage({
   const [memberActionError, setMemberActionError] = useState('');
   const [confirmKickMemberId, setConfirmKickMemberId] = useState<string | null>(null);
   const [kickingMember, setKickingMember] = useState(false);
+  const [timingOutMember, setTimingOutMember] = useState(false);
+  const [channelViewMode, setChannelViewMode] = useState<'my' | 'all'>('my');
 
   const serverMenuRef = useRef<HTMLDivElement>(null);
   const popoutRef = useRef<HTMLDivElement>(null);
@@ -234,7 +240,7 @@ export function AppShellPage({
   const countdown = useMemo(() => getChristmasCountdown(), []);
 
   const owner = isServerOwner(user, server);
-  const canEditServer = canManageServer(user, server);
+  const canEditServer = canAccessServerSettings(user, server);
   const canEditChannels = canManageChannels(user, server);
   const canEditMemberRoles = canAssignRoles(user, server);
   const canPin = canPinMessages(user, server);
@@ -275,16 +281,34 @@ export function AppShellPage({
     }
   }, [visibleChannels, activeChannelId]);
 
-  const hasOnboarding = Boolean(
+  const hasOnboarding = Boolean(server.onboarding?.enabled);
+  const hasOnboardingPrompts = Boolean(
     server.onboarding?.enabled && server.onboarding.prompts.length > 0,
+  );
+  const userOnboardingProgress = useMemo(
+    () =>
+      server.onboardingProgress?.[user.id] ||
+      loadLocalOnboardingProgress(server.id, user.id) ||
+      null,
+    [server.onboardingProgress, server.id, user.id],
   );
   const userOnboardingDone = useMemo(() => {
     if (!hasOnboarding) return true;
-    return Boolean(
-      server.onboardingProgress?.[user.id] ||
-        loadLocalOnboardingProgress(server.id, user.id),
-    );
-  }, [hasOnboarding, server.onboardingProgress, server.id, user.id]);
+    return Boolean(userOnboardingProgress);
+  }, [hasOnboarding, userOnboardingProgress]);
+  const hasCustomChannelSelection = Boolean(
+    hasOnboarding &&
+      userOnboardingProgress?.customChannelsInitialized &&
+      Array.isArray(userOnboardingProgress.selectedChannelIds) &&
+      userOnboardingProgress.selectedChannelIds.length > 0,
+  );
+  const selectedChannelSet = useMemo(
+    () =>
+      hasCustomChannelSelection
+        ? new Set(userOnboardingProgress?.selectedChannelIds || [])
+        : null,
+    [hasCustomChannelSelection, userOnboardingProgress],
+  );
 
   useEffect(() => {
     setSelectedMemberId(null);
@@ -305,7 +329,7 @@ export function AppShellPage({
   useEffect(() => {
     if (
       activeSpace === 'server' &&
-      hasOnboarding &&
+      hasOnboardingPrompts &&
       !owner &&
       !userOnboardingDone &&
       !dismissedOnboardingServerIds[server.id]
@@ -318,6 +342,7 @@ export function AppShellPage({
     activeSpace,
     server.id,
     hasOnboarding,
+    hasOnboardingPrompts,
     owner,
     userOnboardingDone,
     dismissedOnboardingServerIds,
@@ -859,6 +884,17 @@ export function AppShellPage({
     setSelectedMemberId(null);
   }
 
+  async function handleTimeoutSelectedMember(target: UserProfile, durationMs: number) {
+    if (timingOutMember) return;
+    setMemberActionError('');
+    setTimingOutMember(true);
+    const res = await timeoutServerMember(user, server, target, durationMs);
+    setTimingOutMember(false);
+    if (!res.ok) {
+      setMemberActionError(res.error || 'Could not update timeout.');
+    }
+  }
+
   function handleItemDragStart(e: React.DragEvent<HTMLDivElement>, id: string) {
     if (!canEditChannels) return;
     setDraggingId(id);
@@ -955,6 +991,16 @@ export function AppShellPage({
     }
   }
 
+  const isChannelVisibleInSidebar = (item: ServerChannelItem) => {
+    if (!canUserViewChannel(user, server, item)) return false;
+    if (channelViewMode === 'my' && selectedChannelSet) {
+      if (item.id === activeChannel?.id) return true;
+      if ((unreadMentionsByChannel[`${server.id}/${item.id}`] ?? 0) > 0) return true;
+      return selectedChannelSet.has(item.id);
+    }
+    return true;
+  };
+
   // Count visible channels belonging to each divider section
   const dividerHiddenCounts = useMemo(() => {
     const counts: Record<string, number> = {};
@@ -964,15 +1010,15 @@ export function AppShellPage({
       if (item.type === 'divider') {
         currentDividerId = item.id;
         counts[currentDividerId] = 0;
-      } else if (currentDividerId && canUserViewChannel(user, server, item)) {
+      } else if (currentDividerId && isChannelVisibleInSidebar(item)) {
         counts[currentDividerId] = (counts[currentDividerId] || 0) + 1;
       }
     }
 
     return counts;
-  }, [server, user]);
+  }, [server, user, channelViewMode, selectedChannelSet, activeChannel?.id, unreadMentionsByChannel]);
 
-  // Compute visible items taking channel access rules and collapsible dividers into account
+  // Compute visible items taking channel access rules, My Channels mode, and collapsible dividers into account
   const renderedSidebarItems = useMemo(() => {
     const rawTotalPerDivider: Record<string, number> = {};
     let scanDividerId: string | null = null;
@@ -998,13 +1044,22 @@ export function AppShellPage({
         }
         currentDividerCollapsed = Boolean(collapsedDividerIds[item.id]);
         output.push(item);
-      } else if (!currentDividerCollapsed && canUserViewChannel(user, server, item)) {
+      } else if (!currentDividerCollapsed && isChannelVisibleInSidebar(item)) {
         output.push(item);
       }
     }
 
     return output;
-  }, [server, user, collapsedDividerIds, dividerHiddenCounts]);
+  }, [
+    server,
+    user,
+    collapsedDividerIds,
+    dividerHiddenCounts,
+    channelViewMode,
+    selectedChannelSet,
+    activeChannel?.id,
+    unreadMentionsByChannel,
+  ]);
 
   return (
     <div
@@ -1467,7 +1522,7 @@ export function AppShellPage({
             </div>
 
             {hasOnboarding && (
-              <div className="px-2 pt-2 pb-1 shrink-0">
+              <div className="px-2 pt-2 pb-1 shrink-0 space-y-1.5">
                 <button
                   type="button"
                   onClick={() => setOnboardingModalOpen(true)}
@@ -1488,6 +1543,33 @@ export function AppShellPage({
                     </span>
                   )}
                 </button>
+
+                {hasCustomChannelSelection && (
+                  <div className="grid grid-cols-2 gap-1 p-0.5 rounded-lg bg-black/35 border border-white/10">
+                    <button
+                      type="button"
+                      onClick={() => setChannelViewMode('my')}
+                      className={`py-1 rounded-md text-[11px] font-semibold transition-colors cursor-pointer ${
+                        channelViewMode === 'my'
+                          ? 'bg-white/[0.14] text-white'
+                          : 'text-white/55 hover:text-white'
+                      }`}
+                    >
+                      My Channels
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setChannelViewMode('all')}
+                      className={`py-1 rounded-md text-[11px] font-semibold transition-colors cursor-pointer ${
+                        channelViewMode === 'all'
+                          ? 'bg-white/[0.14] text-white'
+                          : 'text-white/55 hover:text-white'
+                      }`}
+                    >
+                      All ({visibleChannels.length})
+                    </button>
+                  </div>
+                )}
               </div>
             )}
 
@@ -1580,9 +1662,19 @@ export function AppShellPage({
               />
             </div>
             <div className="min-w-0">
-              <p className="text-[13px] font-semibold text-white leading-tight truncate">
-                {user.displayName || user.username}
-              </p>
+              {(() => {
+                const selfNamePres = buildUserNamePresentation(user.nameStyle, {
+                  compact: true,
+                });
+                return (
+                  <p
+                    className={`text-[13px] font-semibold text-white leading-tight truncate ${selfNamePres.className}`}
+                    style={selfNamePres.style}
+                  >
+                    {user.displayName || user.username}
+                  </p>
+                );
+              })()}
               <p className="text-[11px] text-white/50 leading-tight truncate">
                 @{user.username}
               </p>
@@ -2298,35 +2390,106 @@ export function AppShellPage({
                                 handleToggleSelectedMemberRole(selectedMember.id, roleId)
                               }
                             />
-                            {(memberActionError ||
-                              (server.id !== DEFAULT_SERVER_ID &&
+                            {(() => {
+                              const canModerateHierarchy =
                                 selectedMember.id !== user.id &&
-                                canKickMembers(user, server) &&
                                 canActOnMemberHierarchy(
                                   user,
                                   server,
                                   selectedMember.id,
                                   selectedMember,
-                                ))) && (
-                              <div className="mt-2 rounded-xl bg-[#101116]/95 border border-white/15 p-2.5 space-y-2 shadow-xl">
-                                {memberActionError && (
-                                  <p className="text-xs font-medium text-rose-300">
-                                    {memberActionError}
-                                  </p>
-                                )}
-                                {server.id !== DEFAULT_SERVER_ID &&
-                                  selectedMember.id !== user.id &&
-                                  canKickMembers(user, server) &&
-                                  canActOnMemberHierarchy(
-                                    user,
-                                    server,
-                                    selectedMember.id,
-                                    selectedMember,
-                                  ) && (
-                                    confirmKickMemberId === selectedMember.id ? (
+                                );
+                              const canKickTarget =
+                                server.id !== DEFAULT_SERVER_ID &&
+                                canKickMembers(user, server) &&
+                                canModerateHierarchy;
+                              const canTimeoutTarget =
+                                canTimeoutMembers(user, server) && canModerateHierarchy;
+                              const targetTimeoutUntil =
+                                server.memberTimeouts?.[selectedMember.id] ?? 0;
+                              const targetTimedOutMs =
+                                targetTimeoutUntil > Date.now()
+                                  ? targetTimeoutUntil - Date.now()
+                                  : 0;
+                              const showModActions =
+                                Boolean(memberActionError) ||
+                                canKickTarget ||
+                                canTimeoutTarget;
+
+                              if (!showModActions) return null;
+
+                              return (
+                                <div className="mt-2 rounded-xl bg-[#101116]/95 border border-white/15 p-2.5 space-y-2 shadow-xl">
+                                  {memberActionError && (
+                                    <p className="text-xs font-medium text-rose-300">
+                                      {memberActionError}
+                                    </p>
+                                  )}
+
+                                  {canTimeoutTarget && (
+                                    <div className="space-y-1.5">
+                                      <div className="flex items-center justify-between gap-2 text-[11px] font-bold uppercase tracking-wider text-white/55">
+                                        <span className="inline-flex items-center gap-1">
+                                          <Clock className="w-3 h-3 text-amber-300" />
+                                          Timeout Member
+                                        </span>
+                                        {targetTimedOutMs > 0 && (
+                                          <span className="text-amber-300 tabular-nums">
+                                            {Math.ceil(targetTimedOutMs / 1000)}s left
+                                          </span>
+                                        )}
+                                      </div>
+                                      <div className="flex flex-wrap items-center gap-1.5">
+                                        {(
+                                          [
+                                            { label: '1m', ms: 60_000 },
+                                            { label: '5m', ms: 5 * 60_000 },
+                                            { label: '10m', ms: 10 * 60_000 },
+                                            { label: '1h', ms: 60 * 60_000 },
+                                          ] as const
+                                        ).map((opt) => (
+                                          <button
+                                            key={opt.label}
+                                            type="button"
+                                            disabled={timingOutMember}
+                                            onClick={() =>
+                                              handleTimeoutSelectedMember(
+                                                selectedMember,
+                                                opt.ms,
+                                              )
+                                            }
+                                            className="px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/30 text-xs font-semibold text-amber-200 disabled:opacity-50 transition-colors cursor-pointer"
+                                          >
+                                            {opt.label}
+                                          </button>
+                                        ))}
+                                        {targetTimedOutMs > 0 && (
+                                          <button
+                                            type="button"
+                                            disabled={timingOutMember}
+                                            onClick={() =>
+                                              handleTimeoutSelectedMember(
+                                                selectedMember,
+                                                0,
+                                              )
+                                            }
+                                            className="ml-auto px-2.5 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/30 text-xs font-semibold text-emerald-200 disabled:opacity-50 transition-colors cursor-pointer"
+                                          >
+                                            Clear
+                                          </button>
+                                        )}
+                                      </div>
+                                    </div>
+                                  )}
+
+                                  {canKickTarget &&
+                                    (confirmKickMemberId === selectedMember.id ? (
                                       <div className="flex items-center justify-between gap-2">
                                         <span className="text-xs text-rose-200 truncate">
-                                          Kick {selectedMember.displayName || selectedMember.username}?
+                                          Kick{' '}
+                                          {selectedMember.displayName ||
+                                            selectedMember.username}
+                                          ?
                                         </span>
                                         <div className="flex items-center gap-1.5 shrink-0">
                                           <button
@@ -2344,7 +2507,9 @@ export function AppShellPage({
                                             }
                                             className="px-3 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 text-xs font-semibold text-white disabled:opacity-50 cursor-pointer"
                                           >
-                                            {kickingMember ? 'Kicking...' : 'Confirm Kick'}
+                                            {kickingMember
+                                              ? 'Kicking...'
+                                              : 'Confirm Kick'}
                                           </button>
                                         </div>
                                       </div>
@@ -2359,10 +2524,10 @@ export function AppShellPage({
                                         <UserX className="w-3.5 h-3.5" />
                                         <span>Kick from Server</span>
                                       </button>
-                                    )
-                                  )}
-                              </div>
-                            )}
+                                    ))}
+                                </div>
+                              );
+                            })()}
                           </motion.div>
                         </motion.div>
                       );
@@ -2472,9 +2637,20 @@ export function AppShellPage({
                       </div>
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-1.5 min-w-0">
-                          <span className="text-sm font-medium text-white/90 truncate">
-                            {member.displayName || member.username}
-                          </span>
+                          {(() => {
+                            const memberNamePres = buildUserNamePresentation(
+                              member.nameStyle,
+                              { compact: true },
+                            );
+                            return (
+                              <span
+                                className={`text-sm font-medium text-white/90 truncate ${memberNamePres.className}`}
+                                style={memberNamePres.style}
+                              >
+                                {member.displayName || member.username}
+                              </span>
+                            );
+                          })()}
                           <UserBadgesInline
                             badges={getUserEquippedBadges(globalBadges, member)}
                             size="xs"
@@ -2552,9 +2728,20 @@ export function AppShellPage({
                     </div>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-1.5 min-w-0">
-                        <span className="text-sm font-medium text-white/90 truncate">
-                          {member.displayName || member.username}
-                        </span>
+                        {(() => {
+                          const memberNamePres = buildUserNamePresentation(
+                            member.nameStyle,
+                            { compact: true },
+                          );
+                          return (
+                            <span
+                              className={`text-sm font-medium text-white/90 truncate ${memberNamePres.className}`}
+                              style={memberNamePres.style}
+                            >
+                              {member.displayName || member.username}
+                            </span>
+                          );
+                        })()}
                         <UserBadgesInline
                           badges={getUserEquippedBadges(globalBadges, member)}
                           size="xs"
@@ -2627,9 +2814,20 @@ export function AppShellPage({
                     </div>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-1.5 min-w-0">
-                        <span className="text-sm font-medium text-white/85 truncate">
-                          {member.displayName || member.username}
-                        </span>
+                        {(() => {
+                          const memberNamePres = buildUserNamePresentation(
+                            member.nameStyle,
+                            { compact: true },
+                          );
+                          return (
+                            <span
+                              className={`text-sm font-medium text-white/85 truncate ${memberNamePres.className}`}
+                              style={memberNamePres.style}
+                            >
+                              {member.displayName || member.username}
+                            </span>
+                          );
+                        })()}
                         <UserBadgesInline
                           badges={getUserEquippedBadges(globalBadges, member)}
                           size="xs"
@@ -2798,11 +2996,9 @@ export function AppShellPage({
         {activeSpace === 'server' && onboardingModalOpen && hasOnboarding && (
           <ServerOnboardingModal
             server={server}
-            initialSelectedOptionIds={
-              server.onboardingProgress?.[user.id]?.selectedOptionIds ||
-              loadLocalOnboardingProgress(server.id, user.id)?.selectedOptionIds ||
-              []
-            }
+            initialSelectedOptionIds={userOnboardingProgress?.selectedOptionIds || []}
+            initialSelectedChannelIds={userOnboardingProgress?.selectedChannelIds}
+            memberCanViewChannel={(ch) => canUserViewChannel(user, server, ch)}
             onSkip={() => {
               setDismissedOnboardingServerIds((prev) => ({
                 ...prev,
@@ -2810,11 +3006,16 @@ export function AppShellPage({
               }));
               setOnboardingModalOpen(false);
             }}
-            onComplete={async (selectedOptionIds, highlightedChannelId) => {
+            onComplete={async (
+              selectedOptionIds,
+              highlightedChannelId,
+              selectedChannelIds,
+            ) => {
               const res = await completeServerOnboarding(
                 user,
                 server,
                 selectedOptionIds,
+                selectedChannelIds,
               );
               if (!res.ok) {
                 throw new Error(res.error || 'Could not save onboarding choices.');

@@ -1,5 +1,11 @@
 import { dbGet, dbOnValue, dbRef, dbUpdate } from './rtdb';
 import { removeMediaFromRegistryAndCloudinary } from './cloudinary';
+import {
+  normalizeUserNameStyle,
+  normalizeUserProfileTheme,
+  type UserNameStyle,
+  type UserProfileTheme,
+} from './userStyles';
 
 export interface MediaCrop {
   scale: number;
@@ -22,6 +28,8 @@ export interface UserProfile {
   bannerCrop: MediaCrop;
   profileBgUrl: string | null;
   profileBgCrop: MediaCrop;
+  profileTheme?: UserProfileTheme | null;
+  nameStyle?: UserNameStyle | null;
   profileEffectId: string | null;
   avatarDecorationId: string | null;
   profileFrameId: string | null;
@@ -175,6 +183,8 @@ export function normalizeUserProfile(raw: Partial<UserProfile> & { id: string })
           y: Number(raw.profileBgCrop.y) || 0,
         }
       : { ...DEFAULT_CROP },
+    profileTheme: normalizeUserProfileTheme(raw.profileTheme),
+    nameStyle: normalizeUserNameStyle(raw.nameStyle),
     profileEffectId: raw.profileEffectId ?? null,
     avatarDecorationId: raw.avatarDecorationId ?? null,
     profileFrameId: raw.profileFrameId ?? null,
@@ -493,6 +503,8 @@ export async function createAccount(params: {
       bannerCrop: { ...DEFAULT_CROP },
       profileBgUrl: null,
       profileBgCrop: { ...DEFAULT_CROP },
+      profileTheme: null,
+      nameStyle: null,
       profileEffectId: null,
       avatarDecorationId: null,
       profileFrameId: null,

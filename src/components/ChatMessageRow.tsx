@@ -18,6 +18,7 @@ import {
   getMemberHoistedRole,
 } from '../lib/roles';
 import { hexToRgba } from '../lib/serverStyles';
+import { buildUserNamePresentation } from '../lib/userStyles';
 import type { ChannelMessage } from '../lib/messages';
 import { getAvatarDecorationById } from '../lib/vitroCatalog';
 import { getUserEquippedBadges, type GlobalBadge } from '../lib/badges';
@@ -155,6 +156,8 @@ export interface ChatMessageRowProps {
   membersByUsername: Map<string, UserProfile>;
   canReact: boolean;
   canReply: boolean;
+  canEditOwn?: boolean;
+  canDeleteOwn?: boolean;
   canModerate: boolean;
   canPin: boolean;
   isEditing: boolean;
@@ -190,6 +193,8 @@ export const ChatMessageRow = memo(function ChatMessageRow({
   membersByUsername,
   canReact,
   canReply,
+  canEditOwn = true,
+  canDeleteOwn = true,
   canModerate,
   canPin,
   isEditing,
@@ -222,6 +227,10 @@ export const ChatMessageRow = memo(function ChatMessageRow({
     msg.authorName ||
     msg.authorUsername ||
     'User';
+  const authorNamePres = useMemo(
+    () => buildUserNamePresentation(authorProfile?.nameStyle, { compact: true }),
+    [authorProfile?.nameStyle],
+  );
   const authorDeco = authorProfile
     ? getAvatarDecorationById(authorProfile.avatarDecorationId)
     : null;
@@ -249,7 +258,8 @@ export const ChatMessageRow = memo(function ChatMessageRow({
     () => !isOwn && doesMessageMentionUser(msg, currentUser, allowEveryoneRender),
     [isOwn, msg, currentUser, allowEveryoneRender],
   );
-  const canDelete = isOwn || canModerate;
+  const canEdit = isOwn && canEditOwn && Boolean(msg.content);
+  const canDelete = (isOwn && canDeleteOwn) || canModerate;
 
   const reactionEntries = useMemo(
     () =>
@@ -336,7 +346,7 @@ export const ChatMessageRow = memo(function ChatMessageRow({
       } ${isGrouped ? 'py-0.5' : 'mt-3.5 pt-1 pb-0.5'}`}
     >
       {/* Floating hover / tap toolbar */}
-      {!isEditing && (canReact || canReply || isOwn || canDelete || canPin || msg.content) && (
+      {!isEditing && (canReact || canReply || canEdit || canDelete || canPin || msg.content) && (
         <div
           data-reaction-picker="true"
           className={`transition-opacity absolute -top-4 right-1 sm:right-2 z-20 flex items-center gap-0.5 rounded-lg bg-[#0e0f11]/95 border border-white/15 p-0.5 shadow-xl ${
@@ -419,7 +429,7 @@ export const ChatMessageRow = memo(function ChatMessageRow({
             </button>
           )}
 
-          {isOwn && msg.content && (
+          {canEdit && (
             <button
               type="button"
               onClick={() => onStartEdit(msg)}
@@ -502,7 +512,8 @@ export const ChatMessageRow = memo(function ChatMessageRow({
                 type="button"
                 data-member-row="true"
                 onClick={() => onSelectAuthor(msg.authorId)}
-                className="text-[14.5px] font-semibold text-white hover:underline cursor-pointer"
+                style={authorNamePres.style}
+                className={`text-[14.5px] font-semibold text-white hover:underline cursor-pointer ${authorNamePres.className}`}
               >
                 {displayName}
               </button>

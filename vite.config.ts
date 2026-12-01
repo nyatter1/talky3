@@ -79,7 +79,8 @@ export default defineConfig(() => {
               },
             },
             {
-              urlPattern: /^https:\/\/cdn\.jsdelivr\.net\/gh\/jdecked\/twemoji\/.*/i,
+              urlPattern:
+                /^https:\/\/(?:cdn\.jsdelivr\.net\/gh\/jdecked\/twemoji|cdnjs\.cloudflare\.com\/ajax\/libs\/twemoji)\/.*/i,
               handler: 'CacheFirst',
               options: {
                 cacheName: 'discord-twemoji-cache',
@@ -88,7 +89,7 @@ export default defineConfig(() => {
                   maxAgeSeconds: 60 * 60 * 24 * 365,
                 },
                 cacheableResponse: {
-                  statuses: [0, 200],
+                  statuses: [200],
                 },
               },
             },

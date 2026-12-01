@@ -44,7 +44,7 @@ import {
   type PresenceRecord,
   type ServerProfile,
 } from './lib/servers';
-import { canManageServer } from './lib/roles';
+import { canAccessServerSettings } from './lib/roles';
 import { subscribeToGlobalBadges, type GlobalBadge } from './lib/badges';
 
 type Route = 'home' | 'login' | 'register' | 'app' | 'settings' | 'server-settings';
@@ -208,7 +208,7 @@ export default function App() {
     ) {
       next = 'login';
     }
-    if (next === 'server-settings' && !canManageServer(activeUser, targetServer)) {
+    if (next === 'server-settings' && !canAccessServerSettings(activeUser, targetServer)) {
       next = 'app';
     }
     const nextHash = next === 'home' ? '#/' : `#/${next}`;
@@ -242,7 +242,7 @@ export default function App() {
       const nextSrv =
         cachedServers?.find((s) => s.id === nextServerId) ??
         createDefaultServerProfile();
-      if (!canManageServer(targetUser, nextSrv)) {
+      if (!canAccessServerSettings(targetUser, nextSrv)) {
         navigateTo('app', targetUser, nextSrv);
       }
     }
@@ -388,7 +388,7 @@ export default function App() {
             </Suspense>
           </main>
         ) : route === 'server-settings' && currentUser ? (
-          canManageServer(currentUser, activeServer) ? (
+          canAccessServerSettings(currentUser, activeServer) ? (
             <main className="relative z-10">
               <Suspense fallback={<div className="h-dvh w-full bg-[#080808]/90" />}>
                 <ServerSettingsPage

@@ -30,7 +30,11 @@ export interface ServerOnboardingConfig {
 export interface UserOnboardingProgress {
   completedAt: number;
   selectedOptionIds: string[];
+  selectedChannelIds?: string[];
+  customChannelsInitialized?: boolean;
 }
+
+export type OnboardingPresetId = 'community' | 'gaming' | 'creator';
 
 export const DEFAULT_SERVER_ONBOARDING: ServerOnboardingConfig = {
   enabled: false,
@@ -123,7 +127,8 @@ export function normalizeServerOnboarding(
   };
 }
 
-export function createStarterOnboardingConfig(
+export function createOnboardingPresetConfig(
+  preset: OnboardingPresetId,
   serverName: string,
   items: ServerSidebarItem[],
   roles: ServerRole[],
@@ -134,7 +139,143 @@ export function createStarterOnboardingConfig(
   const safeRoles = roles.filter((r) => !isPrivilegedStaffRole(r));
   const defaultRoleA = safeRoles[0]?.id ? [safeRoles[0].id] : [];
   const defaultRoleB = safeRoles[1]?.id ? [safeRoles[1].id] : defaultRoleA;
+  const defaultRoleC = safeRoles[2]?.id ? [safeRoles[2].id] : defaultRoleB;
   const firstChannel = channels[0]?.id ? [channels[0].id] : [];
+  const secondChannel = channels[1]?.id ? [channels[1].id] : firstChannel;
+  const thirdChannel = channels[2]?.id ? [channels[2].id] : secondChannel;
+  const now = Date.now();
+
+  if (preset === 'gaming') {
+    return {
+      enabled: true,
+      welcomeTitle: `Welcome to ${serverName || 'the squad'}!`,
+      welcomeMessage:
+        'Pick your matchmaking roles and the lobbies you want pinned to your channel list.',
+      defaultChannelIds: channels.slice(0, 3).map((c) => c.id),
+      prompts: [
+        {
+          id: `prompt_squad_${now}`,
+          title: 'What are you playing or looking for?',
+          subtitle: 'Select every playstyle or squad interest that fits.',
+          singleSelect: false,
+          required: true,
+          options: [
+            {
+              id: `opt_lfg_${now}`,
+              label: 'LFG & Co-op Squads',
+              description: 'Find teammates for ranked queues and weekend sessions.',
+              emoji: '🎮',
+              roleIds: defaultRoleA,
+              channelIds: firstChannel,
+            },
+            {
+              id: `opt_tournaments_${now + 1}`,
+              label: 'Events & Tournaments',
+              description: 'Sign up for scrims, watch parties, and leaderboard nights.',
+              emoji: '🏆',
+              roleIds: defaultRoleB,
+              channelIds: secondChannel,
+            },
+            {
+              id: `opt_clips_${now + 2}`,
+              label: 'Highlights & Memes',
+              description: 'Share clips, loadouts, and chill chat between matches.',
+              emoji: '🔥',
+              roleIds: defaultRoleC,
+              channelIds: thirdChannel,
+            },
+          ],
+        },
+        {
+          id: `prompt_region_${now + 3}`,
+          title: 'How often do you want pings?',
+          subtitle: 'Choose your notification comfort level.',
+          singleSelect: true,
+          required: false,
+          options: [
+            {
+              id: `opt_pings_lfg_${now + 4}`,
+              label: 'Ping me for LFG & events',
+              description: 'Get alerts when lobbies open or events start.',
+              emoji: '⚡',
+              roleIds: [],
+              channelIds: [],
+            },
+            {
+              id: `opt_pings_quiet_${now + 5}`,
+              label: 'Quiet mode',
+              description: 'Keep things muted unless I hop in manually.',
+              emoji: '🎧',
+              roleIds: [],
+              channelIds: [],
+            },
+          ],
+        },
+      ],
+    };
+  }
+
+  if (preset === 'creator') {
+    return {
+      enabled: true,
+      welcomeTitle: `Welcome to ${serverName || 'the studio'}!`,
+      welcomeMessage:
+        'Choose what releases, art drops, and hangout channels you want unlocked.',
+      defaultChannelIds: channels.slice(0, 3).map((c) => c.id),
+      prompts: [
+        {
+          id: `prompt_creator_focus_${now}`,
+          title: 'What are you most excited for?',
+          subtitle: 'Customize your feed with releases, feedback, and lounge rooms.',
+          singleSelect: false,
+          required: true,
+          options: [
+            {
+              id: `opt_drops_${now}`,
+              label: 'Releases & Sneak Peeks',
+              description: 'Be first to see announcements, changelogs, and drops.',
+              emoji: '✨',
+              roleIds: defaultRoleA,
+              channelIds: firstChannel,
+            },
+            {
+              id: `opt_showcase_${now + 1}`,
+              label: 'Art, Media & Feedback',
+              description: 'Post creations, polls, and behind-the-scenes work.',
+              emoji: '🎨',
+              roleIds: defaultRoleB,
+              channelIds: secondChannel,
+            },
+          ],
+        },
+        {
+          id: `prompt_creator_ping_${now + 2}`,
+          title: 'Want drop notifications?',
+          subtitle: 'You can update your roles & channels anytime.',
+          singleSelect: true,
+          required: false,
+          options: [
+            {
+              id: `opt_creator_notify_${now + 3}`,
+              label: 'Notify me for new drops',
+              description: 'Highlight streams, uploads, and community spotlights.',
+              emoji: '📣',
+              roleIds: [],
+              channelIds: [],
+            },
+            {
+              id: `opt_creator_browse_${now + 4}`,
+              label: 'Just exploring',
+              description: 'Browse silently without extra notifications.',
+              emoji: '👀',
+              roleIds: [],
+              channelIds: [],
+            },
+          ],
+        },
+      ],
+    };
+  }
 
   return {
     enabled: true,
@@ -144,14 +285,14 @@ export function createStarterOnboardingConfig(
     defaultChannelIds: channels.slice(0, 3).map((c) => c.id),
     prompts: [
       {
-        id: `prompt_vibe_${Date.now()}`,
+        id: `prompt_vibe_${now}`,
         title: 'What brings you here?',
         subtitle: 'Select all that match what you want to check out first.',
         singleSelect: false,
         required: true,
         options: [
           {
-            id: `opt_chat_${Date.now()}`,
+            id: `opt_chat_${now}`,
             label: 'Hang out & Chat',
             description: 'Jump straight into community discussions and daily threads.',
             emoji: '💬',
@@ -159,24 +300,24 @@ export function createStarterOnboardingConfig(
             channelIds: firstChannel,
           },
           {
-            id: `opt_events_${Date.now() + 1}`,
+            id: `opt_events_${now + 1}`,
             label: 'Polls, Media & Events',
             description: 'Vote in server polls and share clips or artwork.',
             emoji: '🎉',
             roleIds: defaultRoleB,
-            channelIds: channels[1]?.id ? [channels[1].id] : firstChannel,
+            channelIds: secondChannel,
           },
         ],
       },
       {
-        id: `prompt_pings_${Date.now() + 2}`,
+        id: `prompt_pings_${now + 2}`,
         title: 'How do you like your updates?',
         subtitle: 'Pick your preferred notification style (you can change this anytime).',
         singleSelect: true,
         required: false,
         options: [
           {
-            id: `opt_all_updates_${Date.now() + 3}`,
+            id: `opt_all_updates_${now + 3}`,
             label: 'Keep me posted',
             description: 'Highlight announcements, events, and community polls.',
             emoji: '🔔',
@@ -184,7 +325,7 @@ export function createStarterOnboardingConfig(
             channelIds: [],
           },
           {
-            id: `opt_chill_${Date.now() + 4}`,
+            id: `opt_chill_${now + 4}`,
             label: 'Just browsing',
             description: 'Keep things quiet while I explore at my own pace.',
             emoji: '🌙',
@@ -195,6 +336,14 @@ export function createStarterOnboardingConfig(
       },
     ],
   };
+}
+
+export function createStarterOnboardingConfig(
+  serverName: string,
+  items: ServerSidebarItem[],
+  roles: ServerRole[],
+): ServerOnboardingConfig {
+  return createOnboardingPresetConfig('community', serverName, items, roles);
 }
 
 /**
@@ -231,6 +380,8 @@ export function normalizeOnboardingProgressMap(
     out[uid] = {
       completedAt: typeof obj.completedAt === 'number' ? obj.completedAt : Date.now(),
       selectedOptionIds: cleanIdArray(obj.selectedOptionIds),
+      selectedChannelIds: cleanIdArray(obj.selectedChannelIds),
+      customChannelsInitialized: Boolean(obj.customChannelsInitialized),
     };
   }
   return out;
@@ -252,6 +403,8 @@ export function loadLocalOnboardingProgress(
     return {
       completedAt: typeof parsed.completedAt === 'number' ? parsed.completedAt : Date.now(),
       selectedOptionIds: cleanIdArray(parsed.selectedOptionIds),
+      selectedChannelIds: cleanIdArray(parsed.selectedChannelIds),
+      customChannelsInitialized: Boolean(parsed.customChannelsInitialized),
     };
   } catch {
     return null;

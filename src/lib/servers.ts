@@ -21,9 +21,12 @@ import {
   canAssignRoles,
   canAssignSpecificRole,
   canKickMembers,
+  canManageAutoMod,
   canManageChannels,
   canManageOnboarding,
+  canManageRoles,
   canManageServer,
+  canTimeoutMembers,
   checkIsOwner,
   createDefaultRole,
   getMemberRoles,
@@ -60,7 +63,7 @@ import {
 
 export const DEFAULT_SERVER_ID = 'talky_hq';
 export const DEFAULT_SERVER_OWNER_EMAIL = 'developer@gmail.com';
-export const TALKY_HQ_TEMPLATE_VERSION = 3;
+export const TALKY_HQ_TEMPLATE_VERSION = 4;
 
 const TALKY_HQ_CHRISTMAS_NAME_STYLE: ServerTextStyle = {
   ...DEFAULT_SERVER_TEXT_STYLE,
@@ -107,6 +110,7 @@ export interface ServerProfile {
   items: ServerSidebarItem[];
   roles: ServerRole[];
   memberRoles: Record<string, string[]>;
+  memberTimeouts?: Record<string, number>;
   autoMod: ServerAutoModConfig;
   onboarding: ServerOnboardingConfig;
   onboardingProgress?: Record<string, UserOnboardingProgress>;
@@ -289,6 +293,8 @@ function createTalkyHqRolesList(): ServerRole[] {
     viewChannels: true,
     sendMessages: true,
     replyMessages: true,
+    editOwnMessages: true,
+    deleteOwnMessages: true,
     addReactions: true,
     attachFiles: true,
     embedLinks: true,
@@ -297,21 +303,31 @@ function createTalkyHqRolesList(): ServerRole[] {
     mentionEveryone: true,
     administrator: true,
     manageServer: true,
+    manageRoles: true,
+    manageAutoMod: true,
     manageChannels: true,
     manageMessages: true,
     pinMessages: true,
     sendInLocked: true,
     assignRoles: true,
     kickMembers: true,
+    timeoutMembers: true,
     manageOnboarding: true,
     bypassSlowmode: true,
     bypassAutoMod: true,
+  };
+
+  const headAdminPerms = {
+    ...fullPerms,
+    administrator: false,
   };
 
   const adminPerms = {
     viewChannels: true,
     sendMessages: true,
     replyMessages: true,
+    editOwnMessages: true,
+    deleteOwnMessages: true,
     addReactions: true,
     attachFiles: true,
     embedLinks: true,
@@ -320,12 +336,15 @@ function createTalkyHqRolesList(): ServerRole[] {
     mentionEveryone: true,
     administrator: false,
     manageServer: true,
+    manageRoles: true,
+    manageAutoMod: true,
     manageChannels: true,
     manageMessages: true,
     pinMessages: true,
     sendInLocked: true,
     assignRoles: true,
     kickMembers: true,
+    timeoutMembers: true,
     manageOnboarding: true,
     bypassSlowmode: true,
     bypassAutoMod: true,
@@ -335,6 +354,8 @@ function createTalkyHqRolesList(): ServerRole[] {
     viewChannels: true,
     sendMessages: true,
     replyMessages: true,
+    editOwnMessages: true,
+    deleteOwnMessages: true,
     addReactions: true,
     attachFiles: true,
     embedLinks: true,
@@ -343,12 +364,15 @@ function createTalkyHqRolesList(): ServerRole[] {
     mentionEveryone: true,
     administrator: false,
     manageServer: false,
+    manageRoles: false,
+    manageAutoMod: false,
     manageChannels: false,
     manageMessages: true,
     pinMessages: true,
     sendInLocked: true,
     assignRoles: false,
     kickMembers: true,
+    timeoutMembers: true,
     manageOnboarding: false,
     bypassSlowmode: true,
     bypassAutoMod: true,
@@ -358,6 +382,8 @@ function createTalkyHqRolesList(): ServerRole[] {
     viewChannels: true,
     sendMessages: true,
     replyMessages: true,
+    editOwnMessages: true,
+    deleteOwnMessages: true,
     addReactions: true,
     attachFiles: true,
     embedLinks: true,
@@ -366,12 +392,15 @@ function createTalkyHqRolesList(): ServerRole[] {
     mentionEveryone: false,
     administrator: false,
     manageServer: false,
+    manageRoles: false,
+    manageAutoMod: false,
     manageChannels: false,
     manageMessages: true,
     pinMessages: true,
     sendInLocked: true,
     assignRoles: false,
     kickMembers: false,
+    timeoutMembers: false,
     manageOnboarding: false,
     bypassSlowmode: true,
     bypassAutoMod: false,
@@ -381,6 +410,8 @@ function createTalkyHqRolesList(): ServerRole[] {
     viewChannels: true,
     sendMessages: true,
     replyMessages: true,
+    editOwnMessages: true,
+    deleteOwnMessages: true,
     addReactions: true,
     attachFiles: true,
     embedLinks: true,
@@ -389,12 +420,15 @@ function createTalkyHqRolesList(): ServerRole[] {
     mentionEveryone: false,
     administrator: false,
     manageServer: false,
+    manageRoles: false,
+    manageAutoMod: false,
     manageChannels: false,
     manageMessages: false,
     pinMessages: false,
     sendInLocked: false,
     assignRoles: false,
     kickMembers: false,
+    timeoutMembers: false,
     manageOnboarding: false,
     bypassSlowmode: false,
     bypassAutoMod: false,
@@ -437,7 +471,7 @@ function createTalkyHqRolesList(): ServerRole[] {
       hoist: true,
       showTag: true,
       autoAssignOnJoin: false,
-      permissions: fullPerms,
+      permissions: headAdminPerms,
     },
     {
       id: 'role_admin',
@@ -636,6 +670,18 @@ export function normalizeSidebarItems(rawItems: unknown): ServerSidebarItem[] {
   return list;
 }
 
+function normalizeMemberTimeouts(raw: unknown): Record<string, number> {
+  if (!raw || typeof raw !== 'object') return {};
+  const out: Record<string, number> = {};
+  for (const [uid, val] of Object.entries(raw as Record<string, unknown>)) {
+    const num = Number(val);
+    if (uid && Number.isFinite(num) && num > 0) {
+      out[uid] = num;
+    }
+  }
+  return out;
+}
+
 export function createDefaultServerProfile(): ServerProfile {
   return {
     id: DEFAULT_SERVER_ID,
@@ -653,6 +699,7 @@ export function createDefaultServerProfile(): ServerProfile {
     items: Object.values(createStarterItems('starter')),
     roles: createTalkyHqRolesList(),
     memberRoles: {},
+    memberTimeouts: {},
     autoMod: { ...DEFAULT_SERVER_AUTOMOD },
     onboarding: { ...DEFAULT_SERVER_ONBOARDING, defaultChannelIds: [], prompts: [] },
     onboardingProgress: {},
@@ -661,10 +708,11 @@ export function createDefaultServerProfile(): ServerProfile {
 }
 
 export function normalizeServerProfile(
-  raw: (Partial<Omit<ServerProfile, 'items' | 'roles' | 'memberRoles' | 'autoMod' | 'onboarding' | 'onboardingProgress'>> & {
+  raw: (Partial<Omit<ServerProfile, 'items' | 'roles' | 'memberRoles' | 'memberTimeouts' | 'autoMod' | 'onboarding' | 'onboardingProgress'>> & {
     items?: unknown;
     roles?: unknown;
     memberRoles?: unknown;
+    memberTimeouts?: unknown;
     autoMod?: Partial<ServerAutoModConfig> | null;
     onboarding?: Partial<ServerOnboardingConfig> | null;
     onboardingProgress?: unknown;
@@ -714,6 +762,7 @@ export function normalizeServerProfile(
           : [],
     memberRoles:
       raw?.memberRoles !== undefined ? normalizeMemberRoles(raw.memberRoles) : {},
+    memberTimeouts: normalizeMemberTimeouts(raw?.memberTimeouts),
     autoMod: normalizeServerAutoMod(raw?.autoMod),
     onboarding: normalizeServerOnboarding(raw?.onboarding),
     onboardingProgress: normalizeOnboardingProgressMap(raw?.onboardingProgress),
@@ -816,10 +865,75 @@ export async function ensureDefaultServerAndMembership(userId: string): Promise<
       : {};
 
     const defaultRoles = createTalkyHqRolesList();
-    const defaultRoleIds = new Set(defaultRoles.map((r) => r.id));
-    const extraCustomRoles = normalized.roles.filter((r) => !defaultRoleIds.has(r.id));
-    const mergedRoles = [...defaultRoles, ...extraCustomRoles].map((role, idx) =>
-      createDefaultRole(idx, { ...role, position: idx }),
+    const defaultRoleById = new Map(defaultRoles.map((r) => [r.id, r]));
+    const existingRoleById = new Map(normalized.roles.map((r) => [r.id, r]));
+    const extraCustomRoles = normalized.roles.filter((r) => !defaultRoleById.has(r.id));
+    const hasModernVisualTemplate =
+      typeof val.templateVersion === 'number' && val.templateVersion >= 3;
+
+    const mergedBaseRoles = hasModernVisualTemplate
+      ? normalized.roles
+          .filter((r) => defaultRoleById.has(r.id))
+          .map((existingRole) => {
+            const defRole = defaultRoleById.get(existingRole.id)!;
+            if (existingRole.id === 'role_head_admin') {
+              return {
+                ...existingRole,
+                permissions: {
+                  ...defRole.permissions,
+                  ...existingRole.permissions,
+                  administrator: false,
+                  manageRoles: true,
+                  manageAutoMod: true,
+                  timeoutMembers: true,
+                  editOwnMessages: true,
+                  deleteOwnMessages: true,
+                },
+              };
+            }
+            if (existingRole.id === 'role_admin') {
+              return {
+                ...existingRole,
+                permissions: {
+                  ...defRole.permissions,
+                  ...existingRole.permissions,
+                  manageRoles: true,
+                  manageAutoMod: true,
+                  timeoutMembers: true,
+                  editOwnMessages: true,
+                  deleteOwnMessages: true,
+                },
+              };
+            }
+            if (existingRole.id === 'role_moderator') {
+              return {
+                ...existingRole,
+                permissions: {
+                  ...defRole.permissions,
+                  ...existingRole.permissions,
+                  timeoutMembers: true,
+                  editOwnMessages: true,
+                  deleteOwnMessages: true,
+                },
+              };
+            }
+            return {
+              ...existingRole,
+              permissions: {
+                ...defRole.permissions,
+                ...existingRole.permissions,
+              },
+            };
+          })
+      : defaultRoles;
+
+    // Ensure any missing default roles are re-inserted when upgrading from v3
+    const missingDefaults = hasModernVisualTemplate
+      ? defaultRoles.filter((r) => !existingRoleById.has(r.id))
+      : [];
+
+    const mergedRoles = [...mergedBaseRoles, ...missingDefaults, ...extraCustomRoles].map(
+      (role, idx) => createDefaultRole(idx, { ...role, position: idx }),
     );
     const rolesMap: Record<string, ServerRole> = {};
     for (const r of mergedRoles) {
@@ -855,8 +969,12 @@ export async function ensureDefaultServerAndMembership(userId: string): Promise<
     }
 
     updates[`servers/${DEFAULT_SERVER_ID}/name`] = val.name?.trim() || 'Talky HQ';
-    updates[`servers/${DEFAULT_SERVER_ID}/nameStyle`] = { ...TALKY_HQ_CHRISTMAS_NAME_STYLE };
-    updates[`servers/${DEFAULT_SERVER_ID}/theme`] = { ...TALKY_HQ_CHRISTMAS_THEME };
+    if (!hasModernVisualTemplate || val.nameStyle === undefined) {
+      updates[`servers/${DEFAULT_SERVER_ID}/nameStyle`] = { ...TALKY_HQ_CHRISTMAS_NAME_STYLE };
+    }
+    if (!hasModernVisualTemplate || val.theme === undefined) {
+      updates[`servers/${DEFAULT_SERVER_ID}/theme`] = { ...TALKY_HQ_CHRISTMAS_THEME };
+    }
     if (val.items === undefined) {
       updates[`servers/${DEFAULT_SERVER_ID}/items`] = createStarterItems('starter');
     }
@@ -1463,7 +1581,7 @@ export async function saveServerRoles(
   memberRoles?: Record<string, string[]>;
   error?: string;
 }> {
-  if (!canManageServer(actingUser, server)) {
+  if (!canManageRoles(actingUser, server)) {
     return { ok: false, error: 'You do not have permission to manage roles.' };
   }
 
@@ -1685,6 +1803,65 @@ export async function kickServerMember(
   }
 }
 
+export async function saveServerAutoMod(
+  actingUser: UserProfile,
+  server: ServerProfile,
+  autoMod: ServerAutoModConfig,
+): Promise<{ ok: boolean; autoMod?: ServerAutoModConfig; error?: string }> {
+  if (!canManageAutoMod(actingUser, server)) {
+    return { ok: false, error: 'You do not have permission to configure AutoMod.' };
+  }
+  const serverId = server.id || DEFAULT_SERVER_ID;
+  const cleanAutoMod = normalizeServerAutoMod(autoMod);
+  try {
+    await dbUpdate(dbRef(`servers/${serverId}`), {
+      autoMod: cleanAutoMod,
+      updatedAt: Date.now(),
+    });
+    return { ok: true, autoMod: cleanAutoMod };
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : 'Could not save AutoMod configuration.';
+    return { ok: false, error: msg };
+  }
+}
+
+export async function timeoutServerMember(
+  actingUser: UserProfile,
+  server: ServerProfile,
+  targetMember: UserProfile,
+  durationMs: number,
+): Promise<{ ok: boolean; expiresAt?: number | null; error?: string }> {
+  if (!canTimeoutMembers(actingUser, server)) {
+    return { ok: false, error: 'You do not have permission to time out members.' };
+  }
+  if (targetMember.id === actingUser.id) {
+    return { ok: false, error: 'You cannot time out yourself.' };
+  }
+  if (
+    checkIsOwner(targetMember, server) ||
+    !canActOnMemberHierarchy(actingUser, server, targetMember.id, targetMember)
+  ) {
+    return {
+      ok: false,
+      error: 'You cannot time out a member whose highest role is equal to or higher than yours.',
+    };
+  }
+
+  const serverId = server.id || DEFAULT_SERVER_ID;
+  const expiresAt = durationMs > 0 ? Date.now() + durationMs : null;
+
+  try {
+    await dbUpdate(dbRef(`servers/${serverId}`), {
+      [`memberTimeouts/${targetMember.id}`]: expiresAt,
+      updatedAt: Date.now(),
+    });
+    return { ok: true, expiresAt };
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : 'Could not update member timeout.';
+    return { ok: false, error: msg };
+  }
+}
+
 export async function saveServerOnboarding(
   actingUser: UserProfile,
   server: ServerProfile,
@@ -1727,6 +1904,7 @@ export async function completeServerOnboarding(
   actingUser: UserProfile,
   server: ServerProfile,
   selectedOptionIds: string[],
+  selectedChannelIds?: string[],
 ): Promise<{ ok: boolean; error?: string }> {
   if (!actingUser?.id) {
     return { ok: false, error: 'Sign in required.' };
@@ -1757,9 +1935,19 @@ export async function completeServerOnboarding(
     new Set([...preservedNonOnboardingRoles, ...chosenRoleIds]),
   );
 
+  const cleanChannelIds = Array.isArray(selectedChannelIds)
+    ? Array.from(new Set(selectedChannelIds.filter((id) => typeof id === 'string' && id.trim().length > 0)))
+    : undefined;
+
   const progress: UserOnboardingProgress = {
     completedAt: Date.now(),
     selectedOptionIds: Array.from(selectedSet),
+    ...(cleanChannelIds !== undefined
+      ? {
+          selectedChannelIds: cleanChannelIds,
+          customChannelsInitialized: true,
+        }
+      : {}),
   };
   saveLocalOnboardingProgress(serverId, actingUser.id, progress);
 
