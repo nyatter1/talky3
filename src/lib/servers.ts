@@ -17,14 +17,32 @@ import {
   type UserProfile,
 } from './storage';
 import {
+  canActOnMemberHierarchy,
   canAssignRoles,
+  canAssignSpecificRole,
+  canKickMembers,
   canManageChannels,
+  canManageOnboarding,
   canManageServer,
+  checkIsOwner,
   createDefaultRole,
+  getMemberRoles,
+  getUserHighestRolePosition,
+  getUserServerPermissions,
+  isPrivilegedStaffRole,
   normalizeMemberRoles,
   normalizeServerRoles,
   type ServerRole,
 } from './roles';
+import {
+  DEFAULT_SERVER_ONBOARDING,
+  getOnboardingManagedRoleIds,
+  normalizeOnboardingProgressMap,
+  normalizeServerOnboarding,
+  saveLocalOnboardingProgress,
+  type ServerOnboardingConfig,
+  type UserOnboardingProgress,
+} from './onboarding';
 import {
   DEFAULT_SERVER_AUTOMOD,
   DEFAULT_SERVER_TEXT_STYLE,
@@ -90,6 +108,8 @@ export interface ServerProfile {
   roles: ServerRole[];
   memberRoles: Record<string, string[]>;
   autoMod: ServerAutoModConfig;
+  onboarding: ServerOnboardingConfig;
+  onboardingProgress?: Record<string, UserOnboardingProgress>;
   templateVersion?: number;
   createdAt?: number;
   updatedAt?: number;
@@ -270,6 +290,11 @@ function createTalkyHqRolesList(): ServerRole[] {
     sendMessages: true,
     replyMessages: true,
     addReactions: true,
+    attachFiles: true,
+    embedLinks: true,
+    createPolls: true,
+    useSlashCommands: true,
+    mentionEveryone: true,
     administrator: true,
     manageServer: true,
     manageChannels: true,
@@ -277,6 +302,8 @@ function createTalkyHqRolesList(): ServerRole[] {
     pinMessages: true,
     sendInLocked: true,
     assignRoles: true,
+    kickMembers: true,
+    manageOnboarding: true,
     bypassSlowmode: true,
     bypassAutoMod: true,
   };
@@ -286,6 +313,11 @@ function createTalkyHqRolesList(): ServerRole[] {
     sendMessages: true,
     replyMessages: true,
     addReactions: true,
+    attachFiles: true,
+    embedLinks: true,
+    createPolls: true,
+    useSlashCommands: true,
+    mentionEveryone: true,
     administrator: false,
     manageServer: true,
     manageChannels: true,
@@ -293,6 +325,8 @@ function createTalkyHqRolesList(): ServerRole[] {
     pinMessages: true,
     sendInLocked: true,
     assignRoles: true,
+    kickMembers: true,
+    manageOnboarding: true,
     bypassSlowmode: true,
     bypassAutoMod: true,
   };
@@ -302,6 +336,11 @@ function createTalkyHqRolesList(): ServerRole[] {
     sendMessages: true,
     replyMessages: true,
     addReactions: true,
+    attachFiles: true,
+    embedLinks: true,
+    createPolls: true,
+    useSlashCommands: true,
+    mentionEveryone: true,
     administrator: false,
     manageServer: false,
     manageChannels: false,
@@ -309,6 +348,8 @@ function createTalkyHqRolesList(): ServerRole[] {
     pinMessages: true,
     sendInLocked: true,
     assignRoles: false,
+    kickMembers: true,
+    manageOnboarding: false,
     bypassSlowmode: true,
     bypassAutoMod: true,
   };
@@ -318,6 +359,11 @@ function createTalkyHqRolesList(): ServerRole[] {
     sendMessages: true,
     replyMessages: true,
     addReactions: true,
+    attachFiles: true,
+    embedLinks: true,
+    createPolls: true,
+    useSlashCommands: true,
+    mentionEveryone: false,
     administrator: false,
     manageServer: false,
     manageChannels: false,
@@ -325,6 +371,8 @@ function createTalkyHqRolesList(): ServerRole[] {
     pinMessages: true,
     sendInLocked: true,
     assignRoles: false,
+    kickMembers: false,
+    manageOnboarding: false,
     bypassSlowmode: true,
     bypassAutoMod: false,
   };
@@ -334,6 +382,11 @@ function createTalkyHqRolesList(): ServerRole[] {
     sendMessages: true,
     replyMessages: true,
     addReactions: true,
+    attachFiles: true,
+    embedLinks: true,
+    createPolls: true,
+    useSlashCommands: true,
+    mentionEveryone: false,
     administrator: false,
     manageServer: false,
     manageChannels: false,
@@ -341,6 +394,8 @@ function createTalkyHqRolesList(): ServerRole[] {
     pinMessages: false,
     sendInLocked: false,
     assignRoles: false,
+    kickMembers: false,
+    manageOnboarding: false,
     bypassSlowmode: false,
     bypassAutoMod: false,
   };
@@ -599,16 +654,20 @@ export function createDefaultServerProfile(): ServerProfile {
     roles: createTalkyHqRolesList(),
     memberRoles: {},
     autoMod: { ...DEFAULT_SERVER_AUTOMOD },
+    onboarding: { ...DEFAULT_SERVER_ONBOARDING, defaultChannelIds: [], prompts: [] },
+    onboardingProgress: {},
     templateVersion: TALKY_HQ_TEMPLATE_VERSION,
   };
 }
 
 export function normalizeServerProfile(
-  raw: (Partial<Omit<ServerProfile, 'items' | 'roles' | 'memberRoles' | 'autoMod'>> & {
+  raw: (Partial<Omit<ServerProfile, 'items' | 'roles' | 'memberRoles' | 'autoMod' | 'onboarding' | 'onboardingProgress'>> & {
     items?: unknown;
     roles?: unknown;
     memberRoles?: unknown;
     autoMod?: Partial<ServerAutoModConfig> | null;
+    onboarding?: Partial<ServerOnboardingConfig> | null;
+    onboardingProgress?: unknown;
   }) | null | undefined,
   fallbackId = DEFAULT_SERVER_ID,
 ): ServerProfile {
@@ -656,6 +715,8 @@ export function normalizeServerProfile(
     memberRoles:
       raw?.memberRoles !== undefined ? normalizeMemberRoles(raw.memberRoles) : {},
     autoMod: normalizeServerAutoMod(raw?.autoMod),
+    onboarding: normalizeServerOnboarding(raw?.onboarding),
+    onboardingProgress: normalizeOnboardingProgressMap(raw?.onboardingProgress),
     templateVersion: typeof raw?.templateVersion === 'number' ? raw.templateVersion : undefined,
     createdAt: raw?.createdAt,
     updatedAt: raw?.updatedAt,
@@ -1211,6 +1272,7 @@ export async function createPersonalServer(
     theme: { ...DEFAULT_SERVER_THEME },
     items: starterItems,
     autoMod: { ...DEFAULT_SERVER_AUTOMOD },
+    onboarding: { ...DEFAULT_SERVER_ONBOARDING, defaultChannelIds: [], prompts: [] },
     createdAt: now,
     updatedAt: now,
     members: {
@@ -1406,20 +1468,93 @@ export async function saveServerRoles(
   }
 
   const serverId = server.id || DEFAULT_SERVER_ID;
-  const indexedRoles: Record<string, ServerRole> = {};
-  const normalizedRoles = roles.map((role, idx) => {
-    const clean = createDefaultRole(idx, { ...role, position: idx });
-    indexedRoles[clean.id] = clean;
-    return clean;
-  });
+  const actorIsOwner = checkIsOwner(actingUser, server);
+  const actorHighestPos = getUserHighestRolePosition(actingUser, server);
+  const actorPerms = getUserServerPermissions(actingUser, server);
 
-  const validRoleIds = new Set(normalizedRoles.map((r) => r.id));
-  const rawMemberMap = memberRoles !== undefined ? memberRoles : server.memberRoles || {};
+  // Enforce strict Discord Role Hierarchy: non-owners CANNOT edit, move, delete,
+  // or insert roles at or above their own highest role position, nor grant permissions they lack.
+  let finalRoleList: ServerRole[];
+  if (actorIsOwner) {
+    finalRoleList = roles.map((role, idx) =>
+      createDefaultRole(idx, { ...role, position: idx }),
+    );
+  } else {
+    if (!Number.isFinite(actorHighestPos)) {
+      return { ok: false, error: 'You do not hold a role high enough to manage server roles.' };
+    }
+    const existingRoles = normalizeServerRoles(server.roles);
+    const lockedTopRoles = existingRoles.filter((r) => r.position <= actorHighestPos);
+    const lockedTopIds = new Set(lockedTopRoles.map((r) => r.id));
+
+    const editableRoles = roles
+      .filter((r) => !lockedTopIds.has(r.id))
+      .map((role, offset) => {
+        const clean = createDefaultRole(lockedTopRoles.length + offset, {
+          ...role,
+          position: lockedTopRoles.length + offset,
+        });
+        // Non-owners cannot grant administrator or permissions they do not possess
+        const clampedPerms = { ...clean.permissions, administrator: false };
+        (Object.keys(clampedPerms) as Array<keyof typeof clampedPerms>).forEach((k) => {
+          if (!actorPerms[k]) {
+            clampedPerms[k] = false;
+          }
+        });
+        return { ...clean, permissions: clampedPerms };
+      });
+
+    finalRoleList = [...lockedTopRoles, ...editableRoles].map((r, idx) => ({
+      ...r,
+      position: idx,
+    }));
+  }
+
+  const indexedRoles: Record<string, ServerRole> = {};
+  for (const clean of finalRoleList) {
+    indexedRoles[clean.id] = clean;
+  }
+
+  const roleById = new Map(finalRoleList.map((r) => [r.id, r]));
+  const existingMemberRoles = server.memberRoles || {};
+  const rawMemberMap = memberRoles !== undefined ? memberRoles : existingMemberRoles;
   const cleanedMemberRoles: Record<string, string[]> = {};
-  for (const [uid, roleIds] of Object.entries(rawMemberMap)) {
-    const kept = Array.from(new Set(roleIds)).filter((rid) => validRoleIds.has(rid));
-    if (kept.length > 0) {
-      cleanedMemberRoles[uid] = kept;
+
+  const allUserIds = new Set([
+    ...Object.keys(existingMemberRoles),
+    ...Object.keys(rawMemberMap),
+  ]);
+
+  for (const uid of allUserIds) {
+    const prevIds = (existingMemberRoles[uid] || []).filter((rid) => roleById.has(rid));
+    const proposedIds = Array.from(new Set(rawMemberMap[uid] || [])).filter((rid) =>
+      roleById.has(rid),
+    );
+
+    if (actorIsOwner) {
+      if (proposedIds.length > 0) cleanedMemberRoles[uid] = proposedIds;
+      continue;
+    }
+
+    // Non-owners: preserve all locked (>= actor rank) roles on every user and block editing higher/equal members
+    const canModifyTarget = canActOnMemberHierarchy(actingUser, server, uid);
+    const lockedPrev = prevIds.filter((rid) => {
+      const role = roleById.get(rid);
+      return role ? role.position <= actorHighestPos : false;
+    });
+    const editableProposed = canModifyTarget
+      ? proposedIds.filter((rid) => {
+          const role = roleById.get(rid);
+          return role ? role.position > actorHighestPos : false;
+        })
+      : prevIds.filter((rid) => {
+          const role = roleById.get(rid);
+          return role ? role.position > actorHighestPos : false;
+        });
+
+    const merged = Array.from(new Set([...lockedPrev, ...editableProposed]));
+    if (merged.length > 0) {
+      cleanedMemberRoles[uid] = merged;
     }
   }
 
@@ -1431,7 +1566,7 @@ export async function saveServerRoles(
     });
     return {
       ok: true,
-      roles: normalizedRoles,
+      roles: finalRoleList,
       memberRoles: cleanedMemberRoles,
     };
   } catch (err) {
@@ -1450,9 +1585,50 @@ export async function updateMemberRoles(
     return { ok: false, error: 'You do not have permission to assign roles.' };
   }
 
+  const actorIsOwner = checkIsOwner(actingUser, server);
+  if (!actorIsOwner && !canActOnMemberHierarchy(actingUser, server, targetUserId)) {
+    return {
+      ok: false,
+      error: 'You cannot change roles for a member ranked equal to or higher than you.',
+    };
+  }
+
   const serverId = server.id || DEFAULT_SERVER_ID;
-  const validRoleIds = new Set((server.roles || []).map((r) => r.id));
-  const cleanIds = Array.from(new Set(nextRoleIds)).filter((id) => validRoleIds.has(id));
+  const roleById = new Map((server.roles || []).map((r) => [r.id, r]));
+  const currentIds = (server.memberRoles?.[targetUserId] || []).filter((id) =>
+    roleById.has(id),
+  );
+  const requestedSet = new Set(
+    Array.from(new Set(nextRoleIds)).filter((id) => roleById.has(id)),
+  );
+  const currentSet = new Set(currentIds);
+
+  if (!actorIsOwner) {
+    for (const rid of requestedSet) {
+      if (!currentSet.has(rid)) {
+        const role = roleById.get(rid);
+        if (!role || !canAssignSpecificRole(actingUser, server, role)) {
+          return {
+            ok: false,
+            error: `You cannot assign "${role?.name || 'that role'}" because it is ranked at or above your highest role.`,
+          };
+        }
+      }
+    }
+    for (const rid of currentSet) {
+      if (!requestedSet.has(rid)) {
+        const role = roleById.get(rid);
+        if (!role || !canAssignSpecificRole(actingUser, server, role)) {
+          return {
+            ok: false,
+            error: `You cannot remove "${role?.name || 'that role'}" because it is ranked at or above your highest role.`,
+          };
+        }
+      }
+    }
+  }
+
+  const cleanIds = Array.from(requestedSet);
   const nextMap: Record<string, string[]> = { ...(server.memberRoles || {}) };
   if (cleanIds.length > 0) {
     nextMap[targetUserId] = cleanIds;
@@ -1471,3 +1647,133 @@ export async function updateMemberRoles(
     return { ok: false, error: msg };
   }
 }
+
+export async function kickServerMember(
+  actingUser: UserProfile,
+  server: ServerProfile,
+  targetMember: UserProfile,
+): Promise<{ ok: boolean; error?: string }> {
+  if (server.id === DEFAULT_SERVER_ID) {
+    return { ok: false, error: 'Members cannot be kicked from Talky HQ.' };
+  }
+  if (!canKickMembers(actingUser, server)) {
+    return { ok: false, error: 'You do not have permission to kick members.' };
+  }
+  if (targetMember.id === actingUser.id) {
+    return { ok: false, error: 'You cannot kick yourself.' };
+  }
+  if (
+    checkIsOwner(targetMember, server) ||
+    !canActOnMemberHierarchy(actingUser, server, targetMember.id, targetMember)
+  ) {
+    return {
+      ok: false,
+      error: 'You cannot kick a member whose highest role is equal to or higher than yours.',
+    };
+  }
+
+  try {
+    await dbUpdate(dbRef(`servers/${server.id}`), {
+      [`members/${targetMember.id}`]: null,
+      [`memberRoles/${targetMember.id}`]: null,
+      updatedAt: Date.now(),
+    });
+    return { ok: true };
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : 'Could not kick member.';
+    return { ok: false, error: msg };
+  }
+}
+
+export async function saveServerOnboarding(
+  actingUser: UserProfile,
+  server: ServerProfile,
+  onboarding: ServerOnboardingConfig,
+): Promise<{ ok: boolean; onboarding?: ServerOnboardingConfig; error?: string }> {
+  if (!canManageOnboarding(actingUser, server)) {
+    return { ok: false, error: 'You do not have permission to manage onboarding.' };
+  }
+  const serverId = server.id || DEFAULT_SERVER_ID;
+  const normalized = normalizeServerOnboarding(onboarding);
+
+  // Strip any privileged staff roles from onboarding options for safety
+  const safeRoleIds = new Set(
+    (server.roles || []).filter((r) => !isPrivilegedStaffRole(r)).map((r) => r.id),
+  );
+  const sanitized: ServerOnboardingConfig = {
+    ...normalized,
+    prompts: normalized.prompts.map((p) => ({
+      ...p,
+      options: p.options.map((o) => ({
+        ...o,
+        roleIds: o.roleIds.filter((rid) => safeRoleIds.has(rid)),
+      })),
+    })),
+  };
+
+  try {
+    await dbUpdate(dbRef(`servers/${serverId}`), {
+      onboarding: sanitized,
+      updatedAt: Date.now(),
+    });
+    return { ok: true, onboarding: sanitized };
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : 'Could not save onboarding setup.';
+    return { ok: false, error: msg };
+  }
+}
+
+export async function completeServerOnboarding(
+  actingUser: UserProfile,
+  server: ServerProfile,
+  selectedOptionIds: string[],
+): Promise<{ ok: boolean; error?: string }> {
+  if (!actingUser?.id) {
+    return { ok: false, error: 'Sign in required.' };
+  }
+
+  const serverId = server.id || DEFAULT_SERVER_ID;
+  const onboarding = normalizeServerOnboarding(server.onboarding);
+  const managedRoleIds = getOnboardingManagedRoleIds(onboarding, server.roles || []);
+
+  const selectedSet = new Set(selectedOptionIds);
+  const chosenRoleIds = new Set<string>();
+  for (const prompt of onboarding.prompts) {
+    for (const opt of prompt.options) {
+      if (!selectedSet.has(opt.id)) continue;
+      for (const rid of opt.roleIds) {
+        if (managedRoleIds.has(rid)) {
+          chosenRoleIds.add(rid);
+        }
+      }
+    }
+  }
+
+  const existingRoles = getMemberRoles(server, actingUser.id).map((r) => r.id);
+  const preservedNonOnboardingRoles = existingRoles.filter(
+    (rid) => !managedRoleIds.has(rid),
+  );
+  const nextMemberRoles = Array.from(
+    new Set([...preservedNonOnboardingRoles, ...chosenRoleIds]),
+  );
+
+  const progress: UserOnboardingProgress = {
+    completedAt: Date.now(),
+    selectedOptionIds: Array.from(selectedSet),
+  };
+  saveLocalOnboardingProgress(serverId, actingUser.id, progress);
+
+  try {
+    await dbUpdate(dbRef(`servers/${serverId}`), {
+      [`memberRoles/${actingUser.id}`]:
+        nextMemberRoles.length > 0 ? nextMemberRoles : null,
+      [`onboardingProgress/${actingUser.id}`]: progress,
+      updatedAt: Date.now(),
+    });
+    return { ok: true };
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : 'Could not save onboarding choices.';
+    return { ok: false, error: msg };
+  }
+}
+

@@ -46,24 +46,27 @@ export function searchMentionCandidates(
   members: UserProfile[],
   currentUserId: string,
   limit = 10,
+  allowEveryone = true,
 ): MentionCandidate[] {
   const q = query.trim().toLowerCase();
-  const specials: MentionCandidate[] = [
-    {
-      kind: 'special',
-      id: 'everyone',
-      handle: 'everyone',
-      label: '@everyone',
-      description: 'Notify all members in this channel',
-    },
-    {
-      kind: 'special',
-      id: 'here',
-      handle: 'here',
-      label: '@here',
-      description: 'Notify active members in this channel',
-    },
-  ];
+  const specials: MentionCandidate[] = allowEveryone
+    ? [
+        {
+          kind: 'special',
+          id: 'everyone',
+          handle: 'everyone',
+          label: '@everyone',
+          description: 'Notify all members in this channel',
+        },
+        {
+          kind: 'special',
+          id: 'here',
+          handle: 'here',
+          label: '@here',
+          description: 'Notify active members in this channel',
+        },
+      ]
+    : [];
 
   const matchedSpecials = q
     ? specials.filter((s) => s.handle.startsWith(q) || s.handle.includes(q))
@@ -116,6 +119,7 @@ const MENTION_TOKEN_REGEX = /(^|[\s(])@([a-zA-Z0-9_.-]{1,32})(?=$|[\s.,!?;:)])/g
 export function extractMessageMentions(
   content: string,
   members: UserProfile[],
+  allowEveryone = true,
 ): MessageMentions {
   let everyone = false;
   const userIdSet = new Set<string>();
@@ -132,7 +136,9 @@ export function extractMessageMentions(
   while ((match = MENTION_TOKEN_REGEX.exec(content)) !== null) {
     const handle = match[2].toLowerCase();
     if (handle === 'everyone' || handle === 'here') {
-      everyone = true;
+      if (allowEveryone) {
+        everyone = true;
+      }
     } else {
       const target = byUsername.get(handle);
       if (target) {
@@ -151,19 +157,24 @@ export function extractMessageMentions(
 export function doesMessageMentionUser(
   msg: ChannelMessage,
   targetUser: UserProfile,
+  allowEveryone = true,
 ): boolean {
   if (!targetUser?.id) return false;
-  if (msg.mentions?.everyone) return true;
+  if (allowEveryone && msg.mentions?.everyone) return true;
   if (msg.mentions?.userIds?.includes(targetUser.id)) return true;
   if (msg.replyTo?.authorId === targetUser.id) return true;
 
   const targetUsername = (targetUser.username || '').trim().toLowerCase();
+  const hasStoredMentions = msg.mentions !== undefined;
   MENTION_TOKEN_REGEX.lastIndex = 0;
   let match: RegExpExecArray | null;
   while ((match = MENTION_TOKEN_REGEX.exec(msg.content || '')) !== null) {
     const handle = match[2].toLowerCase();
     if (handle === 'everyone' || handle === 'here') {
-      return true;
+      if (allowEveryone && !hasStoredMentions) {
+        return true;
+      }
+      continue;
     }
     if (targetUsername && handle === targetUsername) {
       return true;
@@ -196,6 +207,7 @@ export function buildMemberUsernameMap(
 export function parseMessageSegmentsWithMap(
   content: string,
   byUsername: Map<string, UserProfile>,
+  allowEveryone = true,
 ): MessageSegment[] {
   if (!content) return [];
 
@@ -221,7 +233,11 @@ export function parseMessageSegmentsWithMap(
     if (token.startsWith('@')) {
       const handle = token.slice(1).toLowerCase();
       if (handle === 'everyone' || handle === 'here') {
-        segments.push({ type: 'mention-special', handle, raw: token });
+        if (allowEveryone) {
+          segments.push({ type: 'mention-special', handle, raw: token });
+        } else {
+          segments.push({ type: 'text', value: token });
+        }
       } else {
         const matchedUser = byUsername.get(handle);
         if (matchedUser) {
@@ -247,9 +263,14 @@ export function parseMessageSegmentsWithMap(
 export function parseMessageSegments(
   content: string,
   members: UserProfile[],
+  allowEveryone = true,
 ): MessageSegment[] {
   if (!content) return [];
-  return parseMessageSegmentsWithMap(content, buildMemberUsernameMap(members));
+  return parseMessageSegmentsWithMap(
+    content,
+    buildMemberUsernameMap(members),
+    allowEveryone,
+  );
 }
 
 export type MarkdownInlineToken =

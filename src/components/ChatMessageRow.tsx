@@ -12,7 +12,11 @@ import {
 } from 'lucide-react';
 import { DEFAULT_CROP, type UserProfile } from '../lib/storage';
 import { isServerOwner, type ServerProfile } from '../lib/servers';
-import { getMemberHoistedRole } from '../lib/roles';
+import {
+  canEmbedLinks,
+  canMentionEveryone,
+  getMemberHoistedRole,
+} from '../lib/roles';
 import { hexToRgba } from '../lib/serverStyles';
 import type { ChannelMessage } from '../lib/messages';
 import { getAvatarDecorationById } from '../lib/vitroCatalog';
@@ -231,9 +235,19 @@ export const ChatMessageRow = memo(function ChatMessageRow({
   );
 
   const isOwn = msg.authorId === currentUser.id;
+  const authorCanEmbedLinks = authorProfile
+    ? canEmbedLinks(authorProfile, server)
+    : true;
+  const allowEveryoneRender =
+    msg.mentions !== undefined
+      ? Boolean(msg.mentions.everyone)
+      : authorProfile
+        ? canMentionEveryone(authorProfile, server)
+        : false;
+
   const isMentioningMe = useMemo(
-    () => !isOwn && doesMessageMentionUser(msg, currentUser),
-    [isOwn, msg, currentUser],
+    () => !isOwn && doesMessageMentionUser(msg, currentUser, allowEveryoneRender),
+    [isOwn, msg, currentUser, allowEveryoneRender],
   );
   const canDelete = isOwn || canModerate;
 
@@ -262,8 +276,14 @@ export const ChatMessageRow = memo(function ChatMessageRow({
 
   const segments = useMemo(
     () =>
-      msg.content ? parseMessageSegmentsWithMap(msg.content, membersByUsername) : [],
-    [msg.content, membersByUsername],
+      msg.content
+        ? parseMessageSegmentsWithMap(
+            msg.content,
+            membersByUsername,
+            allowEveryoneRender,
+          )
+        : [],
+    [msg.content, membersByUsername, allowEveryoneRender],
   );
 
   async function handleCopy() {
@@ -590,6 +610,9 @@ export const ChatMessageRow = memo(function ChatMessageRow({
                       );
                     }
                     if (seg.type === 'url') {
+                      if (!authorCanEmbedLinks) {
+                        return <span key={sIdx}>{seg.raw}</span>;
+                      }
                       return (
                         <a
                           key={sIdx}

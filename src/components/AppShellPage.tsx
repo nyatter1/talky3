@@ -22,6 +22,7 @@ import {
   Settings,
   Snowflake,
   Sparkles,
+  UserX,
   Users,
   X,
 } from 'lucide-react';
@@ -30,7 +31,9 @@ import { ChristmasLightsBar } from './ChristmasLightsBar';
 import { DEFAULT_CROP, type UserProfile } from '../lib/storage';
 import {
   DEFAULT_SERVER_ID,
+  completeServerOnboarding,
   isServerOwner,
+  kickServerMember,
   leaveServer,
   saveServerItems,
   subscribeToGlobalServers,
@@ -41,7 +44,10 @@ import {
 } from '../lib/servers';
 import {
   buildRoleNamePresentation,
+  canActOnMemberHierarchy,
   canAssignRoles,
+  canAssignSpecificRole,
+  canKickMembers,
   canManageChannels,
   canManageServer,
   canPinMessages,
@@ -50,6 +56,7 @@ import {
   getMemberRoles,
   type ServerRole,
 } from '../lib/roles';
+import { loadLocalOnboardingProgress } from '../lib/onboarding';
 import {
   buildChannelTextPresentation,
   buildServerNameTextPresentation,
@@ -82,6 +89,7 @@ import { ChannelChatView } from './ChannelChatView';
 import { CreateServerModal } from './CreateServerModal';
 import { AccountSwitcherModal } from './AccountSwitcherModal';
 import { InstallAppModal } from './PWAInstallModal';
+import { ServerOnboardingModal } from './ServerOnboardingModal';
 import { usePWAInstall } from '../lib/usePWAInstall';
 import {
   GlobalServerDirectory,
@@ -192,6 +200,13 @@ export function AppShellPage({
     mode: 'channel' | 'divider';
     item: ServerSidebarItem | null;
   } | null>(null);
+  const [onboardingModalOpen, setOnboardingModalOpen] = useState(false);
+  const [dismissedOnboardingServerIds, setDismissedOnboardingServerIds] = useState<
+    Record<string, boolean>
+  >({});
+  const [memberActionError, setMemberActionError] = useState('');
+  const [confirmKickMemberId, setConfirmKickMemberId] = useState<string | null>(null);
+  const [kickingMember, setKickingMember] = useState(false);
 
   const serverMenuRef = useRef<HTMLDivElement>(null);
   const popoutRef = useRef<HTMLDivElement>(null);
@@ -260,14 +275,53 @@ export function AppShellPage({
     }
   }, [visibleChannels, activeChannelId]);
 
+  const hasOnboarding = Boolean(
+    server.onboarding?.enabled && server.onboarding.prompts.length > 0,
+  );
+  const userOnboardingDone = useMemo(() => {
+    if (!hasOnboarding) return true;
+    return Boolean(
+      server.onboardingProgress?.[user.id] ||
+        loadLocalOnboardingProgress(server.id, user.id),
+    );
+  }, [hasOnboarding, server.onboardingProgress, server.id, user.id]);
+
   useEffect(() => {
     setSelectedMemberId(null);
+    setMemberActionError('');
+    setConfirmKickMemberId(null);
     setUserPopupOpen(false);
     setServerMenuOpen(false);
     setPinnedDrawerOpen(false);
     setSearchDrawerOpen(false);
     setSearchQuery('');
   }, [server.id]);
+
+  useEffect(() => {
+    setMemberActionError('');
+    setConfirmKickMemberId(null);
+  }, [selectedMemberId]);
+
+  useEffect(() => {
+    if (
+      activeSpace === 'server' &&
+      hasOnboarding &&
+      !owner &&
+      !userOnboardingDone &&
+      !dismissedOnboardingServerIds[server.id]
+    ) {
+      setOnboardingModalOpen(true);
+    } else if (!hasOnboarding) {
+      setOnboardingModalOpen(false);
+    }
+  }, [
+    activeSpace,
+    server.id,
+    hasOnboarding,
+    owner,
+    userOnboardingDone,
+    dismissedOnboardingServerIds,
+  ]);
 
   useEffect(() => {
     setPinnedDrawerOpen(false);
@@ -761,11 +815,48 @@ export function AppShellPage({
 
   async function handleToggleSelectedMemberRole(targetUserId: string, roleId: string) {
     if (!canEditMemberRoles) return;
+    setMemberActionError('');
+    const targetMember =
+      targetUserId === user.id
+        ? user
+        : members.find((m) => m.id === targetUserId) ?? null;
+    if (!canActOnMemberHierarchy(user, server, targetUserId, targetMember)) {
+      setMemberActionError(
+        'You cannot modify roles for a member ranked equal to or higher than you.',
+      );
+      return;
+    }
+    const targetRole = (server.roles || []).find((r) => r.id === roleId);
+    if (!targetRole || !canAssignSpecificRole(user, server, targetRole)) {
+      setMemberActionError(
+        `You cannot toggle "${targetRole?.name || 'this role'}" because it is ranked at or above your highest role.`,
+      );
+      return;
+    }
+
     const current = server.memberRoles?.[targetUserId] || [];
     const nextIds = current.includes(roleId)
       ? current.filter((id) => id !== roleId)
       : [...current, roleId];
-    await updateMemberRoles(user, server, targetUserId, nextIds);
+    const res = await updateMemberRoles(user, server, targetUserId, nextIds);
+    if (!res.ok && res.error) {
+      setMemberActionError(res.error);
+    }
+  }
+
+  async function handleKickSelectedMember(target: UserProfile) {
+    if (kickingMember) return;
+    setMemberActionError('');
+    setKickingMember(true);
+    const res = await kickServerMember(user, server, target);
+    setKickingMember(false);
+    if (!res.ok) {
+      setMemberActionError(res.error || 'Could not kick member.');
+      setConfirmKickMemberId(null);
+      return;
+    }
+    setConfirmKickMemberId(null);
+    setSelectedMemberId(null);
   }
 
   function handleItemDragStart(e: React.DragEvent<HTMLDivElement>, id: string) {
@@ -1374,6 +1465,31 @@ export function AppShellPage({
                 </div>
               )}
             </div>
+
+            {hasOnboarding && (
+              <div className="px-2 pt-2 pb-1 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setOnboardingModalOpen(true)}
+                  className="w-full px-2.5 py-2 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 flex items-center justify-between gap-2 text-left transition-colors cursor-pointer"
+                >
+                  <span className="flex items-center gap-2 min-w-0">
+                    <Sparkles
+                      className="w-4 h-4 shrink-0"
+                      style={{ color: theme.accentColor || '#38bdf8' }}
+                    />
+                    <span className="text-[13px] font-semibold text-white truncate">
+                      Channels &amp; Roles
+                    </span>
+                  </span>
+                  {!userOnboardingDone && (
+                    <span className="px-1.5 py-0.5 rounded bg-sky-500/25 border border-sky-400/40 text-[10px] font-bold uppercase tracking-wider text-sky-200 shrink-0">
+                      New
+                    </span>
+                  )}
+                </button>
+              </div>
+            )}
 
             {/* Channels & Custom Dividers List */}
             <div className="flex-1 overflow-y-auto py-2 space-y-0.5">
@@ -2166,11 +2282,87 @@ export function AppShellPage({
                               globalBadges={globalBadges}
                               serverRoles={server.roles}
                               memberRoleIds={server.memberRoles?.[selectedMember.id] || []}
-                              canManageRoles={canEditMemberRoles}
+                              canManageRoles={
+                                canEditMemberRoles &&
+                                canActOnMemberHierarchy(
+                                  user,
+                                  server,
+                                  selectedMember.id,
+                                  selectedMember,
+                                )
+                              }
+                              canToggleRole={(role) =>
+                                canAssignSpecificRole(user, server, role)
+                              }
                               onToggleRole={(roleId) =>
                                 handleToggleSelectedMemberRole(selectedMember.id, roleId)
                               }
                             />
+                            {(memberActionError ||
+                              (server.id !== DEFAULT_SERVER_ID &&
+                                selectedMember.id !== user.id &&
+                                canKickMembers(user, server) &&
+                                canActOnMemberHierarchy(
+                                  user,
+                                  server,
+                                  selectedMember.id,
+                                  selectedMember,
+                                ))) && (
+                              <div className="mt-2 rounded-xl bg-[#101116]/95 border border-white/15 p-2.5 space-y-2 shadow-xl">
+                                {memberActionError && (
+                                  <p className="text-xs font-medium text-rose-300">
+                                    {memberActionError}
+                                  </p>
+                                )}
+                                {server.id !== DEFAULT_SERVER_ID &&
+                                  selectedMember.id !== user.id &&
+                                  canKickMembers(user, server) &&
+                                  canActOnMemberHierarchy(
+                                    user,
+                                    server,
+                                    selectedMember.id,
+                                    selectedMember,
+                                  ) && (
+                                    confirmKickMemberId === selectedMember.id ? (
+                                      <div className="flex items-center justify-between gap-2">
+                                        <span className="text-xs text-rose-200 truncate">
+                                          Kick {selectedMember.displayName || selectedMember.username}?
+                                        </span>
+                                        <div className="flex items-center gap-1.5 shrink-0">
+                                          <button
+                                            type="button"
+                                            onClick={() => setConfirmKickMemberId(null)}
+                                            className="px-2.5 py-1 rounded-lg text-xs font-medium text-white/70 hover:text-white cursor-pointer"
+                                          >
+                                            Cancel
+                                          </button>
+                                          <button
+                                            type="button"
+                                            disabled={kickingMember}
+                                            onClick={() =>
+                                              handleKickSelectedMember(selectedMember)
+                                            }
+                                            className="px-3 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 text-xs font-semibold text-white disabled:opacity-50 cursor-pointer"
+                                          >
+                                            {kickingMember ? 'Kicking...' : 'Confirm Kick'}
+                                          </button>
+                                        </div>
+                                      </div>
+                                    ) : (
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          setConfirmKickMemberId(selectedMember.id)
+                                        }
+                                        className="w-full h-8 px-3 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/25 text-xs font-semibold text-rose-200 inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                                      >
+                                        <UserX className="w-3.5 h-3.5" />
+                                        <span>Kick from Server</span>
+                                      </button>
+                                    )
+                                  )}
+                              </div>
+                            )}
                           </motion.div>
                         </motion.div>
                       );
@@ -2545,7 +2737,16 @@ export function AppShellPage({
                       memberRoleIds={
                         activeSpace === 'server' ? server.memberRoles?.[user.id] || [] : []
                       }
-                      canManageRoles={activeSpace === 'server' && canEditMemberRoles}
+                      canManageRoles={
+                        activeSpace === 'server' &&
+                        canEditMemberRoles &&
+                        canActOnMemberHierarchy(user, server, user.id, user)
+                      }
+                      canToggleRole={
+                        activeSpace === 'server'
+                          ? (role) => canAssignSpecificRole(user, server, role)
+                          : undefined
+                      }
                       onToggleRole={
                         activeSpace === 'server'
                           ? (roleId) => handleToggleSelectedMemberRole(user.id, roleId)
@@ -2589,6 +2790,46 @@ export function AppShellPage({
       <AnimatePresence>
         {installModalOpen && (
           <InstallAppModal onClose={() => setInstallModalOpen(false)} />
+        )}
+      </AnimatePresence>
+
+      {/* Server Onboarding ("Channels & Roles") Modal */}
+      <AnimatePresence>
+        {activeSpace === 'server' && onboardingModalOpen && hasOnboarding && (
+          <ServerOnboardingModal
+            server={server}
+            initialSelectedOptionIds={
+              server.onboardingProgress?.[user.id]?.selectedOptionIds ||
+              loadLocalOnboardingProgress(server.id, user.id)?.selectedOptionIds ||
+              []
+            }
+            onSkip={() => {
+              setDismissedOnboardingServerIds((prev) => ({
+                ...prev,
+                [server.id]: true,
+              }));
+              setOnboardingModalOpen(false);
+            }}
+            onComplete={async (selectedOptionIds, highlightedChannelId) => {
+              const res = await completeServerOnboarding(
+                user,
+                server,
+                selectedOptionIds,
+              );
+              if (!res.ok) {
+                throw new Error(res.error || 'Could not save onboarding choices.');
+              }
+              setDismissedOnboardingServerIds((prev) => ({
+                ...prev,
+                [server.id]: true,
+              }));
+              setOnboardingModalOpen(false);
+              if (highlightedChannelId) {
+                setActiveChannelId(highlightedChannelId);
+                setMobilePanel('chat');
+              }
+            }}
+          />
         )}
       </AnimatePresence>
 

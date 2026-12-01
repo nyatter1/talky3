@@ -12,11 +12,16 @@ import {
   deletePersonalServer,
   isServerOwner,
   saveServerItems,
+  saveServerOnboarding,
   saveServerRoles,
   type ServerProfile,
   updateServerSettings,
 } from '../lib/servers';
-import { canManageServer } from '../lib/roles';
+import {
+  canManageOnboarding,
+  canManageServer,
+  getUserServerPermissions,
+} from '../lib/roles';
 import {
   buildServerNameTextPresentation,
   DEFAULT_SERVER_TEXT_STYLE,
@@ -49,6 +54,8 @@ import {
 import { ChannelDividerModal } from './ChannelDividerModal';
 import { RolesSettingsTab } from './RolesSettingsTab';
 import { AutoModSettingsTab } from './AutoModSettingsTab';
+import { OnboardingSettingsTab } from './OnboardingSettingsTab';
+import { ServerOnboardingModal } from './ServerOnboardingModal';
 
 interface ServerSettingsPageProps {
   user: UserProfile;
@@ -65,6 +72,7 @@ type ServerSettingsTab =
   | 'theme'
   | 'channels'
   | 'roles'
+  | 'onboarding'
   | 'automod';
 
 interface PendingCrop {
@@ -116,7 +124,17 @@ export function ServerSettingsPage({
   }>({});
 
   const owner = isServerOwner(user, server);
+  const perms = getUserServerPermissions(user, server);
+  const hasFullServerEdit = owner || perms.administrator || perms.manageServer;
+  const canEditOnboarding = canManageOnboarding(user, server);
   const canEditServer = canManageServer(user, server);
+  const [previewOnboardingOpen, setPreviewOnboardingOpen] = useState(false);
+
+  useEffect(() => {
+    if (!hasFullServerEdit && canEditOnboarding) {
+      setActiveTab('onboarding');
+    }
+  }, [hasFullServerEdit, canEditOnboarding, server.id]);
 
   function revokeBlobUrl(url: string | null | undefined) {
     if (url && url.startsWith('blob:')) {
@@ -162,7 +180,8 @@ export function ServerSettingsPage({
       JSON.stringify(draft.items) !== JSON.stringify(server.items) ||
       JSON.stringify(draft.roles) !== JSON.stringify(server.roles) ||
       JSON.stringify(draft.memberRoles) !== JSON.stringify(server.memberRoles) ||
-      JSON.stringify(draft.autoMod) !== JSON.stringify(server.autoMod)
+      JSON.stringify(draft.autoMod) !== JSON.stringify(server.autoMod) ||
+      JSON.stringify(draft.onboarding) !== JSON.stringify(server.onboarding)
     );
   }, [draft, server]);
   hasUnsavedChangesRef.current = hasUnsavedChanges;
@@ -296,53 +315,77 @@ export function ServerSettingsPage({
         resolvedBannerUrl = await pendingBanner.promise;
       }
 
-      const nextServer: ServerProfile = {
-        ...draftSnapshot,
-        name:
-          draftSnapshot.name.trim() ||
-          (serverSnapshot.id === DEFAULT_SERVER_ID ? 'Talky HQ' : 'My Server'),
-        description: draftSnapshot.description.trim(),
-        iconUrl: resolvedIconUrl,
-        bannerUrl: resolvedBannerUrl,
-      };
+      let finalServer: ServerProfile = draftSnapshot;
 
-      const res = await updateServerSettings(user, nextServer);
-      if (!res.ok || !res.server) {
-        setSaveError(res.error || 'Could not save server settings.');
-        return;
-      }
+      if (hasFullServerEdit) {
+        const nextServer: ServerProfile = {
+          ...draftSnapshot,
+          name:
+            draftSnapshot.name.trim() ||
+            (serverSnapshot.id === DEFAULT_SERVER_ID ? 'Talky HQ' : 'My Server'),
+          description: draftSnapshot.description.trim(),
+          iconUrl: resolvedIconUrl,
+          bannerUrl: resolvedBannerUrl,
+        };
 
-      let finalServer = res.server;
-      if (JSON.stringify(draftSnapshot.items) !== JSON.stringify(serverSnapshot.items)) {
-        const itemsRes = await saveServerItems(user, finalServer, draftSnapshot.items);
-        if (!itemsRes.ok) {
-          setSaveError(itemsRes.error || 'Could not save channels & dividers.');
+        const res = await updateServerSettings(user, nextServer);
+        if (!res.ok || !res.server) {
+          setSaveError(res.error || 'Could not save server settings.');
           return;
         }
-        if (itemsRes.items) {
-          finalServer = { ...finalServer, items: itemsRes.items };
+        finalServer = res.server;
+
+        if (JSON.stringify(draftSnapshot.items) !== JSON.stringify(serverSnapshot.items)) {
+          const itemsRes = await saveServerItems(user, finalServer, draftSnapshot.items);
+          if (!itemsRes.ok) {
+            setSaveError(itemsRes.error || 'Could not save channels & dividers.');
+            return;
+          }
+          if (itemsRes.items) {
+            finalServer = { ...finalServer, items: itemsRes.items };
+          }
+        }
+
+        if (
+          JSON.stringify(draftSnapshot.roles) !== JSON.stringify(serverSnapshot.roles) ||
+          JSON.stringify(draftSnapshot.memberRoles) !==
+            JSON.stringify(serverSnapshot.memberRoles)
+        ) {
+          const rolesRes = await saveServerRoles(
+            user,
+            finalServer,
+            draftSnapshot.roles,
+            draftSnapshot.memberRoles,
+          );
+          if (!rolesRes.ok) {
+            setSaveError(rolesRes.error || 'Could not save server roles.');
+            return;
+          }
+          finalServer = {
+            ...finalServer,
+            roles: rolesRes.roles ?? finalServer.roles,
+            memberRoles: rolesRes.memberRoles ?? finalServer.memberRoles,
+          };
         }
       }
 
       if (
-        JSON.stringify(draftSnapshot.roles) !== JSON.stringify(serverSnapshot.roles) ||
-        JSON.stringify(draftSnapshot.memberRoles) !==
-          JSON.stringify(serverSnapshot.memberRoles)
+        canEditOnboarding &&
+        JSON.stringify(draftSnapshot.onboarding) !==
+          JSON.stringify(serverSnapshot.onboarding)
       ) {
-        const rolesRes = await saveServerRoles(
+        const onboardingRes = await saveServerOnboarding(
           user,
           finalServer,
-          draftSnapshot.roles,
-          draftSnapshot.memberRoles,
+          draftSnapshot.onboarding,
         );
-        if (!rolesRes.ok) {
-          setSaveError(rolesRes.error || 'Could not save server roles.');
+        if (!onboardingRes.ok) {
+          setSaveError(onboardingRes.error || 'Could not save onboarding setup.');
           return;
         }
         finalServer = {
           ...finalServer,
-          roles: rolesRes.roles ?? finalServer.roles,
-          memberRoles: rolesRes.memberRoles ?? finalServer.memberRoles,
+          onboarding: onboardingRes.onboarding ?? finalServer.onboarding,
         };
       }
 
@@ -452,6 +495,7 @@ export function ServerSettingsPage({
     theme: 'Appearance & Theme',
     channels: 'Channels & Dividers',
     roles: 'Roles',
+    onboarding: 'Onboarding',
     automod: 'AutoMod',
   };
 
@@ -573,6 +617,18 @@ export function ServerSettingsPage({
           </button>
           <button
             type="button"
+            onClick={() => selectServerTab('onboarding')}
+            className={`w-full text-left px-2.5 md:px-2 py-2.5 md:py-1.5 rounded-lg md:rounded-none text-[15px] flex items-center justify-between transition-colors cursor-pointer ${
+              activeTab === 'onboarding'
+                ? 'font-semibold text-white bg-white/[0.06] md:bg-transparent'
+                : 'font-medium text-white/60 md:text-white/45 hover:text-white/80'
+            }`}
+          >
+            <span>Onboarding</span>
+            <ChevronRight className="w-4 h-4 text-white/35 md:hidden" />
+          </button>
+          <button
+            type="button"
             onClick={() => selectServerTab('automod')}
             className={`w-full text-left px-2.5 md:px-2 py-2.5 md:py-1.5 rounded-lg md:rounded-none text-[15px] flex items-center justify-between transition-colors cursor-pointer ${
               activeTab === 'automod'
@@ -617,21 +673,29 @@ export function ServerSettingsPage({
 
         <div
           className={`mx-auto flex items-start justify-between px-4 sm:px-10 py-6 md:py-10 pb-32 gap-8 ${
-            activeTab === 'theme' || activeTab === 'roles' || activeTab === 'automod'
+            activeTab === 'theme' ||
+            activeTab === 'roles' ||
+            activeTab === 'onboarding' ||
+            activeTab === 'automod'
               ? 'max-w-[1140px]'
               : 'max-w-[920px]'
           }`}
         >
           <div
             className={`flex-1 min-w-0 ${
-              activeTab === 'theme' || activeTab === 'roles' || activeTab === 'automod'
+              activeTab === 'theme' ||
+              activeTab === 'roles' ||
+              activeTab === 'onboarding' ||
+              activeTab === 'automod'
                 ? 'max-w-[1000px]'
                 : 'max-w-[780px]'
             }`}
           >
-            {!canEditServer ? (
+            {!canEditServer || (!hasFullServerEdit && activeTab !== 'onboarding') ? (
               <div className="mac-glass rounded-xl p-6 text-sm text-white/75">
-                You do not have permission to modify server settings.
+                {!canEditServer
+                  ? 'You do not have permission to modify server settings.'
+                  : 'You only have permission to manage Server Onboarding in this server.'}
               </div>
             ) : activeTab === 'overview' ? (
               <div className="space-y-8">
@@ -2083,10 +2147,12 @@ export function ServerSettingsPage({
               </div>
             ) : activeTab === 'roles' ? (
               <RolesSettingsTab
+                server={draft}
                 roles={draft.roles}
                 memberRoles={draft.memberRoles}
                 members={members}
                 currentUser={user}
+                isOwner={owner}
                 accentColor={draft.theme.accentColor}
                 onChangeRoles={(nextRoles, nextMemberRoles) =>
                   setDraft((prev) => ({
@@ -2096,6 +2162,21 @@ export function ServerSettingsPage({
                       nextMemberRoles !== undefined ? nextMemberRoles : prev.memberRoles,
                   }))
                 }
+              />
+            ) : activeTab === 'onboarding' ? (
+              <OnboardingSettingsTab
+                serverName={draft.name || server.name}
+                items={draft.items}
+                roles={draft.roles}
+                onboarding={draft.onboarding}
+                accentColor={draft.theme.accentColor}
+                onChangeOnboarding={(nextOnboarding) =>
+                  setDraft((prev) => ({
+                    ...prev,
+                    onboarding: nextOnboarding,
+                  }))
+                }
+                onPreviewOnboarding={() => setPreviewOnboardingOpen(true)}
               />
             ) : activeTab === 'automod' ? (
               <AutoModSettingsTab
@@ -2210,6 +2291,16 @@ export function ServerSettingsPage({
           }}
         />
       )}
+      <AnimatePresence>
+        {previewOnboardingOpen && (
+          <ServerOnboardingModal
+            server={draft}
+            previewMode
+            onSkip={() => setPreviewOnboardingOpen(false)}
+            onComplete={() => setPreviewOnboardingOpen(false)}
+          />
+        )}
+      </AnimatePresence>
     </div>
   );
 }

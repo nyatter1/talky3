@@ -23,6 +23,11 @@ export interface ServerRolePermissions {
   sendMessages: boolean;
   replyMessages: boolean;
   addReactions: boolean;
+  attachFiles: boolean;
+  embedLinks: boolean;
+  createPolls: boolean;
+  useSlashCommands: boolean;
+  mentionEveryone: boolean;
   administrator: boolean;
   manageServer: boolean;
   manageChannels: boolean;
@@ -30,6 +35,8 @@ export interface ServerRolePermissions {
   pinMessages: boolean;
   sendInLocked: boolean;
   assignRoles: boolean;
+  kickMembers: boolean;
+  manageOnboarding: boolean;
   bypassSlowmode: boolean;
   bypassAutoMod: boolean;
 }
@@ -102,6 +109,36 @@ export const ROLE_PERMISSION_ITEMS: {
     category: 'basic',
   },
   {
+    key: 'attachFiles',
+    label: 'Attach Images & Videos',
+    description: 'Upload images, GIFs, and video clips directly into chat.',
+    category: 'basic',
+  },
+  {
+    key: 'embedLinks',
+    label: 'Embed & Clickable Links',
+    description: 'Post formatted clickable URLs in messages.',
+    category: 'basic',
+  },
+  {
+    key: 'createPolls',
+    label: 'Create Polls',
+    description: 'Create interactive polls in channels via the composer or /poll.',
+    category: 'basic',
+  },
+  {
+    key: 'useSlashCommands',
+    label: 'Use Slash Commands',
+    description: 'Run slash shortcuts such as /shrug, /tableflip, and /lenny.',
+    category: 'basic',
+  },
+  {
+    key: 'mentionEveryone',
+    label: 'Mention @everyone & @here',
+    description: 'Ping all or active members in a channel using @everyone and @here.',
+    category: 'basic',
+  },
+  {
     key: 'sendInLocked',
     label: 'Speak in Read-Only Channels',
     description: 'Post messages even when a channel is marked read-only.',
@@ -117,6 +154,12 @@ export const ROLE_PERMISSION_ITEMS: {
     key: 'pinMessages',
     label: 'Pin & Unpin Messages',
     description: 'Pin important messages and polls to channels or unpin them.',
+    category: 'moderation',
+  },
+  {
+    key: 'kickMembers',
+    label: 'Kick Members',
+    description: 'Remove members with lower roles from this server.',
     category: 'moderation',
   },
   {
@@ -139,20 +182,26 @@ export const ROLE_PERMISSION_ITEMS: {
   },
   {
     key: 'assignRoles',
-    label: 'Assign Member Roles',
-    description: 'Add or remove roles from members on the online list and settings.',
+    label: 'Assign Lower Member Roles',
+    description: 'Add or remove roles strictly below your highest role on members.',
+    category: 'admin',
+  },
+  {
+    key: 'manageOnboarding',
+    label: 'Manage Onboarding',
+    description: 'Configure welcome prompts, selectable roles, and starter channels.',
     category: 'admin',
   },
   {
     key: 'manageServer',
-    label: 'Manage Server & Roles',
-    description: 'Open Server Settings, customize appearance, edit roles, and configure AutoMod.',
+    label: 'Manage Server & Lower Roles',
+    description: 'Open Server Settings, customize appearance, and edit roles below yours.',
     category: 'admin',
   },
   {
     key: 'administrator',
     label: 'Administrator',
-    description: 'Grants every server, channel, message, AutoMod, and role permission.',
+    description: 'Grants all server, channel, message, AutoMod, and role permissions.',
     category: 'admin',
   },
 ];
@@ -162,6 +211,11 @@ export const DEFAULT_ROLE_PERMISSIONS: ServerRolePermissions = {
   sendMessages: true,
   replyMessages: true,
   addReactions: true,
+  attachFiles: true,
+  embedLinks: true,
+  createPolls: true,
+  useSlashCommands: true,
+  mentionEveryone: false,
   administrator: false,
   manageServer: false,
   manageChannels: false,
@@ -169,6 +223,8 @@ export const DEFAULT_ROLE_PERMISSIONS: ServerRolePermissions = {
   pinMessages: false,
   sendInLocked: false,
   assignRoles: false,
+  kickMembers: false,
+  manageOnboarding: false,
   bypassSlowmode: false,
   bypassAutoMod: false,
 };
@@ -178,6 +234,11 @@ const ALL_TRUE_PERMISSIONS: ServerRolePermissions = {
   sendMessages: true,
   replyMessages: true,
   addReactions: true,
+  attachFiles: true,
+  embedLinks: true,
+  createPolls: true,
+  useSlashCommands: true,
+  mentionEveryone: true,
   administrator: true,
   manageServer: true,
   manageChannels: true,
@@ -185,6 +246,8 @@ const ALL_TRUE_PERMISSIONS: ServerRolePermissions = {
   pinMessages: true,
   sendInLocked: true,
   assignRoles: true,
+  kickMembers: true,
+  manageOnboarding: true,
   bypassSlowmode: true,
   bypassAutoMod: true,
 };
@@ -194,6 +257,11 @@ const ALL_FALSE_PERMISSIONS: ServerRolePermissions = {
   sendMessages: false,
   replyMessages: false,
   addReactions: false,
+  attachFiles: false,
+  embedLinks: false,
+  createPolls: false,
+  useSlashCommands: false,
+  mentionEveryone: false,
   administrator: false,
   manageServer: false,
   manageChannels: false,
@@ -201,6 +269,8 @@ const ALL_FALSE_PERMISSIONS: ServerRolePermissions = {
   pinMessages: false,
   sendInLocked: false,
   assignRoles: false,
+  kickMembers: false,
+  manageOnboarding: false,
   bypassSlowmode: false,
   bypassAutoMod: false,
 };
@@ -363,6 +433,109 @@ export function getMemberHoistedRole(
   return roles.find((r) => r.hoist) ?? null;
 }
 
+/**
+ * Returns the actor's highest role position index (lower number = higher rank).
+ * Server owners have -1 (strictly above position 0). Users with no roles have Infinity.
+ */
+export function getUserHighestRolePosition(
+  user: UserProfile | null | undefined,
+  server: RoleOwnerCheckTarget | null | undefined,
+): number {
+  if (!user || !server) return Infinity;
+  if (checkIsOwner(user, server)) return -1;
+  const roles = getMemberRoles(server, user.id);
+  if (roles.length === 0) return Infinity;
+  return roles[0].position;
+}
+
+/**
+ * Returns the highest role position index (lower number = higher rank) held by any target userId.
+ */
+export function getMemberHighestRolePosition(
+  server: RoleOwnerCheckTarget | null | undefined,
+  userId: string,
+  targetUser?: UserProfile | null,
+): number {
+  if (!server || !userId) return Infinity;
+  if (server.ownerId && userId === server.ownerId) return -1;
+  if (targetUser && checkIsOwner(targetUser, server)) return -1;
+  const roles = getMemberRoles(server, userId);
+  if (roles.length === 0) return Infinity;
+  return roles[0].position;
+}
+
+/**
+ * True if actingUser can edit/assign/remove a role at `role.position` under Discord hierarchy.
+ * Non-owners can ONLY manage roles strictly BELOW their own highest role (`role.position > actorHighestPos`).
+ */
+export function isRoleBelowActor(
+  actingUser: UserProfile | null | undefined,
+  server: RoleOwnerCheckTarget | null | undefined,
+  rolePosition: number,
+): boolean {
+  if (!actingUser || !server) return false;
+  if (checkIsOwner(actingUser, server)) return true;
+  const actorPos = getUserHighestRolePosition(actingUser, server);
+  if (!Number.isFinite(actorPos)) return false;
+  return rolePosition > actorPos;
+}
+
+export function canAssignSpecificRole(
+  actingUser: UserProfile | null | undefined,
+  server: RoleOwnerCheckTarget | null | undefined,
+  role: Pick<ServerRole, 'position'> | null | undefined,
+): boolean {
+  if (!actingUser || !server || !role) return false;
+  if (checkIsOwner(actingUser, server)) return true;
+  if (!canAssignRoles(actingUser, server)) return false;
+  return isRoleBelowActor(actingUser, server, role.position);
+}
+
+export function canManageSpecificRoleDefinition(
+  actingUser: UserProfile | null | undefined,
+  server: RoleOwnerCheckTarget | null | undefined,
+  role: Pick<ServerRole, 'position'> | null | undefined,
+): boolean {
+  if (!actingUser || !server || !role) return false;
+  if (checkIsOwner(actingUser, server)) return true;
+  if (!canManageServer(actingUser, server)) return false;
+  return isRoleBelowActor(actingUser, server, role.position);
+}
+
+export function canActOnMemberHierarchy(
+  actingUser: UserProfile | null | undefined,
+  server: RoleOwnerCheckTarget | null | undefined,
+  targetUserId: string,
+  targetUser?: UserProfile | null,
+): boolean {
+  if (!actingUser || !server || !targetUserId) return false;
+  if (checkIsOwner(actingUser, server)) return true;
+  if (server.ownerId && targetUserId === server.ownerId) return false;
+  if (targetUser && checkIsOwner(targetUser, server)) return false;
+  if (actingUser.id === targetUserId) return true;
+  const actorPos = getUserHighestRolePosition(actingUser, server);
+  if (!Number.isFinite(actorPos)) return false;
+  const targetPos = getMemberHighestRolePosition(server, targetUserId, targetUser);
+  return actorPos < targetPos;
+}
+
+/**
+ * Roles containing moderation/admin privileges cannot be self-assigned via Onboarding.
+ */
+export function isPrivilegedStaffRole(role: ServerRole | null | undefined): boolean {
+  if (!role) return false;
+  const p = role.permissions;
+  return Boolean(
+    p.administrator ||
+      p.manageServer ||
+      p.manageChannels ||
+      p.manageMessages ||
+      p.assignRoles ||
+      p.kickMembers ||
+      p.manageOnboarding,
+  );
+}
+
 export function getUserServerPermissions(
   user: UserProfile | null | undefined,
   server: RoleOwnerCheckTarget | null | undefined,
@@ -386,12 +559,19 @@ export function getUserServerPermissions(
     if (role.permissions.sendMessages) merged.sendMessages = true;
     if (role.permissions.replyMessages) merged.replyMessages = true;
     if (role.permissions.addReactions) merged.addReactions = true;
+    if (role.permissions.attachFiles) merged.attachFiles = true;
+    if (role.permissions.embedLinks) merged.embedLinks = true;
+    if (role.permissions.createPolls) merged.createPolls = true;
+    if (role.permissions.useSlashCommands) merged.useSlashCommands = true;
+    if (role.permissions.mentionEveryone) merged.mentionEveryone = true;
     if (role.permissions.manageServer) merged.manageServer = true;
     if (role.permissions.manageChannels) merged.manageChannels = true;
     if (role.permissions.manageMessages) merged.manageMessages = true;
     if (role.permissions.pinMessages) merged.pinMessages = true;
     if (role.permissions.sendInLocked) merged.sendInLocked = true;
     if (role.permissions.assignRoles) merged.assignRoles = true;
+    if (role.permissions.kickMembers) merged.kickMembers = true;
+    if (role.permissions.manageOnboarding) merged.manageOnboarding = true;
     if (role.permissions.bypassSlowmode) merged.bypassSlowmode = true;
     if (role.permissions.bypassAutoMod) merged.bypassAutoMod = true;
   }
@@ -428,6 +608,46 @@ export function canAddReactions(
 ): boolean {
   const p = getUserServerPermissions(user, server);
   return p.administrator || p.addReactions;
+}
+
+export function canAttachFiles(
+  user: UserProfile | null | undefined,
+  server: RoleOwnerCheckTarget | null | undefined,
+): boolean {
+  const p = getUserServerPermissions(user, server);
+  return p.administrator || p.attachFiles;
+}
+
+export function canEmbedLinks(
+  user: UserProfile | null | undefined,
+  server: RoleOwnerCheckTarget | null | undefined,
+): boolean {
+  const p = getUserServerPermissions(user, server);
+  return p.administrator || p.embedLinks;
+}
+
+export function canCreatePolls(
+  user: UserProfile | null | undefined,
+  server: RoleOwnerCheckTarget | null | undefined,
+): boolean {
+  const p = getUserServerPermissions(user, server);
+  return p.administrator || p.createPolls;
+}
+
+export function canUseSlashCommands(
+  user: UserProfile | null | undefined,
+  server: RoleOwnerCheckTarget | null | undefined,
+): boolean {
+  const p = getUserServerPermissions(user, server);
+  return p.administrator || p.useSlashCommands;
+}
+
+export function canMentionEveryone(
+  user: UserProfile | null | undefined,
+  server: RoleOwnerCheckTarget | null | undefined,
+): boolean {
+  const p = getUserServerPermissions(user, server);
+  return p.administrator || p.mentionEveryone;
 }
 
 export function canBypassSlowmode(
@@ -488,7 +708,15 @@ export function canManageServer(
   server: RoleOwnerCheckTarget | null | undefined,
 ): boolean {
   const p = getUserServerPermissions(user, server);
-  return p.administrator || p.manageServer;
+  return p.administrator || p.manageServer || p.manageOnboarding;
+}
+
+export function canManageOnboarding(
+  user: UserProfile | null | undefined,
+  server: RoleOwnerCheckTarget | null | undefined,
+): boolean {
+  const p = getUserServerPermissions(user, server);
+  return p.administrator || p.manageOnboarding || p.manageServer;
 }
 
 export function canManageChannels(
@@ -529,4 +757,12 @@ export function canAssignRoles(
 ): boolean {
   const p = getUserServerPermissions(user, server);
   return p.administrator || p.assignRoles || p.manageServer;
+}
+
+export function canKickMembers(
+  user: UserProfile | null | undefined,
+  server: RoleOwnerCheckTarget | null | undefined,
+): boolean {
+  const p = getUserServerPermissions(user, server);
+  return p.administrator || p.kickMembers;
 }

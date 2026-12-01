@@ -1,4 +1,4 @@
-import { Camera, Plus } from 'lucide-react';
+import { Camera, Lock, Plus } from 'lucide-react';
 import type { UserProfile } from '../lib/storage';
 import {
   buildRoleNamePresentation,
@@ -27,6 +27,7 @@ interface ProfileCardProps {
   serverRoles?: ServerRole[];
   memberRoleIds?: string[];
   canManageRoles?: boolean;
+  canToggleRole?: (role: ServerRole) => boolean;
   onToggleRole?: (roleId: string) => void;
 }
 
@@ -43,6 +44,7 @@ export function ProfileCard({
   serverRoles,
   memberRoleIds,
   canManageRoles = false,
+  canToggleRole,
   onToggleRole,
 }: ProfileCardProps) {
   const equippedBadges = getUserEquippedBadges(globalBadges, profile);
@@ -219,14 +221,47 @@ export function ProfileCard({
                     {serverRoles && canManageRoles && onToggleRole
                       ? serverRoles.map((role) => {
                           const has = memberRoleIds?.includes(role.id) ?? false;
+                          const allowed = canToggleRole ? canToggleRole(role) : true;
                           const pres = buildRoleNamePresentation(role);
+                          if (!allowed && !has) {
+                            return (
+                              <span
+                                key={role.id}
+                                title={`Locked: "${role.name}" is ranked equal to or above your highest role`}
+                                className="px-2 py-1 rounded-md text-[11px] font-semibold flex items-center gap-1.5 border bg-black/25 border-white/[0.08] opacity-35 cursor-not-allowed"
+                              >
+                                <Lock className="w-2.5 h-2.5 text-white/55" />
+                                <RoleIconGlyph
+                                  icon={role.icon}
+                                  color={role.colorStart}
+                                  className="w-3 h-3"
+                                />
+                                <span className={pres.className} style={pres.style}>
+                                  {role.name}
+                                </span>
+                              </span>
+                            );
+                          }
                           return (
                             <button
                               key={role.id}
                               type="button"
-                              onClick={() => onToggleRole(role.id)}
-                              title={has ? `Remove ${role.name}` : `Assign ${role.name}`}
-                              className={`px-2 py-1 rounded-md text-[11px] font-semibold flex items-center gap-1.5 border transition-colors cursor-pointer ${
+                              disabled={!allowed}
+                              onClick={() => {
+                                if (allowed) onToggleRole(role.id);
+                              }}
+                              title={
+                                !allowed
+                                  ? `Locked: "${role.name}" is ranked equal to or above your highest role`
+                                  : has
+                                    ? `Remove ${role.name}`
+                                    : `Assign ${role.name}`
+                              }
+                              className={`px-2 py-1 rounded-md text-[11px] font-semibold flex items-center gap-1.5 border transition-colors ${
+                                !allowed
+                                  ? 'cursor-not-allowed'
+                                  : 'cursor-pointer'
+                              } ${
                                 has
                                   ? 'bg-white/[0.09] border-white/25'
                                   : 'bg-black/30 border-white/10 opacity-45 hover:opacity-100'
@@ -240,7 +275,11 @@ export function ProfileCard({
                                   : undefined
                               }
                             >
-                              {!has && <Plus className="w-2.5 h-2.5 text-white/60" />}
+                              {!allowed ? (
+                                <Lock className="w-2.5 h-2.5 text-white/55" />
+                              ) : !has ? (
+                                <Plus className="w-2.5 h-2.5 text-white/60" />
+                              ) : null}
                               <RoleIconGlyph
                                 icon={role.icon}
                                 color={role.colorStart}

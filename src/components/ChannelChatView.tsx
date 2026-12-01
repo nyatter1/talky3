@@ -20,11 +20,15 @@ import { type UserProfile } from '../lib/storage';
 import { type ServerProfile } from '../lib/servers';
 import {
   canAddReactions,
+  canAttachFiles,
+  canCreatePolls,
   canManageMessages,
+  canMentionEveryone,
   canPinMessages,
   canReplyMessages,
   canSendInLocked,
   canSendMessages,
+  canUseSlashCommands,
 } from '../lib/roles';
 import {
   evaluateBannedWords,
@@ -179,6 +183,10 @@ export function ChannelChatView({
   const canSpeak = canSendBase && (!channel.locked || canSpeakInLocked);
   const canReply = canReplyMessages(user, server) && canSpeak;
   const canReact = canAddReactions(user, server);
+  const canUploadMedia = canAttachFiles(user, server);
+  const canStartPoll = canCreatePolls(user, server);
+  const canSlash = canUseSlashCommands(user, server);
+  const canPingEveryone = canMentionEveryone(user, server);
   const { exemptCooldown } = getAutoModExemptions(user, server);
   const effectiveCooldownSec = getEffectiveCooldownSeconds(server, channel);
 
@@ -489,8 +497,9 @@ export function ChannelChatView({
       allMembersList,
       user.id,
       10,
+      canPingEveryone,
     );
-  }, [activeMentionMatch, allMembersList, user.id]);
+  }, [activeMentionMatch, allMembersList, user.id, canPingEveryone]);
 
   useEffect(() => {
     setMentionIndex(0);
@@ -582,8 +591,8 @@ export function ChannelChatView({
   }
 
   function queueAttachmentFiles(files: FileList | File[]) {
-    if (!canSpeak) {
-      setSendError('You do not have permission to upload media in this channel.');
+    if (!canSpeak || !canUploadMedia) {
+      setSendError('You do not have permission to attach images or videos here.');
       return;
     }
     const incoming = Array.from(files);
@@ -884,7 +893,7 @@ export function ChannelChatView({
   }
 
   async function handleSendPoll(poll: MessagePoll) {
-    if (!canSpeak) {
+    if (!canSpeak || !canStartPoll) {
       throw new Error('You do not have permission to create polls here.');
     }
     const autoModRes = evaluateOutgoingMessageAutoMod(
@@ -925,7 +934,7 @@ export function ChannelChatView({
       return;
     }
     if (lowerCmd === '/poll') {
-      if (!canSpeak) {
+      if (!canSpeak || !canStartPoll) {
         setSendError('You do not have permission to create polls in this channel.');
         return;
       }
@@ -943,7 +952,7 @@ export function ChannelChatView({
     let preparedText = rawTrimmed;
     const cmdTokens = rawTrimmed.split(/\s+/);
     const slashKey = cmdTokens[0]?.toLowerCase() ?? '';
-    if (slashKey && SLASH_TEXT_COMMANDS[slashKey]) {
+    if (canSlash && slashKey && SLASH_TEXT_COMMANDS[slashKey]) {
       const rest = rawTrimmed.slice(cmdTokens[0].length).trim();
       preparedText = rest
         ? `${rest} ${SLASH_TEXT_COMMANDS[slashKey]}`
@@ -1019,7 +1028,11 @@ export function ChannelChatView({
     setReplyingTo(null);
     setPendingAttachments([]);
 
-    const resolvedMentions = extractMessageMentions(autoModRes.content, allMembersList);
+    const resolvedMentions = extractMessageMentions(
+      autoModRes.content,
+      allMembersList,
+      canPingEveryone,
+    );
 
     const res = await sendChannelMessage(
       server.id,
@@ -1153,6 +1166,7 @@ export function ChannelChatView({
 
   const showSlashCommandsMenu =
     canSpeak &&
+    (isDeveloper || canStartPoll || canSlash) &&
     composerText.startsWith('/') &&
     !composerText.includes(' ') &&
     !composerText.includes('\n') &&
@@ -1161,7 +1175,7 @@ export function ChannelChatView({
   return (
     <div
       onDragOver={(e) => {
-        if (!canSpeak) return;
+        if (!canSpeak || !canUploadMedia) return;
         if (e.dataTransfer?.types?.includes('Files')) {
           e.preventDefault();
           setIsDraggingFiles(true);
@@ -1173,7 +1187,7 @@ export function ChannelChatView({
         }
       }}
       onDrop={(e) => {
-        if (!canSpeak) return;
+        if (!canSpeak || !canUploadMedia) return;
         if (e.dataTransfer?.files?.length) {
           e.preventDefault();
           setIsDraggingFiles(false);
@@ -1384,7 +1398,7 @@ export function ChannelChatView({
                   </button>
                 )}
 
-                {'/poll'.startsWith(composerText.trim().toLowerCase()) && (
+                {canStartPoll && '/poll'.startsWith(composerText.trim().toLowerCase()) && (
                   <button
                     type="button"
                     onMouseDown={(e) => {
@@ -1406,30 +1420,31 @@ export function ChannelChatView({
                   </button>
                 )}
 
-                {Object.entries(SLASH_TEXT_COMMANDS)
-                  .filter(([cmd]) =>
-                    cmd.startsWith(composerText.trim().toLowerCase()),
-                  )
-                  .map(([cmd, expansion]) => (
-                    <button
-                      key={cmd}
-                      type="button"
-                      onMouseDown={(e) => {
-                        e.preventDefault();
-                        setComposerText(`${cmd} `);
-                        setComposerCursor(cmd.length + 1);
-                        composerRef.current?.focus();
-                      }}
-                      className="w-full px-3 py-2 flex items-center justify-between gap-3 text-left hover:bg-white/[0.08] transition-colors cursor-pointer"
-                    >
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <span className="px-2 py-0.5 rounded-md bg-white/[0.08] border border-white/15 text-xs font-mono font-bold text-white shrink-0">
-                          {cmd}
-                        </span>
-                        <span className="text-xs text-white/60 truncate">{expansion}</span>
-                      </div>
-                    </button>
-                  ))}
+                {canSlash &&
+                  Object.entries(SLASH_TEXT_COMMANDS)
+                    .filter(([cmd]) =>
+                      cmd.startsWith(composerText.trim().toLowerCase()),
+                    )
+                    .map(([cmd, expansion]) => (
+                      <button
+                        key={cmd}
+                        type="button"
+                        onMouseDown={(e) => {
+                          e.preventDefault();
+                          setComposerText(`${cmd} `);
+                          setComposerCursor(cmd.length + 1);
+                          composerRef.current?.focus();
+                        }}
+                        className="w-full px-3 py-2 flex items-center justify-between gap-3 text-left hover:bg-white/[0.08] transition-colors cursor-pointer"
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <span className="px-2 py-0.5 rounded-md bg-white/[0.08] border border-white/15 text-xs font-mono font-bold text-white shrink-0">
+                            {cmd}
+                          </span>
+                          <span className="text-xs text-white/60 truncate">{expansion}</span>
+                        </div>
+                      </button>
+                    ))}
               </div>
             )}
 
@@ -1574,29 +1589,33 @@ export function ChannelChatView({
               )}
 
               <div className="px-2 sm:px-3 py-1.5 flex items-end gap-1">
-                <button
-                  type="button"
-                  disabled={sending}
-                  onClick={() => fileInputRef.current?.click()}
-                  aria-label="Upload images or videos"
-                  title="Upload images or videos (multiple supported)"
-                  className="w-9 h-9 md:w-8 md:h-8 rounded-lg flex items-center justify-center text-white/65 hover:text-white hover:bg-white/[0.1] disabled:opacity-35 transition-colors shrink-0 cursor-pointer"
-                >
-                  <ImagePlus className="w-5 h-5 md:w-[18px] md:h-[18px]" />
-                </button>
-                <button
-                  type="button"
-                  disabled={sending}
-                  onClick={() => {
-                    setComposerEmojiOpen(false);
-                    setPollModalOpen(true);
-                  }}
-                  aria-label="Create poll"
-                  title="Create a poll (or type /poll)"
-                  className="w-9 h-9 md:w-8 md:h-8 rounded-lg flex items-center justify-center text-white/65 hover:text-indigo-300 hover:bg-white/[0.1] disabled:opacity-35 transition-colors shrink-0 cursor-pointer"
-                >
-                  <BarChart2 className="w-5 h-5 md:w-[18px] md:h-[18px]" />
-                </button>
+                {canUploadMedia && (
+                  <button
+                    type="button"
+                    disabled={sending}
+                    onClick={() => fileInputRef.current?.click()}
+                    aria-label="Upload images or videos"
+                    title="Upload images or videos (multiple supported)"
+                    className="w-9 h-9 md:w-8 md:h-8 rounded-lg flex items-center justify-center text-white/65 hover:text-white hover:bg-white/[0.1] disabled:opacity-35 transition-colors shrink-0 cursor-pointer"
+                  >
+                    <ImagePlus className="w-5 h-5 md:w-[18px] md:h-[18px]" />
+                  </button>
+                )}
+                {canStartPoll && (
+                  <button
+                    type="button"
+                    disabled={sending}
+                    onClick={() => {
+                      setComposerEmojiOpen(false);
+                      setPollModalOpen(true);
+                    }}
+                    aria-label="Create poll"
+                    title="Create a poll (or type /poll)"
+                    className="w-9 h-9 md:w-8 md:h-8 rounded-lg flex items-center justify-center text-white/65 hover:text-indigo-300 hover:bg-white/[0.1] disabled:opacity-35 transition-colors shrink-0 cursor-pointer"
+                  >
+                    <BarChart2 className="w-5 h-5 md:w-[18px] md:h-[18px]" />
+                  </button>
+                )}
                 <textarea
                   ref={composerRef}
                   rows={1}

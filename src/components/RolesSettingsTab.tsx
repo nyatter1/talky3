@@ -3,6 +3,7 @@ import {
   ArrowDown,
   ArrowUp,
   Copy,
+  Lock,
   Palette,
   Plus,
   Search,
@@ -14,22 +15,28 @@ import {
 import type { UserProfile } from '../lib/storage';
 import {
   buildRoleNamePresentation,
+  canActOnMemberHierarchy,
   createDefaultRole,
+  getUserHighestRolePosition,
+  getUserServerPermissions,
   ROLE_ICONS,
   ROLE_PERMISSION_ITEMS,
   type ServerRole,
   type ServerRolePermissions,
 } from '../lib/roles';
+import type { ServerProfile } from '../lib/servers';
 import { hexToRgba, SERVER_FONTS } from '../lib/serverStyles';
 import { CustomColorPicker, CustomSlider } from './CustomControls';
 import { AvatarMedia } from './ProfileMedia';
 import { RoleIconGlyph } from './StatusIndicator';
 
 interface RolesSettingsTabProps {
+  server: ServerProfile;
   roles: ServerRole[];
   memberRoles: Record<string, string[]>;
   members: UserProfile[];
   currentUser: UserProfile;
+  isOwner: boolean;
   accentColor: string;
   onChangeRoles: (nextRoles: ServerRole[], nextMemberRoles?: Record<string, string[]>) => void;
 }
@@ -37,10 +44,12 @@ interface RolesSettingsTabProps {
 type RoleEditorSection = 'display' | 'style' | 'permissions' | 'members';
 
 export function RolesSettingsTab({
+  server,
   roles,
   memberRoles,
   members,
   currentUser,
+  isOwner,
   accentColor,
   onChangeRoles,
 }: RolesSettingsTabProps) {
@@ -64,6 +73,24 @@ export function RolesSettingsTab({
     () => roles.find((r) => r.id === selectedRoleId) ?? null,
     [roles, selectedRoleId],
   );
+
+  const actorHighestPos = useMemo(
+    () => (isOwner ? -1 : getUserHighestRolePosition(currentUser, server)),
+    [isOwner, currentUser, server],
+  );
+  const actorPerms = useMemo(
+    () => getUserServerPermissions(currentUser, server),
+    [currentUser, server],
+  );
+
+  function isRoleLocked(role: ServerRole | null | undefined): boolean {
+    if (!role) return true;
+    if (isOwner) return false;
+    if (!Number.isFinite(actorHighestPos)) return true;
+    return role.position <= actorHighestPos;
+  }
+
+  const selectedRoleLocked = isRoleLocked(selectedRole);
 
   const allMembers = useMemo(() => {
     const exists = members.some((m) => m.id === currentUser.id);
@@ -92,6 +119,7 @@ export function RolesSettingsTab({
   }
 
   function handleCreateRole() {
+    if (!isOwner && !Number.isFinite(actorHighestPos)) return;
     const palette = ['#60a5fa', '#f472b6', '#34d399', '#fbbf24', '#c084fc', '#fb7185'];
     const color = palette[roles.length % palette.length];
     const next = createDefaultRole(roles.length, {
@@ -106,6 +134,7 @@ export function RolesSettingsTab({
   }
 
   function handleDuplicateRole(role: ServerRole) {
+    if (isRoleLocked(role)) return;
     const idx = roles.findIndex((r) => r.id === role.id);
     const copy = createDefaultRole(idx + 1, {
       ...role,
@@ -122,6 +151,8 @@ export function RolesSettingsTab({
   }
 
   function handleDeleteRole(roleId: string) {
+    const target = roles.find((r) => r.id === roleId);
+    if (!target || isRoleLocked(target)) return;
     const nextRoles = roles
       .filter((r) => r.id !== roleId)
       .map((r, i) => ({ ...r, position: i }));
@@ -137,6 +168,9 @@ export function RolesSettingsTab({
     const idx = roles.findIndex((r) => r.id === roleId);
     const targetIdx = idx + dir;
     if (idx < 0 || targetIdx < 0 || targetIdx >= roles.length) return;
+    const sourceRole = roles[idx];
+    if (isRoleLocked(sourceRole)) return;
+    if (!isOwner && targetIdx <= actorHighestPos) return;
     const copy = [...roles];
     const [moved] = copy.splice(idx, 1);
     copy.splice(targetIdx, 0, moved);
@@ -144,7 +178,7 @@ export function RolesSettingsTab({
   }
 
   function updateSelectedRole(patch: Partial<ServerRole>) {
-    if (!selectedRole) return;
+    if (!selectedRole || isRoleLocked(selectedRole)) return;
     const nextRoles = roles.map((r) =>
       r.id === selectedRole.id ? { ...r, ...patch } : r,
     );
@@ -152,7 +186,8 @@ export function RolesSettingsTab({
   }
 
   function togglePermission(key: keyof ServerRolePermissions) {
-    if (!selectedRole) return;
+    if (!selectedRole || isRoleLocked(selectedRole)) return;
+    if (!isOwner && (key === 'administrator' || !actorPerms[key])) return;
     updateSelectedRole({
       permissions: {
         ...selectedRole.permissions,
@@ -162,25 +197,34 @@ export function RolesSettingsTab({
   }
 
   function setAllPermissions(enabled: boolean) {
-    if (!selectedRole) return;
+    if (!selectedRole || isRoleLocked(selectedRole)) return;
     const updated: ServerRolePermissions = { ...selectedRole.permissions };
     for (const item of ROLE_PERMISSION_ITEMS) {
-      updated[item.key] = enabled;
+      if (!isOwner && (item.key === 'administrator' || !actorPerms[item.key])) {
+        updated[item.key] = false;
+      } else {
+        updated[item.key] = enabled;
+      }
     }
     updateSelectedRole({ permissions: updated });
   }
 
-  function toggleMemberRoleAssignment(userId: string, roleId: string) {
-    const existing = memberRoles[userId] || [];
+  function toggleMemberRoleAssignment(member: UserProfile, roleId: string) {
+    const targetRole = roles.find((r) => r.id === roleId);
+    if (!targetRole || isRoleLocked(targetRole)) return;
+    if (!isOwner && !canActOnMemberHierarchy(currentUser, server, member.id, member)) {
+      return;
+    }
+    const existing = memberRoles[member.id] || [];
     const has = existing.includes(roleId);
     const nextList = has
       ? existing.filter((id) => id !== roleId)
       : [...existing, roleId];
     const nextMemberRoles = { ...memberRoles };
     if (nextList.length > 0) {
-      nextMemberRoles[userId] = nextList;
+      nextMemberRoles[member.id] = nextList;
     } else {
-      delete nextMemberRoles[userId];
+      delete nextMemberRoles[member.id];
     }
     onChangeRoles(roles, nextMemberRoles);
   }
@@ -264,6 +308,10 @@ export function RolesSettingsTab({
                 const isActive = role.id === selectedRole?.id;
                 const pres = buildRoleNamePresentation(role);
                 const count = getRoleMemberCount(role.id);
+                const locked = isRoleLocked(role);
+                const cannotMoveUp =
+                  locked || index === 0 || (!isOwner && index - 1 <= actorHighestPos);
+                const cannotMoveDown = locked || index === roles.length - 1;
                 return (
                   <div
                     key={role.id}
@@ -301,6 +349,14 @@ export function RolesSettingsTab({
                     </div>
 
                     <div className="flex items-center gap-0.5 shrink-0">
+                      {locked && (
+                        <span
+                          title="Ranked equal to or higher than your highest role"
+                          className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-white/[0.07] border border-white/15 text-[9.5px] font-semibold text-white/65 mr-1"
+                        >
+                          <Lock className="w-2.5 h-2.5" />
+                        </span>
+                      )}
                       {role.autoAssignOnJoin && (
                         <span className="px-1.5 py-0.5 rounded bg-emerald-500/15 border border-emerald-400/30 text-[9.5px] font-bold uppercase tracking-wider text-emerald-300 mr-1.5">
                           Auto-Join
@@ -311,47 +367,53 @@ export function RolesSettingsTab({
                       </span>
                       <button
                         type="button"
-                        disabled={index === 0}
+                        disabled={cannotMoveUp}
                         onClick={(e) => {
                           e.stopPropagation();
                           handleMoveRole(role.id, -1);
                         }}
-                        title="Move Up"
-                        className="p-1 rounded text-white/45 hover:text-white hover:bg-white/10 disabled:opacity-25 cursor-pointer"
+                        title={
+                          cannotMoveUp
+                            ? 'Cannot move above your highest role'
+                            : 'Move Up'
+                        }
+                        className="p-1 rounded text-white/45 hover:text-white hover:bg-white/10 disabled:opacity-25 disabled:cursor-not-allowed cursor-pointer"
                       >
                         <ArrowUp className="w-3.5 h-3.5" />
                       </button>
                       <button
                         type="button"
-                        disabled={index === roles.length - 1}
+                        disabled={cannotMoveDown}
                         onClick={(e) => {
                           e.stopPropagation();
                           handleMoveRole(role.id, 1);
                         }}
                         title="Move Down"
-                        className="p-1 rounded text-white/45 hover:text-white hover:bg-white/10 disabled:opacity-25 cursor-pointer"
+                        className="p-1 rounded text-white/45 hover:text-white hover:bg-white/10 disabled:opacity-25 disabled:cursor-not-allowed cursor-pointer"
                       >
                         <ArrowDown className="w-3.5 h-3.5" />
                       </button>
                       <button
                         type="button"
+                        disabled={locked}
                         onClick={(e) => {
                           e.stopPropagation();
                           handleDuplicateRole(role);
                         }}
-                        title="Duplicate Role"
-                        className="p-1 rounded text-white/45 hover:text-white hover:bg-white/10 cursor-pointer"
+                        title={locked ? 'Role locked by hierarchy' : 'Duplicate Role'}
+                        className="p-1 rounded text-white/45 hover:text-white hover:bg-white/10 disabled:opacity-25 disabled:cursor-not-allowed cursor-pointer"
                       >
                         <Copy className="w-3.5 h-3.5" />
                       </button>
                       <button
                         type="button"
+                        disabled={locked}
                         onClick={(e) => {
                           e.stopPropagation();
                           handleDeleteRole(role.id);
                         }}
-                        title="Delete Role"
-                        className="p-1 rounded text-white/45 hover:text-rose-300 hover:bg-rose-500/15 cursor-pointer"
+                        title={locked ? 'Role locked by hierarchy' : 'Delete Role'}
+                        className="p-1 rounded text-white/45 hover:text-rose-300 hover:bg-rose-500/15 disabled:opacity-25 disabled:cursor-not-allowed cursor-pointer"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
@@ -457,8 +519,20 @@ export function RolesSettingsTab({
 
                 {/* Section Content */}
                 <div className="p-3.5 sm:p-5">
+                  {selectedRoleLocked && (
+                    <div className="mb-4 px-3.5 py-2.5 rounded-lg bg-amber-500/10 border border-amber-400/25 flex items-center gap-2.5 text-xs text-amber-200">
+                      <Lock className="w-4 h-4 shrink-0 text-amber-300" />
+                      <span>
+                        This role is ranked equal to or above your highest role, so editing and assignment are locked.
+                      </span>
+                    </div>
+                  )}
                   {activeSection === 'display' && (
-                    <div className="space-y-6">
+                    <div
+                      className={`space-y-6 ${
+                        selectedRoleLocked ? 'pointer-events-none opacity-60' : ''
+                      }`}
+                    >
                       <div className="space-y-1.5">
                         <label
                           htmlFor="role-name-input"
@@ -577,7 +651,11 @@ export function RolesSettingsTab({
                   )}
 
                   {activeSection === 'style' && (
-                    <div className="space-y-6">
+                    <div
+                      className={`space-y-6 ${
+                        selectedRoleLocked ? 'pointer-events-none opacity-60' : ''
+                      }`}
+                    >
                       {/* Color Mode & Pickers */}
                       <div className="space-y-4">
                         <div className="flex items-center justify-between gap-3">
@@ -779,7 +857,11 @@ export function RolesSettingsTab({
                   )}
 
                   {activeSection === 'permissions' && (
-                    <div className="space-y-4">
+                    <div
+                      className={`space-y-4 ${
+                        selectedRoleLocked ? 'pointer-events-none opacity-60' : ''
+                      }`}
+                    >
                       <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-white/10">
                         <p className="text-xs text-white/60 tabular-nums">
                           {enabledPermissionCount} of {ROLE_PERMISSION_ITEMS.length} permissions enabled
@@ -787,15 +869,17 @@ export function RolesSettingsTab({
                         <div className="flex items-center gap-2">
                           <button
                             type="button"
+                            disabled={selectedRoleLocked}
                             onClick={() => setAllPermissions(false)}
-                            className="px-2.5 py-1 rounded-md text-xs font-medium text-white/60 hover:text-white hover:bg-white/[0.08] transition-colors cursor-pointer whitespace-nowrap"
+                            className="px-2.5 py-1 rounded-md text-xs font-medium text-white/60 hover:text-white hover:bg-white/[0.08] disabled:opacity-40 transition-colors cursor-pointer whitespace-nowrap"
                           >
                             Clear All
                           </button>
                           <button
                             type="button"
+                            disabled={selectedRoleLocked}
                             onClick={() => setAllPermissions(true)}
-                            className="px-2.5 py-1 rounded-md text-xs font-medium text-white/80 bg-white/[0.08] hover:bg-white/[0.14] border border-white/10 transition-colors cursor-pointer whitespace-nowrap"
+                            className="px-2.5 py-1 rounded-md text-xs font-medium text-white/80 bg-white/[0.08] hover:bg-white/[0.14] border border-white/10 disabled:opacity-40 transition-colors cursor-pointer whitespace-nowrap"
                           >
                             Enable All
                           </button>
@@ -823,18 +907,31 @@ export function RolesSettingsTab({
                                   const enabled = Boolean(
                                     selectedRole.permissions[perm.key],
                                   );
+                                  const permLocked =
+                                    selectedRoleLocked ||
+                                    (!isOwner &&
+                                      (perm.key === 'administrator' ||
+                                        !actorPerms[perm.key]));
                                   return (
                                     <button
                                       key={perm.key}
                                       type="button"
                                       role="switch"
                                       aria-checked={enabled}
+                                      disabled={permLocked}
                                       onClick={() => togglePermission(perm.key)}
-                                      className="w-full px-3.5 py-3 rounded-lg bg-black/30 hover:bg-black/45 border border-white/10 flex items-center justify-between gap-4 text-left transition-colors cursor-pointer"
+                                      className={`w-full px-3.5 py-3 rounded-lg bg-black/30 border border-white/10 flex items-center justify-between gap-4 text-left transition-colors ${
+                                        permLocked
+                                          ? 'opacity-50 cursor-not-allowed'
+                                          : 'hover:bg-black/45 cursor-pointer'
+                                      }`}
                                     >
                                       <div className="min-w-0">
-                                        <p className="text-xs font-semibold text-white">
-                                          {perm.label}
+                                        <p className="text-xs font-semibold text-white flex items-center gap-1.5">
+                                          <span>{perm.label}</span>
+                                          {permLocked && !selectedRoleLocked && (
+                                            <Lock className="w-3 h-3 text-white/45 shrink-0" />
+                                          )}
                                         </p>
                                         <p className="text-[11px] text-white/50 leading-snug mt-0.5">
                                           {perm.description}
@@ -887,17 +984,29 @@ export function RolesSettingsTab({
                             const assigned = (memberRoles[member.id] || []).includes(
                               selectedRole.id,
                             );
+                            const canModifyThisMember =
+                              !selectedRoleLocked &&
+                              (isOwner ||
+                                canActOnMemberHierarchy(
+                                  currentUser,
+                                  server,
+                                  member.id,
+                                  member,
+                                ));
                             return (
                               <button
                                 key={member.id}
                                 type="button"
+                                disabled={!canModifyThisMember}
                                 onClick={() =>
-                                  toggleMemberRoleAssignment(member.id, selectedRole.id)
+                                  toggleMemberRoleAssignment(member, selectedRole.id)
                                 }
-                                className={`w-full px-3 py-2 rounded-lg border flex items-center justify-between gap-3 text-left transition-colors cursor-pointer ${
-                                  assigned
-                                    ? 'bg-white/[0.1] border-white/25'
-                                    : 'bg-black/25 border-white/[0.06] hover:bg-white/[0.05]'
+                                className={`w-full px-3 py-2 rounded-lg border flex items-center justify-between gap-3 text-left transition-colors ${
+                                  !canModifyThisMember
+                                    ? 'bg-black/20 border-white/[0.05] opacity-55 cursor-not-allowed'
+                                    : assigned
+                                      ? 'bg-white/[0.1] border-white/25 cursor-pointer'
+                                      : 'bg-black/25 border-white/[0.06] hover:bg-white/[0.05] cursor-pointer'
                                 }`}
                               >
                                 <div className="flex items-center gap-2.5 min-w-0">
@@ -919,7 +1028,7 @@ export function RolesSettingsTab({
                                 </div>
 
                                 <span
-                                  className="px-2.5 py-1 rounded text-[11px] font-semibold shrink-0 whitespace-nowrap"
+                                  className="px-2.5 py-1 rounded text-[11px] font-semibold shrink-0 whitespace-nowrap inline-flex items-center gap-1"
                                   style={
                                     assigned
                                       ? {
@@ -940,7 +1049,8 @@ export function RolesSettingsTab({
                                         }
                                   }
                                 >
-                                  {assigned ? 'Assigned' : 'Assign'}
+                                  {!canModifyThisMember && <Lock className="w-3 h-3" />}
+                                  <span>{assigned ? 'Assigned' : 'Assign'}</span>
                                 </span>
                               </button>
                             );
