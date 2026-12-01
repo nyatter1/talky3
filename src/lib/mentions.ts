@@ -181,18 +181,23 @@ export type MessageSegment =
 const INLINE_TOKEN_REGEX =
   /(@(?:everyone|here|[a-zA-Z0-9_.-]{1,32})(?=$|[\s.,!?;:)])|https?:\/\/[^\s<>()]+[^\s<>().,!?;:'"])/gi;
 
-export function parseMessageSegments(
-  content: string,
+export function buildMemberUsernameMap(
   members: UserProfile[],
-): MessageSegment[] {
-  if (!content) return [];
-
+): Map<string, UserProfile> {
   const byUsername = new Map<string, UserProfile>();
   for (const m of members) {
     if (m.username) {
       byUsername.set(m.username.trim().toLowerCase(), m);
     }
   }
+  return byUsername;
+}
+
+export function parseMessageSegmentsWithMap(
+  content: string,
+  byUsername: Map<string, UserProfile>,
+): MessageSegment[] {
+  if (!content) return [];
 
   const segments: MessageSegment[] = [];
   INLINE_TOKEN_REGEX.lastIndex = 0;
@@ -237,6 +242,63 @@ export function parseMessageSegments(
   }
 
   return segments;
+}
+
+export function parseMessageSegments(
+  content: string,
+  members: UserProfile[],
+): MessageSegment[] {
+  if (!content) return [];
+  return parseMessageSegmentsWithMap(content, buildMemberUsernameMap(members));
+}
+
+export type MarkdownInlineToken =
+  | { type: 'text'; value: string }
+  | { type: 'code'; value: string }
+  | { type: 'spoiler'; value: string }
+  | { type: 'bold'; value: string }
+  | { type: 'italic'; value: string }
+  | { type: 'strike'; value: string };
+
+const MARKDOWN_INLINE_REGEX =
+  /(`[^`\n]+`|\|\|[^|\n]+\|\||\*\*[^*\n]+\*\*|~~[^~\n]+~~|\*[^*\n]+\*)/g;
+
+export function parseMarkdownInline(text: string): MarkdownInlineToken[] {
+  if (!text) return [];
+  const tokens: MarkdownInlineToken[] = [];
+  MARKDOWN_INLINE_REGEX.lastIndex = 0;
+  let lastIndex = 0;
+  let match: RegExpExecArray | null;
+
+  while ((match = MARKDOWN_INLINE_REGEX.exec(text)) !== null) {
+    const raw = match[0];
+    const start = match.index;
+    if (start > lastIndex) {
+      tokens.push({ type: 'text', value: text.slice(lastIndex, start) });
+    }
+
+    if (raw.startsWith('`') && raw.endsWith('`') && raw.length >= 3) {
+      tokens.push({ type: 'code', value: raw.slice(1, -1) });
+    } else if (raw.startsWith('||') && raw.endsWith('||') && raw.length >= 5) {
+      tokens.push({ type: 'spoiler', value: raw.slice(2, -2) });
+    } else if (raw.startsWith('**') && raw.endsWith('**') && raw.length >= 5) {
+      tokens.push({ type: 'bold', value: raw.slice(2, -2) });
+    } else if (raw.startsWith('~~') && raw.endsWith('~~') && raw.length >= 5) {
+      tokens.push({ type: 'strike', value: raw.slice(2, -2) });
+    } else if (raw.startsWith('*') && raw.endsWith('*') && raw.length >= 3) {
+      tokens.push({ type: 'italic', value: raw.slice(1, -1) });
+    } else {
+      tokens.push({ type: 'text', value: raw });
+    }
+
+    lastIndex = MARKDOWN_INLINE_REGEX.lastIndex;
+  }
+
+  if (lastIndex < text.length) {
+    tokens.push({ type: 'text', value: text.slice(lastIndex) });
+  }
+
+  return tokens;
 }
 
 export interface SilentMentionToast {

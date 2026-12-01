@@ -5,10 +5,20 @@ interface BeforeInstallPromptEvent extends Event {
   userChoice: Promise<{ outcome: 'accepted' | 'dismissed'; platform: string }>;
 }
 
+export type PWAInstallState =
+  | 'idle'
+  | 'prompting'
+  | 'installing'
+  | 'installed'
+  | 'failed';
+
 // Module-level store so `beforeinstallprompt` is captured even before React
 // components mount or when navigating between routes.
 let globalDeferredPrompt: BeforeInstallPromptEvent | null = null;
 let globalInstalled = false;
+let globalInstallState: PWAInstallState = 'idle';
+let globalStatusMessage = '';
+let installWatchdogTimer: number | null = null;
 const listeners = new Set<() => void>();
 
 function checkStandalone(): boolean {
@@ -19,6 +29,13 @@ function checkStandalone(): boolean {
   );
 }
 
+function clearWatchdog() {
+  if (installWatchdogTimer !== null && typeof window !== 'undefined') {
+    window.clearTimeout(installWatchdogTimer);
+    installWatchdogTimer = null;
+  }
+}
+
 function notifyListeners() {
   for (const listener of listeners) {
     listener();
@@ -27,16 +44,26 @@ function notifyListeners() {
 
 if (typeof window !== 'undefined') {
   globalInstalled = checkStandalone();
+  if (globalInstalled) {
+    globalInstallState = 'installed';
+  }
 
   window.addEventListener('beforeinstallprompt', (e: Event) => {
     e.preventDefault();
     globalDeferredPrompt = e as BeforeInstallPromptEvent;
+    if (!globalInstalled && globalInstallState !== 'installing') {
+      globalInstallState = 'idle';
+      globalStatusMessage = '';
+    }
     notifyListeners();
   });
 
   window.addEventListener('appinstalled', () => {
+    clearWatchdog();
     globalInstalled = true;
     globalDeferredPrompt = null;
+    globalInstallState = 'installed';
+    globalStatusMessage = '';
     notifyListeners();
   });
 
@@ -44,8 +71,11 @@ if (typeof window !== 'undefined') {
   if (mediaQuery?.addEventListener) {
     mediaQuery.addEventListener('change', (ev) => {
       if (ev.matches) {
+        clearWatchdog();
         globalInstalled = true;
         globalDeferredPrompt = null;
+        globalInstallState = 'installed';
+        globalStatusMessage = '';
         notifyListeners();
       }
     });
@@ -57,6 +87,16 @@ export function usePWAInstall() {
   const [isIOS, setIsIOS] = useState(false);
   const [isAndroid, setIsAndroid] = useState(false);
 
+  const isInIframe =
+    typeof window !== 'undefined' &&
+    (() => {
+      try {
+        return window.self !== window.top;
+      } catch {
+        return true;
+      }
+    })();
+
   useEffect(() => {
     const ua = window.navigator.userAgent.toLowerCase();
     setIsIOS(/iphone|ipad|ipod/.test(ua));
@@ -64,6 +104,7 @@ export function usePWAInstall() {
 
     if (checkStandalone() && !globalInstalled) {
       globalInstalled = true;
+      globalInstallState = 'installed';
     }
 
     const onChange = () => setTick((t) => t + 1);
@@ -74,25 +115,67 @@ export function usePWAInstall() {
   }, []);
 
   const install = useCallback(async (): Promise<boolean> => {
+    if (isInIframe) {
+      globalInstallState = 'failed';
+      globalStatusMessage =
+        'Preview frames cannot install apps directly to your device. Open the direct app tab below, then tap Install App.';
+      notifyListeners();
+      return false;
+    }
+
     if (!globalDeferredPrompt) return false;
+
+    clearWatchdog();
+    globalInstallState = 'prompting';
+    globalStatusMessage = '';
+    notifyListeners();
+
     try {
       await globalDeferredPrompt.prompt();
       const { outcome } = await globalDeferredPrompt.userChoice;
+      // Clear consumed prompt event regardless of outcome
+      globalDeferredPrompt = null;
+
       if (outcome === 'accepted') {
-        globalInstalled = true;
-        globalDeferredPrompt = null;
+        // Wait for the genuine `appinstalled` browser event before marking installed
+        globalInstallState = 'installing';
+        globalStatusMessage =
+          'Confirming installation with your browser...';
         notifyListeners();
+
+        installWatchdogTimer = window.setTimeout(() => {
+          installWatchdogTimer = null;
+          if (!globalInstalled && globalInstallState === 'installing') {
+            globalInstallState = 'failed';
+            globalStatusMessage =
+              'Your browser accepted the prompt but did not finish installing the app. Open this page in Chrome or Edge directly and use the browser menu (⋮ → Install app / Add to Home screen).';
+            notifyListeners();
+          }
+        }, 7000);
+
         return true;
       }
+
+      globalInstallState = 'idle';
+      globalStatusMessage = '';
+      notifyListeners();
+      return false;
     } catch {
-      // Browser rejected or prompt expired
+      globalDeferredPrompt = null;
+      globalInstallState = 'failed';
+      globalStatusMessage =
+        'Browser blocked the install prompt. Use your browser menu (⋮ → Install app) to install.';
+      notifyListeners();
+      return false;
     }
-    return false;
-  }, []);
+  }, [isInIframe]);
 
   return {
-    isInstallable: !!globalDeferredPrompt,
+    isInstallable: !!globalDeferredPrompt && !isInIframe,
     isInstalled: globalInstalled,
+    installState: globalInstallState,
+    statusMessage: globalStatusMessage,
+    isInIframe,
     isIOS,
     isAndroid,
     install,

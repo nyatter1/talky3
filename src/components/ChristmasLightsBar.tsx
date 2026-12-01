@@ -17,7 +17,7 @@ export function ChristmasLightsBar({
   const bulbs = Array.from({ length: bulbCount }, (_, i) => {
     const color = BULB_PALETTE[i % BULB_PALETTE.length];
     const xPct = ((i + 0.5) / bulbCount) * 100;
-    const drop = i % 2 === 0 ? 7 : 10;
+    const drop = i % 2 === 0 ? 4 : 6;
     return {
       id: i,
       color,
@@ -30,19 +30,19 @@ export function ChristmasLightsBar({
   return (
     <div
       aria-hidden="true"
-      className={`pointer-events-none select-none w-full h-5 overflow-hidden relative ${className}`}
+      className={`pointer-events-none select-none w-full h-3.5 overflow-hidden relative ${className}`}
     >
       {/* Draped dark pine wire */}
       <svg
-        viewBox="0 0 1200 22"
+        viewBox="0 0 1200 16"
         preserveAspectRatio="none"
         className="w-full h-full block"
       >
         <path
-          d="M0,2 Q150,12 300,4 T600,4 T900,4 T1200,3"
+          d="M0,1 Q150,8 300,2.5 T600,2.5 T900,2.5 T1200,2"
           fill="none"
-          stroke="rgba(167, 243, 208, 0.24)"
-          strokeWidth="1.5"
+          stroke="rgba(167, 243, 208, 0.22)"
+          strokeWidth="1.2"
         />
       </svg>
 
@@ -55,13 +55,11 @@ export function ChristmasLightsBar({
               left: `${b.xPct}%`,
               top: `${b.drop}px`,
               backgroundColor: b.color.fill,
-              boxShadow: `0 0 8px 1.5px ${b.color.glow}`,
+              boxShadow: `0 0 5px ${b.color.glow}`,
               animationDelay: b.delay,
             }}
-            className="absolute -translate-x-1/2 w-[6px] h-[9px] rounded-full animate-christmas-bulb"
-          >
-            <span className="absolute -top-[3px] left-1/2 -translate-x-1/2 w-[5px] h-[3px] rounded-t-[2px] bg-emerald-950/95 border border-white/20" />
-          </span>
+            className="absolute -translate-x-1/2 w-[5px] h-[7px] rounded-full animate-christmas-bulb"
+          />
         ))}
       </div>
     </div>

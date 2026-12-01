@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import {
   ArrowLeftRight,
   AtSign,
+  BarChart2,
   Bell,
   ChevronDown,
   ChevronLeft,
@@ -13,7 +14,10 @@ import {
   Lock,
   LogOut,
   MessageSquare,
+  Pin,
+  PinOff,
   Plus,
+  Search,
   Settings,
   Snowflake,
   Sparkles,
@@ -39,6 +43,7 @@ import {
   canAssignRoles,
   canManageChannels,
   canManageServer,
+  canPinMessages,
   canUserViewChannel,
   getMemberHoistedRole,
   getMemberRoles,
@@ -83,6 +88,7 @@ import { dbLimitToLast, dbOnValue, dbQuery, dbRef } from '../lib/rtdb';
 import {
   compareMessageChronology,
   decodePushIdTimestamp,
+  togglePinChannelMessage,
   type ChannelMessage,
 } from '../lib/messages';
 import {
@@ -143,7 +149,13 @@ export function AppShellPage({
   const [createServerOpen, setCreateServerOpen] = useState(false);
   const [accountSwitcherOpen, setAccountSwitcherOpen] = useState(false);
   const [installModalOpen, setInstallModalOpen] = useState(false);
-  const { isInstallable, isInstalled, install: triggerPWAInstall } = usePWAInstall();
+  const {
+    isInstallable,
+    isInstalled,
+    installState,
+    isInIframe,
+    install: triggerPWAInstall,
+  } = usePWAInstall();
   const [userBarHovered, setUserBarHovered] = useState(false);
   const [hoveredMemberId, setHoveredMemberId] = useState<string | null>(null);
   const [selectedMemberId, setSelectedMemberId] = useState<string | null>(null);
@@ -157,6 +169,13 @@ export function AppShellPage({
       setInternalChannelId(channelId);
     }
   };
+  const [channelMessages, setChannelMessages] = useState<ChannelMessage[]>([]);
+  const [pinnedDrawerOpen, setPinnedDrawerOpen] = useState(false);
+  const [searchDrawerOpen, setSearchDrawerOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [jumpTarget, setJumpTarget] = useState<{ messageId: string; nonce: number } | null>(
+    null,
+  );
   const [collapsedDividerIds, setCollapsedDividerIds] = useState<Record<string, boolean>>(
     {},
   );
@@ -172,6 +191,7 @@ export function AppShellPage({
 
   const serverMenuRef = useRef<HTMLDivElement>(null);
   const popoutRef = useRef<HTMLDivElement>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
   const pendingJumpChannelIdRef = useRef<string | null>(null);
 
@@ -196,6 +216,7 @@ export function AppShellPage({
   const canEditServer = canManageServer(user, server);
   const canEditChannels = canManageChannels(user, server);
   const canEditMemberRoles = canAssignRoles(user, server);
+  const canPin = canPinMessages(user, server);
   const decoration = getAvatarDecorationById(user.avatarDecorationId);
   const decorationAsset = decoration?.items?.[0]?.asset ?? null;
 
@@ -236,7 +257,16 @@ export function AppShellPage({
   useEffect(() => {
     setSelectedMemberId(null);
     setServerMenuOpen(false);
+    setPinnedDrawerOpen(false);
+    setSearchDrawerOpen(false);
+    setSearchQuery('');
   }, [server.id]);
+
+  useEffect(() => {
+    setPinnedDrawerOpen(false);
+    setSearchDrawerOpen(false);
+    setSearchQuery('');
+  }, [activeChannelId]);
 
   useEffect(() => {
     if (!user?.id) return;
@@ -304,7 +334,7 @@ export function AppShellPage({
       for (const item of srv.items || []) {
         if (item.type === 'channel' && canUserViewChannel(user, srv, item)) {
           keys.push(`${srv.id}/${item.id}`);
-          if (keys.length >= 40) return keys.join('|');
+          if (keys.length >= 24) return keys.join('|');
         }
       }
     }
@@ -321,10 +351,10 @@ export function AppShellPage({
       for (const item of srv.items || []) {
         if (item.type === 'channel' && canUserViewChannel(user, srv, item)) {
           targets.push({ srv, ch: item });
-          if (targets.length >= 40) break;
+          if (targets.length >= 24) break;
         }
       }
-      if (targets.length >= 40) break;
+      if (targets.length >= 24) break;
     }
 
     for (const { srv, ch } of targets) {
@@ -520,6 +550,14 @@ export function AppShellPage({
       if (e.key === 'Escape') {
         setServerMenuOpen(false);
         setSelectedMemberId(null);
+        setPinnedDrawerOpen(false);
+        setSearchDrawerOpen(false);
+      }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f' && activeSpace === 'server' && activeChannel) {
+        e.preventDefault();
+        setPinnedDrawerOpen(false);
+        setSearchDrawerOpen(true);
+        requestAnimationFrame(() => searchInputRef.current?.focus());
       }
     }
     document.addEventListener('mousedown', handlePointerDown);
@@ -528,7 +566,86 @@ export function AppShellPage({
       document.removeEventListener('mousedown', handlePointerDown);
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [serverMenuOpen]);
+  }, [serverMenuOpen, activeSpace, activeChannel]);
+
+  const pinnedMessages = useMemo(
+    () =>
+      channelMessages
+        .filter((m) => m.pinned)
+        .sort((a, b) => (b.pinnedAt || b.createdAt) - (a.pinnedAt || a.createdAt)),
+    [channelMessages],
+  );
+
+  const searchResults = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return [];
+    const tokens = q.split(/\s+/).filter(Boolean);
+    const fromFilters: string[] = [];
+    const hasFilters: string[] = [];
+    let pinnedOnly = false;
+    const textTerms: string[] = [];
+
+    for (const tok of tokens) {
+      if (tok.startsWith('from:') && tok.length > 5) {
+        fromFilters.push(tok.slice(5));
+      } else if (tok.startsWith('has:') && tok.length > 4) {
+        hasFilters.push(tok.slice(4));
+      } else if (tok === 'pinned:true') {
+        pinnedOnly = true;
+      } else {
+        textTerms.push(tok);
+      }
+    }
+
+    const matches: ChannelMessage[] = [];
+    for (let i = channelMessages.length - 1; i >= 0; i -= 1) {
+      const m = channelMessages[i];
+      if (pinnedOnly && !m.pinned) continue;
+
+      if (fromFilters.length > 0) {
+        const profile = memberLookupRef.current.get(m.authorId);
+        const names = [
+          profile?.displayName,
+          profile?.username,
+          m.authorName,
+          m.authorUsername,
+        ]
+          .filter(Boolean)
+          .map((s) => s!.toLowerCase());
+        if (!fromFilters.every((f) => names.some((n) => n.includes(f)))) continue;
+      }
+
+      if (hasFilters.length > 0) {
+        const ok = hasFilters.every((hf) => {
+          if (hf === 'image' || hf === 'img') {
+            return Boolean(m.attachments?.some((a) => a.kind === 'image'));
+          }
+          if (hf === 'video' || hf === 'vid') {
+            return Boolean(m.attachments?.some((a) => a.kind === 'video'));
+          }
+          if (hf === 'poll') return Boolean(m.poll);
+          if (hf === 'link' || hf === 'url') return /https?:\/\//i.test(m.content);
+          return true;
+        });
+        if (!ok) continue;
+      }
+
+      if (textTerms.length > 0) {
+        const haystack = [
+          m.content,
+          m.poll?.question ?? '',
+          ...(m.poll?.options.map((o) => o.text) ?? []),
+        ]
+          .join(' ')
+          .toLowerCase();
+        if (!textTerms.every((t) => haystack.includes(t))) continue;
+      }
+
+      matches.push(m);
+      if (matches.length >= 40) break;
+    }
+    return matches;
+  }, [channelMessages, searchQuery]);
 
   const { onlineMembers, offlineMembers, roleGroups, ungroupedOnline } = useMemo(() => {
     const allMembers = members.some((m) => m.id === user.id)
@@ -786,7 +903,7 @@ export function AppShellPage({
     <div
       onTouchStart={handleTouchStart}
       onTouchEnd={handleTouchEnd}
-      className="h-dvh w-full overflow-hidden flex flex-col md:flex-row select-none bg-[#080808]/90 backdrop-blur-2xl"
+      className="h-dvh w-full overflow-hidden flex flex-col md:flex-row select-none bg-[#0a0b0e]"
     >
       {/* Browse Column Pair: 72px Server Rail + 240px (or flex-1 on mobile) Channel/DM Sidebar */}
       <div
@@ -797,7 +914,7 @@ export function AppShellPage({
       {/* Far-left classic Discord 72px rail */}
       <nav
         aria-label="Servers and Direct Messages"
-        className="w-[72px] shrink-0 h-full bg-[#0d0d0d]/90 backdrop-blur-2xl border-r border-white/[0.08] flex flex-col items-center pt-[max(0.75rem,env(safe-area-inset-top))] md:pt-3 gap-2"
+        className="w-[72px] shrink-0 h-full bg-[#0d0e12] border-r border-white/[0.08] flex flex-col items-center pt-[max(0.75rem,env(safe-area-inset-top))] md:pt-3 gap-2"
       >
         {/* Direct Messages button */}
         <div className="relative w-full flex items-center justify-center group">
@@ -871,74 +988,76 @@ export function AppShellPage({
                         : 'h-0 opacity-0 group-hover:h-5 group-hover:opacity-100'
                   }`}
                 />
-                <button
-                  type="button"
-                  onClick={() => {
-                    setActiveSpace('server');
-                    onSelectServer(srv.id);
-                  }}
-                  title={srv.name}
-                  aria-label={srv.name}
-                  style={
-                    isActiveSrv
-                      ? {
-                          borderColor:
-                            theme.railStyle === 'ring' || theme.railStyle === 'glow'
-                              ? theme.accentColor
-                              : undefined,
-                          boxShadow:
-                            theme.railStyle === 'glow'
-                              ? `0 0 16px ${hexToRgba(theme.accentColor, 0.55)}`
-                              : undefined,
-                        }
-                      : undefined
-                  }
-                  className={`w-12 h-12 overflow-hidden flex items-center justify-center transition-all duration-150 cursor-pointer ${
-                    theme.railStyle === 'square'
-                      ? 'rounded-xl'
-                      : isActiveSrv
-                        ? 'rounded-[16px]'
-                        : 'rounded-[24px] hover:rounded-[16px]'
-                  } ${
-                    isActiveSrv
-                      ? 'bg-white/[0.16] border border-white/[0.24] shadow-[inset_0_1px_0_rgba(255,255,255,0.22)]'
-                      : 'bg-white/[0.08] hover:bg-white/[0.14] border border-white/[0.1]'
-                  }`}
-                >
-                  {srv.iconUrl ? (
-                    <img
-                      src={srv.iconUrl}
-                      alt={srv.name}
-                      referrerPolicy="no-referrer"
-                      draggable={false}
-                      className="w-full h-full object-cover pointer-events-none"
-                      style={{
-                        transform: `translate(${srv.iconCrop.x}%, ${srv.iconCrop.y}%) scale(${srv.iconCrop.scale})`,
-                        transformOrigin: 'center center',
-                      }}
-                    />
-                  ) : srv.id === 'talky_hq' ? (
-                    <img
-                      src="/logo.png"
-                      alt={srv.name}
-                      referrerPolicy="no-referrer"
-                      draggable={false}
-                      className="w-8 h-8 object-contain pointer-events-none"
-                    />
-                  ) : (
-                    <span className="text-sm font-bold text-white/90 tracking-tight pointer-events-none">
-                      {initials || 'S'}
+                <div className="relative w-12 h-12 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveSpace('server');
+                      onSelectServer(srv.id);
+                    }}
+                    title={srv.name}
+                    aria-label={srv.name}
+                    style={
+                      isActiveSrv
+                        ? {
+                            borderColor:
+                              theme.railStyle === 'ring' || theme.railStyle === 'glow'
+                                ? theme.accentColor
+                                : undefined,
+                            boxShadow:
+                              theme.railStyle === 'glow'
+                                ? `0 0 16px ${hexToRgba(theme.accentColor, 0.55)}`
+                                : undefined,
+                          }
+                        : undefined
+                    }
+                    className={`w-12 h-12 overflow-hidden flex items-center justify-center transition-all duration-150 cursor-pointer ${
+                      theme.railStyle === 'square'
+                        ? 'rounded-xl'
+                        : isActiveSrv
+                          ? 'rounded-[16px]'
+                          : 'rounded-[24px] hover:rounded-[16px]'
+                    } ${
+                      isActiveSrv
+                        ? 'bg-white/[0.16] border border-white/[0.24] shadow-[inset_0_1px_0_rgba(255,255,255,0.22)]'
+                        : 'bg-white/[0.08] hover:bg-white/[0.14] border border-white/[0.1]'
+                    }`}
+                  >
+                    {srv.iconUrl ? (
+                      <img
+                        src={srv.iconUrl}
+                        alt={srv.name}
+                        referrerPolicy="no-referrer"
+                        draggable={false}
+                        className="w-full h-full object-cover pointer-events-none"
+                        style={{
+                          transform: `translate(${srv.iconCrop.x}%, ${srv.iconCrop.y}%) scale(${srv.iconCrop.scale})`,
+                          transformOrigin: 'center center',
+                        }}
+                      />
+                    ) : srv.id === 'talky_hq' ? (
+                      <img
+                        src="/logo.png"
+                        alt={srv.name}
+                        referrerPolicy="no-referrer"
+                        draggable={false}
+                        className="w-8 h-8 object-contain pointer-events-none"
+                      />
+                    ) : (
+                      <span className="text-sm font-bold text-white/90 tracking-tight pointer-events-none">
+                        {initials || 'S'}
+                      </span>
+                    )}
+                  </button>
+                  {srvMentions > 0 && (
+                    <span
+                      aria-label={`${srvMentions} unread mention${srvMentions === 1 ? '' : 's'} in ${srv.name}`}
+                      className="pointer-events-none absolute -right-0.5 -bottom-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 border-2 border-[#0d0e12] text-white text-[10px] font-bold flex items-center justify-center tabular-nums shadow-[0_0_8px_rgba(244,63,94,0.6)]"
+                    >
+                      {srvMentions > 99 ? '99+' : srvMentions}
                     </span>
                   )}
-                </button>
-                {srvMentions > 0 && (
-                  <span
-                    aria-label={`${srvMentions} unread mention${srvMentions === 1 ? '' : 's'} in ${srv.name}`}
-                    className="pointer-events-none absolute right-1.5 -bottom-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 border-2 border-[#0d0d0d] text-white text-[10px] font-bold flex items-center justify-center tabular-nums shadow-[0_0_8px_rgba(244,63,94,0.6)]"
-                  >
-                    {srvMentions > 99 ? '99+' : srvMentions}
-                  </span>
-                )}
+                </div>
               </div>
             );
           })}
@@ -992,26 +1111,35 @@ export function AppShellPage({
               <button
                 type="button"
                 onClick={async () => {
-                  if (isInstallable) {
-                    const accepted = await triggerPWAInstall();
-                    if (!accepted) {
-                      setInstallModalOpen(true);
-                    }
-                  } else {
+                  if (isInIframe || !isInstallable || installState === 'installing') {
+                    setInstallModalOpen(true);
+                    return;
+                  }
+                  const accepted = await triggerPWAInstall();
+                  if (!accepted) {
                     setInstallModalOpen(true);
                   }
                 }}
-                title="Download / Install App"
+                title={
+                  installState === 'installing'
+                    ? 'Confirming app install...'
+                    : 'Download / Install App'
+                }
                 aria-label="Download / Install App"
                 className="relative w-12 h-12 rounded-[24px] hover:rounded-[16px] bg-white/[0.06] hover:bg-sky-500/20 border border-white/[0.1] hover:border-sky-400/45 text-sky-300/90 hover:text-sky-100 flex items-center justify-center transition-all duration-150 cursor-pointer"
               >
                 <Download className="w-5 h-5" />
-                {isInstallable && (
+                {installState === 'installing' ? (
+                  <span
+                    aria-hidden="true"
+                    className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-amber-400 animate-pulse shadow-[0_0_8px_rgba(251,191,36,0.9)]"
+                  />
+                ) : isInstallable ? (
                   <span
                     aria-hidden="true"
                     className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.9)]"
                   />
-                )}
+                ) : null}
               </button>
             </div>
           )}
@@ -1023,10 +1151,10 @@ export function AppShellPage({
         style={{
           backgroundColor:
             activeSpace === 'server'
-              ? hexToRgba(theme.sidebarColor, theme.surfaceOpacity)
+              ? hexToRgba(theme.sidebarColor, Math.max(0.88, theme.surfaceOpacity))
               : undefined,
         }}
-        className="flex-1 min-w-0 md:flex-none md:w-[240px] shrink-0 h-full bg-[#131313]/90 backdrop-blur-2xl border-r border-white/[0.08] flex flex-col relative pt-[env(safe-area-inset-top)] md:pt-0"
+        className="flex-1 min-w-0 md:flex-none md:w-[240px] shrink-0 h-full bg-[#121318] border-r border-white/[0.08] flex flex-col relative pt-[env(safe-area-inset-top)] md:pt-0"
       >
         {activeSpace === 'dms' ? (
           <>
@@ -1159,7 +1287,7 @@ export function AppShellPage({
 
               {/* Solid high-contrast Server Options Dropdown */}
               {serverMenuOpen && (
-                <div className="absolute left-2.5 right-2.5 top-[52px] z-50 bg-[#0e0f11]/98 backdrop-blur-2xl rounded-xl p-1.5 border border-white/20 shadow-[0_16px_40px_rgba(0,0,0,0.9)] space-y-1">
+                <div className="absolute left-2.5 right-2.5 top-[52px] z-50 bg-[#0e0f13]/98 backdrop-blur-md rounded-xl p-1.5 border border-white/20 shadow-[0_16px_40px_rgba(0,0,0,0.9)] space-y-1">
                   {canEditServer && (
                     <button
                       type="button"
@@ -1448,12 +1576,12 @@ export function AppShellPage({
         style={{
           backgroundColor:
             activeSpace === 'server'
-              ? hexToRgba(theme.chatColor, theme.surfaceOpacity)
+              ? hexToRgba(theme.chatColor, Math.max(0.88, theme.surfaceOpacity))
               : undefined,
         }}
         className={`${
           mobilePanel === 'chat' ? 'flex' : 'hidden md:flex'
-        } flex-1 h-full bg-[#161616]/80 backdrop-blur-2xl flex-col min-w-0 relative overflow-hidden`}
+        } flex-1 h-full bg-[#16171d] flex-col min-w-0 relative overflow-hidden`}
       >
         {activeSpace === 'discover' ? (
           <GlobalServerDirectory
@@ -1591,7 +1719,52 @@ export function AppShellPage({
                     )}
                   </div>
 
-                  <div className="flex items-center gap-1 shrink-0">
+                  <div className="flex items-center gap-0.5 sm:gap-1 shrink-0">
+                    {activeChannel && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setPinnedDrawerOpen((v) => !v);
+                            setSearchDrawerOpen(false);
+                          }}
+                          aria-label="Pinned Messages"
+                          title={`Pinned Messages (${pinnedMessages.length})`}
+                          className={`relative w-9 h-9 md:w-8 md:h-8 rounded-lg md:rounded-md flex items-center justify-center transition-colors shrink-0 cursor-pointer ${
+                            pinnedDrawerOpen
+                              ? 'text-amber-200 bg-amber-500/20'
+                              : 'text-white/65 hover:text-white hover:bg-white/[0.08]'
+                          }`}
+                        >
+                          <Pin className="w-4 h-4" />
+                          {pinnedMessages.length > 0 && (
+                            <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-amber-400" />
+                          )}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setPinnedDrawerOpen(false);
+                            setSearchDrawerOpen((v) => {
+                              const next = !v;
+                              if (next) {
+                                requestAnimationFrame(() => searchInputRef.current?.focus());
+                              }
+                              return next;
+                            });
+                          }}
+                          aria-label="Search Messages"
+                          title="Search Messages (Ctrl+F)"
+                          className={`w-9 h-9 md:w-8 md:h-8 rounded-lg md:rounded-md flex items-center justify-center transition-colors shrink-0 cursor-pointer ${
+                            searchDrawerOpen
+                              ? 'text-sky-200 bg-sky-500/20'
+                              : 'text-white/65 hover:text-white hover:bg-white/[0.08]'
+                          }`}
+                        >
+                          <Search className="w-4 h-4" />
+                        </button>
+                      </>
+                    )}
                     {typeof Notification !== 'undefined' && notifPermission === 'default' && (
                       <button
                         type="button"
@@ -1602,7 +1775,7 @@ export function AppShellPage({
                         }}
                         aria-label="Enable silent mention alerts"
                         title="Enable silent desktop/mobile mention alerts (no sound)"
-                        className="w-10 h-10 md:w-auto md:h-auto md:p-1.5 rounded-lg md:rounded-md flex items-center justify-center text-amber-300/85 hover:text-amber-200 hover:bg-amber-500/15 transition-colors shrink-0 cursor-pointer"
+                        className="w-9 h-9 md:w-8 md:h-8 rounded-lg md:rounded-md flex items-center justify-center text-amber-300/85 hover:text-amber-200 hover:bg-amber-500/15 transition-colors shrink-0 cursor-pointer"
                       >
                         <Bell className="w-4 h-4" />
                       </button>
@@ -1612,7 +1785,7 @@ export function AppShellPage({
                       onClick={cycleSnowMode}
                       aria-label={`Snowfall mode: ${snowMode}. Click to switch.`}
                       title={`Snowfall: ${snowMode === 'blizzard' ? 'Blizzard' : snowMode === 'gentle' ? 'Gentle' : 'Off'}`}
-                      className={`md:hidden w-10 h-10 rounded-lg flex items-center justify-center transition-colors shrink-0 cursor-pointer ${
+                      className={`md:hidden w-9 h-9 rounded-lg flex items-center justify-center transition-colors shrink-0 cursor-pointer ${
                         snowMode === 'off'
                           ? 'text-white/45 hover:text-white hover:bg-white/[0.08]'
                           : snowMode === 'blizzard'
@@ -1633,7 +1806,7 @@ export function AppShellPage({
                       }}
                       aria-label={showMembers ? 'Hide Member List' : 'Show Member List'}
                       title={showMembers ? 'Hide Member List' : 'Show Member List'}
-                      className={`w-10 h-10 md:w-auto md:h-auto md:p-1.5 rounded-lg md:rounded-md flex items-center justify-center transition-colors shrink-0 cursor-pointer ${
+                      className={`w-9 h-9 md:w-8 md:h-8 rounded-lg md:rounded-md flex items-center justify-center transition-colors shrink-0 cursor-pointer ${
                         showMembers
                           ? 'text-white hover:bg-white/[0.08]'
                           : 'text-white/50 hover:text-white hover:bg-white/[0.08]'
@@ -1652,6 +1825,238 @@ export function AppShellPage({
             </div>
 
             <div className="flex-1 min-h-0 relative flex flex-col">
+              {/* Pinned Messages Popover Drawer */}
+              {activeSpace === 'server' && activeChannel && pinnedDrawerOpen && (
+                <div className="absolute top-2 right-2 sm:right-4 z-40 w-[min(420px,calc(100vw-1rem))] max-h-[70dvh] rounded-2xl bg-[#111319] border border-white/15 shadow-2xl flex flex-col overflow-hidden">
+                  <div className="px-4 py-3 border-b border-white/10 flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <Pin className="w-4 h-4 text-amber-300" />
+                      <h3 className="text-sm font-bold text-white">
+                        Pinned Messages ({pinnedMessages.length})
+                      </h3>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setPinnedDrawerOpen(false)}
+                      aria-label="Close pinned messages"
+                      className="w-7 h-7 rounded-lg text-white/55 hover:text-white hover:bg-white/[0.08] flex items-center justify-center cursor-pointer"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+                  <div className="flex-1 overflow-y-auto p-3 space-y-2.5">
+                    {pinnedMessages.length === 0 ? (
+                      <div className="py-10 text-center space-y-1.5">
+                        <Pin className="w-6 h-6 text-white/25 mx-auto" />
+                        <p className="text-xs font-medium text-white/65">
+                          No pinned messages in #{activeChannel.name} yet.
+                        </p>
+                        {canPin && (
+                          <p className="text-[11px] text-white/40">
+                            Hover any message and click the pin icon to pin it here.
+                          </p>
+                        )}
+                      </div>
+                    ) : (
+                      pinnedMessages.map((pm) => {
+                        const author = memberLookupRef.current.get(pm.authorId);
+                        const authorName =
+                          author?.displayName ||
+                          author?.username ||
+                          pm.authorName ||
+                          'User';
+                        return (
+                          <div
+                            key={pm.id}
+                            className="rounded-xl bg-white/[0.04] border border-white/10 p-3 space-y-2"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <div className="flex items-center gap-2 min-w-0">
+                                <AvatarMedia
+                                  avatarUrl={author?.avatarUrl ?? null}
+                                  avatarColor={author?.avatarColor ?? '#5865F2'}
+                                  avatarCrop={author?.avatarCrop ?? DEFAULT_CROP}
+                                  sizeClass="w-6 h-6 shrink-0"
+                                  logoClass="w-4 h-4"
+                                />
+                                <span className="text-xs font-semibold text-white truncate">
+                                  {authorName}
+                                </span>
+                                <span className="text-[10px] text-white/40 tabular-nums shrink-0">
+                                  {new Date(pm.createdAt).toLocaleDateString()}
+                                </span>
+                              </div>
+                              <div className="flex items-center gap-1 shrink-0">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setJumpTarget({ messageId: pm.id, nonce: Date.now() });
+                                    setPinnedDrawerOpen(false);
+                                  }}
+                                  className="px-2 py-1 rounded-md bg-white/[0.08] hover:bg-white/[0.15] text-[11px] font-semibold text-white cursor-pointer"
+                                >
+                                  Jump
+                                </button>
+                                {canPin && (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      void togglePinChannelMessage(
+                                        server.id,
+                                        activeChannel.id,
+                                        pm,
+                                        user,
+                                        true,
+                                      )
+                                    }
+                                    title="Unpin"
+                                    aria-label="Unpin message"
+                                    className="w-7 h-7 rounded-md text-amber-300/80 hover:text-amber-200 hover:bg-amber-500/15 flex items-center justify-center cursor-pointer"
+                                  >
+                                    <PinOff className="w-3.5 h-3.5" />
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+                            {pm.content && (
+                              <p className="text-xs text-white/85 whitespace-pre-wrap break-words line-clamp-4">
+                                <TwemojiText text={pm.content} />
+                              </p>
+                            )}
+                            {pm.poll && (
+                              <p className="text-xs text-indigo-200 inline-flex items-center gap-1.5">
+                                <BarChart2 className="w-3.5 h-3.5 shrink-0" />
+                                <span>Poll: {pm.poll.question}</span>
+                              </p>
+                            )}
+                            {pm.attachments && pm.attachments.length > 0 && (
+                              <p className="text-[11px] text-white/50">
+                                {pm.attachments.length} attachment
+                                {pm.attachments.length > 1 ? 's' : ''}
+                              </p>
+                            )}
+                          </div>
+                        );
+                      })
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* In-Channel Search Popover Drawer */}
+              {activeSpace === 'server' && activeChannel && searchDrawerOpen && (
+                <div className="absolute top-2 right-2 sm:right-4 z-40 w-[min(440px,calc(100vw-1rem))] max-h-[72dvh] rounded-2xl bg-[#111319] border border-white/15 shadow-2xl flex flex-col overflow-hidden">
+                  <div className="p-3 border-b border-white/10 space-y-2">
+                    <div className="flex items-center gap-2">
+                      <div className="flex-1 flex items-center gap-2 rounded-xl bg-black/50 border border-white/15 focus-within:border-sky-400/60 px-3 h-9">
+                        <Search className="w-4 h-4 text-white/45 shrink-0" />
+                        <input
+                          ref={searchInputRef}
+                          type="text"
+                          value={searchQuery}
+                          onChange={(e) => setSearchQuery(e.target.value)}
+                          placeholder={`Search #${activeChannel.name}...`}
+                          className="flex-1 bg-transparent text-xs text-white placeholder:text-white/35 focus:outline-none"
+                        />
+                        {searchQuery && (
+                          <button
+                            type="button"
+                            onClick={() => setSearchQuery('')}
+                            aria-label="Clear search"
+                            className="text-white/45 hover:text-white cursor-pointer"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setSearchDrawerOpen(false)}
+                        aria-label="Close search"
+                        className="w-8 h-8 rounded-lg text-white/55 hover:text-white hover:bg-white/[0.08] flex items-center justify-center shrink-0 cursor-pointer"
+                      >
+                        <X className="w-4 h-4" />
+                      </button>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-1.5 text-[10px] text-white/55">
+                      <span>Filters:</span>
+                      {['has:image', 'has:video', 'has:poll', 'pinned:true'].map((chip) => (
+                        <button
+                          key={chip}
+                          type="button"
+                          onClick={() =>
+                            setSearchQuery((prev) =>
+                              prev.includes(chip)
+                                ? prev
+                                : `${prev.trim()} ${chip}`.trim(),
+                            )
+                          }
+                          className="px-1.5 py-0.5 rounded bg-white/[0.07] hover:bg-white/[0.14] border border-white/10 text-white/80 font-mono cursor-pointer"
+                        >
+                          {chip}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="flex-1 overflow-y-auto p-3 space-y-2">
+                    {!searchQuery.trim() ? (
+                      <p className="py-8 text-center text-xs text-white/50">
+                        Type keywords, <code className="text-white/75">from:name</code>, or pick a filter above.
+                      </p>
+                    ) : searchResults.length === 0 ? (
+                      <p className="py-8 text-center text-xs text-white/55">
+                        No messages match &ldquo;{searchQuery}&rdquo;.
+                      </p>
+                    ) : (
+                      searchResults.map((resMsg) => {
+                        const author = memberLookupRef.current.get(resMsg.authorId);
+                        const authorName =
+                          author?.displayName ||
+                          author?.username ||
+                          resMsg.authorName ||
+                          'User';
+                        return (
+                          <button
+                            key={resMsg.id}
+                            type="button"
+                            onClick={() => {
+                              setJumpTarget({ messageId: resMsg.id, nonce: Date.now() });
+                              setSearchDrawerOpen(false);
+                            }}
+                            className="w-full text-left rounded-xl bg-white/[0.04] hover:bg-white/[0.09] border border-white/10 p-3 space-y-1 transition-colors cursor-pointer"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-xs font-semibold text-white truncate">
+                                {authorName}
+                              </span>
+                              <span className="text-[10px] text-white/40 tabular-nums shrink-0">
+                                {new Date(resMsg.createdAt).toLocaleString([], {
+                                  month: 'short',
+                                  day: 'numeric',
+                                  hour: 'numeric',
+                                  minute: '2-digit',
+                                })}
+                              </span>
+                            </div>
+                            <p className="text-xs text-white/80 line-clamp-2 break-words">
+                              <TwemojiText
+                                text={
+                                  resMsg.content ||
+                                  (resMsg.poll
+                                    ? `Poll: ${resMsg.poll.question}`
+                                    : `${resMsg.attachments?.length ?? 0} attachment(s)`)
+                                }
+                              />
+                            </p>
+                          </button>
+                        );
+                      })
+                    )}
+                  </div>
+                </div>
+              )}
+
               {activeSpace === 'server' && activeChannel ? (
                 <ChannelChatView
                   user={user}
@@ -1659,6 +2064,8 @@ export function AppShellPage({
                   channel={activeChannel}
                   members={members}
                   globalBadges={globalBadges}
+                  jumpTarget={jumpTarget}
+                  onMessagesChange={setChannelMessages}
                   onSelectAuthor={(authorId) =>
                     setSelectedMemberId((curr) => (curr === authorId ? null : authorId))
                   }
@@ -1752,13 +2159,16 @@ export function AppShellPage({
         <aside
           aria-label="Members"
           style={{
-            backgroundColor: hexToRgba(theme.memberListColor, theme.surfaceOpacity),
+            backgroundColor: hexToRgba(
+              theme.memberListColor,
+              Math.max(0.88, theme.surfaceOpacity),
+            ),
           }}
           className={`${
             mobilePanel === 'members'
-              ? 'fixed inset-0 z-40 flex flex-col bg-[#121214]/98 md:static md:w-[240px]'
+              ? 'fixed inset-0 z-40 flex flex-col bg-[#121318] md:static md:w-[240px]'
               : 'hidden md:block md:w-[240px]'
-          } shrink-0 h-full backdrop-blur-2xl border-l border-white/[0.08] overflow-y-auto px-3 md:px-2 pt-[env(safe-area-inset-top)] md:pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] md:pb-4 space-y-5`}
+          } shrink-0 h-full bg-[#121318] border-l border-white/[0.08] overflow-y-auto px-3 md:px-2 pt-[env(safe-area-inset-top)] md:pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] md:pb-4 space-y-5`}
         >
           <div className="md:hidden h-12 -mx-3 px-3 border-b border-white/[0.08] flex items-center justify-between shrink-0 bg-[#111113]/95">
             <button

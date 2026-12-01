@@ -41,13 +41,13 @@ export function SnowfallOverlay() {
 
     let width = window.innerWidth;
     let height = window.innerHeight;
-    let dpr = Math.min(window.devicePixelRatio || 1, 2);
+    let dpr = Math.min(window.devicePixelRatio || 1, 1.25);
 
     function resize() {
       if (!canvas || !ctx) return;
       width = window.innerWidth;
       height = window.innerHeight;
-      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      dpr = Math.min(window.devicePixelRatio || 1, 1.25);
       canvas.width = Math.floor(width * dpr);
       canvas.height = Math.floor(height * dpr);
       canvas.style.width = `${width}px`;
@@ -62,17 +62,17 @@ export function SnowfallOverlay() {
     const isSmallScreen = width < 768;
     const baseCount = isBlizzard
       ? isSmallScreen
-        ? 95
-        : 155
+        ? 55
+        : 88
       : isSmallScreen
-        ? 42
-        : 72;
+        ? 24
+        : 40;
 
     function createFlake(randomY: boolean): Flake {
-      const crystal = Math.random() < 0.22;
+      const crystal = Math.random() < 0.2;
       const radius = isBlizzard
-        ? 1.1 + Math.random() * 2.9
-        : 1.0 + Math.random() * 2.4;
+        ? 1.1 + Math.random() * 2.7
+        : 1.0 + Math.random() * 2.2;
       return {
         x: Math.random() * width,
         y: randomY ? Math.random() * height : -10 - Math.random() * 40,
@@ -82,34 +82,37 @@ export function SnowfallOverlay() {
         phase: Math.random() * Math.PI * 2,
         swayAmp: isBlizzard ? 1.15 : 0.52,
         swaySpeed: 0.008 + Math.random() * 0.012,
-        opacity: 0.28 + Math.random() * 0.56,
+        opacity: 0.28 + Math.random() * 0.54,
         crystal,
       };
     }
 
     const flakes: Flake[] = Array.from({ length: baseCount }, () => createFlake(true));
 
+    const COS60 = 0.5;
+    const SIN60 = 0.8660254;
     let rafId = 0;
     let lastTime = performance.now();
+    let paused = document.hidden;
 
     function drawCrystal(x: number, y: number, r: number, opacity: number) {
       if (!ctx) return;
-      ctx.save();
-      ctx.translate(x, y);
       ctx.strokeStyle = `rgba(226, 244, 255, ${opacity})`;
       ctx.lineWidth = 0.85;
-      for (let i = 0; i < 3; i += 1) {
-        ctx.rotate(Math.PI / 3);
-        ctx.beginPath();
-        ctx.moveTo(-r, 0);
-        ctx.lineTo(r, 0);
-        ctx.stroke();
-      }
-      ctx.restore();
+      ctx.beginPath();
+      ctx.moveTo(x - r, y);
+      ctx.lineTo(x + r, y);
+      const dx = r * COS60;
+      const dy = r * SIN60;
+      ctx.moveTo(x - dx, y - dy);
+      ctx.lineTo(x + dx, y + dy);
+      ctx.moveTo(x - dx, y + dy);
+      ctx.lineTo(x + dx, y - dy);
+      ctx.stroke();
     }
 
     function frame(now: number) {
-      if (!ctx) return;
+      if (!ctx || paused) return;
       const dt = Math.min(48, now - lastTime) / 16.67;
       lastTime = now;
 
@@ -144,11 +147,25 @@ export function SnowfallOverlay() {
       rafId = window.requestAnimationFrame(frame);
     }
 
-    rafId = window.requestAnimationFrame(frame);
+    function handleVisibility() {
+      paused = document.hidden;
+      if (paused) {
+        window.cancelAnimationFrame(rafId);
+      } else {
+        lastTime = performance.now();
+        rafId = window.requestAnimationFrame(frame);
+      }
+    }
+
+    document.addEventListener('visibilitychange', handleVisibility);
+    if (!paused) {
+      rafId = window.requestAnimationFrame(frame);
+    }
 
     return () => {
       window.cancelAnimationFrame(rafId);
       window.removeEventListener('resize', resize);
+      document.removeEventListener('visibilitychange', handleVisibility);
     };
   }, [snowMode]);
 

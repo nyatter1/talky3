@@ -20,13 +20,20 @@ interface InstallAppContentProps {
 }
 
 export function InstallAppContent({ compact = false }: InstallAppContentProps) {
-  const { isInstallable, isInstalled, isIOS, isAndroid, install } = usePWAInstall();
+  const {
+    isInstallable,
+    isInstalled,
+    installState,
+    statusMessage,
+    isInIframe,
+    isIOS,
+    isAndroid,
+    install,
+  } = usePWAInstall();
   const [installing, setInstalling] = useState(false);
   const [copied, setCopied] = useState(false);
   const [installAttemptedDismiss, setInstallAttemptedDismiss] = useState(false);
 
-  const isInIframe =
-    typeof window !== 'undefined' && window.self !== window.top;
   const appUrl =
     typeof window !== 'undefined' ? `${window.location.origin}/` : '';
 
@@ -77,6 +84,10 @@ export function InstallAppContent({ compact = false }: InstallAppContentProps) {
                   <CheckCircle2 className="w-3 h-3" />
                   Installed
                 </span>
+              ) : installState === 'installing' ? (
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-500/20 border border-amber-400/40 text-[11px] font-semibold text-amber-200">
+                  Installing...
+                </span>
               ) : isInstallable ? (
                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-sky-500/20 border border-sky-400/40 text-[11px] font-semibold text-sky-200">
                   Ready to Install
@@ -93,7 +104,7 @@ export function InstallAppContent({ compact = false }: InstallAppContentProps) {
           </div>
         </div>
 
-        {!isInstalled && isInstallable && (
+        {!isInstalled && isInstallable && installState !== 'installing' && (
           <button
             type="button"
             onClick={handleInstallClick}
@@ -106,16 +117,28 @@ export function InstallAppContent({ compact = false }: InstallAppContentProps) {
         )}
       </div>
 
-      {installAttemptedDismiss && (
-        <div className="rounded-xl px-3.5 py-2.5 bg-white/[0.05] border border-white/12 text-xs text-white/75">
-          Install prompt was dismissed — you can install anytime from your browser menu or the button below when ready.
+      {statusMessage && (
+        <div
+          className={`rounded-xl px-3.5 py-2.5 border text-xs leading-relaxed ${
+            installState === 'failed'
+              ? 'bg-amber-500/10 border-amber-400/35 text-amber-100'
+              : 'bg-sky-500/10 border-sky-400/35 text-sky-100'
+          }`}
+        >
+          {statusMessage}
         </div>
       )}
 
-      {isInIframe && !isInstalled && !isInstallable && (
+      {installAttemptedDismiss && !statusMessage && (
+        <div className="rounded-xl px-3.5 py-2.5 bg-white/[0.05] border border-white/12 text-xs text-white/75">
+          Install prompt was dismissed — you can install anytime from your browser menu (⋮ → Install app) when ready.
+        </div>
+      )}
+
+      {isInIframe && !isInstalled && (
         <div className="rounded-xl p-3.5 bg-sky-500/10 border border-sky-400/30 space-y-2.5">
           <p className="text-xs text-sky-100/90 leading-relaxed">
-            You are viewing Talky v3 inside an embedded preview frame. Open the direct app URL in Chrome (Android) or Safari (iPhone) so your browser can install it to your phone.
+            You are viewing Talky v3 inside an embedded preview frame. Browsers block installing apps from inside preview frames — open the direct app URL in Chrome (Android) or Safari (iPhone) to install properly.
           </p>
           <div className="flex flex-wrap items-center gap-2">
             <a

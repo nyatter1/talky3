@@ -142,7 +142,7 @@ export function EmojiBoard({ onSelect, title, className = '' }: EmojiBoardProps)
   return (
     <div
       data-reaction-picker="true"
-      className={`w-[min(368px,calc(100vw-1.5rem))] h-[380px] sm:h-[400px] rounded-xl bg-[#111216]/98 border border-white/15 shadow-2xl backdrop-blur-2xl flex flex-col overflow-hidden select-none ${className}`}
+      className={`w-[min(368px,calc(100vw-1.5rem))] h-[380px] sm:h-[400px] rounded-xl bg-[#111319] border border-white/15 shadow-2xl flex flex-col overflow-hidden select-none ${className}`}
     >
       {/* Top Search + Skin Tone Bar */}
       <div className="px-2.5 py-2 border-b border-white/[0.08] flex items-center gap-2 shrink-0 bg-[#15161b]">
@@ -366,7 +366,7 @@ export function EmojiAutocompletePopup({
   return (
     <div
       data-reaction-picker="true"
-      className="mb-1.5 rounded-xl bg-[#111216]/98 border border-white/15 shadow-2xl backdrop-blur-2xl overflow-hidden"
+      className="mb-1.5 rounded-xl bg-[#111319] border border-white/15 shadow-2xl overflow-hidden"
     >
       <div className="px-3 py-1.5 border-b border-white/[0.08] flex items-center justify-between text-[11px] text-white/50">
         <span className="font-semibold uppercase tracking-wider">

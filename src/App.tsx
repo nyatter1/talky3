@@ -290,27 +290,27 @@ export default function App() {
   return (
     <MotionConfig reducedMotion="user">
       <div className="relative min-h-dvh bg-[#04090c] text-white overflow-x-hidden">
-        {/* Winter Christmas aurora & cranberry ambient backdrop for frosted glass refraction */}
+        {/* Winter Christmas aurora & cranberry ambient backdrop (pure radial-gradient, zero blur lag) */}
         <div className="pointer-events-none fixed inset-0 overflow-hidden" aria-hidden="true">
           <div
-            className="absolute -top-[22%] left-[8%] w-[680px] h-[680px] rounded-full opacity-45 blur-[150px]"
+            className="absolute -top-[22%] left-[8%] w-[680px] h-[680px] rounded-full opacity-55"
             style={{
               background:
-                'radial-gradient(circle, rgba(16, 185, 129, 0.16) 0%, rgba(4, 18, 16, 0) 70%)',
+                'radial-gradient(circle, rgba(16, 185, 129, 0.14) 0%, rgba(4, 18, 16, 0) 68%)',
             }}
           />
           <div
-            className="absolute top-[25%] -right-[12%] w-[620px] h-[620px] rounded-full opacity-40 blur-[155px]"
+            className="absolute top-[25%] -right-[12%] w-[620px] h-[620px] rounded-full opacity-50"
             style={{
               background:
-                'radial-gradient(circle, rgba(56, 189, 248, 0.16) 0%, rgba(10, 20, 32, 0) 70%)',
+                'radial-gradient(circle, rgba(56, 189, 248, 0.14) 0%, rgba(10, 20, 32, 0) 68%)',
             }}
           />
           <div
-            className="absolute -bottom-[18%] left-[26%] w-[720px] h-[540px] rounded-full opacity-35 blur-[165px]"
+            className="absolute -bottom-[18%] left-[26%] w-[720px] h-[540px] rounded-full opacity-45"
             style={{
               background:
-                'radial-gradient(circle, rgba(225, 29, 72, 0.13) 0%, rgba(15, 5, 10, 0) 72%)',
+                'radial-gradient(circle, rgba(225, 29, 72, 0.12) 0%, rgba(15, 5, 10, 0) 70%)',
             }}
           />
           <div

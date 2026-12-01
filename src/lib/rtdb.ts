@@ -384,12 +384,14 @@ export function dbOnValue(
 
 export function dbOnDisconnect(target: RtdbRef): {
   set: (value: unknown) => Promise<void>;
+  remove: () => Promise<void>;
 } {
   if (isFirebaseConfigured) {
     return fbOnDisconnect(target as DatabaseReference);
   }
   return {
     set: async () => {},
+    remove: async () => {},
   };
 }
 

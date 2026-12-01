@@ -12,7 +12,13 @@ export default defineConfig(() => {
       tailwindcss(),
       VitePWA({
         registerType: 'autoUpdate',
-        includeAssets: ['logo.png', 'apple-touch-icon.png'],
+        includeAssets: [
+          'logo.png',
+          'apple-touch-icon.png',
+          'pwa-192x192.png',
+          'pwa-512x512.png',
+          'pwa-maskable-512x512.png',
+        ],
         manifest: {
           id: '/',
           name: 'Talky v3',
@@ -22,6 +28,8 @@ export default defineConfig(() => {
           background_color: '#04090c',
           display: 'standalone',
           orientation: 'portrait-primary',
+          prefer_related_applications: false,
+          categories: ['social', 'communication'],
           start_url: '/',
           scope: '/',
           icons: [
@@ -46,10 +54,13 @@ export default defineConfig(() => {
           ],
         },
         workbox: {
-          // Only precache the lightweight app shell so WebAPK/PWA install completes rapidly;
+          // Only precache the lightweight app shell & icons so WebAPK/PWA install completes rapidly;
           // lazy chunks & fonts are cached automatically on first use via runtimeCaching.
           globPatterns: [
             'index.html',
+            'pwa-*.png',
+            'logo.png',
+            'apple-touch-icon.png',
             'assets/index-*.{js,css}',
             'assets/workbox-*.js',
           ],

@@ -1,32 +1,30 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AnimatePresence } from 'motion/react';
 import {
   ArrowDown,
+  BarChart2,
   CheckCircle2,
   Clock,
   CornerUpLeft,
-  Crown,
   Film,
   ImagePlus,
   Lock,
-  Pencil,
   Play,
   SendHorizontal,
   ShieldAlert,
   Smile,
-  SmilePlus,
-  Trash2,
   Upload,
   X,
 } from 'lucide-react';
-import { DEFAULT_CROP, type UserProfile } from '../lib/storage';
-import { isServerOwner, type ServerProfile } from '../lib/servers';
+import { type UserProfile } from '../lib/storage';
+import { type ServerProfile } from '../lib/servers';
 import {
   canAddReactions,
   canManageMessages,
+  canPinMessages,
   canReplyMessages,
   canSendInLocked,
   canSendMessages,
-  getMemberHoistedRole,
 } from '../lib/roles';
 import {
   evaluateBannedWords,
@@ -46,25 +44,28 @@ import {
   deleteChannelMessage,
   editChannelMessage,
   sendChannelMessage,
+  setChannelTypingStatus,
   subscribeToChannelMessages,
+  subscribeToChannelTyping,
   toggleMessageReaction,
+  togglePinChannelMessage,
   wipeAllServerMessages,
   type ChannelMessage,
   type MessageAttachment,
+  type MessagePoll,
   type MessageReplyRef,
+  type TypingUserEntry,
 } from '../lib/messages';
 import {
   isSupportedChatImage,
   isSupportedChatVideo,
   uploadChatAttachmentToCloudinary,
 } from '../lib/cloudinary';
-import { getAvatarDecorationById } from '../lib/vitroCatalog';
-import { getUserEquippedBadges, type GlobalBadge } from '../lib/badges';
+import { type GlobalBadge } from '../lib/badges';
 import {
   EMOJI_CATALOG,
   extractActiveEmojiQuery,
   getEmojiByShortcode,
-  isJumboEmojiOnly,
   loadRecentEmojis,
   recordRecentEmoji,
   replaceEmojiShortcodes,
@@ -72,19 +73,17 @@ import {
   type EmojiEntry,
 } from '../lib/emojis';
 import {
-  doesMessageMentionUser,
+  buildMemberUsernameMap,
   extractActiveMentionQuery,
   extractMessageMentions,
-  parseMessageSegments,
   searchMentionCandidates,
   type MentionCandidate,
 } from '../lib/mentions';
-import { AvatarMedia } from './ProfileMedia';
-import { UserBadgesInline } from './BadgeStrip';
 import { EmojiAutocompletePopup, EmojiBoard } from './EmojiBoard';
 import { MentionAutocompletePopup } from './MentionAutocompletePopup';
-import { ChatMediaGallery } from './ChatMediaGallery';
-import { TwemojiImg, TwemojiText } from './Twemoji';
+import { ChatMessageRow } from './ChatMessageRow';
+import { PollModal } from './PollModal';
+import { TwemojiText } from './Twemoji';
 import { renderChannelGlyph } from './ServerSidebarItemView';
 import { FESTIVE_EMOJI_REGEX, triggerSnowBurst } from '../lib/snowfall';
 
@@ -104,46 +103,17 @@ interface ChannelChatViewProps {
   channel: ServerChannelItem;
   members: UserProfile[];
   globalBadges?: GlobalBadge[];
+  jumpTarget?: { messageId: string; nonce: number } | null;
+  onMessagesChange?: (messages: ChannelMessage[]) => void;
   onSelectAuthor: (authorId: string) => void;
 }
 
-function formatMessageTimestamp(ts: number): string {
-  if (!ts) return '';
-  const date = new Date(ts);
-  const now = new Date();
-  const timeStr = date.toLocaleTimeString([], {
-    hour: 'numeric',
-    minute: '2-digit',
-  });
-
-  const isSameDay =
-    date.getFullYear() === now.getFullYear() &&
-    date.getMonth() === now.getMonth() &&
-    date.getDate() === now.getDate();
-  if (isSameDay) {
-    return `Today at ${timeStr}`;
-  }
-
-  const yesterday = new Date(now);
-  yesterday.setDate(now.getDate() - 1);
-  const isYesterday =
-    date.getFullYear() === yesterday.getFullYear() &&
-    date.getMonth() === yesterday.getMonth() &&
-    date.getDate() === yesterday.getDate();
-  if (isYesterday) {
-    return `Yesterday at ${timeStr}`;
-  }
-
-  return `${date.toLocaleDateString()} ${timeStr}`;
-}
-
-function formatShortTime(ts: number): string {
-  if (!ts) return '';
-  return new Date(ts).toLocaleTimeString([], {
-    hour: 'numeric',
-    minute: '2-digit',
-  });
-}
+const SLASH_TEXT_COMMANDS: Record<string, string> = {
+  '/shrug': '¯\\_(ツ)_/¯',
+  '/tableflip': '(╯°□°)╯︵ ┻━┻',
+  '/unflip': '┬─┬ノ( º _ ºノ)',
+  '/lenny': '( ͡° ͜ʖ ͡°)',
+};
 
 export function ChannelChatView({
   user,
@@ -151,9 +121,12 @@ export function ChannelChatView({
   channel,
   members,
   globalBadges = [],
+  jumpTarget = null,
+  onMessagesChange,
   onSelectAuthor,
 }: ChannelChatViewProps) {
   const [messages, setMessages] = useState<ChannelMessage[]>([]);
+  const [typingUsers, setTypingUsers] = useState<TypingUserEntry[]>([]);
   const [composerText, setComposerText] = useState('');
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState('');
@@ -161,6 +134,7 @@ export function ChannelChatView({
   const [replyingTo, setReplyingTo] = useState<MessageReplyRef | null>(null);
   const [reactionPickerMsgId, setReactionPickerMsgId] = useState<string | null>(null);
   const [composerEmojiOpen, setComposerEmojiOpen] = useState(false);
+  const [pollModalOpen, setPollModalOpen] = useState(false);
   const [composerCursor, setComposerCursor] = useState(0);
   const [autocompleteIndex, setAutocompleteIndex] = useState(0);
   const [dismissedTriggerAt, setDismissedTriggerAt] = useState<number | null>(null);
@@ -173,7 +147,6 @@ export function ChannelChatView({
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingText, setEditingText] = useState('');
   const [savingEdit, setSavingEdit] = useState(false);
-  const [hoveredMsgId, setHoveredMsgId] = useState<string | null>(null);
   const [tappedMsgId, setTappedMsgId] = useState<string | null>(null);
   const [nowTick, setNowTick] = useState(() => Date.now());
   const [commandNotice, setCommandNotice] = useState('');
@@ -192,7 +165,15 @@ export function ChannelChatView({
   const pendingAttachmentsRef = useRef<PendingAttachment[]>([]);
   pendingAttachmentsRef.current = pendingAttachments;
 
+  const lastTypingPingAtRef = useRef(0);
+  const typingStopTimerRef = useRef<number | null>(null);
+  const isTypingActiveRef = useRef(false);
+
+  const onMessagesChangeRef = useRef(onMessagesChange);
+  onMessagesChangeRef.current = onMessagesChange;
+
   const canModerate = canManageMessages(user, server);
+  const canPin = canPinMessages(user, server);
   const canSpeakInLocked = canSendInLocked(user, server);
   const canSendBase = canSendMessages(user, server);
   const canSpeak = canSendBase && (!channel.locked || canSpeakInLocked);
@@ -247,6 +228,11 @@ export function ChannelChatView({
     [memberMap],
   );
 
+  const membersByUsername = useMemo(
+    () => buildMemberUsernameMap(allMembersList),
+    [allMembersList],
+  );
+
   useEffect(() => {
     return () => {
       for (const att of pendingAttachmentsRef.current) {
@@ -256,6 +242,38 @@ export function ChannelChatView({
       }
     };
   }, []);
+
+  function clearLocalTyping(srvId = server.id, chId = channel.id) {
+    if (typingStopTimerRef.current !== null) {
+      window.clearTimeout(typingStopTimerRef.current);
+      typingStopTimerRef.current = null;
+    }
+    if (isTypingActiveRef.current) {
+      isTypingActiveRef.current = false;
+      lastTypingPingAtRef.current = 0;
+      void setChannelTypingStatus(srvId, chId, user, false);
+    }
+  }
+
+  function pingTypingStatus() {
+    if (!canSpeak) return;
+    const now = Date.now();
+    if (!isTypingActiveRef.current || now - lastTypingPingAtRef.current >= 2500) {
+      isTypingActiveRef.current = true;
+      lastTypingPingAtRef.current = now;
+      void setChannelTypingStatus(server.id, channel.id, user, true);
+    }
+    if (typingStopTimerRef.current !== null) {
+      window.clearTimeout(typingStopTimerRef.current);
+    }
+    typingStopTimerRef.current = window.setTimeout(() => {
+      typingStopTimerRef.current = null;
+      if (isTypingActiveRef.current) {
+        isTypingActiveRef.current = false;
+        void setChannelTypingStatus(server.id, channel.id, user, false);
+      }
+    }, 4000);
+  }
 
   function scrollToBottom(behavior: ScrollBehavior = 'auto') {
     const el = scrollContainerRef.current;
@@ -270,12 +288,18 @@ export function ChannelChatView({
   }
 
   useEffect(() => {
+    const srvId = server.id;
+    const chId = channel.id;
+
     setMessages([]);
+    setTypingUsers([]);
+    onMessagesChangeRef.current?.([]);
     setEditingId(null);
     setEditingText('');
     setReplyingTo(null);
     setReactionPickerMsgId(null);
     setComposerEmojiOpen(false);
+    setPollModalOpen(false);
     setTappedMsgId(null);
     setSendError('');
     setCommandNotice('');
@@ -291,11 +315,30 @@ export function ChannelChatView({
     });
     shouldStickBottomRef.current = true;
 
-    const unsub = subscribeToChannelMessages(server.id, channel.id, (nextMsgs) => {
+    const unsubMsgs = subscribeToChannelMessages(srvId, chId, (nextMsgs) => {
       setMessages(nextMsgs);
+      onMessagesChangeRef.current?.(nextMsgs);
     });
-    return () => unsub();
-  }, [server.id, channel.id]);
+    const unsubTyping = subscribeToChannelTyping(srvId, chId, user.id, (typers) => {
+      setTypingUsers(typers);
+    });
+
+    return () => {
+      unsubMsgs();
+      unsubTyping();
+      clearLocalTyping(srvId, chId);
+    };
+  }, [server.id, channel.id, user.id]);
+
+  // Periodically prune expired typing indicators locally
+  useEffect(() => {
+    if (typingUsers.length === 0) return;
+    const id = window.setInterval(() => {
+      const now = Date.now();
+      setTypingUsers((prev) => prev.filter((t) => now - t.updatedAt <= 6000));
+    }, 2000);
+    return () => window.clearInterval(id);
+  }, [typingUsers.length]);
 
   const lastMessageId = messages[messages.length - 1]?.id ?? null;
 
@@ -324,6 +367,25 @@ export function ChannelChatView({
     ro.observe(contentEl);
     return () => ro.disconnect();
   }, []);
+
+  const jumpToMessage = useCallback((messageId: string) => {
+    const el = messageRefs.current[messageId];
+    if (!el) return;
+    shouldStickBottomRef.current = false;
+    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    setHighlightedMsgId(messageId);
+    setTimeout(() => {
+      setHighlightedMsgId((curr) => (curr === messageId ? null : curr));
+    }, 1700);
+  }, []);
+
+  useEffect(() => {
+    if (!jumpTarget?.messageId) return;
+    const raf = requestAnimationFrame(() => {
+      jumpToMessage(jumpTarget.messageId);
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [jumpTarget?.messageId, jumpTarget?.nonce, jumpToMessage]);
 
   useEffect(() => {
     if (editingId && editTextareaRef.current) {
@@ -440,10 +502,25 @@ export function ChannelChatView({
     }
   }, [activeMentionMatch, dismissedMentionAt]);
 
-  function openReactionBoardForMessage(msgId: string) {
+  const registerMessageRef = useCallback(
+    (msgId: string, el: HTMLDivElement | null) => {
+      if (el) {
+        messageRefs.current[msgId] = el;
+      } else {
+        delete messageRefs.current[msgId];
+      }
+    },
+    [],
+  );
+
+  const handleTapMessage = useCallback((msgId: string) => {
+    setTappedMsgId((curr) => (curr === msgId ? null : msgId));
+  }, []);
+
+  const openReactionBoardForMessage = useCallback((msgId: string) => {
     setReactionPickerMsgId((curr) => (curr === msgId ? null : msgId));
     setComposerEmojiOpen(false);
-  }
+  }, []);
 
   function insertEmojiIntoComposer(emojiChar: string) {
     const el = composerRef.current;
@@ -573,7 +650,6 @@ export function ChannelChatView({
     let nextValue = e.target.value;
     let nextCursor = e.target.selectionStart ?? nextValue.length;
 
-    // Live convert completed `:shortcode:` or `::shortcode:` right when closing colon is typed
     const beforeCursor = nextValue.slice(0, nextCursor);
     const completedMatch = beforeCursor.match(/(^|[\s(])::?([a-zA-Z0-9_+-]{1,32}):$/);
     if (completedMatch) {
@@ -603,6 +679,12 @@ export function ChannelChatView({
       setDismissedMentionAt(null);
     }
     if (sendError) setSendError('');
+
+    if (nextValue.trim().length > 0 && !nextValue.trim().startsWith('/')) {
+      pingTypingStatus();
+    } else if (nextValue.trim().length === 0) {
+      clearLocalTyping();
+    }
   }
 
   function handleScroll() {
@@ -613,87 +695,156 @@ export function ChannelChatView({
     setIsScrolledUp(distanceFromBottom > 140);
   }
 
-  function jumpToMessage(messageId: string) {
-    const el = messageRefs.current[messageId];
-    if (!el) return;
-    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    setHighlightedMsgId(messageId);
-    setTimeout(() => {
-      setHighlightedMsgId((curr) => (curr === messageId ? null : curr));
-    }, 1500);
-  }
-
-  function startReplying(msg: ChannelMessage, authorDisplay: string) {
+  const startReplying = useCallback((msg: ChannelMessage, authorDisplay: string) => {
     setReplyingTo({
       messageId: msg.id,
       authorId: msg.authorId,
       authorName: authorDisplay,
       text:
         msg.content ||
-        (msg.attachments && msg.attachments.length > 0
-          ? `[${msg.attachments.length} attachment${msg.attachments.length > 1 ? 's' : ''}]`
-          : ''),
+        (msg.poll
+          ? `[Poll: ${msg.poll.question}]`
+          : msg.attachments && msg.attachments.length > 0
+            ? `[${msg.attachments.length} attachment${msg.attachments.length > 1 ? 's' : ''}]`
+            : ''),
     });
     setReactionPickerMsgId(null);
     requestAnimationFrame(() => composerRef.current?.focus());
-  }
+  }, []);
 
-  function startEditing(msg: ChannelMessage) {
-    if (msg.authorId !== user.id) return;
-    setEditingId(msg.id);
-    setEditingText(msg.content);
-    setReactionPickerMsgId(null);
-    setSendError('');
-  }
+  const startEditing = useCallback(
+    (msg: ChannelMessage) => {
+      if (msg.authorId !== user.id) return;
+      setEditingId(msg.id);
+      setEditingText(msg.content);
+      setReactionPickerMsgId(null);
+      setSendError('');
+    },
+    [user.id],
+  );
 
-  function cancelEditing() {
+  const cancelEditing = useCallback(() => {
     setEditingId(null);
     setEditingText('');
     requestAnimationFrame(() => composerRef.current?.focus());
-  }
+  }, []);
 
-  async function commitEdit(msg: ChannelMessage) {
-    if (savingEdit) return;
-    const trimmed = replaceEmojiShortcodes(editingText.trim());
-    if (!trimmed) {
-      return;
-    }
-    if (trimmed === msg.content) {
-      cancelEditing();
-      return;
-    }
+  const commitEdit = useCallback(
+    async (msg: ChannelMessage) => {
+      if (savingEdit) return;
+      const trimmed = replaceEmojiShortcodes(editingText.trim());
+      if (!trimmed) {
+        return;
+      }
+      if (trimmed === msg.content) {
+        cancelEditing();
+        return;
+      }
 
-    const wordsCheck = evaluateBannedWords(trimmed, user, server);
-    if (!wordsCheck.ok) {
-      setSendError(wordsCheck.error || 'AutoMod blocked this edit.');
-      return;
-    }
+      const wordsCheck = evaluateBannedWords(trimmed, user, server);
+      if (!wordsCheck.ok) {
+        setSendError(wordsCheck.error || 'AutoMod blocked this edit.');
+        return;
+      }
 
-    setSavingEdit(true);
-    const res = await editChannelMessage(
-      server.id,
-      channel.id,
-      msg,
-      user,
-      wordsCheck.content,
-    );
-    setSavingEdit(false);
+      setSavingEdit(true);
+      const res = await editChannelMessage(
+        server.id,
+        channel.id,
+        msg,
+        user,
+        wordsCheck.content,
+      );
+      setSavingEdit(false);
 
-    if (!res.ok) {
-      setSendError(res.error || 'Could not save edit.');
-      return;
-    }
+      if (!res.ok) {
+        setSendError(res.error || 'Could not save edit.');
+        return;
+      }
 
-    setEditingId(null);
-    setEditingText('');
-    requestAnimationFrame(() => composerRef.current?.focus());
-  }
+      setEditingId(null);
+      setEditingText('');
+      requestAnimationFrame(() => composerRef.current?.focus());
+    },
+    [savingEdit, editingText, user, server, channel.id, cancelEditing],
+  );
+
+  const handleDelete = useCallback(
+    async (msg: ChannelMessage) => {
+      setEditingId((curr) => {
+        if (curr === msg.id) {
+          setEditingText('');
+          return null;
+        }
+        return curr;
+      });
+      const res = await deleteChannelMessage(
+        server.id,
+        channel.id,
+        msg,
+        user,
+        canModerate,
+      );
+      if (!res.ok) {
+        setSendError(res.error || 'Could not delete message.');
+      }
+    },
+    [server.id, channel.id, user, canModerate],
+  );
+
+  const handleTogglePin = useCallback(
+    async (msg: ChannelMessage) => {
+      const res = await togglePinChannelMessage(
+        server.id,
+        channel.id,
+        msg,
+        user,
+        canPin,
+      );
+      if (!res.ok) {
+        setSendError(res.error || 'Could not update pin.');
+        return;
+      }
+      const notice = res.pinned
+        ? 'Message pinned to channel.'
+        : 'Message unpinned.';
+      setCommandNotice(notice);
+      window.setTimeout(() => {
+        setCommandNotice((curr) => (curr === notice ? '' : curr));
+      }, 2600);
+    },
+    [server.id, channel.id, user, canPin],
+  );
+
+  const handleToggleReaction = useCallback(
+    async (msg: ChannelMessage, emoji: string) => {
+      if (!canReact) return;
+      recordRecentEmoji(emoji);
+      setReactionPickerMsgId(null);
+      const res = await toggleMessageReaction(
+        server.id,
+        channel.id,
+        msg,
+        user.id,
+        emoji,
+      );
+      if (!res.ok) {
+        setSendError(res.error || 'Could not react to message.');
+        return;
+      }
+      if (FESTIVE_EMOJI_REGEX.test(emoji)) {
+        triggerSnowBurst();
+      }
+    },
+    [canReact, server.id, channel.id, user.id],
+  );
 
   async function handleClearServerChatCommand() {
     if (sending) return;
     setComposerEmojiOpen(false);
     setDismissedMentionAt(null);
     setDismissedTriggerAt(null);
+    clearLocalTyping();
 
     if (!isDeveloper) {
       setSendError('Only developer@gmail.com can use /ear to clear server chat.');
@@ -722,6 +873,7 @@ export function ChannelChatView({
       return [];
     });
     setMessages([]);
+    onMessagesChangeRef.current?.([]);
     setIsScrolledUp(false);
     shouldStickBottomRef.current = true;
     const msg = `Permanently wiped all messages for ${server.name}.`;
@@ -731,11 +883,55 @@ export function ChannelChatView({
     }, 4500);
   }
 
+  async function handleSendPoll(poll: MessagePoll) {
+    if (!canSpeak) {
+      throw new Error('You do not have permission to create polls here.');
+    }
+    const autoModRes = evaluateOutgoingMessageAutoMod(
+      poll.question,
+      user,
+      server,
+      channel,
+      lastOwnChannelMessageAt,
+    );
+    if (!autoModRes.ok) {
+      throw new Error(autoModRes.error || 'Blocked by server AutoMod.');
+    }
+
+    shouldStickBottomRef.current = true;
+    setIsScrolledUp(false);
+    const res = await sendChannelMessage(server.id, channel.id, user, '', replyingTo, {
+      poll: {
+        ...poll,
+        question: autoModRes.content,
+      },
+    });
+    if (!res.ok) {
+      throw new Error(res.error || 'Could not post poll.');
+    }
+    setReplyingTo(null);
+    setPollModalOpen(false);
+    recordMessageSentForAutoMod(poll.question, user, server);
+    setNowTick(Date.now());
+  }
+
   async function handleSend() {
     if (sending) return;
     const rawTrimmed = composerText.trim();
-    if (rawTrimmed.toLowerCase() === '/ear') {
+    const lowerCmd = rawTrimmed.toLowerCase();
+
+    if (lowerCmd === '/ear') {
       await handleClearServerChatCommand();
+      return;
+    }
+    if (lowerCmd === '/poll') {
+      if (!canSpeak) {
+        setSendError('You do not have permission to create polls in this channel.');
+        return;
+      }
+      setComposerText('');
+      clearLocalTyping();
+      setPollModalOpen(true);
       return;
     }
 
@@ -743,7 +939,18 @@ export function ChannelChatView({
       setSendError('You do not have permission to send messages in this channel.');
       return;
     }
-    const trimmed = replaceEmojiShortcodes(rawTrimmed);
+
+    let preparedText = rawTrimmed;
+    const cmdTokens = rawTrimmed.split(/\s+/);
+    const slashKey = cmdTokens[0]?.toLowerCase() ?? '';
+    if (slashKey && SLASH_TEXT_COMMANDS[slashKey]) {
+      const rest = rawTrimmed.slice(cmdTokens[0].length).trim();
+      preparedText = rest
+        ? `${rest} ${SLASH_TEXT_COMMANDS[slashKey]}`
+        : SLASH_TEXT_COMMANDS[slashKey];
+    }
+
+    const trimmed = replaceEmojiShortcodes(preparedText);
     const queuedAttachments = [...pendingAttachments];
     if (!trimmed && queuedAttachments.length === 0) return;
 
@@ -760,6 +967,7 @@ export function ChannelChatView({
       return;
     }
 
+    clearLocalTyping();
     setSending(true);
     setSendError('');
     setCommandNotice('');
@@ -847,43 +1055,6 @@ export function ChannelChatView({
     setNowTick(Date.now());
   }
 
-  async function handleDelete(msg: ChannelMessage) {
-    if (editingId === msg.id) {
-      setEditingId(null);
-      setEditingText('');
-    }
-    const res = await deleteChannelMessage(
-      server.id,
-      channel.id,
-      msg,
-      user,
-      canModerate,
-    );
-    if (!res.ok) {
-      setSendError(res.error || 'Could not delete message.');
-    }
-  }
-
-  async function handleToggleReaction(msg: ChannelMessage, emoji: string) {
-    if (!canReact) return;
-    recordRecentEmoji(emoji);
-    setReactionPickerMsgId(null);
-    const res = await toggleMessageReaction(
-      server.id,
-      channel.id,
-      msg,
-      user.id,
-      emoji,
-    );
-    if (!res.ok) {
-      setSendError(res.error || 'Could not react to message.');
-      return;
-    }
-    if (FESTIVE_EMOJI_REGEX.test(emoji)) {
-      triggerSnowBurst();
-    }
-  }
-
   function handleComposerKeyDown(e: React.KeyboardEvent<HTMLTextAreaElement>) {
     if (activeMentionMatch && mentionAutocompleteResults.length > 0) {
       if (e.key === 'ArrowDown') {
@@ -960,13 +1131,32 @@ export function ChannelChatView({
     if (e.key === 'ArrowUp' && composerText.length === 0) {
       const latestOwn = [...messages]
         .reverse()
-        .find((m) => m.authorId === user.id);
+        .find((m) => m.authorId === user.id && m.content);
       if (latestOwn) {
         e.preventDefault();
         startEditing(latestOwn);
       }
     }
   }
+
+  const typingText = useMemo(() => {
+    if (typingUsers.length === 0) return '';
+    if (typingUsers.length === 1) return `${typingUsers[0].name} is typing...`;
+    if (typingUsers.length === 2) {
+      return `${typingUsers[0].name} and ${typingUsers[1].name} are typing...`;
+    }
+    if (typingUsers.length === 3) {
+      return `${typingUsers[0].name}, ${typingUsers[1].name}, and ${typingUsers[2].name} are typing...`;
+    }
+    return 'Several people are typing...';
+  }, [typingUsers]);
+
+  const showSlashCommandsMenu =
+    canSpeak &&
+    composerText.startsWith('/') &&
+    !composerText.includes(' ') &&
+    !composerText.includes('\n') &&
+    composerText.length <= 14;
 
   return (
     <div
@@ -994,7 +1184,7 @@ export function ChannelChatView({
     >
       {/* Drag-and-Drop Media Overlay */}
       {isDraggingFiles && (
-        <div className="pointer-events-none absolute inset-3 z-40 rounded-2xl border-2 border-dashed border-sky-400/70 bg-black/75 backdrop-blur-md flex flex-col items-center justify-center gap-2 text-center p-6">
+        <div className="pointer-events-none absolute inset-3 z-40 rounded-2xl border-2 border-dashed border-sky-400/70 bg-black/80 backdrop-blur-sm flex flex-col items-center justify-center gap-2 text-center p-6">
           <div className="w-12 h-12 rounded-2xl bg-sky-500/20 border border-sky-400/40 text-sky-300 flex items-center justify-center">
             <Upload className="w-6 h-6" />
           </div>
@@ -1006,6 +1196,7 @@ export function ChannelChatView({
           </p>
         </div>
       )}
+
       {/* Scrollable Message Stream */}
       <div
         ref={scrollContainerRef}
@@ -1016,7 +1207,7 @@ export function ChannelChatView({
           ref={streamContentRef}
           className="min-h-full flex flex-col justify-end space-y-5"
         >
-          {/* Classic Discord Welcome Banner at top of channel history */}
+          {/* Classic Discord Welcome Banner */}
           <div className="max-w-xl space-y-2 pb-4 border-b border-white/[0.08]">
             <div
               className="w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-white/[0.08] border border-white/15 flex items-center justify-center text-white/80 overflow-hidden"
@@ -1048,421 +1239,56 @@ export function ChannelChatView({
             </p>
           </div>
 
-          {/* Messages */}
+          {/* Memoized Messages */}
           <div className="space-y-0.5">
             {messages.map((msg, index) => {
               const prev = index > 0 ? messages[index - 1] : null;
               const isGrouped =
                 Boolean(prev) &&
                 !msg.replyTo &&
+                !msg.pinned &&
                 prev!.authorId === msg.authorId &&
                 msg.createdAt - prev!.createdAt < 5 * 60 * 1000 &&
                 msg.createdAt - prev!.createdAt >= 0;
 
-              const authorProfile = memberMap.get(msg.authorId);
-              const displayName =
-                authorProfile?.displayName ||
-                authorProfile?.username ||
-                msg.authorName ||
-                msg.authorUsername ||
-                'User';
-              const authorDeco = authorProfile
-                ? getAvatarDecorationById(authorProfile.avatarDecorationId)
-                : null;
-              const authorDecoAsset = authorDeco?.items?.[0]?.asset ?? null;
-              const isAuthorOwner = authorProfile
-                ? isServerOwner(authorProfile, server)
-                : false;
-              const authorBadges = authorProfile
-                ? getUserEquippedBadges(globalBadges, authorProfile)
-                : [];
-
-              const isOwn = msg.authorId === user.id;
-              const isMentioningMe = !isOwn && doesMessageMentionUser(msg, user);
-              const canDelete = isOwn || canModerate;
-              const isEditing = editingId === msg.id;
-              const isHovered = hoveredMsgId === msg.id;
-              const isTapped = tappedMsgId === msg.id;
-              const pickerOpen = reactionPickerMsgId === msg.id;
-              const isHighlighted = highlightedMsgId === msg.id;
-
-              const reactionEntries = msg.reactions
-                ? Object.entries(msg.reactions)
-                    .map(([emoji, voters]) => ({
-                      emoji,
-                      count: Object.keys(voters).length,
-                      reacted: Boolean(voters[user.id]),
-                    }))
-                    .filter((r) => r.count > 0)
-                : [];
+              const isEditingThis = editingId === msg.id;
 
               return (
-                <div
+                <ChatMessageRow
                   key={msg.id}
-                  data-msg-id={msg.id}
-                  ref={(el) => {
-                    messageRefs.current[msg.id] = el;
-                  }}
-                  onMouseEnter={() => setHoveredMsgId(msg.id)}
-                  onMouseLeave={() =>
-                    setHoveredMsgId((curr) => (curr === msg.id ? null : curr))
-                  }
-                  onClick={(e) => {
-                    const targetEl = e.target as HTMLElement | null;
-                    if (
-                      targetEl?.closest(
-                        'button, a, video, img, textarea, input, [data-reaction-picker="true"]',
-                      )
-                    ) {
-                      return;
-                    }
-                    const sel = window.getSelection()?.toString();
-                    if (sel && sel.length > 0) return;
-                    setTappedMsgId((curr) => (curr === msg.id ? null : msg.id));
-                  }}
-                  className={`group relative rounded-md px-2.5 sm:px-3 mx-0 transition-colors ${
-                    isHighlighted
-                      ? 'bg-emerald-500/15 py-1.5'
-                      : isEditing
-                        ? 'bg-white/[0.06] py-1.5'
-                        : isMentioningMe
-                          ? 'border-l-2 border-amber-400 bg-amber-500/[0.11] hover:bg-amber-500/[0.16]'
-                          : isTapped
-                            ? 'bg-white/[0.05]'
-                            : 'hover:bg-white/[0.04]'
-                  } ${isGrouped ? 'py-0.5' : 'mt-3.5 pt-1 pb-0.5'}`}
-                >
-                  {/* Floating hover / tap toolbar for react / reply / edit / delete */}
-                  {!isEditing && (canReact || canReply || isOwn || canDelete) && (
-                    <div
-                      data-reaction-picker="true"
-                      className={`transition-opacity absolute -top-4 right-1 sm:right-2 z-20 flex items-center gap-0.5 rounded-lg bg-[#0e0f11]/95 border border-white/15 p-0.5 shadow-xl ${
-                        pickerOpen || isTapped
-                          ? 'opacity-100 pointer-events-auto'
-                          : 'opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto focus-within:opacity-100 focus-within:pointer-events-auto'
-                      }`}
-                    >
-                      {canReact && (
-                        <>
-                          {['👍', '❤️', '😂'].map((quickEmoji) => (
-                            <button
-                              key={quickEmoji}
-                              type="button"
-                              onClick={() => handleToggleReaction(msg, quickEmoji)}
-                              title={`React with ${quickEmoji}`}
-                              aria-label={`React with ${quickEmoji}`}
-                              className="hidden sm:flex w-7 h-7 rounded-md items-center justify-center hover:bg-white/[0.1] transition-colors cursor-pointer"
-                            >
-                              <TwemojiImg emoji={quickEmoji} className="w-4 h-4" />
-                            </button>
-                          ))}
-                          <button
-                            type="button"
-                            onClick={() => openReactionBoardForMessage(msg.id)}
-                            title="Add Reaction"
-                            aria-label="Open reaction emoji board"
-                            className="w-8 h-8 md:w-7 md:h-7 rounded-md flex items-center justify-center text-white/75 hover:text-white hover:bg-white/[0.1] transition-colors cursor-pointer"
-                          >
-                            <SmilePlus className="w-4 h-4 md:w-3.5 md:h-3.5" />
-                          </button>
-                        </>
-                      )}
-
-                      {canReply && (
-                        <button
-                          type="button"
-                          onClick={() => startReplying(msg, displayName)}
-                          title="Reply"
-                          aria-label="Reply to message"
-                          className="w-8 h-8 md:w-7 md:h-7 rounded-md flex items-center justify-center text-white/75 hover:text-white hover:bg-white/[0.1] transition-colors cursor-pointer"
-                        >
-                          <CornerUpLeft className="w-4 h-4 md:w-3.5 md:h-3.5" />
-                        </button>
-                      )}
-
-                      {isOwn && (
-                        <button
-                          type="button"
-                          onClick={() => startEditing(msg)}
-                          title="Edit"
-                          aria-label="Edit message"
-                          className="w-8 h-8 md:w-7 md:h-7 rounded-md flex items-center justify-center text-white/75 hover:text-white hover:bg-white/[0.1] transition-colors cursor-pointer"
-                        >
-                          <Pencil className="w-4 h-4 md:w-3.5 md:h-3.5" />
-                        </button>
-                      )}
-                      {canDelete && (
-                        <button
-                          type="button"
-                          onClick={() => handleDelete(msg)}
-                          title="Delete"
-                          aria-label="Delete message"
-                          className="w-8 h-8 md:w-7 md:h-7 rounded-md flex items-center justify-center text-white/70 hover:text-rose-300 hover:bg-rose-500/15 transition-colors cursor-pointer"
-                        >
-                          <Trash2 className="w-4 h-4 md:w-3.5 md:h-3.5" />
-                        </button>
-                      )}
-                    </div>
-                  )}
-
-                  {/* Reply reference spine above message */}
-                  {msg.replyTo && (
-                    <button
-                      type="button"
-                      onClick={() => jumpToMessage(msg.replyTo!.messageId)}
-                      className="flex items-center gap-2 ml-5 mb-1 pl-3 border-l-2 border-t-2 border-white/20 rounded-tl-md pt-0.5 text-left text-xs text-white/55 hover:text-white/85 transition-colors max-w-full cursor-pointer"
-                    >
-                      <span className="font-semibold text-white/75 shrink-0">
-                        @{msg.replyTo.authorName}
-                      </span>
-                      <span className="truncate">
-                        <TwemojiText text={msg.replyTo.text} />
-                      </span>
-                    </button>
-                  )}
-
-                  <div className="flex items-start gap-3.5">
-                    {/* Avatar or compact hover timestamp */}
-                    {isGrouped ? (
-                      <div className="w-10 shrink-0 flex items-center justify-center pt-0.5">
-                        <span className="opacity-0 group-hover:opacity-100 text-[10px] text-white/40 tabular-nums select-none">
-                          {formatShortTime(msg.createdAt)}
-                        </span>
-                      </div>
-                    ) : (
-                      <button
-                        type="button"
-                        data-member-row="true"
-                        onClick={() => onSelectAuthor(msg.authorId)}
-                        className="shrink-0 mt-0.5 cursor-pointer rounded-full focus-visible:outline-2 focus-visible:outline-white"
-                      >
-                        <AvatarMedia
-                          avatarUrl={authorProfile?.avatarUrl ?? null}
-                          avatarColor={authorProfile?.avatarColor ?? '#5865F2'}
-                          avatarCrop={authorProfile?.avatarCrop ?? DEFAULT_CROP}
-                          sizeClass="w-10 h-10"
-                          logoClass="w-7 h-7"
-                          decorationAsset={authorDecoAsset}
-                          decorationAnimate={isHovered}
-                        />
-                      </button>
-                    )}
-
-                    {/* Message Content / Inline Editor */}
-                    <div className="min-w-0 flex-1">
-                      {!isGrouped && (
-                        <div className="flex items-center gap-2 flex-wrap leading-tight mb-0.5">
-                          <button
-                            type="button"
-                            data-member-row="true"
-                            onClick={() => onSelectAuthor(msg.authorId)}
-                            className="text-[14.5px] font-semibold text-white hover:underline cursor-pointer"
-                          >
-                            {displayName}
-                          </button>
-                          <UserBadgesInline badges={authorBadges} size="sm" />
-                          {isAuthorOwner && (
-                            <span title="Server Owner" className="shrink-0">
-                              <Crown className="w-3.5 h-3.5 text-amber-400" />
-                            </span>
-                          )}
-                          <span className="text-[11px] text-white/40 tabular-nums select-none">
-                            {formatMessageTimestamp(msg.createdAt)}
-                          </span>
-                        </div>
-                      )}
-
-                      {isEditing ? (
-                        <div className="mt-1 space-y-1.5">
-                          <textarea
-                            ref={editTextareaRef}
-                            rows={1}
-                            value={editingText}
-                            onChange={(e) => {
-                              setEditingText(e.target.value);
-                              e.target.style.height = 'auto';
-                              e.target.style.height = `${Math.min(e.target.scrollHeight, 200)}px`;
-                            }}
-                            onKeyDown={(e) => {
-                              if (e.key === 'Escape') {
-                                e.preventDefault();
-                                cancelEditing();
-                              } else if (e.key === 'Enter' && !e.shiftKey) {
-                                e.preventDefault();
-                                commitEdit(msg);
-                              }
-                            }}
-                            className="w-full rounded-lg bg-black/50 border border-white/25 px-3 py-2 text-[16px] md:text-[14.5px] leading-[1.4] text-white focus:outline-none focus:border-white/50 resize-none no-scrollbar select-text"
-                          />
-                          <div className="flex items-center gap-1.5 text-[11px] text-white/55">
-                            <button
-                              type="button"
-                              onClick={cancelEditing}
-                              className="text-white/80 hover:underline cursor-pointer"
-                            >
-                              escape
-                            </button>
-                            <span>to cancel</span>
-                            <span>•</span>
-                            <button
-                              type="button"
-                              onClick={() => commitEdit(msg)}
-                              disabled={savingEdit || !editingText.trim()}
-                              className="text-white/80 hover:underline cursor-pointer disabled:opacity-50"
-                            >
-                              enter
-                            </button>
-                            <span>to {savingEdit ? 'saving...' : 'save'}</span>
-                          </div>
-                        </div>
-                      ) : (
-                        <>
-                          {msg.content && (() => {
-                            const hasAttachments = Boolean(
-                              msg.attachments && msg.attachments.length > 0,
-                            );
-                            const jumbo = !hasAttachments && isJumboEmojiOnly(msg.content);
-                            const emojiSize = jumbo
-                              ? 'w-9 h-9 mx-0.5 align-middle'
-                              : 'w-[1.22em] h-[1.22em] align-[-0.22em] mx-[0.04em]';
-                            const segments = parseMessageSegments(
-                              msg.content,
-                              allMembersList,
-                            );
-
-                            return (
-                              <p
-                                className={`${
-                                  jumbo ? 'py-0.5 leading-normal' : 'text-[14.5px] leading-[1.4]'
-                                } text-white/90 whitespace-pre-wrap break-words select-text`}
-                              >
-                                {segments.map((seg, sIdx) => {
-                                  if (seg.type === 'mention-special') {
-                                    return (
-                                      <span
-                                        key={sIdx}
-                                        className="inline-flex items-center px-1 rounded bg-amber-500/25 text-amber-200 font-semibold border border-amber-400/25"
-                                      >
-                                        {seg.raw}
-                                      </span>
-                                    );
-                                  }
-                                  if (seg.type === 'mention-user') {
-                                    const isMe = seg.user.id === user.id;
-                                    const hoisted = getMemberHoistedRole(
-                                      server,
-                                      seg.user.id,
-                                    );
-                                    return (
-                                      <button
-                                        key={sIdx}
-                                        type="button"
-                                        data-member-row="true"
-                                        onClick={() => onSelectAuthor(seg.user.id)}
-                                        style={
-                                          !isMe &&
-                                          hoisted?.colorStart &&
-                                          hoisted.colorStart.toLowerCase() !== '#ffffff'
-                                            ? {
-                                                color: hoisted.colorStart,
-                                                backgroundColor: hexToRgba(
-                                                  hoisted.colorStart,
-                                                  0.16,
-                                                ),
-                                              }
-                                            : undefined
-                                        }
-                                        className={`inline px-1 rounded font-semibold transition-colors cursor-pointer ${
-                                          isMe
-                                            ? 'bg-amber-500/30 text-amber-100 hover:bg-amber-500/40'
-                                            : 'bg-indigo-500/25 text-indigo-200 hover:bg-indigo-500/40'
-                                        }`}
-                                      >
-                                        @{seg.user.displayName || seg.user.username}
-                                      </button>
-                                    );
-                                  }
-                                  if (seg.type === 'url') {
-                                    return (
-                                      <a
-                                        key={sIdx}
-                                        href={seg.url}
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        className="text-sky-300 hover:text-sky-200 underline underline-offset-2 break-all"
-                                      >
-                                        {seg.raw}
-                                      </a>
-                                    );
-                                  }
-                                  return (
-                                    <TwemojiText
-                                      key={sIdx}
-                                      text={seg.value}
-                                      emojiClassName={emojiSize}
-                                    />
-                                  );
-                                })}
-                                {msg.editedAt ? (
-                                  <span className="ml-1.5 text-[10px] text-white/40 select-none">
-                                    (edited)
-                                  </span>
-                                ) : null}
-                              </p>
-                            );
-                          })()}
-
-                          {!msg.content && msg.editedAt ? (
-                            <span className="text-[10px] text-white/40 select-none">
-                              (edited)
-                            </span>
-                          ) : null}
-
-                          {msg.attachments && msg.attachments.length > 0 && (
-                            <ChatMediaGallery attachments={msg.attachments} />
-                          )}
-
-                          {reactionEntries.length > 0 && (
-                            <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                              {reactionEntries.map((r) => (
-                                <button
-                                  key={r.emoji}
-                                  type="button"
-                                  disabled={!canReact}
-                                  onClick={() => handleToggleReaction(msg, r.emoji)}
-                                  className={`px-2 py-0.5 rounded-md border text-xs inline-flex items-center gap-1.5 transition-colors ${
-                                    canReact ? 'cursor-pointer' : 'cursor-default opacity-80'
-                                  } ${
-                                    r.reacted
-                                      ? 'bg-emerald-500/20 border-emerald-400/45 text-white'
-                                      : 'bg-white/[0.06] hover:bg-white/[0.12] border-white/10 text-white/80'
-                                  }`}
-                                >
-                                  <TwemojiImg emoji={r.emoji} className="w-4 h-4" />
-                                  <span className="text-[11px] font-semibold tabular-nums">
-                                    {r.count}
-                                  </span>
-                                </button>
-                              ))}
-                              {canReact && (
-                                <button
-                                  type="button"
-                                  data-reaction-picker="true"
-                                  onClick={() => openReactionBoardForMessage(msg.id)}
-                                  title="Add reaction"
-                                  aria-label="Add reaction from emoji board"
-                                  className="px-2 py-0.5 rounded-md border border-white/10 bg-white/[0.04] hover:bg-white/[0.12] text-white/60 hover:text-white inline-flex items-center justify-center transition-colors cursor-pointer"
-                                >
-                                  <SmilePlus className="w-3.5 h-3.5" />
-                                </button>
-                              )}
-                            </div>
-                          )}
-                        </>
-                      )}
-                    </div>
-                  </div>
-                </div>
+                  msg={msg}
+                  isGrouped={isGrouped}
+                  authorProfile={memberMap.get(msg.authorId)}
+                  currentUser={user}
+                  server={server}
+                  channelId={channel.id}
+                  globalBadges={globalBadges}
+                  membersByUsername={membersByUsername}
+                  canReact={canReact}
+                  canReply={canReply}
+                  canModerate={canModerate}
+                  canPin={canPin}
+                  isEditing={isEditingThis}
+                  editingText={isEditingThis ? editingText : ''}
+                  savingEdit={isEditingThis ? savingEdit : false}
+                  isTapped={tappedMsgId === msg.id}
+                  pickerOpen={reactionPickerMsgId === msg.id}
+                  isHighlighted={highlightedMsgId === msg.id}
+                  editTextareaRef={editTextareaRef}
+                  registerMessageRef={registerMessageRef}
+                  onTapMessage={handleTapMessage}
+                  onSelectAuthor={onSelectAuthor}
+                  onJumpToMessage={jumpToMessage}
+                  onToggleReaction={handleToggleReaction}
+                  onOpenReactionBoard={openReactionBoardForMessage}
+                  onStartReply={startReplying}
+                  onStartEdit={startEditing}
+                  onChangeEditText={setEditingText}
+                  onCancelEdit={cancelEditing}
+                  onCommitEdit={commitEdit}
+                  onDelete={handleDelete}
+                  onTogglePin={handleTogglePin}
+                />
               );
             })}
           </div>
@@ -1470,15 +1296,14 @@ export function ChannelChatView({
         </div>
       </div>
 
-      {/* Bottom Message Composer or Read-Only Notice */}
+      {/* Bottom Message Composer */}
       <div className="shrink-0 relative px-3 sm:px-6 pt-1 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:pb-5">
-        {/* Jump to Latest Messages floating button when scrolled up */}
         {isScrolledUp && messages.length > 0 && (
           <div className="absolute left-1/2 -translate-x-1/2 bottom-full mb-2.5 z-30">
             <button
               type="button"
               onClick={() => scrollToBottom('smooth')}
-              className="px-3.5 py-1.5 rounded-full bg-[#14151a]/95 hover:bg-[#1b1d24] border border-white/20 shadow-xl backdrop-blur-xl text-xs font-semibold text-white inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+              className="px-3.5 py-1.5 rounded-full bg-[#14151a]/95 hover:bg-[#1b1d24] border border-white/20 shadow-xl text-xs font-semibold text-white inline-flex items-center gap-1.5 transition-colors cursor-pointer"
             >
               <span>Jump to latest messages</span>
               <ArrowDown className="w-3.5 h-3.5 text-emerald-300" />
@@ -1486,7 +1311,6 @@ export function ChannelChatView({
           </div>
         )}
 
-        {/* Shared Discord-style Emoji Board Anchor (for composer & message reactions) */}
         {(composerEmojiOpen || reactionPickerMsgId) && (() => {
           const targetMsg = reactionPickerMsgId
             ? messages.find((m) => m.id === reactionPickerMsgId)
@@ -1519,8 +1343,9 @@ export function ChannelChatView({
             <span>{commandNotice}</span>
           </p>
         )}
+
         {!canSpeak ? (
-          <div className="mac-glass-subtle rounded-xl px-4 py-3 flex items-center gap-2.5 border border-white/12 text-xs text-white/55">
+          <div className="rounded-xl bg-[#16181f] px-4 py-3 flex items-center gap-2.5 border border-white/12 text-xs text-white/55">
             <Lock className="w-4 h-4 text-white/50 shrink-0" />
             <span>
               {channel.locked && !canSpeakInLocked
@@ -1529,34 +1354,83 @@ export function ChannelChatView({
             </span>
           </div>
         ) : (
-          <div className="space-y-1.5 relative">
-            {/* Developer /ear Permanent Clear Slash Command Hint */}
-            {isDeveloper && /^\/(?:e(?:a(?:r)?)?)?$/i.test(composerText.trim()) && (
-              <div className="mb-1.5 rounded-xl bg-[#111216]/98 border border-rose-400/30 shadow-2xl backdrop-blur-2xl overflow-hidden">
-                <button
-                  type="button"
-                  onMouseDown={(e) => {
-                    e.preventDefault();
-                    void handleClearServerChatCommand();
-                  }}
-                  className="w-full px-3 py-2 flex items-center justify-between gap-3 text-left hover:bg-rose-500/15 transition-colors cursor-pointer"
-                >
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <span className="px-2 py-0.5 rounded-md bg-rose-500/20 border border-rose-400/35 text-xs font-mono font-bold text-rose-200 shrink-0">
-                      /ear
+          <div className="space-y-1 relative">
+            {/* Slash Command Palette (/poll, /shrug, /tableflip, /unflip, /lenny, /ear) */}
+            {showSlashCommandsMenu && (
+              <div className="mb-1.5 rounded-xl bg-[#12141a] border border-white/15 shadow-2xl overflow-hidden divide-y divide-white/[0.06]">
+                {isDeveloper && '/ear'.startsWith(composerText.trim().toLowerCase()) && (
+                  <button
+                    type="button"
+                    onMouseDown={(e) => {
+                      e.preventDefault();
+                      void handleClearServerChatCommand();
+                    }}
+                    className="w-full px-3 py-2 flex items-center justify-between gap-3 text-left hover:bg-rose-500/15 transition-colors cursor-pointer"
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span className="px-2 py-0.5 rounded-md bg-rose-500/20 border border-rose-400/35 text-xs font-mono font-bold text-rose-200 shrink-0">
+                        /ear
+                      </span>
+                      <span className="text-xs text-white/85 truncate">
+                        Permanently wipe all messages in <strong className="text-white">{server.name}</strong>
+                      </span>
+                    </div>
+                    <span className="text-[11px] font-medium text-rose-300 shrink-0">
+                      Developer
                     </span>
-                    <span className="text-xs text-white/85 truncate">
-                      Permanently wipe all messages in <strong className="text-white">{server.name}</strong> from Realtime Database
-                    </span>
-                  </div>
-                  <span className="text-[11px] font-medium text-rose-300 shrink-0">
-                    Enter to run
-                  </span>
-                </button>
+                  </button>
+                )}
+
+                {'/poll'.startsWith(composerText.trim().toLowerCase()) && (
+                  <button
+                    type="button"
+                    onMouseDown={(e) => {
+                      e.preventDefault();
+                      setComposerText('');
+                      clearLocalTyping();
+                      setPollModalOpen(true);
+                    }}
+                    className="w-full px-3 py-2 flex items-center justify-between gap-3 text-left hover:bg-indigo-500/15 transition-colors cursor-pointer"
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span className="px-2 py-0.5 rounded-md bg-indigo-500/20 border border-indigo-400/35 text-xs font-mono font-bold text-indigo-200 shrink-0">
+                        /poll
+                      </span>
+                      <span className="text-xs text-white/85 truncate">
+                        Create an interactive poll in #{channel.name}
+                      </span>
+                    </div>
+                  </button>
+                )}
+
+                {Object.entries(SLASH_TEXT_COMMANDS)
+                  .filter(([cmd]) =>
+                    cmd.startsWith(composerText.trim().toLowerCase()),
+                  )
+                  .map(([cmd, expansion]) => (
+                    <button
+                      key={cmd}
+                      type="button"
+                      onMouseDown={(e) => {
+                        e.preventDefault();
+                        setComposerText(`${cmd} `);
+                        setComposerCursor(cmd.length + 1);
+                        composerRef.current?.focus();
+                      }}
+                      className="w-full px-3 py-2 flex items-center justify-between gap-3 text-left hover:bg-white/[0.08] transition-colors cursor-pointer"
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <span className="px-2 py-0.5 rounded-md bg-white/[0.08] border border-white/15 text-xs font-mono font-bold text-white shrink-0">
+                          {cmd}
+                        </span>
+                        <span className="text-xs text-white/60 truncate">{expansion}</span>
+                      </div>
+                    </button>
+                  ))}
               </div>
             )}
 
-            {/* Composer Mention Autocomplete Popup (@user / @everyone / @here) */}
+            {/* Composer Mention Autocomplete */}
             {activeMentionMatch && mentionAutocompleteResults.length > 0 && (
               <MentionAutocompletePopup
                 query={activeMentionMatch.query}
@@ -1568,16 +1442,18 @@ export function ChannelChatView({
               />
             )}
 
-            {/* Composer Emoji Autocomplete Popup (:query or ::) */}
-            {!activeMentionMatch && activeEmojiMatch && emojiAutocompleteResults.length > 0 && (
-              <EmojiAutocompletePopup
-                query={activeEmojiMatch.query}
-                results={emojiAutocompleteResults}
-                selectedIndex={autocompleteIndex}
-                onHoverIndex={setAutocompleteIndex}
-                onSelect={applyAutocompleteEmoji}
-              />
-            )}
+            {/* Composer Emoji Autocomplete */}
+            {!activeMentionMatch &&
+              activeEmojiMatch &&
+              emojiAutocompleteResults.length > 0 && (
+                <EmojiAutocompletePopup
+                  query={activeEmojiMatch.query}
+                  results={emojiAutocompleteResults}
+                  selectedIndex={autocompleteIndex}
+                  onHoverIndex={setAutocompleteIndex}
+                  onSelect={applyAutocompleteEmoji}
+                />
+              )}
 
             <input
               ref={fileInputRef}
@@ -1593,7 +1469,7 @@ export function ChannelChatView({
               }}
             />
 
-            <div className="mac-glass-subtle rounded-xl border border-white/15 focus-within:border-white/35 transition-colors overflow-hidden">
+            <div className="rounded-xl bg-[#1a1c23] border border-white/15 focus-within:border-white/35 transition-colors overflow-hidden shadow-lg">
               {replyingTo && (
                 <div className="px-3.5 py-2 bg-white/[0.05] border-b border-white/[0.08] flex items-center justify-between gap-3">
                   <div className="flex items-center gap-2 min-w-0 text-xs">
@@ -1694,16 +1570,29 @@ export function ChannelChatView({
                 </div>
               )}
 
-              <div className="px-2.5 sm:px-3.5 py-1.5 sm:py-2 flex items-end gap-1.5">
+              <div className="px-2 sm:px-3 py-1.5 flex items-end gap-1">
                 <button
                   type="button"
                   disabled={sending}
                   onClick={() => fileInputRef.current?.click()}
                   aria-label="Upload images or videos"
                   title="Upload images or videos (multiple supported)"
-                  className="w-10 h-10 md:w-8 md:h-8 md:mb-0.5 rounded-lg flex items-center justify-center text-white/65 hover:text-white hover:bg-white/[0.1] disabled:opacity-35 transition-colors shrink-0 cursor-pointer"
+                  className="w-9 h-9 md:w-8 md:h-8 rounded-lg flex items-center justify-center text-white/65 hover:text-white hover:bg-white/[0.1] disabled:opacity-35 transition-colors shrink-0 cursor-pointer"
                 >
                   <ImagePlus className="w-5 h-5 md:w-[18px] md:h-[18px]" />
+                </button>
+                <button
+                  type="button"
+                  disabled={sending}
+                  onClick={() => {
+                    setComposerEmojiOpen(false);
+                    setPollModalOpen(true);
+                  }}
+                  aria-label="Create poll"
+                  title="Create a poll (or type /poll)"
+                  className="w-9 h-9 md:w-8 md:h-8 rounded-lg flex items-center justify-center text-white/65 hover:text-indigo-300 hover:bg-white/[0.1] disabled:opacity-35 transition-colors shrink-0 cursor-pointer"
+                >
+                  <BarChart2 className="w-5 h-5 md:w-[18px] md:h-[18px]" />
                 </button>
                 <textarea
                   ref={composerRef}
@@ -1735,9 +1624,9 @@ export function ChannelChatView({
                   placeholder={
                     channel.locked
                       ? `Message #${channel.name} (staff only)`
-                      : `Message #${channel.name} • type @ to mention`
+                      : `Message #${channel.name} • @mention or /poll`
                   }
-                  className="flex-1 bg-transparent py-1.5 text-[16px] md:text-[14.5px] leading-[1.4] text-white placeholder:text-white/40 focus:outline-none resize-none max-h-[160px] no-scrollbar select-text"
+                  className="flex-1 bg-transparent min-h-[36px] md:min-h-[32px] py-2 md:py-1.5 px-1 text-[16px] md:text-[14.5px] leading-[1.35] text-white placeholder:text-white/40 focus:outline-none resize-none max-h-[160px] no-scrollbar select-text"
                 />
                 <button
                   type="button"
@@ -1748,7 +1637,7 @@ export function ChannelChatView({
                   }}
                   aria-label="Open emoji board"
                   title="Emoji board (or type ::)"
-                  className={`w-10 h-10 md:w-8 md:h-8 md:mb-0.5 rounded-lg flex items-center justify-center transition-colors shrink-0 cursor-pointer ${
+                  className={`w-9 h-9 md:w-8 md:h-8 rounded-lg flex items-center justify-center transition-colors shrink-0 cursor-pointer ${
                     composerEmojiOpen
                       ? 'text-white bg-white/[0.15]'
                       : 'text-white/65 hover:text-white hover:bg-white/[0.1]'
@@ -1775,38 +1664,66 @@ export function ChannelChatView({
                       ? { color: server.theme.accentColor }
                       : undefined
                   }
-                  className="w-10 h-10 md:w-8 md:h-8 md:mb-0.5 rounded-lg flex items-center justify-center text-white/80 hover:text-white hover:bg-white/[0.1] disabled:opacity-30 disabled:hover:bg-transparent transition-colors shrink-0 cursor-pointer"
+                  className="w-9 h-9 md:w-8 md:h-8 rounded-lg flex items-center justify-center text-white/80 hover:text-white hover:bg-white/[0.1] disabled:opacity-30 disabled:hover:bg-transparent transition-colors shrink-0 cursor-pointer"
                 >
                   <SendHorizontal className="w-5 h-5 md:w-4 md:h-4" />
                 </button>
               </div>
             </div>
 
-            {(spamMuteSecLeft > 0 ||
+            {/* Live Typing Indicator + Slowmode Status Strip */}
+            {(typingText ||
+              spamMuteSecLeft > 0 ||
               cooldownSecLeft > 0 ||
               (effectiveCooldownSec > 0 && !exemptCooldown)) && (
-              <div className="px-1 flex items-center justify-between text-[11px] text-white/50">
-                {spamMuteSecLeft > 0 ? (
-                  <span className="inline-flex items-center gap-1.5 text-amber-300 font-medium tabular-nums">
-                    <ShieldAlert className="w-3.5 h-3.5 shrink-0" />
-                    AutoMod Anti-Spam timeout: {spamMuteSecLeft}s remaining
-                  </span>
-                ) : cooldownSecLeft > 0 ? (
-                  <span className="inline-flex items-center gap-1.5 text-sky-300 font-medium tabular-nums">
-                    <Clock className="w-3.5 h-3.5 shrink-0" />
-                    Message cooldown: {cooldownSecLeft}s remaining
-                  </span>
-                ) : (
-                  <span className="inline-flex items-center gap-1.5 text-white/45 tabular-nums">
-                    <Clock className="w-3 h-3 shrink-0" />
-                    Slowmode enabled ({effectiveCooldownSec}s cooldown per message)
-                  </span>
-                )}
+              <div className="px-1 min-h-[18px] flex items-center justify-between gap-2 text-[11px] text-white/55">
+                <div className="min-w-0 truncate">
+                  {typingText && (
+                    <span className="inline-flex items-center gap-1.5 text-white/75 font-medium">
+                      <span className="inline-flex items-center gap-0.5" aria-hidden="true">
+                        <span className="w-1 h-1 rounded-full bg-white/80 animate-bounce [animation-delay:0ms]" />
+                        <span className="w-1 h-1 rounded-full bg-white/80 animate-bounce [animation-delay:120ms]" />
+                        <span className="w-1 h-1 rounded-full bg-white/80 animate-bounce [animation-delay:240ms]" />
+                      </span>
+                      <span className="truncate">{typingText}</span>
+                    </span>
+                  )}
+                </div>
+
+                <div className="shrink-0">
+                  {spamMuteSecLeft > 0 ? (
+                    <span className="inline-flex items-center gap-1.5 text-amber-300 font-medium tabular-nums">
+                      <ShieldAlert className="w-3.5 h-3.5 shrink-0" />
+                      AutoMod timeout: {spamMuteSecLeft}s
+                    </span>
+                  ) : cooldownSecLeft > 0 ? (
+                    <span className="inline-flex items-center gap-1.5 text-sky-300 font-medium tabular-nums">
+                      <Clock className="w-3.5 h-3.5 shrink-0" />
+                      Cooldown: {cooldownSecLeft}s
+                    </span>
+                  ) : effectiveCooldownSec > 0 && !exemptCooldown ? (
+                    <span className="inline-flex items-center gap-1.5 text-white/45 tabular-nums">
+                      <Clock className="w-3 h-3 shrink-0" />
+                      Slowmode: {effectiveCooldownSec}s
+                    </span>
+                  ) : null}
+                </div>
               </div>
             )}
           </div>
         )}
       </div>
+
+      {/* Create Poll Modal */}
+      <AnimatePresence>
+        {pollModalOpen && (
+          <PollModal
+            channelName={channel.name}
+            onCancel={() => setPollModalOpen(false)}
+            onSubmit={handleSendPoll}
+          />
+        )}
+      </AnimatePresence>
     </div>
   );
 }

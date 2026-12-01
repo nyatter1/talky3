@@ -27,7 +27,7 @@ export function MentionAutocompletePopup({
   return (
     <div
       data-mention-picker="true"
-      className="mb-1.5 rounded-xl bg-[#111216]/98 border border-white/15 shadow-2xl backdrop-blur-2xl overflow-hidden"
+      className="mb-1.5 rounded-xl bg-[#111319] border border-white/15 shadow-2xl overflow-hidden"
     >
       <div className="px-3 py-1.5 border-b border-white/[0.08] flex items-center justify-between text-[11px] text-white/50">
         <span className="font-semibold uppercase tracking-wider">

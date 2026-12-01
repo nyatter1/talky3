@@ -27,6 +27,7 @@ export interface ServerRolePermissions {
   manageServer: boolean;
   manageChannels: boolean;
   manageMessages: boolean;
+  pinMessages: boolean;
   sendInLocked: boolean;
   assignRoles: boolean;
   bypassSlowmode: boolean;
@@ -113,6 +114,12 @@ export const ROLE_PERMISSION_ITEMS: {
     category: 'moderation',
   },
   {
+    key: 'pinMessages',
+    label: 'Pin & Unpin Messages',
+    description: 'Pin important messages and polls to channels or unpin them.',
+    category: 'moderation',
+  },
+  {
     key: 'bypassSlowmode',
     label: 'Bypass Message Cooldown',
     description: 'Send messages without waiting for message cooldown timers.',
@@ -159,6 +166,7 @@ export const DEFAULT_ROLE_PERMISSIONS: ServerRolePermissions = {
   manageServer: false,
   manageChannels: false,
   manageMessages: false,
+  pinMessages: false,
   sendInLocked: false,
   assignRoles: false,
   bypassSlowmode: false,
@@ -174,6 +182,7 @@ const ALL_TRUE_PERMISSIONS: ServerRolePermissions = {
   manageServer: true,
   manageChannels: true,
   manageMessages: true,
+  pinMessages: true,
   sendInLocked: true,
   assignRoles: true,
   bypassSlowmode: true,
@@ -189,6 +198,7 @@ const ALL_FALSE_PERMISSIONS: ServerRolePermissions = {
   manageServer: false,
   manageChannels: false,
   manageMessages: false,
+  pinMessages: false,
   sendInLocked: false,
   assignRoles: false,
   bypassSlowmode: false,
@@ -379,6 +389,7 @@ export function getUserServerPermissions(
     if (role.permissions.manageServer) merged.manageServer = true;
     if (role.permissions.manageChannels) merged.manageChannels = true;
     if (role.permissions.manageMessages) merged.manageMessages = true;
+    if (role.permissions.pinMessages) merged.pinMessages = true;
     if (role.permissions.sendInLocked) merged.sendInLocked = true;
     if (role.permissions.assignRoles) merged.assignRoles = true;
     if (role.permissions.bypassSlowmode) merged.bypassSlowmode = true;
@@ -494,6 +505,14 @@ export function canManageMessages(
 ): boolean {
   const p = getUserServerPermissions(user, server);
   return p.administrator || p.manageMessages;
+}
+
+export function canPinMessages(
+  user: UserProfile | null | undefined,
+  server: RoleOwnerCheckTarget | null | undefined,
+): boolean {
+  const p = getUserServerPermissions(user, server);
+  return p.administrator || p.pinMessages;
 }
 
 export function canSendInLocked(

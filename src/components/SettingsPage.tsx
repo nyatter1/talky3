@@ -564,7 +564,7 @@ export function SettingsPage({
   }
 
   return (
-    <div className="h-dvh w-full overflow-hidden flex flex-col md:flex-row bg-[#080808]/90 backdrop-blur-2xl select-none">
+    <div className="h-dvh w-full overflow-hidden flex flex-col md:flex-row bg-[#0a0b0e] select-none">
       {/* Hidden file inputs supporting PNG, JPG, WEBP, and GIF */}
       <input
         ref={avatarInputRef}
@@ -601,7 +601,7 @@ export function SettingsPage({
       <aside
         className={`${
           mobileShowNav ? 'flex flex-1 min-h-0' : 'hidden md:flex'
-        } md:flex-none md:w-[230px] lg:w-[260px] shrink-0 h-full bg-[#0e0e0e]/92 backdrop-blur-2xl border-r border-white/[0.08] flex-col md:flex-row md:justify-end overflow-y-auto`}
+        } md:flex-none md:w-[230px] lg:w-[260px] shrink-0 h-full bg-[#101116] border-r border-white/[0.08] flex-col md:flex-row md:justify-end overflow-y-auto`}
       >
         {/* Mobile Top Bar for Settings Menu */}
         <div className="md:hidden h-12 shrink-0 px-4 pt-[env(safe-area-inset-top)] border-b border-white/[0.08] flex items-center justify-between bg-[#0e0e0e]/95 sticky top-0 z-10">
@@ -841,10 +841,10 @@ export function SettingsPage({
       <main
         className={`${
           mobileShowNav ? 'hidden md:block' : 'flex-1 min-h-0 flex flex-col md:block'
-        } md:flex-1 h-full overflow-y-auto bg-[#161616]/80 backdrop-blur-2xl relative`}
+        } md:flex-1 h-full overflow-y-auto bg-[#16171d] relative`}
       >
         {/* Mobile Active Section Header */}
-        <div className="md:hidden sticky top-0 z-20 min-h-12 px-3 pt-[env(safe-area-inset-top)] bg-[#141416]/95 backdrop-blur-xl border-b border-white/[0.08] flex items-center justify-between gap-2 shrink-0">
+        <div className="md:hidden sticky top-0 z-20 min-h-12 px-3 pt-[env(safe-area-inset-top)] bg-[#14151b] border-b border-white/[0.08] flex items-center justify-between gap-2 shrink-0">
           <button
             type="button"
             onClick={() => setMobileShowNav(true)}

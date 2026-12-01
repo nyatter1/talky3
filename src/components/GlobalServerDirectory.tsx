@@ -76,7 +76,7 @@ export function GlobalServerDirectory({
   }
 
   return (
-    <div className="h-full w-full overflow-y-auto bg-[#161616]/80 backdrop-blur-2xl flex flex-col">
+    <div className="h-full w-full overflow-y-auto bg-[#16171d] flex flex-col">
       {onOpenMobileNav && (
         <div className="md:hidden h-12 shrink-0 px-3 border-b border-white/[0.08] bg-[#111113]/95 flex items-center justify-between gap-2 pt-[env(safe-area-inset-top)]">
           <button

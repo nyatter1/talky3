@@ -1,5 +1,6 @@
 import {
   dbLimitToLast,
+  dbOnDisconnect,
   dbOnValue,
   dbPush,
   dbQuery,
@@ -67,6 +68,21 @@ export interface MessageMentions {
   userIds?: string[];
 }
 
+export interface PollOption {
+  id: string;
+  text: string;
+  emoji?: string;
+}
+
+export interface MessagePoll {
+  question: string;
+  options: PollOption[];
+  allowMultiple: boolean;
+  closesAt: number | null;
+  closed?: boolean;
+  votes?: Record<string, Record<string, boolean>>;
+}
+
 export interface ChannelMessage {
   id: string;
   serverId: string;
@@ -77,9 +93,13 @@ export interface ChannelMessage {
   content: string;
   createdAt: number;
   editedAt?: number | null;
+  pinned?: boolean;
+  pinnedAt?: number | null;
+  pinnedBy?: string | null;
   replyTo?: MessageReplyRef | null;
   attachments?: MessageAttachment[];
   mentions?: MessageMentions;
+  poll?: MessagePoll | null;
   reactions?: Record<string, Record<string, boolean>>;
 }
 
@@ -115,6 +135,53 @@ function normalizeMentions(raw: unknown): MessageMentions | undefined {
   return {
     ...(everyone ? { everyone: true } : {}),
     ...(userIds.length > 0 ? { userIds } : {}),
+  };
+}
+
+function normalizePoll(raw: unknown): MessagePoll | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const rec = raw as Partial<MessagePoll>;
+  const question = typeof rec.question === 'string' ? rec.question.trim() : '';
+  const rawOptions = Array.isArray(rec.options)
+    ? rec.options
+    : rec.options && typeof rec.options === 'object'
+      ? Object.values(rec.options as Record<string, unknown>)
+      : [];
+  const options: PollOption[] = [];
+  for (const item of rawOptions) {
+    if (!item || typeof item !== 'object') continue;
+    const opt = item as Partial<PollOption>;
+    const text = typeof opt.text === 'string' ? opt.text.trim() : '';
+    if (!text) continue;
+    options.push({
+      id: opt.id || `opt_${options.length}`,
+      text: text.slice(0, 80),
+      ...(opt.emoji ? { emoji: String(opt.emoji).slice(0, 12) } : {}),
+    });
+  }
+  if (!question || options.length < 2) return undefined;
+
+  const votes: Record<string, Record<string, boolean>> = {};
+  if (rec.votes && typeof rec.votes === 'object') {
+    for (const [optId, voters] of Object.entries(rec.votes as Record<string, unknown>)) {
+      if (!voters || typeof voters !== 'object') continue;
+      const valid: Record<string, boolean> = {};
+      for (const [uid, flag] of Object.entries(voters as Record<string, unknown>)) {
+        if (flag === true) valid[uid] = true;
+      }
+      if (Object.keys(valid).length > 0) {
+        votes[optId] = valid;
+      }
+    }
+  }
+
+  return {
+    question: question.slice(0, 200),
+    options,
+    allowMultiple: Boolean(rec.allowMultiple),
+    closesAt: typeof rec.closesAt === 'number' && Number.isFinite(rec.closesAt) ? rec.closesAt : null,
+    closed: Boolean(rec.closed),
+    votes: Object.keys(votes).length > 0 ? votes : undefined,
   };
 }
 
@@ -160,8 +227,9 @@ export function subscribeToChannelMessages(
     for (const [id, entry] of Object.entries(raw)) {
       if (!entry || !entry.authorId) continue;
       const attachments = normalizeAttachments(entry.attachments);
+      const poll = normalizePoll(entry.poll);
       const content = typeof entry.content === 'string' ? entry.content : '';
-      if (!content && (!attachments || attachments.length === 0)) continue;
+      if (!content && (!attachments || attachments.length === 0) && !poll) continue;
 
       const pushTs = decodePushIdTimestamp(id);
       const rawCreatedAt = Number(entry.createdAt) || 0;
@@ -181,6 +249,9 @@ export function subscribeToChannelMessages(
         content,
         createdAt: resolvedCreatedAt,
         editedAt: entry.editedAt ? Number(entry.editedAt) : null,
+        pinned: Boolean(entry.pinned),
+        pinnedAt: entry.pinnedAt ? Number(entry.pinnedAt) : null,
+        pinnedBy: entry.pinnedBy || null,
         replyTo:
           entry.replyTo && entry.replyTo.messageId
             ? {
@@ -192,6 +263,7 @@ export function subscribeToChannelMessages(
             : null,
         attachments,
         mentions: normalizeMentions(entry.mentions),
+        poll: poll ?? null,
         reactions: normalizeReactions(entry.reactions),
       });
     }
@@ -210,11 +282,13 @@ export async function sendChannelMessage(
   options?: {
     attachments?: MessageAttachment[];
     mentions?: MessageMentions;
+    poll?: MessagePoll;
   },
 ): Promise<{ ok: boolean; messageId?: string; error?: string }> {
   const content = rawContent.trim();
   const attachments = options?.attachments?.filter((a) => Boolean(a.url)) ?? [];
-  if (!content && attachments.length === 0) {
+  const poll = options?.poll;
+  if (!content && attachments.length === 0 && !poll) {
     return { ok: false, error: 'Message cannot be empty.' };
   }
 
@@ -243,6 +317,15 @@ export async function sendChannelMessage(
     }
     if (attachments.length > 0) {
       payload.attachments = attachments;
+    }
+    if (poll) {
+      payload.poll = {
+        question: poll.question,
+        options: poll.options,
+        allowMultiple: poll.allowMultiple,
+        closesAt: poll.closesAt,
+        closed: false,
+      };
     }
     if (
       options?.mentions &&
@@ -336,6 +419,31 @@ export async function deleteChannelMessage(
   }
 }
 
+export async function togglePinChannelMessage(
+  serverId: string,
+  channelId: string,
+  message: ChannelMessage,
+  actingUser: UserProfile,
+  allowed: boolean,
+): Promise<{ ok: boolean; pinned?: boolean; error?: string }> {
+  if (!allowed) {
+    return { ok: false, error: 'Your role does not have permission to pin messages.' };
+  }
+
+  const nextPinned = !message.pinned;
+  try {
+    await dbUpdate(dbRef(`messages/${serverId}/${channelId}/${message.id}`), {
+      pinned: nextPinned ? true : null,
+      pinnedAt: nextPinned ? Date.now() : null,
+      pinnedBy: nextPinned ? actingUser.displayName || actingUser.username : null,
+    });
+    return { ok: true, pinned: nextPinned };
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : 'Failed to update pinned state.';
+    return { ok: false, error: msg };
+  }
+}
+
 export async function toggleMessageReaction(
   serverId: string,
   channelId: string,
@@ -365,4 +473,131 @@ export async function toggleMessageReaction(
     const msg = err instanceof Error ? err.message : 'Failed to update reaction.';
     return { ok: false, error: msg };
   }
+}
+
+export async function voteOnPoll(
+  serverId: string,
+  channelId: string,
+  message: ChannelMessage,
+  actingUserId: string,
+  optionId: string,
+): Promise<{ ok: boolean; error?: string }> {
+  const poll = message.poll;
+  if (!poll) return { ok: false, error: 'Poll not found.' };
+  if (poll.closed || (poll.closesAt !== null && Date.now() >= poll.closesAt)) {
+    return { ok: false, error: 'This poll has ended.' };
+  }
+
+  const currentVotes = poll.votes ?? {};
+  const alreadyVotedOption = Boolean(currentVotes[optionId]?.[actingUserId]);
+  const updates: Record<string, unknown> = {};
+
+  if (poll.allowMultiple) {
+    updates[`${optionId}/${actingUserId}`] = alreadyVotedOption ? null : true;
+  } else {
+    for (const opt of poll.options) {
+      if (opt.id === optionId) {
+        updates[`${opt.id}/${actingUserId}`] = alreadyVotedOption ? null : true;
+      } else if (currentVotes[opt.id]?.[actingUserId]) {
+        updates[`${opt.id}/${actingUserId}`] = null;
+      }
+    }
+  }
+
+  try {
+    await dbUpdate(
+      dbRef(`messages/${serverId}/${channelId}/${message.id}/poll/votes`),
+      updates,
+    );
+    return { ok: true };
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : 'Failed to record vote.';
+    return { ok: false, error: msg };
+  }
+}
+
+export async function closePollEarly(
+  serverId: string,
+  channelId: string,
+  message: ChannelMessage,
+  actingUser: UserProfile,
+  canModerate = false,
+): Promise<{ ok: boolean; error?: string }> {
+  if (!message.poll) return { ok: false, error: 'Poll not found.' };
+  if (message.authorId !== actingUser.id && !canModerate) {
+    return { ok: false, error: 'Only the poll creator or moderators can end this poll.' };
+  }
+  try {
+    await dbUpdate(dbRef(`messages/${serverId}/${channelId}/${message.id}/poll`), {
+      closed: true,
+      closesAt: Date.now(),
+    });
+    return { ok: true };
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : 'Failed to close poll.';
+    return { ok: false, error: msg };
+  }
+}
+
+export interface TypingUserEntry {
+  userId: string;
+  name: string;
+  updatedAt: number;
+}
+
+export async function setChannelTypingStatus(
+  serverId: string,
+  channelId: string,
+  user: UserProfile,
+  isTyping: boolean,
+): Promise<void> {
+  if (!serverId || !channelId || !user?.id) return;
+  const typingRef = dbRef(`typing/${serverId}/${channelId}/${user.id}`);
+  try {
+    if (!isTyping) {
+      await dbRemove(typingRef);
+      return;
+    }
+    await dbOnDisconnect(typingRef).remove();
+    await dbSet(typingRef, {
+      userId: user.id,
+      name: user.displayName || user.username,
+      updatedAt: Date.now(),
+    });
+  } catch {
+    // Ignore transient typing indicator errors
+  }
+}
+
+export function subscribeToChannelTyping(
+  serverId: string,
+  channelId: string,
+  currentUserId: string,
+  onChange: (typers: TypingUserEntry[]) => void,
+): () => void {
+  if (!serverId || !channelId) {
+    onChange([]);
+    return () => {};
+  }
+  const typingRef = dbRef(`typing/${serverId}/${channelId}`);
+  return dbOnValue(typingRef, (snap) => {
+    if (!snap.exists()) {
+      onChange([]);
+      return;
+    }
+    const raw = snap.val() as Record<string, Partial<TypingUserEntry>>;
+    const now = Date.now();
+    const list: TypingUserEntry[] = [];
+    for (const [uid, entry] of Object.entries(raw)) {
+      if (!entry || uid === currentUserId) continue;
+      const updatedAt = Number(entry.updatedAt) || 0;
+      if (now - updatedAt > 6000) continue;
+      list.push({
+        userId: uid,
+        name: entry.name || 'Someone',
+        updatedAt,
+      });
+    }
+    onChange(list);
+  });
 }
