@@ -28,6 +28,7 @@ import { PROFILE_EFFECTS } from '../lib/profileEffects';
 import {
   PROFILE_ANIMATION_CATEGORIES,
   PROFILE_ANIMATIONS,
+  PROFILE_CLOSE_ANIMATIONS,
   type ProfileAnimationCategory,
 } from '../lib/profileAnimations';
 import {
@@ -151,13 +152,24 @@ export function SettingsPage({
     return idx >= 0 ? idx : 0;
   });
 
+  const [previewCloseAnimationIndex, setPreviewCloseAnimationIndex] = useState<number>(() => {
+    if (!user.profileCloseAnimationId) return 0;
+    const idx = PROFILE_CLOSE_ANIMATIONS.findIndex(
+      (a) => a.id === user.profileCloseAnimationId,
+    );
+    return idx >= 0 ? idx : 0;
+  });
+
   const [hoveredSku, setHoveredSku] = useState<string | null>(null);
   const [hoveredAnimId, setHoveredAnimId] = useState<string | null>(null);
   const [vitroFilter, setVitroFilter] = useState<'all' | 'christmas'>('all');
+  const [animationTargetTab, setAnimationTargetTab] = useState<'open' | 'close'>('open');
   const [animationCategory, setAnimationCategory] = useState<
     'all' | ProfileAnimationCategory
   >('all');
   const [animationReplayNonce, setAnimationReplayNonce] = useState(0);
+  const [closePreviewVisible, setClosePreviewVisible] = useState(true);
+  const closePreviewTimerRef = useRef<number | null>(null);
   const [saving, setSaving] = useState(false);
 
   const avatarInputRef = useRef<HTMLInputElement>(null);
@@ -183,6 +195,9 @@ export function SettingsPage({
       revokeBlobUrl(pendingUploadsRef.current.avatar?.previewUrl);
       revokeBlobUrl(pendingUploadsRef.current.banner?.previewUrl);
       revokeBlobUrl(pendingUploadsRef.current['profile-bg']?.previewUrl);
+      if (closePreviewTimerRef.current !== null) {
+        window.clearTimeout(closePreviewTimerRef.current);
+      }
     };
   }, []);
 
@@ -203,6 +218,12 @@ export function SettingsPage({
     if (user.profileAnimationId) {
       const idx = PROFILE_ANIMATIONS.findIndex((a) => a.id === user.profileAnimationId);
       if (idx >= 0) setPreviewAnimationIndex(idx);
+    }
+    if (user.profileCloseAnimationId) {
+      const idx = PROFILE_CLOSE_ANIMATIONS.findIndex(
+        (a) => a.id === user.profileCloseAnimationId,
+      );
+      if (idx >= 0) setPreviewCloseAnimationIndex(idx);
     }
   }, [user.id]);
 
@@ -230,6 +251,7 @@ export function SettingsPage({
       draft.avatarDecorationId !== user.avatarDecorationId ||
       draft.profileFrameId !== user.profileFrameId ||
       draft.profileAnimationId !== user.profileAnimationId ||
+      (draft.profileCloseAnimationId ?? null) !== (user.profileCloseAnimationId ?? null) ||
       JSON.stringify(draft.equippedBadgeIds ?? []) !==
         JSON.stringify(user.equippedBadgeIds ?? []) ||
       JSON.stringify(draft.avatarCrop) !== JSON.stringify(user.avatarCrop) ||
@@ -417,6 +439,12 @@ export function SettingsPage({
       const idx = PROFILE_ANIMATIONS.findIndex((a) => a.id === user.profileAnimationId);
       if (idx >= 0) setPreviewAnimationIndex(idx);
     }
+    if (user.profileCloseAnimationId) {
+      const idx = PROFILE_CLOSE_ANIMATIONS.findIndex(
+        (a) => a.id === user.profileCloseAnimationId,
+      );
+      if (idx >= 0) setPreviewCloseAnimationIndex(idx);
+    }
   }
 
   async function handleSave() {
@@ -507,6 +535,13 @@ export function SettingsPage({
         : PROFILE_ANIMATIONS.filter((a) => a.category === animationCategory),
     [animationCategory],
   );
+  const visibleCloseAnimations = useMemo(
+    () =>
+      animationCategory === 'all'
+        ? PROFILE_CLOSE_ANIMATIONS
+        : PROFILE_CLOSE_ANIMATIONS.filter((a) => a.category === animationCategory),
+    [animationCategory],
+  );
 
   const safeDecoIdx = Math.min(previewDecoIndex, Math.max(0, visibleDecorations.length - 1));
   const previewedDeco = visibleDecorations[safeDecoIdx] ?? AVATAR_DECORATIONS[0];
@@ -524,6 +559,15 @@ export function SettingsPage({
   const previewedAnimation = visibleAnimations[safeAnimIdx] ?? PROFILE_ANIMATIONS[0];
   const isAnimationSelected = draft.profileAnimationId === previewedAnimation.id;
 
+  const safeCloseAnimIdx = Math.min(
+    previewCloseAnimationIndex,
+    Math.max(0, visibleCloseAnimations.length - 1),
+  );
+  const previewedCloseAnimation =
+    visibleCloseAnimations[safeCloseAnimIdx] ?? PROFILE_CLOSE_ANIMATIONS[0];
+  const isCloseAnimationSelected =
+    draft.profileCloseAnimationId === previewedCloseAnimation.id;
+
   function switchVitroFilter(nextFilter: 'all' | 'christmas') {
     setVitroFilter(nextFilter);
     setPreviewDecoIndex(0);
@@ -531,9 +575,22 @@ export function SettingsPage({
     setPreviewFrameIndex(0);
   }
 
+  function triggerCloseAnimationPreview() {
+    if (closePreviewTimerRef.current !== null) {
+      window.clearTimeout(closePreviewTimerRef.current);
+      closePreviewTimerRef.current = null;
+    }
+    setClosePreviewVisible(false);
+    closePreviewTimerRef.current = window.setTimeout(() => {
+      setClosePreviewVisible(true);
+      closePreviewTimerRef.current = null;
+    }, 460);
+  }
+
   function switchAnimationCategory(nextCat: 'all' | ProfileAnimationCategory) {
     setAnimationCategory(nextCat);
     setPreviewAnimationIndex(0);
+    setPreviewCloseAnimationIndex(0);
     setAnimationReplayNonce((n) => n + 1);
   }
 
@@ -1768,16 +1825,54 @@ export function SettingsPage({
                   Profile Animations
                 </h1>
                 <p className="text-xs text-white/55 text-center mb-4 max-w-md">
-                  Choose how your profile card animates open whenever someone clicks to view your profile.
+                  {animationTargetTab === 'open'
+                    ? 'Choose how your profile card animates open whenever someone clicks to view your profile.'
+                    : 'Choose how your profile card animates out whenever someone closes your profile popup.'}
                 </p>
+
+                {/* Open vs Close Animations Switcher */}
+                <div className="mb-3 inline-flex items-center gap-1 p-1 rounded-xl bg-black/50 border border-white/15">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAnimationTargetTab('open');
+                      setAnimationReplayNonce((n) => n + 1);
+                    }}
+                    className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                      animationTargetTab === 'open'
+                        ? 'bg-white text-black shadow-sm'
+                        : 'text-white/65 hover:text-white'
+                    }`}
+                  >
+                    Open Animations ({PROFILE_ANIMATIONS.length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAnimationTargetTab('close');
+                      setClosePreviewVisible(true);
+                    }}
+                    className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                      animationTargetTab === 'close'
+                        ? 'bg-white text-black shadow-sm'
+                        : 'text-white/65 hover:text-white'
+                    }`}
+                  >
+                    Close Animations ({PROFILE_CLOSE_ANIMATIONS.length})
+                  </button>
+                </div>
 
                 <div className="mb-6 flex flex-wrap items-center justify-center gap-1 p-1 rounded-xl bg-black/40 border border-white/12">
                   {PROFILE_ANIMATION_CATEGORIES.map((cat) => {
                     const active = animationCategory === cat;
+                    const sourceList =
+                      animationTargetTab === 'open'
+                        ? PROFILE_ANIMATIONS
+                        : PROFILE_CLOSE_ANIMATIONS;
                     const count =
                       cat === 'all'
-                        ? PROFILE_ANIMATIONS.length
-                        : PROFILE_ANIMATIONS.filter((a) => a.category === cat).length;
+                        ? sourceList.length
+                        : sourceList.filter((a) => a.category === cat).length;
                     return (
                       <button
                         key={cat}
@@ -1795,177 +1890,367 @@ export function SettingsPage({
                   })}
                 </div>
 
-                <div className="w-full max-w-[340px]">
-                  <motion.div
-                    key={`${previewedAnimation.id}_${animationReplayNonce}`}
-                    initial={previewedAnimation.initial}
-                    animate={previewedAnimation.animate}
-                    transition={previewedAnimation.transition}
-                  >
-                    <ProfileCard profile={draft} globalBadges={globalBadges} />
-                  </motion.div>
-                </div>
+                {animationTargetTab === 'open' ? (
+                  <>
+                    <div className="w-full max-w-[340px]">
+                      <motion.div
+                        key={`${previewedAnimation.id}_${animationReplayNonce}`}
+                        initial={previewedAnimation.initial}
+                        animate={previewedAnimation.animate}
+                        transition={previewedAnimation.transition}
+                      >
+                        <ProfileCard profile={draft} globalBadges={globalBadges} />
+                      </motion.div>
+                    </div>
 
-                <div className="mt-5 text-center space-y-1">
-                  <p className="text-sm font-semibold text-white">{previewedAnimation.name}</p>
-                  <p className="text-xs text-white/50 tabular-nums">
-                    {previewedAnimation.category} · {safeAnimIdx + 1} /{' '}
-                    {visibleAnimations.length}
-                  </p>
-                  <p className="text-xs text-white/60 max-w-xs mx-auto">
-                    {previewedAnimation.description}
-                  </p>
-                </div>
+                    <div className="mt-5 text-center space-y-1">
+                      <p className="text-sm font-semibold text-white">
+                        {previewedAnimation.name}
+                      </p>
+                      <p className="text-xs text-white/50 tabular-nums">
+                        {previewedAnimation.category} · {safeAnimIdx + 1} /{' '}
+                        {visibleAnimations.length}
+                      </p>
+                      <p className="text-xs text-white/60 max-w-xs mx-auto">
+                        {previewedAnimation.description}
+                      </p>
+                    </div>
 
-                <div className="mt-4 flex flex-wrap items-center justify-center gap-2.5">
-                  <button
-                    type="button"
-                    aria-label="Previous profile animation"
-                    onClick={() => {
-                      setPreviewAnimationIndex((idx) =>
-                        idx <= 0 ? visibleAnimations.length - 1 : idx - 1,
-                      );
-                      setAnimationReplayNonce((n) => n + 1);
-                    }}
-                    className="mac-glass-button w-10 h-10 rounded-xl flex items-center justify-center text-white cursor-pointer"
-                  >
-                    <ChevronLeft className="w-5 h-5" />
-                  </button>
+                    <div className="mt-4 flex flex-wrap items-center justify-center gap-2.5">
+                      <button
+                        type="button"
+                        aria-label="Previous profile open animation"
+                        onClick={() => {
+                          setPreviewAnimationIndex((idx) =>
+                            idx <= 0 ? visibleAnimations.length - 1 : idx - 1,
+                          );
+                          setAnimationReplayNonce((n) => n + 1);
+                        }}
+                        className="mac-glass-button w-10 h-10 rounded-xl flex items-center justify-center text-white cursor-pointer"
+                      >
+                        <ChevronLeft className="w-5 h-5" />
+                      </button>
 
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setDraft((prev) => ({
-                        ...prev,
-                        profileAnimationId: previewedAnimation.id,
-                      }));
-                      setAnimationReplayNonce((n) => n + 1);
-                    }}
-                    className={`min-w-[132px] h-10 px-6 rounded-xl text-sm font-semibold transition-colors cursor-pointer ${
-                      isAnimationSelected
-                        ? 'bg-neutral-600 text-white border border-white/25'
-                        : 'mac-glass-button glass-sheen-layer text-white'
-                    }`}
-                  >
-                    {isAnimationSelected ? 'Selected' : 'Select'}
-                  </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setDraft((prev) => ({
+                            ...prev,
+                            profileAnimationId: previewedAnimation.id,
+                          }));
+                          setAnimationReplayNonce((n) => n + 1);
+                        }}
+                        className={`min-w-[132px] h-10 px-6 rounded-xl text-sm font-semibold transition-colors cursor-pointer ${
+                          isAnimationSelected
+                            ? 'bg-neutral-600 text-white border border-white/25'
+                            : 'mac-glass-button glass-sheen-layer text-white'
+                        }`}
+                      >
+                        {isAnimationSelected ? 'Selected' : 'Select'}
+                      </button>
 
-                  <button
-                    type="button"
-                    aria-label="Next profile animation"
-                    onClick={() => {
-                      setPreviewAnimationIndex((idx) =>
-                        idx >= visibleAnimations.length - 1 ? 0 : idx + 1,
-                      );
-                      setAnimationReplayNonce((n) => n + 1);
-                    }}
-                    className="mac-glass-button w-10 h-10 rounded-xl flex items-center justify-center text-white cursor-pointer"
-                  >
-                    <ChevronRight className="w-5 h-5" />
-                  </button>
+                      <button
+                        type="button"
+                        aria-label="Next profile open animation"
+                        onClick={() => {
+                          setPreviewAnimationIndex((idx) =>
+                            idx >= visibleAnimations.length - 1 ? 0 : idx + 1,
+                          );
+                          setAnimationReplayNonce((n) => n + 1);
+                        }}
+                        className="mac-glass-button w-10 h-10 rounded-xl flex items-center justify-center text-white cursor-pointer"
+                      >
+                        <ChevronRight className="w-5 h-5" />
+                      </button>
 
-                  <button
-                    type="button"
-                    onClick={() => setAnimationReplayNonce((n) => n + 1)}
-                    title="Replay open animation"
-                    className="h-10 px-3.5 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/15 text-xs font-semibold text-white/85 hover:text-white inline-flex items-center gap-1.5 transition-colors cursor-pointer"
-                  >
-                    <RotateCcw className="w-3.5 h-3.5" />
-                    <span>Replay</span>
-                  </button>
-                </div>
+                      <button
+                        type="button"
+                        onClick={() => setAnimationReplayNonce((n) => n + 1)}
+                        title="Replay open animation"
+                        className="h-10 px-3.5 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/15 text-xs font-semibold text-white/85 hover:text-white inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                      >
+                        <RotateCcw className="w-3.5 h-3.5" />
+                        <span>Replay</span>
+                      </button>
+                    </div>
 
-                {draft.profileAnimationId && (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setDraft((prev) => ({
-                        ...prev,
-                        profileAnimationId: null,
-                      }))
-                    }
-                    className="mt-3 text-xs font-medium text-white/50 hover:text-white transition-colors cursor-pointer"
-                  >
-                    Reset to default animation
-                  </button>
-                )}
+                    {draft.profileAnimationId && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setDraft((prev) => ({
+                            ...prev,
+                            profileAnimationId: null,
+                          }))
+                        }
+                        className="mt-3 text-xs font-medium text-white/50 hover:text-white transition-colors cursor-pointer"
+                      >
+                        Reset to default open animation
+                      </button>
+                    )}
 
-                {/* Profile Animations Grid (hover to replay mini card entrance) */}
-                <div className="w-full mt-8 pt-6 border-t border-white/10">
-                  <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3.5">
-                    {visibleAnimations.map((anim, idx) => {
-                      const isHovered = hoveredAnimId === anim.id;
-                      const isEquipped = draft.profileAnimationId === anim.id;
-                      const isPreviewed = safeAnimIdx === idx;
+                    {/* Profile Open Animations Grid (hover to replay mini card entrance) */}
+                    <div className="w-full mt-8 pt-6 border-t border-white/10">
+                      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3.5">
+                        {visibleAnimations.map((anim, idx) => {
+                          const isHovered = hoveredAnimId === anim.id;
+                          const isEquipped = draft.profileAnimationId === anim.id;
+                          const isPreviewed = safeAnimIdx === idx;
 
-                      return (
-                        <button
-                          key={anim.id}
-                          type="button"
-                          onMouseEnter={() => setHoveredAnimId(anim.id)}
-                          onMouseLeave={() =>
-                            setHoveredAnimId((curr) => (curr === anim.id ? null : curr))
-                          }
-                          onFocus={() => setHoveredAnimId(anim.id)}
-                          onBlur={() =>
-                            setHoveredAnimId((curr) => (curr === anim.id ? null : curr))
-                          }
-                          onClick={() => {
-                            setPreviewAnimationIndex(idx);
-                            setDraft((prev) => ({
-                              ...prev,
-                              profileAnimationId: anim.id,
-                            }));
-                            setAnimationReplayNonce((n) => n + 1);
-                          }}
-                          className={`mac-glass-subtle rounded-xl p-2.5 flex flex-col gap-2 text-left transition-colors cursor-pointer ${
-                            isEquipped
-                              ? 'border-white/75 bg-white/[0.11]'
-                              : isPreviewed
-                                ? 'border-white/40 bg-white/[0.06]'
-                                : 'border-white/10 hover:border-white/30'
-                          }`}
-                        >
-                          <div className="w-full text-center px-1">
-                            <span className="block text-xs font-semibold text-white truncate">
-                              {anim.name}
-                            </span>
-                            <span className="block text-[10px] text-white/45 truncate">
-                              {anim.category}
-                            </span>
-                          </div>
-
-                          <div className="relative w-full aspect-[3/4] rounded-lg overflow-hidden bg-black/55 border border-white/10 flex items-center justify-center p-3">
-                            <motion.div
-                              key={isHovered ? `${anim.id}_hover` : `${anim.id}_idle`}
-                              initial={isHovered ? anim.initial : false}
-                              animate={anim.animate}
-                              transition={anim.transition}
-                              className="w-[86px] h-[124px] rounded-lg bg-[#161616] border border-white/15 overflow-hidden shadow-lg"
+                          return (
+                            <button
+                              key={anim.id}
+                              type="button"
+                              onMouseEnter={() => setHoveredAnimId(anim.id)}
+                              onMouseLeave={() =>
+                                setHoveredAnimId((curr) => (curr === anim.id ? null : curr))
+                              }
+                              onFocus={() => setHoveredAnimId(anim.id)}
+                              onBlur={() =>
+                                setHoveredAnimId((curr) => (curr === anim.id ? null : curr))
+                              }
+                              onClick={() => {
+                                setPreviewAnimationIndex(idx);
+                                setDraft((prev) => ({
+                                  ...prev,
+                                  profileAnimationId: anim.id,
+                                }));
+                                setAnimationReplayNonce((n) => n + 1);
+                              }}
+                              className={`mac-glass-subtle rounded-xl p-2.5 flex flex-col gap-2 text-left transition-colors cursor-pointer ${
+                                isEquipped
+                                  ? 'border-white/75 bg-white/[0.11]'
+                                  : isPreviewed
+                                    ? 'border-white/40 bg-white/[0.06]'
+                                    : 'border-white/10 hover:border-white/30'
+                              }`}
                             >
-                              <div
-                                className="h-7"
-                                style={{ backgroundColor: draft.bannerColor || '#5865F2' }}
-                              />
-                              <div className="px-2">
-                                <div
-                                  className="-mt-3 w-6 h-6 rounded-full border-2 border-[#161616]"
-                                  style={{ backgroundColor: draft.avatarColor || '#5865F2' }}
-                                />
-                                <div className="mt-2 h-2 w-11 rounded bg-white/25" />
-                                <div className="mt-1.5 h-1.5 w-14 rounded bg-white/12" />
-                                <div className="mt-3 h-10 rounded bg-white/[0.05] border border-white/10 p-1.5 space-y-1">
-                                  <div className="h-1 w-8 rounded bg-white/20" />
-                                  <div className="h-1 w-12 rounded bg-white/10" />
-                                </div>
+                              <div className="w-full text-center px-1">
+                                <span className="block text-xs font-semibold text-white truncate">
+                                  {anim.name}
+                                </span>
+                                <span className="block text-[10px] text-white/45 truncate">
+                                  {anim.category}
+                                </span>
                               </div>
-                            </motion.div>
-                          </div>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
+
+                              <div className="relative w-full aspect-[3/4] rounded-lg overflow-hidden bg-black/55 border border-white/10 flex items-center justify-center p-3">
+                                <motion.div
+                                  key={isHovered ? `${anim.id}_hover` : `${anim.id}_idle`}
+                                  initial={isHovered ? anim.initial : false}
+                                  animate={anim.animate}
+                                  transition={anim.transition}
+                                  className="w-[86px] h-[124px] rounded-lg bg-[#161616] border border-white/15 overflow-hidden shadow-lg"
+                                >
+                                  <div
+                                    className="h-7"
+                                    style={{ backgroundColor: draft.bannerColor || '#5865F2' }}
+                                  />
+                                  <div className="px-2">
+                                    <div
+                                      className="-mt-3 w-6 h-6 rounded-full border-2 border-[#161616]"
+                                      style={{ backgroundColor: draft.avatarColor || '#5865F2' }}
+                                    />
+                                    <div className="mt-2 h-2 w-11 rounded bg-white/25" />
+                                    <div className="mt-1.5 h-1.5 w-14 rounded bg-white/12" />
+                                    <div className="mt-3 h-10 rounded bg-white/[0.05] border border-white/10 p-1.5 space-y-1">
+                                      <div className="h-1 w-8 rounded bg-white/20" />
+                                      <div className="h-1 w-12 rounded bg-white/10" />
+                                    </div>
+                                  </div>
+                                </motion.div>
+                              </div>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <div className="w-full max-w-[340px] min-h-[380px] flex items-center justify-center">
+                      <AnimatePresence mode="wait">
+                        {closePreviewVisible && (
+                          <motion.div
+                            key={previewedCloseAnimation.id}
+                            initial={{ opacity: 0, scale: 0.96 }}
+                            animate={previewedCloseAnimation.animate}
+                            exit={{
+                              ...previewedCloseAnimation.exit,
+                              transition: previewedCloseAnimation.transition,
+                            }}
+                            transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
+                            className="w-full"
+                          >
+                            <ProfileCard profile={draft} globalBadges={globalBadges} />
+                          </motion.div>
+                        )}
+                      </AnimatePresence>
+                    </div>
+
+                    <div className="mt-5 text-center space-y-1">
+                      <p className="text-sm font-semibold text-white">
+                        {previewedCloseAnimation.name}
+                      </p>
+                      <p className="text-xs text-white/50 tabular-nums">
+                        {previewedCloseAnimation.category} · {safeCloseAnimIdx + 1} /{' '}
+                        {visibleCloseAnimations.length}
+                      </p>
+                      <p className="text-xs text-white/60 max-w-xs mx-auto">
+                        {previewedCloseAnimation.description}
+                      </p>
+                    </div>
+
+                    <div className="mt-4 flex flex-wrap items-center justify-center gap-2.5">
+                      <button
+                        type="button"
+                        aria-label="Previous profile close animation"
+                        onClick={() => {
+                          setPreviewCloseAnimationIndex((idx) =>
+                            idx <= 0 ? visibleCloseAnimations.length - 1 : idx - 1,
+                          );
+                          setClosePreviewVisible(true);
+                        }}
+                        className="mac-glass-button w-10 h-10 rounded-xl flex items-center justify-center text-white cursor-pointer"
+                      >
+                        <ChevronLeft className="w-5 h-5" />
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setDraft((prev) => ({
+                            ...prev,
+                            profileCloseAnimationId: previewedCloseAnimation.id,
+                          }));
+                          triggerCloseAnimationPreview();
+                        }}
+                        className={`min-w-[132px] h-10 px-6 rounded-xl text-sm font-semibold transition-colors cursor-pointer ${
+                          isCloseAnimationSelected
+                            ? 'bg-neutral-600 text-white border border-white/25'
+                            : 'mac-glass-button glass-sheen-layer text-white'
+                        }`}
+                      >
+                        {isCloseAnimationSelected ? 'Selected' : 'Select'}
+                      </button>
+
+                      <button
+                        type="button"
+                        aria-label="Next profile close animation"
+                        onClick={() => {
+                          setPreviewCloseAnimationIndex((idx) =>
+                            idx >= visibleCloseAnimations.length - 1 ? 0 : idx + 1,
+                          );
+                          setClosePreviewVisible(true);
+                        }}
+                        className="mac-glass-button w-10 h-10 rounded-xl flex items-center justify-center text-white cursor-pointer"
+                      >
+                        <ChevronRight className="w-5 h-5" />
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={triggerCloseAnimationPreview}
+                        title="Play close animation"
+                        className="h-10 px-3.5 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/15 text-xs font-semibold text-white/85 hover:text-white inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                      >
+                        <RotateCcw className="w-3.5 h-3.5" />
+                        <span>Play Close</span>
+                      </button>
+                    </div>
+
+                    {draft.profileCloseAnimationId && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setDraft((prev) => ({
+                            ...prev,
+                            profileCloseAnimationId: null,
+                          }))
+                        }
+                        className="mt-3 text-xs font-medium text-white/50 hover:text-white transition-colors cursor-pointer"
+                      >
+                        Reset to default close animation
+                      </button>
+                    )}
+
+                    {/* Profile Close Animations Grid (hover to preview exit effect) */}
+                    <div className="w-full mt-8 pt-6 border-t border-white/10">
+                      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3.5">
+                        {visibleCloseAnimations.map((anim, idx) => {
+                          const isHovered = hoveredAnimId === anim.id;
+                          const isEquipped = draft.profileCloseAnimationId === anim.id;
+                          const isPreviewed = safeCloseAnimIdx === idx;
+
+                          return (
+                            <button
+                              key={anim.id}
+                              type="button"
+                              onMouseEnter={() => setHoveredAnimId(anim.id)}
+                              onMouseLeave={() =>
+                                setHoveredAnimId((curr) => (curr === anim.id ? null : curr))
+                              }
+                              onFocus={() => setHoveredAnimId(anim.id)}
+                              onBlur={() =>
+                                setHoveredAnimId((curr) => (curr === anim.id ? null : curr))
+                              }
+                              onClick={() => {
+                                setPreviewCloseAnimationIndex(idx);
+                                setDraft((prev) => ({
+                                  ...prev,
+                                  profileCloseAnimationId: anim.id,
+                                }));
+                                triggerCloseAnimationPreview();
+                              }}
+                              className={`mac-glass-subtle rounded-xl p-2.5 flex flex-col gap-2 text-left transition-colors cursor-pointer ${
+                                isEquipped
+                                  ? 'border-white/75 bg-white/[0.11]'
+                                  : isPreviewed
+                                    ? 'border-white/40 bg-white/[0.06]'
+                                    : 'border-white/10 hover:border-white/30'
+                              }`}
+                            >
+                              <div className="w-full text-center px-1">
+                                <span className="block text-xs font-semibold text-white truncate">
+                                  {anim.name}
+                                </span>
+                                <span className="block text-[10px] text-white/45 truncate">
+                                  {anim.category}
+                                </span>
+                              </div>
+
+                              <div className="relative w-full aspect-[3/4] rounded-lg overflow-hidden bg-black/55 border border-white/10 flex items-center justify-center p-3">
+                                <motion.div
+                                  initial={false}
+                                  animate={isHovered ? anim.exit : anim.animate}
+                                  transition={anim.transition}
+                                  className="w-[86px] h-[124px] rounded-lg bg-[#161616] border border-white/15 overflow-hidden shadow-lg"
+                                >
+                                  <div
+                                    className="h-7"
+                                    style={{ backgroundColor: draft.bannerColor || '#5865F2' }}
+                                  />
+                                  <div className="px-2">
+                                    <div
+                                      className="-mt-3 w-6 h-6 rounded-full border-2 border-[#161616]"
+                                      style={{ backgroundColor: draft.avatarColor || '#5865F2' }}
+                                    />
+                                    <div className="mt-2 h-2 w-11 rounded bg-white/25" />
+                                    <div className="mt-1.5 h-1.5 w-14 rounded bg-white/12" />
+                                    <div className="mt-3 h-10 rounded bg-white/[0.05] border border-white/10 p-1.5 space-y-1">
+                                      <div className="h-1 w-8 rounded bg-white/20" />
+                                      <div className="h-1 w-12 rounded bg-white/10" />
+                                    </div>
+                                  </div>
+                                </motion.div>
+                              </div>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  </>
+                )}
               </div>
             )}
 

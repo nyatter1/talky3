@@ -14,6 +14,7 @@ import {
   Lock,
   LogOut,
   MessageSquare,
+  Pencil,
   Pin,
   PinOff,
   Plus,
@@ -59,7 +60,9 @@ import {
 import { getAvatarDecorationById } from '../lib/vitroCatalog';
 import {
   DEFAULT_PROFILE_ANIMATION,
+  DEFAULT_PROFILE_CLOSE_ANIMATION,
   getProfileAnimationById,
+  getProfileCloseAnimationById,
 } from '../lib/profileAnimations';
 import { getUserEquippedBadges, type GlobalBadge } from '../lib/badges';
 import { AvatarMedia } from './ProfileMedia';
@@ -157,6 +160,7 @@ export function AppShellPage({
     install: triggerPWAInstall,
   } = usePWAInstall();
   const [userBarHovered, setUserBarHovered] = useState(false);
+  const [userPopupOpen, setUserPopupOpen] = useState(false);
   const [hoveredMemberId, setHoveredMemberId] = useState<string | null>(null);
   const [selectedMemberId, setSelectedMemberId] = useState<string | null>(null);
   const [internalChannelId, setInternalChannelId] = useState<string | null>(null);
@@ -191,6 +195,8 @@ export function AppShellPage({
 
   const serverMenuRef = useRef<HTMLDivElement>(null);
   const popoutRef = useRef<HTMLDivElement>(null);
+  const userPopupRef = useRef<HTMLDivElement>(null);
+  const userBarBtnRef = useRef<HTMLButtonElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
   const pendingJumpChannelIdRef = useRef<string | null>(null);
@@ -256,6 +262,7 @@ export function AppShellPage({
 
   useEffect(() => {
     setSelectedMemberId(null);
+    setUserPopupOpen(false);
     setServerMenuOpen(false);
     setPinnedDrawerOpen(false);
     setSearchDrawerOpen(false);
@@ -545,11 +552,20 @@ export function AppShellPage({
       ) {
         setServerMenuOpen(false);
       }
+      if (
+        userPopupOpen &&
+        userPopupRef.current &&
+        !userPopupRef.current.contains(e.target as Node) &&
+        (!userBarBtnRef.current || !userBarBtnRef.current.contains(e.target as Node))
+      ) {
+        setUserPopupOpen(false);
+      }
     }
     function handleKeyDown(e: KeyboardEvent) {
       if (e.key === 'Escape') {
         setServerMenuOpen(false);
         setSelectedMemberId(null);
+        setUserPopupOpen(false);
         setPinnedDrawerOpen(false);
         setSearchDrawerOpen(false);
       }
@@ -566,7 +582,7 @@ export function AppShellPage({
       document.removeEventListener('mousedown', handlePointerDown);
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [serverMenuOpen, activeSpace, activeChannel]);
+  }, [serverMenuOpen, userPopupOpen, activeSpace, activeChannel]);
 
   const pinnedMessages = useMemo(
     () =>
@@ -1424,10 +1440,17 @@ export function AppShellPage({
           className="relative h-[52px] shrink-0 px-2.5 bg-[#0e0e0e]/95 border-t border-white/[0.08] hidden md:flex items-center justify-between gap-2"
         >
           <button
+            ref={userBarBtnRef}
             type="button"
-            onClick={onOpenSettings}
-            title="User Settings"
-            className="flex items-center gap-2.5 min-w-0 flex-1 text-left rounded-md px-1 py-1 -mx-1 hover:bg-white/[0.07] transition-colors cursor-pointer"
+            onClick={() => {
+              setSelectedMemberId(null);
+              setUserPopupOpen((v) => !v);
+            }}
+            aria-expanded={userPopupOpen}
+            title="View Profile"
+            className={`flex items-center gap-2.5 min-w-0 flex-1 text-left rounded-md px-1 py-1 -mx-1 transition-colors cursor-pointer ${
+              userPopupOpen ? 'bg-white/[0.11]' : 'hover:bg-white/[0.07]'
+            }`}
           >
             <div className="relative shrink-0">
               <AvatarMedia
@@ -2101,6 +2124,9 @@ export function AppShellPage({
                       const openAnim =
                         getProfileAnimationById(selectedMember.profileAnimationId) ??
                         DEFAULT_PROFILE_ANIMATION;
+                      const closeAnim =
+                        getProfileCloseAnimationById(selectedMember.profileCloseAnimationId) ??
+                        DEFAULT_PROFILE_CLOSE_ANIMATION;
                       return (
                         <motion.div
                           key="member-profile-modal"
@@ -2119,7 +2145,10 @@ export function AppShellPage({
                             ref={popoutRef}
                             initial={openAnim.initial}
                             animate={openAnim.animate}
-                            exit={openAnim.exit}
+                            exit={{
+                              ...closeAnim.exit,
+                              transition: closeAnim.transition,
+                            }}
                             transition={openAnim.transition}
                             onClick={(e) => e.stopPropagation()}
                             className="w-full max-w-[360px] sm:max-w-[380px] my-auto relative shadow-2xl"
@@ -2472,6 +2501,89 @@ export function AppShellPage({
           />
         )}
       </AnimatePresence>
+
+      {/* Discord-style Bottom-Left User Profile Popup */}
+      {typeof document !== 'undefined' &&
+        createPortal(
+          <AnimatePresence>
+            {userPopupOpen && (() => {
+              const openAnim =
+                getProfileAnimationById(user.profileAnimationId) ??
+                DEFAULT_PROFILE_ANIMATION;
+              const closeAnim =
+                getProfileCloseAnimationById(user.profileCloseAnimationId) ??
+                DEFAULT_PROFILE_CLOSE_ANIMATION;
+              return (
+                <motion.div
+                  key="self-profile-popup"
+                  ref={userPopupRef}
+                  role="dialog"
+                  aria-label="Your profile"
+                  initial={openAnim.initial}
+                  animate={openAnim.animate}
+                  exit={{
+                    ...closeAnim.exit,
+                    transition: closeAnim.transition,
+                  }}
+                  transition={openAnim.transition}
+                  className="fixed bottom-[60px] left-2 md:left-[80px] z-[75] w-[min(340px,calc(100vw-1rem))] shadow-2xl"
+                >
+                  <div className="relative">
+                    <button
+                      type="button"
+                      onClick={() => setUserPopupOpen(false)}
+                      aria-label="Close profile popup"
+                      className="absolute top-3 right-3 z-30 w-7 h-7 rounded-full bg-black/65 hover:bg-black/85 border border-white/20 text-white/80 hover:text-white flex items-center justify-center transition-colors cursor-pointer"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+
+                    <ProfileCard
+                      profile={user}
+                      globalBadges={globalBadges}
+                      serverRoles={activeSpace === 'server' ? server.roles : undefined}
+                      memberRoleIds={
+                        activeSpace === 'server' ? server.memberRoles?.[user.id] || [] : []
+                      }
+                      canManageRoles={activeSpace === 'server' && canEditMemberRoles}
+                      onToggleRole={
+                        activeSpace === 'server'
+                          ? (roleId) => handleToggleSelectedMemberRole(user.id, roleId)
+                          : undefined
+                      }
+                    />
+
+                    <div className="mt-2 rounded-xl bg-[#101116]/95 border border-white/15 p-1.5 flex items-center gap-1.5 shadow-xl">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setUserPopupOpen(false);
+                          onOpenSettings();
+                        }}
+                        className="flex-1 h-8 px-3 rounded-lg bg-white/[0.08] hover:bg-white/[0.15] text-xs font-semibold text-white inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                      >
+                        <Pencil className="w-3.5 h-3.5" />
+                        <span>Edit Profile</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setUserPopupOpen(false);
+                          setAccountSwitcherOpen(true);
+                        }}
+                        className="h-8 px-3 rounded-lg bg-white/[0.04] hover:bg-white/[0.12] border border-white/10 text-xs font-semibold text-white/85 hover:text-white inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                      >
+                        <ArrowLeftRight className="w-3.5 h-3.5" />
+                        <span>Switch</span>
+                      </button>
+                    </div>
+                  </div>
+                </motion.div>
+              );
+            })()}
+          </AnimatePresence>,
+          document.body,
+        )}
 
       {/* Install Mobile / Desktop App Modal */}
       <AnimatePresence>

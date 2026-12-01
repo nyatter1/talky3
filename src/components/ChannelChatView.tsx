@@ -1297,7 +1297,7 @@ export function ChannelChatView({
       </div>
 
       {/* Bottom Message Composer */}
-      <div className="shrink-0 relative px-3 sm:px-6 pt-1 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:pb-5">
+      <div className="shrink-0 relative px-3 sm:px-6 pt-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] md:pb-1.5">
         {isScrolledUp && messages.length > 0 && (
           <div className="absolute left-1/2 -translate-x-1/2 bottom-full mb-2.5 z-30">
             <button
@@ -1345,16 +1345,19 @@ export function ChannelChatView({
         )}
 
         {!canSpeak ? (
-          <div className="rounded-xl bg-[#16181f] px-4 py-3 flex items-center gap-2.5 border border-white/12 text-xs text-white/55">
-            <Lock className="w-4 h-4 text-white/50 shrink-0" />
-            <span>
-              {channel.locked && !canSpeakInLocked
-                ? 'This channel is read-only. You do not have permission to send messages here.'
-                : 'You do not have permission to send messages in this channel.'}
-            </span>
+          <div className="space-y-0.5">
+            <div className="rounded-lg bg-[#22242c] px-4 py-3 flex items-center gap-2.5 border border-white/[0.08] text-xs text-white/55">
+              <Lock className="w-4 h-4 text-white/50 shrink-0" />
+              <span>
+                {channel.locked && !canSpeakInLocked
+                  ? 'This channel is read-only. You do not have permission to send messages here.'
+                  : 'You do not have permission to send messages in this channel.'}
+              </span>
+            </div>
+            <div className="h-6 px-1 flex items-center text-[11px] leading-none text-white/55 select-none" />
           </div>
         ) : (
-          <div className="space-y-1 relative">
+          <div className="relative">
             {/* Slash Command Palette (/poll, /shrug, /tableflip, /unflip, /lenny, /ear) */}
             {showSlashCommandsMenu && (
               <div className="mb-1.5 rounded-xl bg-[#12141a] border border-white/15 shadow-2xl overflow-hidden divide-y divide-white/[0.06]">
@@ -1469,7 +1472,7 @@ export function ChannelChatView({
               }}
             />
 
-            <div className="rounded-xl bg-[#1a1c23] border border-white/15 focus-within:border-white/35 transition-colors overflow-hidden shadow-lg">
+            <div className="rounded-lg bg-[#22242c] border border-white/[0.08] focus-within:border-white/25 transition-colors overflow-hidden shadow-lg">
               {replyingTo && (
                 <div className="px-3.5 py-2 bg-white/[0.05] border-b border-white/[0.08] flex items-center justify-between gap-3">
                   <div className="flex items-center gap-2 min-w-0 text-xs">
@@ -1671,45 +1674,43 @@ export function ChannelChatView({
               </div>
             </div>
 
-            {/* Live Typing Indicator + Slowmode Status Strip */}
-            {(typingText ||
-              spamMuteSecLeft > 0 ||
-              cooldownSecLeft > 0 ||
-              (effectiveCooldownSec > 0 && !exemptCooldown)) && (
-              <div className="px-1 min-h-[18px] flex items-center justify-between gap-2 text-[11px] text-white/55">
-                <div className="min-w-0 truncate">
-                  {typingText && (
-                    <span className="inline-flex items-center gap-1.5 text-white/75 font-medium">
-                      <span className="inline-flex items-center gap-0.5" aria-hidden="true">
-                        <span className="w-1 h-1 rounded-full bg-white/80 animate-bounce [animation-delay:0ms]" />
-                        <span className="w-1 h-1 rounded-full bg-white/80 animate-bounce [animation-delay:120ms]" />
-                        <span className="w-1 h-1 rounded-full bg-white/80 animate-bounce [animation-delay:240ms]" />
-                      </span>
-                      <span className="truncate">{typingText}</span>
-                    </span>
-                  )}
-                </div>
-
-                <div className="shrink-0">
-                  {spamMuteSecLeft > 0 ? (
-                    <span className="inline-flex items-center gap-1.5 text-amber-300 font-medium tabular-nums">
-                      <ShieldAlert className="w-3.5 h-3.5 shrink-0" />
-                      AutoMod timeout: {spamMuteSecLeft}s
-                    </span>
-                  ) : cooldownSecLeft > 0 ? (
-                    <span className="inline-flex items-center gap-1.5 text-sky-300 font-medium tabular-nums">
-                      <Clock className="w-3.5 h-3.5 shrink-0" />
-                      Cooldown: {cooldownSecLeft}s
-                    </span>
-                  ) : effectiveCooldownSec > 0 && !exemptCooldown ? (
-                    <span className="inline-flex items-center gap-1.5 text-white/45 tabular-nums">
-                      <Clock className="w-3 h-3 shrink-0" />
-                      Slowmode: {effectiveCooldownSec}s
-                    </span>
-                  ) : null}
-                </div>
+            {/* Fixed-height Typing Indicator + Slowmode Status Strip (never shifts composer vertically) */}
+            <div className="px-1 h-6 flex items-center justify-between gap-2 text-[11px] leading-none text-white/55 select-none">
+              <div className="min-w-0 truncate">
+                <span
+                  aria-live="polite"
+                  className={`inline-flex items-center gap-1.5 text-white/75 font-medium transition-opacity duration-150 ${
+                    typingText ? 'opacity-100' : 'opacity-0 pointer-events-none'
+                  }`}
+                >
+                  <span className="inline-flex items-center gap-0.5 shrink-0" aria-hidden="true">
+                    <span className="w-1 h-1 rounded-full bg-white/80 animate-bounce [animation-delay:0ms]" />
+                    <span className="w-1 h-1 rounded-full bg-white/80 animate-bounce [animation-delay:120ms]" />
+                    <span className="w-1 h-1 rounded-full bg-white/80 animate-bounce [animation-delay:240ms]" />
+                  </span>
+                  <span className="truncate">{typingText || '\u00A0'}</span>
+                </span>
               </div>
-            )}
+
+              <div className="shrink-0">
+                {spamMuteSecLeft > 0 ? (
+                  <span className="inline-flex items-center gap-1.5 text-amber-300 font-medium tabular-nums">
+                    <ShieldAlert className="w-3.5 h-3.5 shrink-0" />
+                    AutoMod timeout: {spamMuteSecLeft}s
+                  </span>
+                ) : cooldownSecLeft > 0 ? (
+                  <span className="inline-flex items-center gap-1.5 text-sky-300 font-medium tabular-nums">
+                    <Clock className="w-3.5 h-3.5 shrink-0" />
+                    Cooldown: {cooldownSecLeft}s
+                  </span>
+                ) : effectiveCooldownSec > 0 && !exemptCooldown ? (
+                  <span className="inline-flex items-center gap-1.5 text-white/45 tabular-nums">
+                    <Clock className="w-3 h-3 shrink-0" />
+                    Slowmode: {effectiveCooldownSec}s
+                  </span>
+                ) : null}
+              </div>
+            </div>
           </div>
         )}
       </div>

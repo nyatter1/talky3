@@ -26,6 +26,7 @@ export interface UserProfile {
   avatarDecorationId: string | null;
   profileFrameId: string | null;
   profileAnimationId: string | null;
+  profileCloseAnimationId?: string | null;
   equippedBadgeIds?: string[];
   createdAt?: number;
   updatedAt?: number;
@@ -180,6 +181,11 @@ export function normalizeUserProfile(raw: Partial<UserProfile> & { id: string })
     profileAnimationId:
       typeof raw.profileAnimationId === 'string' && raw.profileAnimationId.trim()
         ? raw.profileAnimationId.trim()
+        : null,
+    profileCloseAnimationId:
+      typeof raw.profileCloseAnimationId === 'string' &&
+      raw.profileCloseAnimationId.trim()
+        ? raw.profileCloseAnimationId.trim()
         : null,
     equippedBadgeIds: Array.isArray(raw.equippedBadgeIds)
       ? Array.from(
@@ -491,6 +497,7 @@ export async function createAccount(params: {
       avatarDecorationId: null,
       profileFrameId: null,
       profileAnimationId: null,
+      profileCloseAnimationId: null,
       createdAt: now,
       updatedAt: now,
     };
