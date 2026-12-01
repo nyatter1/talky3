@@ -2,6 +2,11 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Award,
   Check,
+  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  ClipboardList,
+  Clock,
   Copy,
   Eye,
   EyeOff,
@@ -9,9 +14,11 @@ import {
   RefreshCw,
   Search,
   Shield,
+  ShieldCheck,
   Trash2,
   UserCheck,
   Users,
+  XCircle,
 } from 'lucide-react';
 import {
   fetchAllAdminUserRecords,
@@ -20,6 +27,7 @@ import {
   type UserProfile,
 } from '../lib/storage';
 import {
+  ADMIN_EMAIL,
   createGlobalBadge,
   deleteGlobalBadge,
   isAdminUser,
@@ -27,6 +35,15 @@ import {
   updateBadgeAssignments,
   type GlobalBadge,
 } from '../lib/badges';
+import {
+  deleteStaffApplication,
+  STAFF_APPLICATION_QUESTIONS,
+  STAFF_APPLICATION_SECTIONS,
+  subscribeToAllStaffApplications,
+  updateStaffApplicationReview,
+  type StaffApplicationRecord,
+  type StaffApplicationStatus,
+} from '../lib/staffApplications';
 import { compressBadgeImage, compressGifFromUrl } from '../lib/mediaCompression';
 import { uploadMediaToCloudinary } from '../lib/cloudinary';
 import { AvatarMedia } from './ProfileMedia';
@@ -1062,3 +1079,467 @@ export function AdminBadgesTab({
     </div>
   );
 }
+
+interface AdminStaffApplicationsTabProps {
+  actingUser: UserProfile;
+}
+
+const APP_STATUS_OPTIONS: Array<{
+  value: StaffApplicationStatus;
+  label: string;
+  badgeClass: string;
+}> = [
+  {
+    value: 'pending',
+    label: 'Pending',
+    badgeClass: 'text-amber-300 border-amber-400/30 bg-amber-500/12',
+  },
+  {
+    value: 'reviewed',
+    label: 'Reviewed',
+    badgeClass: 'text-sky-300 border-sky-400/30 bg-sky-500/12',
+  },
+  {
+    value: 'accepted',
+    label: 'Accepted',
+    badgeClass: 'text-emerald-300 border-emerald-400/30 bg-emerald-500/12',
+  },
+  {
+    value: 'declined',
+    label: 'Declined',
+    badgeClass: 'text-rose-300 border-rose-400/30 bg-rose-500/12',
+  },
+];
+
+export function AdminStaffApplicationsTab({ actingUser }: AdminStaffApplicationsTabProps) {
+  const [applications, setApplications] = useState<StaffApplicationRecord[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState<'all' | StaffApplicationStatus>('all');
+  const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [sectionFilter, setSectionFilter] = useState<string>('ALL');
+  const [draftStatuses, setDraftStatuses] = useState<Record<string, StaffApplicationStatus>>({});
+  const [draftNotes, setDraftNotes] = useState<Record<string, string>>({});
+  const [savingId, setSavingId] = useState<string | null>(null);
+  const [actionMsg, setActionMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+
+  useEffect(() => {
+    if (!isAdminUser(actingUser)) {
+      setLoading(false);
+      return;
+    }
+    const unsub = subscribeToAllStaffApplications((list) => {
+      setApplications(list);
+      setLoading(false);
+    });
+    return unsub;
+  }, [actingUser]);
+
+  const counts = useMemo(() => {
+    const map: Record<'all' | StaffApplicationStatus, number> = {
+      all: applications.length,
+      pending: 0,
+      reviewed: 0,
+      accepted: 0,
+      declined: 0,
+    };
+    for (const app of applications) {
+      map[app.status] = (map[app.status] || 0) + 1;
+    }
+    return map;
+  }, [applications]);
+
+  const filteredApps = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return applications.filter((app) => {
+      if (statusFilter !== 'all' && app.status !== statusFilter) return false;
+      if (!q) return true;
+      return (
+        app.displayName.toLowerCase().includes(q) ||
+        app.username.toLowerCase().includes(q) ||
+        app.email.toLowerCase().includes(q) ||
+        app.id.toLowerCase().includes(q)
+      );
+    });
+  }, [applications, search, statusFilter]);
+
+  function openApplication(app: StaffApplicationRecord) {
+    if (expandedId === app.id) {
+      setExpandedId(null);
+      return;
+    }
+    setExpandedId(app.id);
+    setSectionFilter('ALL');
+    setActionMsg(null);
+    setDraftStatuses((prev) => ({ ...prev, [app.id]: app.status }));
+    setDraftNotes((prev) => ({ ...prev, [app.id]: app.adminNote || '' }));
+  }
+
+  async function handleSaveReview(app: StaffApplicationRecord) {
+    setActionMsg(null);
+    setSavingId(app.id);
+    const nextStatus = draftStatuses[app.id] ?? app.status;
+    const nextNote = draftNotes[app.id] ?? app.adminNote ?? '';
+    const res = await updateStaffApplicationReview(actingUser, app.id, nextStatus, nextNote);
+    setSavingId(null);
+    if (!res.ok) {
+      setActionMsg({ type: 'err', text: res.error || 'Failed to update review.' });
+      return;
+    }
+    setActionMsg({
+      type: 'ok',
+      text: `Updated @${app.username}'s application to "${nextStatus}".`,
+    });
+  }
+
+  async function handleDelete(app: StaffApplicationRecord) {
+    setActionMsg(null);
+    const res = await deleteStaffApplication(actingUser, app.id);
+    if (!res.ok) {
+      setActionMsg({ type: 'err', text: res.error || 'Could not delete application.' });
+      return;
+    }
+    if (expandedId === app.id) setExpandedId(null);
+    setActionMsg({
+      type: 'ok',
+      text: `Removed @${app.username}'s application.`,
+    });
+  }
+
+  if (!isAdminUser(actingUser)) {
+    return (
+      <div className="mac-glass-subtle rounded-xl p-6 border border-rose-400/20 text-xs text-rose-200">
+        Access denied. Staff Applications inbox is restricted to {ADMIN_EMAIL}.
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-5">
+      <div className="border-b border-white/10 pb-4 flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1
+            className="text-[18px] font-bold uppercase tracking-wide text-white flex items-center gap-2"
+            style={{ fontFamily: 'var(--font-display)' }}
+          >
+            <ClipboardList className="w-4 h-4 text-emerald-400" />
+            <span>Staff Applications</span>
+          </h1>
+          <p className="mt-1 text-xs text-white/60">
+            Developer inbox ({ADMIN_EMAIL}) for incoming 50-question staff applications.
+          </p>
+        </div>
+
+        <div className="text-right text-xs text-white/65 tabular-nums">
+          <span className="font-semibold text-white">{counts.pending}</span> pending •{' '}
+          <span className="font-semibold text-white">{counts.all}</span> total
+        </div>
+      </div>
+
+      {/* Filters & Search */}
+      <div className="space-y-3">
+        <div className="relative">
+          <Search className="w-4 h-4 text-white/45 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search by applicant name, @username, or email..."
+            className="w-full h-11 pl-9 pr-3 rounded-lg bg-black/40 border border-white/12 text-[16px] md:text-sm text-white placeholder-white/40 focus:outline-none focus:border-white/40"
+          />
+        </div>
+
+        <div className="flex flex-wrap gap-1.5">
+          {(
+            [
+              { key: 'all', label: `All (${counts.all})` },
+              { key: 'pending', label: `Pending (${counts.pending})` },
+              { key: 'reviewed', label: `Reviewed (${counts.reviewed})` },
+              { key: 'accepted', label: `Accepted (${counts.accepted})` },
+              { key: 'declined', label: `Declined (${counts.declined})` },
+            ] as const
+          ).map((item) => (
+            <button
+              key={item.key}
+              type="button"
+              onClick={() => setStatusFilter(item.key)}
+              className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors cursor-pointer tabular-nums ${
+                statusFilter === item.key
+                  ? 'bg-white/[0.15] border-white/35 text-white'
+                  : 'bg-black/30 border-white/10 text-white/60 hover:text-white'
+              }`}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {actionMsg && (
+        <div
+          className={`rounded-xl px-4 py-2.5 text-xs font-medium border ${
+            actionMsg.type === 'ok'
+              ? 'bg-emerald-500/15 border-emerald-400/35 text-emerald-200'
+              : 'bg-rose-500/15 border-rose-400/35 text-rose-200'
+          }`}
+        >
+          {actionMsg.text}
+        </div>
+      )}
+
+      {loading ? (
+        <div className="mac-glass-subtle rounded-xl p-8 border border-white/10 text-center text-xs text-white/55">
+          Loading incoming staff applications...
+        </div>
+      ) : filteredApps.length === 0 ? (
+        <div className="mac-glass-subtle rounded-xl p-8 border border-white/10 text-center space-y-1.5">
+          <p className="text-sm font-semibold text-white">No staff applications found</p>
+          <p className="text-xs text-white/55">
+            {applications.length === 0
+              ? 'When users submit their 50-question staff application in Settings, it will appear here.'
+              : 'No applications match your current search or status filter.'}
+          </p>
+        </div>
+      ) : (
+        <div className="space-y-3">
+          {filteredApps.map((app) => {
+            const isExpanded = expandedId === app.id;
+            const statusCfg =
+              APP_STATUS_OPTIONS.find((s) => s.value === app.status) || APP_STATUS_OPTIONS[0];
+            const StatusIcon =
+              app.status === 'accepted'
+                ? CheckCircle2
+                : app.status === 'declined'
+                  ? XCircle
+                  : app.status === 'reviewed'
+                    ? ShieldCheck
+                    : Clock;
+            const currentDraftStatus = draftStatuses[app.id] ?? app.status;
+            const currentDraftNote = draftNotes[app.id] ?? app.adminNote ?? '';
+            const visibleQuestions =
+              sectionFilter === 'ALL'
+                ? STAFF_APPLICATION_QUESTIONS
+                : STAFF_APPLICATION_QUESTIONS.filter((q) => q.section === sectionFilter);
+
+            return (
+              <div
+                key={app.id}
+                className="mac-glass-subtle rounded-xl border border-white/12 overflow-hidden"
+              >
+                <div className="p-4 flex flex-wrap items-center justify-between gap-3">
+                  <button
+                    type="button"
+                    onClick={() => openApplication(app)}
+                    className="flex items-center gap-3 min-w-0 text-left flex-1 cursor-pointer"
+                  >
+                    <AvatarMedia
+                      avatarUrl={app.avatarUrl}
+                      avatarColor={app.avatarColor}
+                      avatarCrop={app.avatarCrop}
+                      sizeClass="w-10 h-10"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-sm font-semibold text-white truncate">
+                          {app.displayName}
+                        </span>
+                        <span className="text-xs text-white/55 truncate">@{app.username}</span>
+                        <span
+                          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded border text-[11px] font-semibold ${statusCfg.badgeClass}`}
+                        >
+                          <StatusIcon className="w-3 h-3" />
+                          <span>{statusCfg.label}</span>
+                        </span>
+                      </div>
+                      <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-white/50">
+                        <span>{app.email || 'No email'}</span>
+                        <span>•</span>
+                        <span className="tabular-nums">
+                          {app.answeredCount}/{STAFF_APPLICATION_QUESTIONS.length} answered
+                        </span>
+                        <span>•</span>
+                        <span className="tabular-nums">
+                          {new Date(app.submittedAt).toLocaleString()}
+                        </span>
+                      </div>
+                    </div>
+                  </button>
+
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => openApplication(app)}
+                      className="h-9 px-3 rounded-lg text-xs font-medium text-white/85 hover:text-white bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 inline-flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <span>{isExpanded ? 'Hide Answers' : 'Inspect (50)'}</span>
+                      {isExpanded ? (
+                        <ChevronUp className="w-3.5 h-3.5" />
+                      ) : (
+                        <ChevronDown className="w-3.5 h-3.5" />
+                      )}
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => handleDelete(app)}
+                      title="Delete application"
+                      aria-label={`Delete application from ${app.username}`}
+                      className="w-9 h-9 rounded-lg flex items-center justify-center text-white/55 hover:text-rose-300 hover:bg-rose-500/15 transition-colors cursor-pointer"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+
+                {isExpanded && (
+                  <div className="border-t border-white/10 bg-black/25 p-4 space-y-4">
+                    {/* Review Action Panel */}
+                    <div className="rounded-xl bg-black/40 border border-white/12 p-3.5 space-y-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-[11px] font-bold uppercase tracking-wider text-white/65">
+                          Developer Review Decision
+                        </span>
+                        {app.reviewedAt && (
+                          <span className="text-[11px] text-white/45 tabular-nums">
+                            Last updated {new Date(app.reviewedAt).toLocaleString()}
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="flex flex-wrap gap-1.5">
+                        {APP_STATUS_OPTIONS.map((opt) => (
+                          <button
+                            key={opt.value}
+                            type="button"
+                            onClick={() =>
+                              setDraftStatuses((prev) => ({ ...prev, [app.id]: opt.value }))
+                            }
+                            className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors cursor-pointer ${
+                              currentDraftStatus === opt.value
+                                ? opt.badgeClass
+                                : 'bg-black/30 border-white/10 text-white/60 hover:text-white'
+                            }`}
+                          >
+                            {opt.label}
+                          </button>
+                        ))}
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <label className="block text-[11px] font-semibold uppercase tracking-wider text-white/55">
+                          Reviewer Note (shown to applicant)
+                        </label>
+                        <textarea
+                          rows={2}
+                          value={currentDraftNote}
+                          onChange={(e) =>
+                            setDraftNotes((prev) => ({ ...prev, [app.id]: e.target.value }))
+                          }
+                          placeholder="Optional feedback or next steps for this applicant..."
+                          className="w-full rounded-lg bg-black/45 border border-white/12 px-3 py-2 text-[16px] md:text-sm text-white placeholder-white/35 focus:outline-none focus:border-white/40 resize-y"
+                        />
+                      </div>
+
+                      <div className="flex justify-end">
+                        <button
+                          type="button"
+                          disabled={savingId === app.id}
+                          onClick={() => handleSaveReview(app)}
+                          className="mac-glass-button h-9 px-4 rounded-lg text-xs font-semibold text-white cursor-pointer disabled:opacity-50"
+                        >
+                          {savingId === app.id ? 'Saving...' : 'Save Review'}
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Section Filter for Answers */}
+                    <div className="flex flex-wrap gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setSectionFilter('ALL')}
+                        className={`px-2.5 py-1 rounded-lg text-[11px] font-medium border cursor-pointer ${
+                          sectionFilter === 'ALL'
+                            ? 'bg-white/[0.15] border-white/35 text-white'
+                            : 'bg-black/30 border-white/10 text-white/60 hover:text-white'
+                        }`}
+                      >
+                        All 50 Questions
+                      </button>
+                      {STAFF_APPLICATION_SECTIONS.map((sec) => (
+                        <button
+                          key={sec}
+                          type="button"
+                          onClick={() => setSectionFilter(sec)}
+                          className={`px-2.5 py-1 rounded-lg text-[11px] font-medium border cursor-pointer ${
+                            sectionFilter === sec
+                              ? 'bg-white/[0.15] border-white/35 text-white'
+                              : 'bg-black/30 border-white/10 text-white/60 hover:text-white'
+                          }`}
+                        >
+                          {sec}
+                        </button>
+                      ))}
+                    </div>
+
+                    {/* 50 Questions & Answers List */}
+                    <div className="max-h-[480px] overflow-y-auto space-y-2 pr-1">
+                      {visibleQuestions.map((q) => {
+                        const rawVal = app.answers[q.id];
+                        const isMulti = Array.isArray(rawVal);
+                        const answerDisplay = isMulti
+                          ? rawVal.length > 0
+                            ? rawVal
+                            : ['—']
+                          : [typeof rawVal === 'string' && rawVal.trim() ? rawVal : '—'];
+
+                        return (
+                          <div
+                            key={q.id}
+                            className="rounded-lg bg-black/35 border border-white/[0.08] p-3 space-y-1"
+                          >
+                            <div className="flex flex-wrap items-center gap-2 text-[11px] text-white/45">
+                              <span className="font-bold text-white/75 tabular-nums">
+                                Q{q.number}
+                              </span>
+                              <span>•</span>
+                              <span>{q.section}</span>
+                              <span>•</span>
+                              <span>
+                                {q.type === 'tick' || q.type === 'multi-tick'
+                                  ? 'Tick'
+                                  : 'Fill Out'}
+                              </span>
+                            </div>
+                            <p className="text-xs text-white/75">{q.prompt}</p>
+                            {isMulti ? (
+                              <div className="pt-1 flex flex-wrap gap-1.5">
+                                {answerDisplay.map((item) => (
+                                  <span
+                                    key={item}
+                                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-500/12 border border-emerald-400/25 text-xs font-medium text-emerald-200"
+                                  >
+                                    <Check className="w-3 h-3" />
+                                    <span>{item}</span>
+                                  </span>
+                                ))}
+                              </div>
+                            ) : (
+                              <p className="pt-0.5 text-xs sm:text-[13px] font-medium text-white whitespace-pre-wrap break-words">
+                                {answerDisplay[0]}
+                              </p>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+

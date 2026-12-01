@@ -22,7 +22,13 @@ import {
   type GlobalBadge,
 } from '../lib/badges';
 import { UPDATE_LOG } from '../data/updateLog';
-import { AdminBadgesTab, AdminUsersTab } from './AdminSettingsTabs';
+import {
+  AdminBadgesTab,
+  AdminStaffApplicationsTab,
+  AdminUsersTab,
+} from './AdminSettingsTabs';
+import { StaffApplicationTab } from './StaffApplicationTab';
+import { subscribeToAllStaffApplications } from '../lib/staffApplications';
 import { ProfileCard } from './ProfileCard';
 import { ProfileEffectOverlay } from './ProfileEffectOverlay';
 import { ProfileFrameOverlay } from './ProfileFrameOverlay';
@@ -44,10 +50,12 @@ type SettingsTab =
   | 'avatar-decorations'
   | 'profile-effects'
   | 'profile-frames'
+  | 'staff-applications'
   | 'update-log'
   | 'bot-auth'
   | 'admin-users'
-  | 'admin-badges';
+  | 'admin-badges'
+  | 'admin-staff-apps';
 
 type UserMediaKind = 'avatar' | 'banner' | 'profile-bg';
 
@@ -70,6 +78,17 @@ export function SettingsPage({
   const [draft, setDraft] = useState<UserProfile>(user);
   const [pendingCrop, setPendingCrop] = useState<PendingCrop | null>(null);
   const [saveError, setSaveError] = useState('');
+  const [pendingStaffAppsCount, setPendingStaffAppsCount] = useState(0);
+
+  useEffect(() => {
+    if (!isAdmin) {
+      setPendingStaffAppsCount(0);
+      return;
+    }
+    return subscribeToAllStaffApplications((apps) => {
+      setPendingStaffAppsCount(apps.filter((a) => a.status === 'pending').length);
+    });
+  }, [isAdmin]);
 
   const [previewDecoIndex, setPreviewDecoIndex] = useState<number>(() => {
     if (!user.avatarDecorationId) return 0;
@@ -422,10 +441,12 @@ export function SettingsPage({
     'avatar-decorations': 'Avatar Decorations',
     'profile-effects': 'Profile Effects',
     'profile-frames': 'Profile Frames',
+    'staff-applications': 'Staff Applications',
     'update-log': 'Update Log',
     'bot-auth': 'BotAUTH',
     'admin-users': 'User Data',
     'admin-badges': 'Badges',
+    'admin-staff-apps': 'Staff Applications',
   };
 
   function selectTab(next: SettingsTab) {
@@ -553,6 +574,24 @@ export function SettingsPage({
 
           <div className="border-t border-white/[0.08] pt-3 mt-3 space-y-1">
             <p className="px-2 pb-1 text-[11px] font-bold uppercase tracking-wider text-white/45">
+              Applications
+            </p>
+            <button
+              type="button"
+              onClick={() => selectTab('staff-applications')}
+              className={`w-full text-left px-2.5 md:px-2 py-2.5 md:py-1.5 rounded-lg md:rounded-none text-[15px] flex items-center justify-between transition-colors cursor-pointer ${
+                activeTab === 'staff-applications'
+                  ? 'font-semibold text-white bg-white/[0.06] md:bg-transparent'
+                  : 'font-medium text-white/60 md:text-white/45 hover:text-white/80'
+              }`}
+            >
+              <span>Staff Applications</span>
+              <ChevronRight className="w-4 h-4 text-white/35 md:hidden" />
+            </button>
+          </div>
+
+          <div className="border-t border-white/[0.08] pt-3 mt-3 space-y-1">
+            <p className="px-2 pb-1 text-[11px] font-bold uppercase tracking-wider text-white/45">
               Changelog
             </p>
             <button
@@ -615,6 +654,25 @@ export function SettingsPage({
               >
                 <span>Badges</span>
                 <ChevronRight className="w-4 h-4 text-white/35 md:hidden" />
+              </button>
+              <button
+                type="button"
+                onClick={() => selectTab('admin-staff-apps')}
+                className={`w-full text-left px-2.5 md:px-2 py-2.5 md:py-1.5 rounded-lg md:rounded-none text-[15px] flex items-center justify-between transition-colors cursor-pointer ${
+                  activeTab === 'admin-staff-apps'
+                    ? 'font-semibold text-white bg-white/[0.06] md:bg-transparent'
+                    : 'font-medium text-white/60 md:text-white/45 hover:text-white/80'
+                }`}
+              >
+                <span>Staff Applications</span>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  {pendingStaffAppsCount > 0 && (
+                    <span className="px-1.5 py-0.5 rounded bg-emerald-500/20 border border-emerald-400/35 text-[11px] font-bold text-emerald-300 tabular-nums">
+                      {pendingStaffAppsCount}
+                    </span>
+                  )}
+                  <ChevronRight className="w-4 h-4 text-white/35 md:hidden" />
+                </div>
               </button>
             </div>
           )}
@@ -1467,6 +1525,10 @@ export function SettingsPage({
               </div>
             )}
 
+            {activeTab === 'staff-applications' && (
+              <StaffApplicationTab user={user} />
+            )}
+
             {activeTab === 'admin-users' && isAdmin && (
               <AdminUsersTab actingUser={user} globalBadges={globalBadges} />
             )}
@@ -1483,6 +1545,10 @@ export function SettingsPage({
                   }))
                 }
               />
+            )}
+
+            {activeTab === 'admin-staff-apps' && isAdmin && (
+              <AdminStaffApplicationsTab actingUser={user} />
             )}
           </div>
 
