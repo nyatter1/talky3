@@ -1,5 +1,373 @@
 [
   {
+    "sku_id": "1314020996721803306",
+    "product_id": "1314020996721803306",
+    "name": "Fresh Pine (Ribbon)",
+    "category_name": "Christmas & Winter",
+    "summary": "Festive Christmas & Winter avatar decoration.",
+    "items": [
+      {
+        "type": 0,
+        "sku_id": "1314020996721803306",
+        "asset": "a_4dc921596e511e93d7a9be971ae9d18d",
+        "label": "Snow-dusted fresh pine wreath tied with a red holiday ribbon."
+      }
+    ],
+    "type": 0
+  },
+  {
+    "sku_id": "1174459480348565554",
+    "product_id": "1174459480348565554",
+    "name": "Fresh Pine",
+    "category_name": "Christmas & Winter",
+    "summary": "Festive Christmas & Winter avatar decoration.",
+    "items": [
+      {
+        "type": 0,
+        "sku_id": "1174459480348565554",
+        "asset": "a_a0fafb7c7ee7f1e5b1442f44f3aa14b7",
+        "label": "A winter pine wreath adorned with acorns and frosted pinecones."
+      }
+    ],
+    "type": 0
+  },
+  {
+    "sku_id": "1314020996692447234",
+    "product_id": "1314020996692447234",
+    "name": "Fresh Pine (Cinnamon)",
+    "category_name": "Christmas & Winter",
+    "summary": "Festive Christmas & Winter avatar decoration.",
+    "items": [
+      {
+        "type": 0,
+        "sku_id": "1314020996692447234",
+        "asset": "a_242be8213824988ad65abc94df4032fa",
+        "label": "Evergreen pine boughs accented with cinnamon sticks and snowy pinecones."
+      }
+    ],
+    "type": 0
+  },
+  {
+    "sku_id": "1174460780842856588",
+    "product_id": "1174460780842856588",
+    "name": "String Lights",
+    "category_name": "Christmas & Winter",
+    "summary": "Festive Christmas & Winter avatar decoration.",
+    "items": [
+      {
+        "type": 0,
+        "sku_id": "1174460780842856588",
+        "asset": "a_88f42fb7360d8224a670a50c3496f315",
+        "label": "Twinkling festive string lights wrapped warm around your avatar."
+      }
+    ],
+    "type": 0
+  },
+  {
+    "sku_id": "1314020996516286485",
+    "product_id": "1314020996516286485",
+    "name": "String Lights (Mix)",
+    "category_name": "Christmas & Winter",
+    "summary": "Festive Christmas & Winter avatar decoration.",
+    "items": [
+      {
+        "type": 0,
+        "sku_id": "1314020996516286485",
+        "asset": "a_dff769a0f922bb56ab0d4ba2bcbacfae",
+        "label": "Multi-color red, blue, and gold holiday fairy lights."
+      }
+    ],
+    "type": 0
+  },
+  {
+    "sku_id": "1314020996432400404",
+    "product_id": "1314020996432400404",
+    "name": "String Lights (Aurora)",
+    "category_name": "Christmas & Winter",
+    "summary": "Festive Christmas & Winter avatar decoration.",
+    "items": [
+      {
+        "type": 0,
+        "sku_id": "1314020996432400404",
+        "asset": "a_47136c333dc989a0f0f9852e878d3844",
+        "label": "Northern green and icy blue twinkling string lights."
+      }
+    ],
+    "type": 0
+  },
+  {
+    "sku_id": "1314020996461760542",
+    "product_id": "1314020996461760542",
+    "name": "String Lights (Ember)",
+    "category_name": "Christmas & Winter",
+    "summary": "Festive Christmas & Winter avatar decoration.",
+    "items": [
+      {
+        "type": 0,
+        "sku_id": "1314020996461760542",
+        "asset": "a_63d17f42ee46a843d99a58655910bc6a",
+        "label": "Warm crimson and glowing ember string lights."
+      }
+    ],
+    "type": 0
+  },
+  {
+    "sku_id": "1314020996491116575",
+    "product_id": "1314020996491116575",
+    "name": "String Lights (Dusk)",
+    "category_name": "Christmas & Winter",
+    "summary": "Festive Christmas & Winter avatar decoration.",
+    "items": [
+      {
+        "type": 0,
+        "sku_id": "1314020996491116575",
+        "asset": "a_28e531da18a80b8287837332154c5f58",
+        "label": "Cool winter dusk blue and starlight gold fairy lights."
+      }
+    ],
+    "type": 0
+  },
+  {
+    "sku_id": "1174459546748600481",
+    "product_id": "1174459546748600481",
+    "name": "Snowglobe",
+    "category_name": "Christmas & Winter",
+    "summary": "Festive Christmas & Winter avatar decoration.",
+    "items": [
+      {
+        "type": 0,
+        "sku_id": "1174459546748600481",
+        "asset": "a_2ca5fb1ecf0dac410b38d76cb4aae7f9",
+        "label": "Gentle snowfall inside a crystal glass winter snowglobe."
+      }
+    ],
+    "type": 0
+  },
+  {
+    "sku_id": "1314020996570812506",
+    "product_id": "1314020996570812506",
+    "name": "Snowglobe (Wood)",
+    "category_name": "Christmas & Winter",
+    "summary": "Festive Christmas & Winter avatar decoration.",
+    "items": [
+      {
+        "type": 0,
+        "sku_id": "1314020996570812506",
+        "asset": "a_14088d7f62a47bf87196b56848751709",
+        "label": "Classic wooden-base holiday snowglobe filled with drifting snow."
+      }
+    ],
+    "type": 0
+  },
+  {
+    "sku_id": "1314020996629532686",
+    "product_id": "1314020996629532686",
+    "name": "Snowglobe (Blue)",
+    "category_name": "Christmas & Winter",
+    "summary": "Festive Christmas & Winter avatar decoration.",
+    "items": [
+      {
+        "type": 0,
+        "sku_id": "1314020996629532686",
+        "asset": "a_b8fc6acd71909d7bed54090bde4ad2b1",
+        "label": "Icy cobalt winter snowglobe swirling with frost."
+      }
+    ],
+    "type": 0
+  },
+  {
+    "sku_id": "1314020996663087154",
+    "product_id": "1314020996663087154",
+    "name": "Snowglobe (Green)",
+    "category_name": "Christmas & Winter",
+    "summary": "Festive Christmas & Winter avatar decoration.",
+    "items": [
+      {
+        "type": 0,
+        "sku_id": "1314020996663087154",
+        "asset": "a_3303df00e97bdda9d3f38045f6b407bd",
+        "label": "Evergreen holiday snowglobe shimmering with snow."
+      }
+    ],
+    "type": 0
+  },
+  {
+    "sku_id": "1314020996600172554",
+    "product_id": "1314020996600172554",
+    "name": "Snowglobe (Pink)",
+    "category_name": "Christmas & Winter",
+    "summary": "Festive Christmas & Winter avatar decoration.",
+    "items": [
+      {
+        "type": 0,
+        "sku_id": "1314020996600172554",
+        "asset": "a_62d47313767748fd144bf4088d559006",
+        "label": "Pastel frosted pink winter snowglobe."
+      }
+    ],
+    "type": 0
+  },
+  {
+    "sku_id": "1314020996361093171",
+    "product_id": "1314020996361093171",
+    "name": "Polar Bear Hat",
+    "category_name": "Christmas & Winter",
+    "summary": "Festive Christmas & Winter avatar decoration.",
+    "items": [
+      {
+        "type": 0,
+        "sku_id": "1314020996361093171",
+        "asset": "a_a7e6467b5332ab7a2b725aa225e6c752",
+        "label": "Cozy fluffy polar bear winter hat with warm earflaps."
+      }
+    ],
+    "type": 0
+  },
+  {
+    "sku_id": "1282820582303334482",
+    "product_id": "1282820582303334482",
+    "name": "Snow Fox Hat",
+    "category_name": "Christmas & Winter",
+    "summary": "Festive Christmas & Winter avatar decoration.",
+    "items": [
+      {
+        "type": 0,
+        "sku_id": "1282820582303334482",
+        "asset": "a_f8df108e52465c7c7c5e1841fabdda84",
+        "label": "Cute arctic snow fox beanie that blinks playfully."
+      }
+    ],
+    "type": 0
+  },
+  {
+    "sku_id": "1314020996327542894",
+    "product_id": "1314020996327542894",
+    "name": "Aurora",
+    "category_name": "Christmas & Winter",
+    "summary": "Festive Christmas & Winter avatar decoration.",
+    "items": [
+      {
+        "type": 0,
+        "sku_id": "1314020996327542894",
+        "asset": "a_386445551be850bb16b73a225d0d0602",
+        "label": "Glowing polar aurora ribbons and twinkling winter stars."
+      }
+    ],
+    "type": 0
+  },
+  {
+    "sku_id": "1298033986811068498",
+    "product_id": "1298033986811068498",
+    "name": "Crystal Elk",
+    "category_name": "Christmas & Winter",
+    "summary": "Festive Christmas & Winter avatar decoration.",
+    "items": [
+      {
+        "type": 0,
+        "sku_id": "1298033986811068498",
+        "asset": "a_98c7600d304b86ca3b18272e1da05559",
+        "label": "Sparkling crystalline reindeer antlers imbued with winter magic."
+      }
+    ],
+    "type": 0
+  },
+  {
+    "sku_id": "1303490165284802581",
+    "product_id": "1303490165284802581",
+    "name": "Candlelight",
+    "category_name": "Christmas & Winter",
+    "summary": "Festive Christmas & Winter avatar decoration.",
+    "items": [
+      {
+        "type": 0,
+        "sku_id": "1303490165284802581",
+        "asset": "a_3f29e6edfe1cff43736f644cf1d01278",
+        "label": "Three glowing holiday candles flickering gently around your avatar."
+      }
+    ],
+    "type": 0
+  },
+  {
+    "sku_id": "1309668861758672997",
+    "product_id": "1309668861758672997",
+    "name": "Cozy Post-It (Festive)",
+    "category_name": "Christmas & Winter",
+    "summary": "Festive Christmas & Winter avatar decoration.",
+    "items": [
+      {
+        "type": 0,
+        "sku_id": "1309668861758672997",
+        "asset": "a_eeedc607577a90be18c61e27dbe0008e",
+        "label": "Festive green-and-gold fairy lights and cozy winter stickers."
+      }
+    ],
+    "type": 0
+  },
+  {
+    "sku_id": "1293373563327483984",
+    "product_id": "1293373563327483984",
+    "name": "Snowy Owlbear Cub",
+    "category_name": "Christmas & Winter",
+    "summary": "Festive Christmas & Winter avatar decoration.",
+    "items": [
+      {
+        "type": 0,
+        "sku_id": "1293373563327483984",
+        "asset": "a_54e28505a2ec1052857e15fa9d07ca4f",
+        "label": "A snowy winter owlbear cub perched happily atop your avatar."
+      }
+    ],
+    "type": 0
+  },
+  {
+    "sku_id": "1404558257195847830",
+    "product_id": "1404558257195847830",
+    "name": "Snowdrops",
+    "category_name": "Christmas & Winter",
+    "summary": "Festive Christmas & Winter avatar decoration.",
+    "items": [
+      {
+        "type": 0,
+        "sku_id": "1404558257195847830",
+        "asset": "a_aa9afff2fe5c63067cad2e90d27daac6",
+        "label": "Delicate frost-white snowdrop blossoms and drifting petals."
+      }
+    ],
+    "type": 0
+  },
+  {
+    "sku_id": "1466991494467555390",
+    "product_id": "1466991494467555390",
+    "name": "Electric Aura (Icy)",
+    "category_name": "Christmas & Winter",
+    "summary": "Festive Christmas & Winter avatar decoration.",
+    "items": [
+      {
+        "type": 0,
+        "sku_id": "1466991494467555390",
+        "asset": "a_8aba2a2cd94462352e6b0030e7fe3b76",
+        "label": "Crackling glacier-blue ice aura circling your avatar."
+      }
+    ],
+    "type": 0
+  },
+  {
+    "sku_id": "1309668861758672998",
+    "product_id": "1309668861758672998",
+    "name": "Cozy Post-It",
+    "category_name": "Christmas & Winter",
+    "summary": "Festive Christmas & Winter avatar decoration.",
+    "items": [
+      {
+        "type": 0,
+        "sku_id": "1309668861758672998",
+        "asset": "a_e671277ab6d18c0de00871347eed94a7",
+        "label": "Warm fairy string lights and cozy winter desk notes."
+      }
+    ],
+    "type": 0
+  },
+  {
     "sku_id": "1572010333650944080",
     "product_id": "1572012336317734972",
     "name": "Bunny Maid",

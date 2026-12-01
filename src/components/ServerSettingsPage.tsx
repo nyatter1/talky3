@@ -23,6 +23,7 @@ import {
   DEFAULT_SERVER_THEME,
   hexToRgba,
   SERVER_FONTS,
+  SERVER_THEME_PRESETS,
   TEXT_STYLE_PRESETS,
   type BannerHeightPreset,
   type ChannelRowStyle,
@@ -1342,6 +1343,53 @@ export function ServerSettingsPage({
                 <div className="grid grid-cols-1 xl:grid-cols-[1fr_360px] gap-8 items-start">
                   {/* Left Column: Organized Controls */}
                   <div className="space-y-6 min-w-0">
+                    {/* Theme Presets (including Christmas presets) */}
+                    <div className="border-t border-white/10 pt-5 space-y-3">
+                      <span className="block text-[11px] font-bold uppercase tracking-wider text-white/65">
+                        Theme Presets
+                      </span>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                        {SERVER_THEME_PRESETS.map((preset) => (
+                          <button
+                            key={preset.name}
+                            type="button"
+                            onClick={() =>
+                              setDraft((prev) => ({
+                                ...prev,
+                                theme: {
+                                  ...prev.theme,
+                                  ...preset.theme,
+                                },
+                                nameStyle: preset.nameStyle
+                                  ? {
+                                      ...prev.nameStyle,
+                                      ...preset.nameStyle,
+                                    }
+                                  : prev.nameStyle,
+                              }))
+                            }
+                            className="p-2.5 rounded-xl bg-black/35 border border-white/12 hover:border-white/35 text-left transition-colors cursor-pointer space-y-1"
+                          >
+                            <div className="flex items-center gap-2">
+                              <span
+                                className="w-2.5 h-2.5 rounded-full shrink-0"
+                                style={{
+                                  backgroundColor:
+                                    preset.theme.accentColor || '#ffffff',
+                                }}
+                              />
+                              <span className="text-xs font-semibold text-white truncate">
+                                {preset.name}
+                              </span>
+                            </div>
+                            <p className="text-[11px] text-white/50 line-clamp-2 leading-snug">
+                              {preset.description}
+                            </p>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
                     {/* Colors & Glass Opacity */}
                     <div className="border-t border-white/10 pt-5 space-y-4">
                       <span className="block text-[11px] font-bold uppercase tracking-wider text-white/65">
@@ -1415,10 +1463,11 @@ export function ServerSettingsPage({
                         Background Effect
                       </span>
 
-                      <div className="grid grid-cols-3 sm:grid-cols-6 gap-2.5">
+                      <div className="grid grid-cols-3 sm:grid-cols-4 gap-2.5">
                         {(
                           [
                             { id: 'none', label: 'None' },
+                            { id: 'snowflakes', label: 'Snowflakes' },
                             { id: 'aurora', label: 'Aurora' },
                             { id: 'spotlight', label: 'Spotlight' },
                             { id: 'grid', label: 'Grid' },
@@ -1447,6 +1496,12 @@ export function ServerSettingsPage({
                                 className="h-11 w-full relative overflow-hidden border-b border-white/10"
                                 style={{ backgroundColor: draft.theme.chatColor }}
                               >
+                                {eff.id === 'snowflakes' && (
+                                  <div
+                                    className="absolute inset-0 server-bg-snowflakes"
+                                    style={{ opacity: 0.9 }}
+                                  />
+                                )}
                                 {eff.id === 'aurora' && (
                                   <div
                                     className="absolute inset-0"
@@ -1806,6 +1861,12 @@ export function ServerSettingsPage({
                           ),
                         }}
                       >
+                        {draft.theme.backgroundEffect === 'snowflakes' && (
+                          <div
+                            className="pointer-events-none absolute inset-0 server-bg-snowflakes"
+                            style={{ opacity: draft.theme.backgroundPatternOpacity }}
+                          />
+                        )}
                         {draft.theme.backgroundEffect === 'grid' && (
                           <div
                             className="pointer-events-none absolute inset-0 server-bg-grid"

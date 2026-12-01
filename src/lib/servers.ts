@@ -42,7 +42,36 @@ import {
 
 export const DEFAULT_SERVER_ID = 'talky_hq';
 export const DEFAULT_SERVER_OWNER_EMAIL = 'developer@gmail.com';
-export const TALKY_HQ_TEMPLATE_VERSION = 2;
+export const TALKY_HQ_TEMPLATE_VERSION = 3;
+
+const TALKY_HQ_CHRISTMAS_NAME_STYLE: ServerTextStyle = {
+  ...DEFAULT_SERVER_TEXT_STYLE,
+  font: 'outfit',
+  fillMode: 'gradient',
+  colorStart: '#e0f2fe',
+  colorMid: '#6ee7b7',
+  colorEnd: '#fda4af',
+  gradientAngle: 105,
+  animated: true,
+  glowEnabled: true,
+  glowColor: '#7dd3fc',
+  glowIntensity: 13,
+};
+
+const TALKY_HQ_CHRISTMAS_THEME: ServerThemeConfig = {
+  ...DEFAULT_SERVER_THEME,
+  accentColor: '#38bdf8',
+  sidebarColor: '#091217',
+  chatColor: '#0d171d',
+  memberListColor: '#091217',
+  surfaceOpacity: 0.86,
+  backgroundEffect: 'snowflakes',
+  backgroundEffectColor: '#bae6fd',
+  backgroundPatternOpacity: 0.34,
+  channelRowStyle: 'glass',
+  railStyle: 'glow',
+  bannerHeight: 'standard',
+};
 
 export interface ServerProfile {
   id: string;
@@ -559,8 +588,8 @@ export function createDefaultServerProfile(): ServerProfile {
     iconCrop: { ...DEFAULT_CROP },
     bannerUrl: null,
     bannerCrop: { ...DEFAULT_CROP },
-    nameStyle: { ...DEFAULT_SERVER_TEXT_STYLE },
-    theme: { ...DEFAULT_SERVER_THEME },
+    nameStyle: { ...TALKY_HQ_CHRISTMAS_NAME_STYLE },
+    theme: { ...TALKY_HQ_CHRISTMAS_THEME },
     items: Object.values(createStarterItems('starter')),
     roles: createTalkyHqRolesList(),
     memberRoles: {},
@@ -759,11 +788,12 @@ export async function ensureDefaultServerAndMembership(userId: string): Promise<
       nextAutoAssigned[uid] = true;
     }
 
-    updates[`servers/${DEFAULT_SERVER_ID}/name`] = 'Talky HQ';
-    updates[`servers/${DEFAULT_SERVER_ID}/description`] = '';
-    updates[`servers/${DEFAULT_SERVER_ID}/nameStyle`] = { ...DEFAULT_SERVER_TEXT_STYLE };
-    updates[`servers/${DEFAULT_SERVER_ID}/theme`] = { ...DEFAULT_SERVER_THEME };
-    updates[`servers/${DEFAULT_SERVER_ID}/items`] = createStarterItems('starter');
+    updates[`servers/${DEFAULT_SERVER_ID}/name`] = val.name?.trim() || 'Talky HQ';
+    updates[`servers/${DEFAULT_SERVER_ID}/nameStyle`] = { ...TALKY_HQ_CHRISTMAS_NAME_STYLE };
+    updates[`servers/${DEFAULT_SERVER_ID}/theme`] = { ...TALKY_HQ_CHRISTMAS_THEME };
+    if (val.items === undefined) {
+      updates[`servers/${DEFAULT_SERVER_ID}/items`] = createStarterItems('starter');
+    }
     updates[`servers/${DEFAULT_SERVER_ID}/roles`] = rolesMap;
     updates[`servers/${DEFAULT_SERVER_ID}/memberRoles`] = nextMemberRoles;
     updates[`servers/${DEFAULT_SERVER_ID}/members`] = nextMembers;

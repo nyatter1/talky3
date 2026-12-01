@@ -1,5 +1,617 @@
 [
   {
+    "sku_id": "1146328960951668776",
+    "product_id": "1146328960951668776",
+    "name": "Deck the halls",
+    "category_name": "Christmas & Winter",
+    "summary": "Show this festive holiday effect when others view your profile.",
+    "items": [
+      {
+        "type": 1,
+        "sku_id": "1146328960951668776",
+        "title": "Deck the halls",
+        "description": "Festive winter animation for your profile.",
+        "animationType": 2,
+        "thumbnailPreviewSrc": "https://cdn.discordapp.com/assets/content/cd81f81d205ccdc12c06fb3de0f4e1668dbf36f28773514546ca2082f3f5b2fb",
+        "reducedMotionSrc": "https://cdn.discordapp.com/assets/content/cd81f81d205ccdc12c06fb3de0f4e1668dbf36f28773514546ca2082f3f5b2fb",
+        "effects": [
+          {
+            "src": "https://elwey.fr/assets/collectibles/profile_effects/1146328960951668776_l0.png",
+            "loop": true,
+            "duration": 1750,
+            "start": 0,
+            "loopDelay": 0,
+            "zIndex": 100,
+            "randomizedSources": []
+          },
+          {
+            "src": "https://elwey.fr/assets/collectibles/profile_effects/1146328960951668776_l1.png",
+            "loop": true,
+            "duration": 1250,
+            "start": 1750,
+            "loopDelay": 0,
+            "zIndex": 101,
+            "randomizedSources": []
+          }
+        ]
+      }
+    ],
+    "type": 1
+  },
+  {
+    "sku_id": "1314020996927328276",
+    "product_id": "1314020996927328276",
+    "name": "Deck the Halls (Aurora)",
+    "category_name": "Christmas & Winter",
+    "summary": "Show this festive holiday effect when others view your profile.",
+    "items": [
+      {
+        "type": 1,
+        "sku_id": "1314020996927328276",
+        "title": "Deck the Halls (Aurora)",
+        "description": "Festive winter animation for your profile.",
+        "animationType": 2,
+        "thumbnailPreviewSrc": "https://cdn.discordapp.com/assets/content/468c4308f1852167a72a6aaa87ae6f898b9eab90dc10a87d5760398da43c24cf",
+        "reducedMotionSrc": "https://cdn.discordapp.com/assets/content/468c4308f1852167a72a6aaa87ae6f898b9eab90dc10a87d5760398da43c24cf",
+        "effects": [
+          {
+            "src": "https://elwey.fr/assets/collectibles/profile_effects/1314020996927328276_l0.png",
+            "loop": true,
+            "duration": 1750,
+            "start": 0,
+            "loopDelay": 0,
+            "zIndex": 100,
+            "randomizedSources": []
+          },
+          {
+            "src": "https://elwey.fr/assets/collectibles/profile_effects/1314020996927328276_l1.png",
+            "loop": true,
+            "duration": 1250,
+            "start": 1750,
+            "loopDelay": 0,
+            "zIndex": 101,
+            "randomizedSources": []
+          }
+        ]
+      }
+    ],
+    "type": 1
+  },
+  {
+    "sku_id": "1314020996990242816",
+    "product_id": "1314020996990242816",
+    "name": "Deck the Halls (Ember)",
+    "category_name": "Christmas & Winter",
+    "summary": "Show this festive holiday effect when others view your profile.",
+    "items": [
+      {
+        "type": 1,
+        "sku_id": "1314020996990242816",
+        "title": "Deck the Halls (Ember)",
+        "description": "Festive winter animation for your profile.",
+        "animationType": 2,
+        "thumbnailPreviewSrc": "https://cdn.discordapp.com/assets/content/58c1790158f49dc36e606ff0fb7e529a47bf87577127e8d5279eeb910a004b18",
+        "reducedMotionSrc": "https://cdn.discordapp.com/assets/content/58c1790158f49dc36e606ff0fb7e529a47bf87577127e8d5279eeb910a004b18",
+        "effects": [
+          {
+            "src": "https://elwey.fr/assets/collectibles/profile_effects/1314020996990242816_l0.png",
+            "loop": true,
+            "duration": 1750,
+            "start": 0,
+            "loopDelay": 0,
+            "zIndex": 100,
+            "randomizedSources": []
+          },
+          {
+            "src": "https://elwey.fr/assets/collectibles/profile_effects/1314020996990242816_l1.png",
+            "loop": true,
+            "duration": 1250,
+            "start": 1750,
+            "loopDelay": 0,
+            "zIndex": 101,
+            "randomizedSources": []
+          }
+        ]
+      }
+    ],
+    "type": 1
+  },
+  {
+    "sku_id": "1314020997019602984",
+    "product_id": "1314020997019602984",
+    "name": "Deck the Halls (Mix)",
+    "category_name": "Christmas & Winter",
+    "summary": "Show this festive holiday effect when others view your profile.",
+    "items": [
+      {
+        "type": 1,
+        "sku_id": "1314020997019602984",
+        "title": "Deck the Halls (Mix)",
+        "description": "Festive winter animation for your profile.",
+        "animationType": 2,
+        "thumbnailPreviewSrc": "https://cdn.discordapp.com/assets/content/8b6e24edfe85d3542a30213e0fb8c6a15c1d446076dfa6e6bedd512e8bea5dc8",
+        "reducedMotionSrc": "https://cdn.discordapp.com/assets/content/8b6e24edfe85d3542a30213e0fb8c6a15c1d446076dfa6e6bedd512e8bea5dc8",
+        "effects": [
+          {
+            "src": "https://elwey.fr/assets/collectibles/profile_effects/1314020997019602984_l0.png",
+            "loop": true,
+            "duration": 1750,
+            "start": 0,
+            "loopDelay": 0,
+            "zIndex": 100,
+            "randomizedSources": []
+          },
+          {
+            "src": "https://elwey.fr/assets/collectibles/profile_effects/1314020997019602984_l1.png",
+            "loop": true,
+            "duration": 1250,
+            "start": 1750,
+            "loopDelay": 0,
+            "zIndex": 101,
+            "randomizedSources": []
+          }
+        ]
+      }
+    ],
+    "type": 1
+  },
+  {
+    "sku_id": "1314020996960882789",
+    "product_id": "1314020996960882789",
+    "name": "Deck the Halls (Dusk)",
+    "category_name": "Christmas & Winter",
+    "summary": "Show this festive holiday effect when others view your profile.",
+    "items": [
+      {
+        "type": 1,
+        "sku_id": "1314020996960882789",
+        "title": "Deck the Halls (Dusk)",
+        "description": "Festive winter animation for your profile.",
+        "animationType": 2,
+        "thumbnailPreviewSrc": "https://cdn.discordapp.com/assets/content/b0c6e1420843b42b0fe448fd31c01654370696528d548c6dc8c476ad9324e501",
+        "reducedMotionSrc": "https://cdn.discordapp.com/assets/content/b0c6e1420843b42b0fe448fd31c01654370696528d548c6dc8c476ad9324e501",
+        "effects": [
+          {
+            "src": "https://elwey.fr/assets/collectibles/profile_effects/1314020996960882789_l0.png",
+            "loop": true,
+            "duration": 1750,
+            "start": 0,
+            "loopDelay": 0,
+            "zIndex": 100,
+            "randomizedSources": []
+          },
+          {
+            "src": "https://elwey.fr/assets/collectibles/profile_effects/1314020996960882789_l1.png",
+            "loop": true,
+            "duration": 1250,
+            "start": 1750,
+            "loopDelay": 0,
+            "zIndex": 101,
+            "randomizedSources": []
+          }
+        ]
+      }
+    ],
+    "type": 1
+  },
+  {
+    "sku_id": "1146328961417224193",
+    "product_id": "1146328961417224193",
+    "name": "Snowy Shenanigans",
+    "category_name": "Christmas & Winter",
+    "summary": "Show this festive holiday effect when others view your profile.",
+    "items": [
+      {
+        "type": 1,
+        "sku_id": "1146328961417224193",
+        "title": "Snowy Shenanigans",
+        "description": "Festive winter animation for your profile.",
+        "animationType": 2,
+        "thumbnailPreviewSrc": "https://cdn.discordapp.com/assets/content/78072d0016bd2d083c81ad84aa50e2e69912783eb1aba0d81d51e730a4904a5d",
+        "reducedMotionSrc": "https://cdn.discordapp.com/assets/content/78072d0016bd2d083c81ad84aa50e2e69912783eb1aba0d81d51e730a4904a5d",
+        "effects": [
+          {
+            "src": "https://elwey.fr/assets/collectibles/profile_effects/1146328961417224193_l0.png",
+            "loop": true,
+            "duration": 4168,
+            "start": 0,
+            "loopDelay": 0,
+            "zIndex": 100,
+            "randomizedSources": []
+          },
+          {
+            "src": "https://elwey.fr/assets/collectibles/profile_effects/1146328961417224193_l1.png",
+            "loop": true,
+            "duration": 8334,
+            "start": 4168,
+            "loopDelay": 8334,
+            "zIndex": 101,
+            "randomizedSources": []
+          }
+        ]
+      }
+    ],
+    "type": 1
+  },
+  {
+    "sku_id": "1314020997107683411",
+    "product_id": "1314020997107683411",
+    "name": "Snowy Shenanigans (Jolly)",
+    "category_name": "Christmas & Winter",
+    "summary": "Show this festive holiday effect when others view your profile.",
+    "items": [
+      {
+        "type": 1,
+        "sku_id": "1314020997107683411",
+        "title": "Snowy Shenanigans (Jolly)",
+        "description": "Festive winter animation for your profile.",
+        "animationType": 2,
+        "thumbnailPreviewSrc": "https://cdn.discordapp.com/assets/content/d577eb6ed058f33597e6b255a21e092ec4019c5a1a65c55678a911472d4aaf73",
+        "reducedMotionSrc": "https://cdn.discordapp.com/assets/content/d577eb6ed058f33597e6b255a21e092ec4019c5a1a65c55678a911472d4aaf73",
+        "effects": [
+          {
+            "src": "https://elwey.fr/assets/collectibles/profile_effects/1314020997107683411_l0.png",
+            "loop": true,
+            "duration": 4168,
+            "start": 0,
+            "loopDelay": 0,
+            "zIndex": 100,
+            "randomizedSources": []
+          },
+          {
+            "src": "https://elwey.fr/assets/collectibles/profile_effects/1314020997107683411_l1.png",
+            "loop": true,
+            "duration": 8334,
+            "start": 4168,
+            "loopDelay": 8334,
+            "zIndex": 101,
+            "randomizedSources": []
+          }
+        ]
+      }
+    ],
+    "type": 1
+  },
+  {
+    "sku_id": "1314020997078323200",
+    "product_id": "1314020997078323200",
+    "name": "Snowy Shenanigans (Giddy)",
+    "category_name": "Christmas & Winter",
+    "summary": "Show this festive holiday effect when others view your profile.",
+    "items": [
+      {
+        "type": 1,
+        "sku_id": "1314020997078323200",
+        "title": "Snowy Shenanigans (Giddy)",
+        "description": "Festive winter animation for your profile.",
+        "animationType": 2,
+        "thumbnailPreviewSrc": "https://cdn.discordapp.com/assets/content/db903328ab2315aaf4c5678fdeef61362e8b037c9ca7a8cb6719035077fd18e5",
+        "reducedMotionSrc": "https://cdn.discordapp.com/assets/content/db903328ab2315aaf4c5678fdeef61362e8b037c9ca7a8cb6719035077fd18e5",
+        "effects": [
+          {
+            "src": "https://elwey.fr/assets/collectibles/profile_effects/1314020997078323200_l0.png",
+            "loop": true,
+            "duration": 4168,
+            "start": 0,
+            "loopDelay": 0,
+            "zIndex": 100,
+            "randomizedSources": []
+          },
+          {
+            "src": "https://elwey.fr/assets/collectibles/profile_effects/1314020997078323200_l1.png",
+            "loop": true,
+            "duration": 8334,
+            "start": 4168,
+            "loopDelay": 8334,
+            "zIndex": 101,
+            "randomizedSources": []
+          }
+        ]
+      }
+    ],
+    "type": 1
+  },
+  {
+    "sku_id": "1314020997137043578",
+    "product_id": "1314020997137043578",
+    "name": "Snowy Shenanigans (Smooch)",
+    "category_name": "Christmas & Winter",
+    "summary": "Show this festive holiday effect when others view your profile.",
+    "items": [
+      {
+        "type": 1,
+        "sku_id": "1314020997137043578",
+        "title": "Snowy Shenanigans (Smooch)",
+        "description": "Festive winter animation for your profile.",
+        "animationType": 2,
+        "thumbnailPreviewSrc": "https://cdn.discordapp.com/assets/content/747e75d623563b4076cf6747fbd1054fc1873a604235253c69a9e9f9d76bb2ba",
+        "reducedMotionSrc": "https://cdn.discordapp.com/assets/content/747e75d623563b4076cf6747fbd1054fc1873a604235253c69a9e9f9d76bb2ba",
+        "effects": [
+          {
+            "src": "https://elwey.fr/assets/collectibles/profile_effects/1314020997137043578_l0.png",
+            "loop": true,
+            "duration": 4168,
+            "start": 0,
+            "loopDelay": 0,
+            "zIndex": 100,
+            "randomizedSources": []
+          },
+          {
+            "src": "https://elwey.fr/assets/collectibles/profile_effects/1314020997137043578_l1.png",
+            "loop": true,
+            "duration": 8334,
+            "start": 4168,
+            "loopDelay": 8334,
+            "zIndex": 101,
+            "randomizedSources": []
+          }
+        ]
+      }
+    ],
+    "type": 1
+  },
+  {
+    "sku_id": "1314020997166403624",
+    "product_id": "1314020997166403624",
+    "name": "Snowy Shenanigans (Suave)",
+    "category_name": "Christmas & Winter",
+    "summary": "Show this festive holiday effect when others view your profile.",
+    "items": [
+      {
+        "type": 1,
+        "sku_id": "1314020997166403624",
+        "title": "Snowy Shenanigans (Suave)",
+        "description": "Festive winter animation for your profile.",
+        "animationType": 2,
+        "thumbnailPreviewSrc": "https://cdn.discordapp.com/assets/content/a30d4230a6328e0dcc74ef0a8c3df9b6abf55ede04df1f22b7bde5ef1cbe6bc4",
+        "reducedMotionSrc": "https://cdn.discordapp.com/assets/content/a30d4230a6328e0dcc74ef0a8c3df9b6abf55ede04df1f22b7bde5ef1cbe6bc4",
+        "effects": [
+          {
+            "src": "https://elwey.fr/assets/collectibles/profile_effects/1314020997166403624_l0.png",
+            "loop": true,
+            "duration": 4168,
+            "start": 0,
+            "loopDelay": 0,
+            "zIndex": 100,
+            "randomizedSources": []
+          },
+          {
+            "src": "https://elwey.fr/assets/collectibles/profile_effects/1314020997166403624_l1.png",
+            "loop": true,
+            "duration": 8334,
+            "start": 4168,
+            "loopDelay": 8334,
+            "zIndex": 101,
+            "randomizedSources": []
+          }
+        ]
+      }
+    ],
+    "type": 1
+  },
+  {
+    "sku_id": "1314020996776329279",
+    "product_id": "1314020996776329279",
+    "name": "Aurora Dreams",
+    "category_name": "Christmas & Winter",
+    "summary": "Show this festive holiday effect when others view your profile.",
+    "items": [
+      {
+        "type": 1,
+        "sku_id": "1314020996776329279",
+        "title": "Aurora Dreams",
+        "description": "Festive winter animation for your profile.",
+        "animationType": 2,
+        "thumbnailPreviewSrc": "https://cdn.discordapp.com/assets/content/d1bb75055d52824c0e1be2187c14ec743f77e7df8db8acac759be5652e592f90",
+        "reducedMotionSrc": "https://cdn.discordapp.com/assets/content/d1bb75055d52824c0e1be2187c14ec743f77e7df8db8acac759be5652e592f90",
+        "effects": [
+          {
+            "src": "https://elwey.fr/assets/collectibles/profile_effects/1314020996776329279_l0.png",
+            "loop": false,
+            "duration": 4980,
+            "start": 0,
+            "loopDelay": 0,
+            "zIndex": 100,
+            "randomizedSources": []
+          },
+          {
+            "src": "https://elwey.fr/assets/collectibles/profile_effects/1314020996776329279_l1.png",
+            "loop": true,
+            "duration": 5000,
+            "start": 6500,
+            "loopDelay": 1500,
+            "zIndex": 101,
+            "randomizedSources": []
+          }
+        ]
+      }
+    ],
+    "type": 1
+  },
+  {
+    "sku_id": "1314020996864413717",
+    "product_id": "1314020996864413717",
+    "name": "Penguins on Ice",
+    "category_name": "Christmas & Winter",
+    "summary": "Show this festive holiday effect when others view your profile.",
+    "items": [
+      {
+        "type": 1,
+        "sku_id": "1314020996864413717",
+        "title": "Penguins on Ice",
+        "description": "Festive winter animation for your profile.",
+        "animationType": 2,
+        "thumbnailPreviewSrc": "https://cdn.discordapp.com/assets/content/ef55e9e7a748f0f1445df99a969f2415866fdfe18f4aca5a76a66dfcfd007c1c",
+        "reducedMotionSrc": "https://cdn.discordapp.com/assets/content/ef55e9e7a748f0f1445df99a969f2415866fdfe18f4aca5a76a66dfcfd007c1c",
+        "effects": [
+          {
+            "src": "https://elwey.fr/assets/collectibles/profile_effects/1314020996864413717_l0.png",
+            "loop": false,
+            "duration": 5000,
+            "start": 0,
+            "loopDelay": 0,
+            "zIndex": 100,
+            "randomizedSources": []
+          },
+          {
+            "src": "https://elwey.fr/assets/collectibles/profile_effects/1314020996864413717_l1.png",
+            "loop": true,
+            "duration": 5000,
+            "start": 5900,
+            "loopDelay": 2500,
+            "zIndex": 101,
+            "randomizedSources": []
+          }
+        ]
+      }
+    ],
+    "type": 1
+  },
+  {
+    "sku_id": "1309668861817393263",
+    "product_id": "1309668861817393263",
+    "name": "Lofi Girl Snow Angel",
+    "category_name": "Christmas & Winter",
+    "summary": "Show this festive holiday effect when others view your profile.",
+    "items": [
+      {
+        "type": 1,
+        "sku_id": "1309668861817393263",
+        "title": "Lofi Girl Snow Angel",
+        "description": "Festive winter animation for your profile.",
+        "animationType": 2,
+        "thumbnailPreviewSrc": "https://cdn.discordapp.com/assets/content/0d4ce3148f7f80dc8741e24cac2c60af586157f943322f99f882e49f3a812a5e",
+        "reducedMotionSrc": "https://cdn.discordapp.com/assets/content/0d4ce3148f7f80dc8741e24cac2c60af586157f943322f99f882e49f3a812a5e",
+        "effects": [
+          {
+            "src": "https://elwey.fr/assets/collectibles/profile_effects/1309668861817393263_l0.png",
+            "loop": false,
+            "duration": 5000,
+            "start": 0,
+            "loopDelay": 0,
+            "zIndex": 100,
+            "randomizedSources": []
+          },
+          {
+            "src": "https://elwey.fr/assets/collectibles/profile_effects/1309668861817393263_l1.png",
+            "loop": true,
+            "duration": 9917,
+            "start": 5000,
+            "loopDelay": 0,
+            "zIndex": 101,
+            "randomizedSources": []
+          },
+          {
+            "src": "https://elwey.fr/assets/collectibles/profile_effects/1309668861817393263_l2.png",
+            "loop": true,
+            "duration": 5000,
+            "start": 5000,
+            "loopDelay": 3000,
+            "zIndex": 101,
+            "randomizedSources": []
+          }
+        ]
+      }
+    ],
+    "type": 1
+  },
+  {
+    "sku_id": "1309668861871919316",
+    "product_id": "1309668861871919316",
+    "name": "Lofi Cat Zoomies (Festive)",
+    "category_name": "Christmas & Winter",
+    "summary": "Show this festive holiday effect when others view your profile.",
+    "items": [
+      {
+        "type": 1,
+        "sku_id": "1309668861871919316",
+        "title": "Lofi Cat Zoomies (Festive)",
+        "description": "Festive winter animation for your profile.",
+        "animationType": 2,
+        "thumbnailPreviewSrc": "https://cdn.discordapp.com/assets/content/d93035ed50ab7d1da81ac27801dbfb37d8f6e0738d631db67167d6c3c42e771e",
+        "reducedMotionSrc": "https://cdn.discordapp.com/assets/content/d93035ed50ab7d1da81ac27801dbfb37d8f6e0738d631db67167d6c3c42e771e",
+        "effects": [
+          {
+            "src": "https://elwey.fr/assets/collectibles/profile_effects/1309668861871919316_l0.png",
+            "loop": false,
+            "duration": 7250,
+            "start": 0,
+            "loopDelay": 0,
+            "zIndex": 100,
+            "randomizedSources": []
+          },
+          {
+            "src": "https://elwey.fr/assets/collectibles/profile_effects/1309668861871919316_l1.png",
+            "loop": false,
+            "duration": 5000,
+            "start": 0,
+            "loopDelay": 0,
+            "zIndex": 100,
+            "randomizedSources": []
+          },
+          {
+            "src": "https://elwey.fr/assets/collectibles/profile_effects/1309668861871919316_l2.png",
+            "loop": false,
+            "duration": 5000,
+            "start": 0,
+            "loopDelay": 0,
+            "zIndex": 100,
+            "randomizedSources": []
+          },
+          {
+            "src": "https://elwey.fr/assets/collectibles/profile_effects/1309668861871919316_l3.png",
+            "loop": true,
+            "duration": 8417,
+            "start": 7000,
+            "loopDelay": 0,
+            "zIndex": 101,
+            "randomizedSources": []
+          }
+        ]
+      }
+    ],
+    "type": 1
+  },
+  {
+    "sku_id": "1466977017915379892",
+    "product_id": "1466977017915379892",
+    "name": "Electric Aura (Icy)",
+    "category_name": "Christmas & Winter",
+    "summary": "Show this festive holiday effect when others view your profile.",
+    "items": [
+      {
+        "type": 1,
+        "sku_id": "1466977017915379892",
+        "title": "Electric Aura (Icy)",
+        "description": "Festive winter animation for your profile.",
+        "animationType": 2,
+        "thumbnailPreviewSrc": "https://cdn.discordapp.com/media/v1/collectibles-shop/8da4fad9128bc1410f4a03f95c17737222484400a4de9982ad66d32c864d54e7",
+        "reducedMotionSrc": "https://cdn.discordapp.com/media/v1/collectibles-shop/8da4fad9128bc1410f4a03f95c17737222484400a4de9982ad66d32c864d54e7",
+        "effects": [
+          {
+            "src": "https://elwey.fr/assets/collectibles/profile_effects/1466977017915379892_l0.png",
+            "loop": false,
+            "duration": 2988,
+            "start": 0,
+            "loopDelay": 0,
+            "zIndex": 100,
+            "randomizedSources": []
+          },
+          {
+            "src": "https://elwey.fr/assets/collectibles/profile_effects/1466977017915379892_l1.png",
+            "loop": true,
+            "duration": 4980,
+            "start": 2988,
+            "loopDelay": 0,
+            "zIndex": 101,
+            "randomizedSources": []
+          }
+        ]
+      }
+    ],
+    "type": 1
+  },
+  {
     "sku_id": "1572014774433353779",
     "product_id": "1572015212465361007",
     "name": "Bad Hare Day",

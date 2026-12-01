@@ -8,6 +8,7 @@ import {
   subscribeToBetaAccountCount,
   type UserProfile,
 } from '../lib/storage';
+import { ChristmasLightsBar } from './ChristmasLightsBar';
 
 export type AuthMode = 'login' | 'register';
 
@@ -119,8 +120,11 @@ export function DiscordAuthPage({
         initial={{ opacity: 0, y: 12, scale: 0.985 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
         transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
-        className="mac-glass w-full max-w-[480px] rounded-2xl p-5 sm:p-8 shadow-2xl"
+        className="mac-glass relative w-full max-w-[480px] rounded-2xl p-5 sm:p-8 pt-8 sm:pt-9 shadow-2xl overflow-hidden"
       >
+        <div className="absolute inset-x-0 top-0 pointer-events-none">
+          <ChristmasLightsBar bulbCount={12} />
+        </div>
         {mode === 'login' ? (
           <form onSubmit={handleSubmit} className="space-y-5" noValidate>
             <div className="text-center space-y-1.5 pb-1">
@@ -128,7 +132,7 @@ export function DiscordAuthPage({
                 src="/logo.png"
                 alt="Talky v3 logo"
                 referrerPolicy="no-referrer"
-                className="w-16 h-16 object-contain mx-auto mb-3"
+                className="w-16 h-16 object-contain mx-auto mb-3 drop-shadow-[0_0_16px_rgba(186,230,253,0.45)]"
               />
               <h1
                 className="text-2xl font-bold text-white tracking-tight"
@@ -136,8 +140,8 @@ export function DiscordAuthPage({
               >
                 Welcome back!
               </h1>
-              <p className="text-sm text-white/60">
-                We&apos;re so excited to see you again!
+              <p className="text-sm text-sky-100/70">
+                Happy Holidays — we&apos;re so excited to see you again!
               </p>
             </div>
 

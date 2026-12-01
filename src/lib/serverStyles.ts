@@ -107,6 +107,48 @@ export interface TextStylePreset {
 
 export const TEXT_STYLE_PRESETS: TextStylePreset[] = [
   {
+    name: 'Candy Cane',
+    style: {
+      fillMode: 'gradient',
+      colorStart: '#fda4af',
+      colorMid: '#ffffff',
+      colorEnd: '#e11d48',
+      gradientAngle: 105,
+      animated: true,
+      glowEnabled: true,
+      glowColor: '#fb7185',
+      glowIntensity: 14,
+    },
+  },
+  {
+    name: 'Evergreen Frost',
+    style: {
+      fillMode: 'gradient',
+      colorStart: '#a7f3d0',
+      colorMid: '#e0f2fe',
+      colorEnd: '#34d399',
+      gradientAngle: 110,
+      animated: true,
+      glowEnabled: true,
+      glowColor: '#38bdf8',
+      glowIntensity: 14,
+    },
+  },
+  {
+    name: 'Holly Gold',
+    style: {
+      fillMode: 'gradient',
+      colorStart: '#fef3c7',
+      colorMid: '#fbbf24',
+      colorEnd: '#10b981',
+      gradientAngle: 100,
+      animated: true,
+      glowEnabled: true,
+      glowColor: '#fbbf24',
+      glowIntensity: 14,
+    },
+  },
+  {
     name: 'Pure Frost',
     style: {
       fillMode: 'solid',
@@ -277,6 +319,7 @@ export const TEXT_STYLE_PRESETS: TextStylePreset[] = [
 
 export type ServerBackgroundEffect =
   | 'none'
+  | 'snowflakes'
   | 'aurora'
   | 'spotlight'
   | 'grid'
@@ -331,6 +374,91 @@ export interface ServerThemePreset {
 }
 
 export const SERVER_THEME_PRESETS: ServerThemePreset[] = [
+  {
+    name: 'North Pole Frosted',
+    description: 'Glacier blue & frosty night glass with gentle falling snow sparkles.',
+    theme: {
+      accentColor: '#38bdf8',
+      sidebarColor: '#091217',
+      chatColor: '#0d171d',
+      memberListColor: '#091217',
+      surfaceOpacity: 0.86,
+      backgroundEffect: 'snowflakes',
+      backgroundEffectColor: '#bae6fd',
+      backgroundPatternOpacity: 0.34,
+      channelRowStyle: 'glass',
+      railStyle: 'glow',
+      bannerHeight: 'standard',
+    },
+    nameStyle: {
+      font: 'outfit',
+      fillMode: 'gradient',
+      colorStart: '#e0f2fe',
+      colorMid: '#6ee7b7',
+      colorEnd: '#fda4af',
+      gradientAngle: 105,
+      animated: true,
+      glowEnabled: true,
+      glowColor: '#7dd3fc',
+      glowIntensity: 13,
+    },
+  },
+  {
+    name: 'Evergreen Hearth',
+    description: 'Deep pine forest glass warmed with holly berries & golden glow.',
+    theme: {
+      accentColor: '#34d399',
+      sidebarColor: '#08130f',
+      chatColor: '#0b1813',
+      memberListColor: '#08130f',
+      surfaceOpacity: 0.88,
+      backgroundEffect: 'aurora',
+      backgroundEffectColor: '#10b981',
+      backgroundPatternOpacity: 0.24,
+      channelRowStyle: 'left-accent',
+      railStyle: 'ring',
+      bannerHeight: 'standard',
+    },
+    nameStyle: {
+      font: 'playfair',
+      fillMode: 'gradient',
+      colorStart: '#fef3c7',
+      colorMid: '#fbbf24',
+      colorEnd: '#34d399',
+      animated: true,
+      glowEnabled: true,
+      glowColor: '#fbbf24',
+      glowIntensity: 14,
+    },
+  },
+  {
+    name: 'Candy Cane Winter',
+    description: 'Festive cranberry velvet glass with peppermint & snow shimmer.',
+    theme: {
+      accentColor: '#fb7185',
+      sidebarColor: '#150b10',
+      chatColor: '#1b0e14',
+      memberListColor: '#150b10',
+      surfaceOpacity: 0.88,
+      backgroundEffect: 'snowflakes',
+      backgroundEffectColor: '#fda4af',
+      backgroundPatternOpacity: 0.3,
+      channelRowStyle: 'pill',
+      railStyle: 'glow',
+      bannerHeight: 'tall',
+    },
+    nameStyle: {
+      font: 'outfit',
+      fillMode: 'gradient',
+      colorStart: '#fda4af',
+      colorMid: '#ffffff',
+      colorEnd: '#e11d48',
+      animated: true,
+      glowEnabled: true,
+      glowColor: '#fb7185',
+      glowIntensity: 15,
+    },
+  },
   {
     name: 'Monochrome Glass',
     description: 'Clean macOS dark frosted glass with pure white accents.',
@@ -625,6 +753,7 @@ export function normalizeServerTheme(
 ): ServerThemeConfig {
   const validEffects: ServerBackgroundEffect[] = [
     'none',
+    'snowflakes',
     'aurora',
     'spotlight',
     'grid',

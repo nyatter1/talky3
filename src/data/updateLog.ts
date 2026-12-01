@@ -7,6 +7,20 @@ export interface UpdateLogEntry {
 
 export const UPDATE_LOG: UpdateLogEntry[] = [
   {
+    number: 34,
+    title: 'Christmas Vitro Catalog: Festive Decorations, Effects & Custom Profile Frames',
+    tag: 'Features',
+    summary:
+      'Expanded Vitro with 23 Christmas & Winter Avatar Decorations (Fresh Pine, String Lights, Snowglobes, Polar Bear & Snow Fox hats, Aurora, Candlelight), 15 layered animated Profile Effects (Deck the Halls, Snowy Shenanigans, Aurora Dreams, Penguins on Ice, Lofi Snow Angel), and 6 custom Christmas Profile Frames with a Christmas & Winter filter toggle.',
+  },
+  {
+    number: 33,
+    title: 'Christmas Winter Wonderland Update, Global Snowfall & Holiday Countdown',
+    tag: 'Design',
+    summary:
+      'Transformed the entire Talky v3 theme into a frosty Christmas night aesthetic with draped fairy lights, evergreen and glacier aurora lighting, site-wide animated snowfall with Gentle / Blizzard / Off controls, a live Christmas Day countdown, holiday emoji snow flurries, and Christmas theme presets for servers including Talky HQ.',
+  },
+  {
     number: 32,
     title: 'User Status, Message Replies & Reactions, and Customizable Role Studio',
     tag: 'Features',

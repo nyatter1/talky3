@@ -60,6 +60,7 @@ import { AvatarMedia } from './ProfileMedia';
 import { UserBadgesInline } from './BadgeStrip';
 import { EmojiAutocompletePopup, EmojiBoard } from './EmojiBoard';
 import { renderChannelGlyph } from './ServerSidebarItemView';
+import { FESTIVE_EMOJI_REGEX, triggerSnowBurst } from '../lib/snowfall';
 
 interface ChannelChatViewProps {
   user: UserProfile;
@@ -504,6 +505,9 @@ export function ChannelChatView({
     }
 
     recordMessageSentForAutoMod(trimmed, user, server);
+    if (FESTIVE_EMOJI_REGEX.test(autoModRes.content)) {
+      triggerSnowBurst();
+    }
     setNowTick(Date.now());
   }
 
@@ -538,6 +542,9 @@ export function ChannelChatView({
     if (!res.ok) {
       setSendError(res.error || 'Could not react to message.');
       return;
+    }
+    if (FESTIVE_EMOJI_REGEX.test(emoji)) {
+      triggerSnowBurst();
     }
   }
 

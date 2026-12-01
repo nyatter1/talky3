@@ -11,10 +11,13 @@ import {
   MessageSquare,
   Plus,
   Settings,
+  Snowflake,
   Sparkles,
   Users,
   X,
 } from 'lucide-react';
+import { getChristmasCountdown, useSnowMode } from '../lib/snowfall';
+import { ChristmasLightsBar } from './ChristmasLightsBar';
 import { type UserProfile } from '../lib/storage';
 import {
   DEFAULT_SERVER_ID,
@@ -135,6 +138,9 @@ export function AppShellPage({
   const serverMenuRef = useRef<HTMLDivElement>(null);
   const popoutRef = useRef<HTMLDivElement>(null);
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
+
+  const [snowMode, , cycleSnowMode] = useSnowMode();
+  const countdown = useMemo(() => getChristmasCountdown(), []);
 
   const owner = isServerOwner(user, server);
   const canEditServer = canManageServer(user, server);
@@ -506,11 +512,16 @@ export function AppShellPage({
           </button>
         </div>
 
-        {/* Classic Discord horizontal separator + online count */}
+        {/* Classic Discord horizontal separator + online count + Christmas countdown */}
         <div className="w-8 h-[2px] bg-white/[0.1]" />
-        <span className="text-[10px] font-bold tracking-wider uppercase text-white/45 text-center leading-tight">
-          {onlineMembers.length} Online
-        </span>
+        <div className="flex flex-col items-center gap-0.5 text-center leading-tight px-1">
+          <span className="text-[10px] font-bold tracking-wider uppercase text-white/50 tabular-nums">
+            {onlineMembers.length} Online
+          </span>
+          <span className="text-[9px] font-semibold tracking-wide text-emerald-300/80 tabular-nums">
+            {countdown.isChristmasDay ? 'Xmas Day!' : `${countdown.days}d Xmas`}
+          </span>
+        </div>
 
         {/* Joined & Personal Servers */}
         <div className="w-full flex-1 overflow-y-auto no-scrollbar flex flex-col items-center gap-2 pb-3">
@@ -948,15 +959,32 @@ export function AppShellPage({
             </div>
           </button>
 
-          <button
-            type="button"
-            onClick={onOpenSettings}
-            aria-label="User Settings"
-            title="User Settings"
-            className="w-8 h-8 rounded-md flex items-center justify-center text-white/70 hover:text-white hover:bg-white/[0.1] transition-colors shrink-0 cursor-pointer"
-          >
-            <Settings className="w-4 h-4" />
-          </button>
+          <div className="flex items-center gap-0.5 shrink-0">
+            <button
+              type="button"
+              onClick={cycleSnowMode}
+              aria-label={`Snowfall mode: ${snowMode}. Click to switch.`}
+              title={`Snowfall: ${snowMode === 'blizzard' ? 'Blizzard' : snowMode === 'gentle' ? 'Gentle' : 'Off'}`}
+              className={`w-8 h-8 rounded-md flex items-center justify-center transition-colors shrink-0 cursor-pointer ${
+                snowMode === 'off'
+                  ? 'text-white/40 hover:text-white hover:bg-white/[0.08]'
+                  : snowMode === 'blizzard'
+                    ? 'text-sky-200 bg-sky-500/20 hover:bg-sky-500/30'
+                    : 'text-sky-300/85 hover:text-white hover:bg-white/[0.1]'
+              }`}
+            >
+              <Snowflake className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              onClick={onOpenSettings}
+              aria-label="User Settings"
+              title="User Settings"
+              className="w-8 h-8 rounded-md flex items-center justify-center text-white/70 hover:text-white hover:bg-white/[0.1] transition-colors shrink-0 cursor-pointer"
+            >
+              <Settings className="w-4 h-4" />
+            </button>
+          </div>
         </div>
       </aside>
       </div>
@@ -1067,7 +1095,17 @@ export function AppShellPage({
           />
         ) : (
           <>
-            {/* Atmospheric Server Theme Backdrop Effect */}
+            {/* Draped Holiday Lights Bar & Atmospheric Server Theme Backdrop Effect */}
+            <div className="pointer-events-none absolute inset-x-0 top-0 z-20 opacity-85">
+              <ChristmasLightsBar bulbCount={16} />
+            </div>
+            {activeSpace === 'server' && theme.backgroundEffect === 'snowflakes' && (
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 server-bg-snowflakes"
+                style={{ opacity: theme.backgroundPatternOpacity }}
+              />
+            )}
             {activeSpace === 'server' && theme.backgroundEffect === 'grid' && (
               <div
                 aria-hidden="true"
@@ -1176,25 +1214,42 @@ export function AppShellPage({
                     )}
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (window.innerWidth < 768) {
-                        setMobilePanel('members');
-                      } else {
-                        setShowMembers((v) => !v);
-                      }
-                    }}
-                    aria-label={showMembers ? 'Hide Member List' : 'Show Member List'}
-                    title={showMembers ? 'Hide Member List' : 'Show Member List'}
-                    className={`w-10 h-10 md:w-auto md:h-auto md:p-1.5 rounded-lg md:rounded-md flex items-center justify-center transition-colors shrink-0 cursor-pointer ${
-                      showMembers
-                        ? 'text-white hover:bg-white/[0.08]'
-                        : 'text-white/50 hover:text-white hover:bg-white/[0.08]'
-                    }`}
-                  >
-                    <Users className="w-5 h-5" />
-                  </button>
+                  <div className="flex items-center gap-1 shrink-0">
+                    <button
+                      type="button"
+                      onClick={cycleSnowMode}
+                      aria-label={`Snowfall mode: ${snowMode}. Click to switch.`}
+                      title={`Snowfall: ${snowMode === 'blizzard' ? 'Blizzard' : snowMode === 'gentle' ? 'Gentle' : 'Off'}`}
+                      className={`md:hidden w-10 h-10 rounded-lg flex items-center justify-center transition-colors shrink-0 cursor-pointer ${
+                        snowMode === 'off'
+                          ? 'text-white/45 hover:text-white hover:bg-white/[0.08]'
+                          : snowMode === 'blizzard'
+                            ? 'text-sky-200 bg-sky-500/20'
+                            : 'text-sky-300/90 hover:bg-white/[0.08]'
+                      }`}
+                    >
+                      <Snowflake className="w-4 h-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (window.innerWidth < 768) {
+                          setMobilePanel('members');
+                        } else {
+                          setShowMembers((v) => !v);
+                        }
+                      }}
+                      aria-label={showMembers ? 'Hide Member List' : 'Show Member List'}
+                      title={showMembers ? 'Hide Member List' : 'Show Member List'}
+                      className={`w-10 h-10 md:w-auto md:h-auto md:p-1.5 rounded-lg md:rounded-md flex items-center justify-center transition-colors shrink-0 cursor-pointer ${
+                        showMembers
+                          ? 'text-white hover:bg-white/[0.08]'
+                          : 'text-white/50 hover:text-white hover:bg-white/[0.08]'
+                      }`}
+                    >
+                      <Users className="w-5 h-5" />
+                    </button>
+                  </div>
                 </>
               ) : (
                 <span className="text-[15px] font-semibold text-white truncate">

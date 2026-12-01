@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'motion/react';
-import { Bot, ChevronLeft, ChevronRight, X } from 'lucide-react';
+import { Bot, ChevronLeft, ChevronRight, Snowflake, X } from 'lucide-react';
 import {
   AVATAR_COLORS,
   DEFAULT_CROP,
@@ -14,7 +14,11 @@ import {
   uploadMediaToCloudinary,
 } from '../lib/cloudinary';
 import { PROFILE_EFFECTS } from '../lib/profileEffects';
-import { AVATAR_DECORATIONS, PROFILE_FRAMES } from '../lib/vitroCatalog';
+import {
+  AVATAR_DECORATIONS,
+  isChristmasCollectible,
+  PROFILE_FRAMES,
+} from '../lib/vitroCatalog';
 import {
   getUserAssignedBadges,
   isAdminUser,
@@ -109,6 +113,7 @@ export function SettingsPage({
   });
 
   const [hoveredSku, setHoveredSku] = useState<string | null>(null);
+  const [vitroFilter, setVitroFilter] = useState<'all' | 'christmas'>('all');
   const [saving, setSaving] = useState(false);
 
   const avatarInputRef = useRef<HTMLInputElement>(null);
@@ -427,14 +432,46 @@ export function SettingsPage({
     }
   }
 
-  const previewedDeco = AVATAR_DECORATIONS[previewDecoIndex];
+  const visibleDecorations = useMemo(
+    () =>
+      vitroFilter === 'christmas'
+        ? AVATAR_DECORATIONS.filter(isChristmasCollectible)
+        : AVATAR_DECORATIONS,
+    [vitroFilter],
+  );
+  const visibleEffects = useMemo(
+    () =>
+      vitroFilter === 'christmas'
+        ? PROFILE_EFFECTS.filter(isChristmasCollectible)
+        : PROFILE_EFFECTS,
+    [vitroFilter],
+  );
+  const visibleFrames = useMemo(
+    () =>
+      vitroFilter === 'christmas'
+        ? PROFILE_FRAMES.filter(isChristmasCollectible)
+        : PROFILE_FRAMES,
+    [vitroFilter],
+  );
+
+  const safeDecoIdx = Math.min(previewDecoIndex, Math.max(0, visibleDecorations.length - 1));
+  const previewedDeco = visibleDecorations[safeDecoIdx] ?? AVATAR_DECORATIONS[0];
   const isDecoSelected = draft.avatarDecorationId === previewedDeco.sku_id;
 
-  const previewedEffect = PROFILE_EFFECTS[previewEffectIndex];
+  const safeEffectIdx = Math.min(previewEffectIndex, Math.max(0, visibleEffects.length - 1));
+  const previewedEffect = visibleEffects[safeEffectIdx] ?? PROFILE_EFFECTS[0];
   const isEffectSelected = draft.profileEffectId === previewedEffect.sku_id;
 
-  const previewedFrame = PROFILE_FRAMES[previewFrameIndex];
+  const safeFrameIdx = Math.min(previewFrameIndex, Math.max(0, visibleFrames.length - 1));
+  const previewedFrame = visibleFrames[safeFrameIdx] ?? PROFILE_FRAMES[0];
   const isFrameSelected = draft.profileFrameId === previewedFrame.sku_id;
+
+  function switchVitroFilter(nextFilter: 'all' | 'christmas') {
+    setVitroFilter(nextFilter);
+    setPreviewDecoIndex(0);
+    setPreviewEffectIndex(0);
+    setPreviewFrameIndex(0);
+  }
 
   const activeTabLabel: Record<SettingsTab, string> = {
     profiles: 'Profiles',
@@ -1002,11 +1039,37 @@ export function SettingsPage({
             {activeTab === 'avatar-decorations' && (
               <div className="flex flex-col items-center">
                 <h1
-                  className="text-[20px] font-bold tracking-tight text-white mb-6 text-center"
+                  className="text-[20px] font-bold tracking-tight text-white mb-3 text-center"
                   style={{ fontFamily: 'var(--font-display)' }}
                 >
                   Avatar Decorations
                 </h1>
+
+                <div className="mb-6 inline-flex items-center gap-1 p-1 rounded-xl bg-black/40 border border-white/12">
+                  <button
+                    type="button"
+                    onClick={() => switchVitroFilter('all')}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer tabular-nums ${
+                      vitroFilter === 'all'
+                        ? 'bg-white/[0.15] text-white'
+                        : 'text-white/55 hover:text-white'
+                    }`}
+                  >
+                    All ({AVATAR_DECORATIONS.length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => switchVitroFilter('christmas')}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer tabular-nums ${
+                      vitroFilter === 'christmas'
+                        ? 'bg-emerald-500/25 border border-emerald-400/35 text-emerald-100'
+                        : 'text-white/60 hover:text-white'
+                    }`}
+                  >
+                    <Snowflake className="w-3.5 h-3.5 text-sky-300" />
+                    <span>Christmas &amp; Winter</span>
+                  </button>
+                </div>
 
                 <div className="w-full max-w-[340px]">
                   <ProfileCard
@@ -1019,8 +1082,8 @@ export function SettingsPage({
                 <div className="mt-5 text-center space-y-0.5">
                   <p className="text-sm font-semibold text-white">{previewedDeco.name}</p>
                   <p className="text-xs text-white/50 tabular-nums">
-                    {previewedDeco.category_name} · {previewDecoIndex + 1} /{' '}
-                    {AVATAR_DECORATIONS.length}
+                    {previewedDeco.category_name} · {safeDecoIdx + 1} /{' '}
+                    {visibleDecorations.length}
                   </p>
                 </div>
 
@@ -1030,7 +1093,7 @@ export function SettingsPage({
                     aria-label="Previous avatar decoration"
                     onClick={() =>
                       setPreviewDecoIndex((idx) =>
-                        idx === 0 ? AVATAR_DECORATIONS.length - 1 : idx - 1,
+                        idx <= 0 ? visibleDecorations.length - 1 : idx - 1,
                       )
                     }
                     className="mac-glass-button w-10 h-10 rounded-xl flex items-center justify-center text-white cursor-pointer"
@@ -1060,7 +1123,7 @@ export function SettingsPage({
                     aria-label="Next avatar decoration"
                     onClick={() =>
                       setPreviewDecoIndex((idx) =>
-                        idx === AVATAR_DECORATIONS.length - 1 ? 0 : idx + 1,
+                        idx >= visibleDecorations.length - 1 ? 0 : idx + 1,
                       )
                     }
                     className="mac-glass-button w-10 h-10 rounded-xl flex items-center justify-center text-white cursor-pointer"
@@ -1084,13 +1147,13 @@ export function SettingsPage({
                   </button>
                 )}
 
-                {/* 50 Avatar Decorations Grid: Name on top, Preview underneath (animates only on hover) */}
+                {/* Avatar Decorations Grid: Name on top, Preview underneath (animates only on hover) */}
                 <div className="w-full mt-8 pt-6 border-t border-white/10">
                   <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3.5">
-                    {AVATAR_DECORATIONS.map((deco, idx) => {
+                    {visibleDecorations.map((deco, idx) => {
                       const isHovered = hoveredSku === deco.sku_id;
                       const isEquipped = draft.avatarDecorationId === deco.sku_id;
-                      const isPreviewed = previewDecoIndex === idx;
+                      const isPreviewed = safeDecoIdx === idx;
                       const asset = deco.items[0]?.asset ?? null;
 
                       return (
@@ -1146,11 +1209,37 @@ export function SettingsPage({
             {activeTab === 'profile-effects' && (
               <div className="flex flex-col items-center">
                 <h1
-                  className="text-[20px] font-bold tracking-tight text-white mb-6 text-center"
+                  className="text-[20px] font-bold tracking-tight text-white mb-3 text-center"
                   style={{ fontFamily: 'var(--font-display)' }}
                 >
                   Profile Effects
                 </h1>
+
+                <div className="mb-6 inline-flex items-center gap-1 p-1 rounded-xl bg-black/40 border border-white/12">
+                  <button
+                    type="button"
+                    onClick={() => switchVitroFilter('all')}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer tabular-nums ${
+                      vitroFilter === 'all'
+                        ? 'bg-white/[0.15] text-white'
+                        : 'text-white/55 hover:text-white'
+                    }`}
+                  >
+                    All ({PROFILE_EFFECTS.length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => switchVitroFilter('christmas')}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer tabular-nums ${
+                      vitroFilter === 'christmas'
+                        ? 'bg-emerald-500/25 border border-emerald-400/35 text-emerald-100'
+                        : 'text-white/60 hover:text-white'
+                    }`}
+                  >
+                    <Snowflake className="w-3.5 h-3.5 text-sky-300" />
+                    <span>Christmas &amp; Winter</span>
+                  </button>
+                </div>
 
                 <div className="w-full max-w-[340px]">
                   <ProfileCard
@@ -1163,8 +1252,8 @@ export function SettingsPage({
                 <div className="mt-5 text-center space-y-0.5">
                   <p className="text-sm font-semibold text-white">{previewedEffect.name}</p>
                   <p className="text-xs text-white/50 tabular-nums">
-                    {previewedEffect.category_name} · {previewEffectIndex + 1} /{' '}
-                    {PROFILE_EFFECTS.length}
+                    {previewedEffect.category_name} · {safeEffectIdx + 1} /{' '}
+                    {visibleEffects.length}
                   </p>
                 </div>
 
@@ -1174,7 +1263,7 @@ export function SettingsPage({
                     aria-label="Previous profile effect"
                     onClick={() =>
                       setPreviewEffectIndex((idx) =>
-                        idx === 0 ? PROFILE_EFFECTS.length - 1 : idx - 1,
+                        idx <= 0 ? visibleEffects.length - 1 : idx - 1,
                       )
                     }
                     className="mac-glass-button w-10 h-10 rounded-xl flex items-center justify-center text-white cursor-pointer"
@@ -1204,7 +1293,7 @@ export function SettingsPage({
                     aria-label="Next profile effect"
                     onClick={() =>
                       setPreviewEffectIndex((idx) =>
-                        idx === PROFILE_EFFECTS.length - 1 ? 0 : idx + 1,
+                        idx >= visibleEffects.length - 1 ? 0 : idx + 1,
                       )
                     }
                     className="mac-glass-button w-10 h-10 rounded-xl flex items-center justify-center text-white cursor-pointer"
@@ -1228,13 +1317,13 @@ export function SettingsPage({
                   </button>
                 )}
 
-                {/* All 50 Profile Effects Grid: Name on top, Preview underneath (plays only on hover) */}
+                {/* Profile Effects Grid: Name on top, Preview underneath (plays only on hover) */}
                 <div className="w-full mt-8 pt-6 border-t border-white/10">
                   <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3.5">
-                    {PROFILE_EFFECTS.map((effect, idx) => {
+                    {visibleEffects.map((effect, idx) => {
                       const isHovered = hoveredSku === effect.sku_id;
                       const isEquipped = draft.profileEffectId === effect.sku_id;
-                      const isPreviewed = previewEffectIndex === idx;
+                      const isPreviewed = safeEffectIdx === idx;
                       const staticSrc =
                         effect.items[0]?.reducedMotionSrc ||
                         effect.items[0]?.thumbnailPreviewSrc ||
@@ -1295,11 +1384,37 @@ export function SettingsPage({
             {activeTab === 'profile-frames' && (
               <div className="flex flex-col items-center">
                 <h1
-                  className="text-[20px] font-bold tracking-tight text-white mb-4 text-center"
+                  className="text-[20px] font-bold tracking-tight text-white mb-3 text-center"
                   style={{ fontFamily: 'var(--font-display)' }}
                 >
                   Profile Frames
                 </h1>
+
+                <div className="mb-4 inline-flex items-center gap-1 p-1 rounded-xl bg-black/40 border border-white/12">
+                  <button
+                    type="button"
+                    onClick={() => switchVitroFilter('all')}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer tabular-nums ${
+                      vitroFilter === 'all'
+                        ? 'bg-white/[0.15] text-white'
+                        : 'text-white/55 hover:text-white'
+                    }`}
+                  >
+                    All ({PROFILE_FRAMES.length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => switchVitroFilter('christmas')}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer tabular-nums ${
+                      vitroFilter === 'christmas'
+                        ? 'bg-emerald-500/25 border border-emerald-400/35 text-emerald-100'
+                        : 'text-white/60 hover:text-white'
+                    }`}
+                  >
+                    <Snowflake className="w-3.5 h-3.5 text-sky-300" />
+                    <span>Christmas &amp; Winter</span>
+                  </button>
+                </div>
 
                 <div className="w-full max-w-[340px] pt-2">
                   <ProfileCard
@@ -1312,8 +1427,8 @@ export function SettingsPage({
                 <div className="mt-6 text-center space-y-0.5">
                   <p className="text-sm font-semibold text-white">{previewedFrame.name}</p>
                   <p className="text-xs text-white/50 tabular-nums">
-                    {previewedFrame.category_name} · {previewFrameIndex + 1} /{' '}
-                    {PROFILE_FRAMES.length}
+                    {previewedFrame.category_name} · {safeFrameIdx + 1} /{' '}
+                    {visibleFrames.length}
                   </p>
                 </div>
 
@@ -1323,7 +1438,7 @@ export function SettingsPage({
                     aria-label="Previous profile frame"
                     onClick={() =>
                       setPreviewFrameIndex((idx) =>
-                        idx === 0 ? PROFILE_FRAMES.length - 1 : idx - 1,
+                        idx <= 0 ? visibleFrames.length - 1 : idx - 1,
                       )
                     }
                     className="mac-glass-button w-10 h-10 rounded-xl flex items-center justify-center text-white cursor-pointer"
@@ -1353,7 +1468,7 @@ export function SettingsPage({
                     aria-label="Next profile frame"
                     onClick={() =>
                       setPreviewFrameIndex((idx) =>
-                        idx === PROFILE_FRAMES.length - 1 ? 0 : idx + 1,
+                        idx >= visibleFrames.length - 1 ? 0 : idx + 1,
                       )
                     }
                     className="mac-glass-button w-10 h-10 rounded-xl flex items-center justify-center text-white cursor-pointer"
@@ -1377,13 +1492,13 @@ export function SettingsPage({
                   </button>
                 )}
 
-                {/* 50 Profile Frames Grid: Name on top, Preview underneath (activates on hover) */}
+                {/* Profile Frames Grid: Name on top, Preview underneath (activates on hover) */}
                 <div className="w-full mt-8 pt-6 border-t border-white/10">
                   <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3.5">
-                    {PROFILE_FRAMES.map((frame, idx) => {
+                    {visibleFrames.map((frame, idx) => {
                       const isHovered = hoveredSku === frame.sku_id;
                       const isEquipped = draft.profileFrameId === frame.sku_id;
-                      const isPreviewed = previewFrameIndex === idx;
+                      const isPreviewed = safeFrameIdx === idx;
 
                       return (
                         <button

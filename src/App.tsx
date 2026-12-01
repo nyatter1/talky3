@@ -11,6 +11,7 @@ import { DiscordAuthPage, type AuthMode } from './components/DiscordAuthPage';
 import { AppShellPage } from './components/AppShellPage';
 import { SettingsPage } from './components/SettingsPage';
 import { ServerSettingsPage } from './components/ServerSettingsPage';
+import { SnowfallOverlay } from './components/SnowfallOverlay';
 import {
   BETA_MAX_ACCOUNTS,
   clearSessionCache,
@@ -202,31 +203,40 @@ export default function App() {
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="relative min-h-dvh bg-[#050505] text-white overflow-x-hidden">
-        {/* Deep dark monochrome ambient backdrop for macOS frosted glass refraction */}
+      <div className="relative min-h-dvh bg-[#04090c] text-white overflow-x-hidden">
+        {/* Winter Christmas aurora & cranberry ambient backdrop for frosted glass refraction */}
         <div className="pointer-events-none fixed inset-0 overflow-hidden" aria-hidden="true">
           <div
-            className="absolute -top-[20%] left-[12%] w-[640px] h-[640px] rounded-full opacity-35 blur-[140px]"
+            className="absolute -top-[22%] left-[8%] w-[680px] h-[680px] rounded-full opacity-45 blur-[150px]"
             style={{
               background:
-                'radial-gradient(circle, rgba(255, 255, 255, 0.14) 0%, rgba(20, 20, 20, 0) 70%)',
+                'radial-gradient(circle, rgba(16, 185, 129, 0.16) 0%, rgba(4, 18, 16, 0) 70%)',
             }}
           />
           <div
-            className="absolute top-[35%] -right-[10%] w-[580px] h-[580px] rounded-full opacity-30 blur-[150px]"
+            className="absolute top-[25%] -right-[12%] w-[620px] h-[620px] rounded-full opacity-40 blur-[155px]"
             style={{
               background:
-                'radial-gradient(circle, rgba(200, 200, 200, 0.12) 0%, rgba(15, 15, 15, 0) 70%)',
+                'radial-gradient(circle, rgba(56, 189, 248, 0.16) 0%, rgba(10, 20, 32, 0) 70%)',
             }}
           />
           <div
-            className="absolute -bottom-[15%] left-[30%] w-[700px] h-[520px] rounded-full opacity-25 blur-[160px]"
+            className="absolute -bottom-[18%] left-[26%] w-[720px] h-[540px] rounded-full opacity-35 blur-[165px]"
             style={{
               background:
-                'radial-gradient(circle, rgba(160, 160, 160, 0.12) 0%, rgba(5, 5, 5, 0) 72%)',
+                'radial-gradient(circle, rgba(225, 29, 72, 0.13) 0%, rgba(15, 5, 10, 0) 72%)',
+            }}
+          />
+          <div
+            className="absolute inset-x-0 bottom-0 h-28"
+            style={{
+              background:
+                'linear-gradient(to top, rgba(186, 230, 253, 0.045), transparent)',
             }}
           />
         </div>
+
+        <SnowfallOverlay />
 
         {route === 'home' ? (
           <>
