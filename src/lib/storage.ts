@@ -6,11 +6,6 @@ import {
   type UserNameStyle,
   type UserProfileTheme,
 } from './userStyles';
-import type {
-  DailyQuestProgress,
-  DailyRewardsState,
-  StarWheelSpinState,
-} from './stars';
 
 export interface MediaCrop {
   scale: number;
@@ -41,17 +36,6 @@ export interface UserProfile {
   profileAnimationId: string | null;
   profileCloseAnimationId?: string | null;
   equippedBadgeIds?: string[];
-  stars?: number;
-  totalStarsEarned?: number;
-  spinTickets?: number;
-  streakShields?: number;
-  doubleDailyBuff?: boolean;
-  starAccountInitialized?: boolean;
-  dailyRewards?: DailyRewardsState | null;
-  spinState?: StarWheelSpinState | null;
-  questProgress?: DailyQuestProgress | null;
-  unlockedStarItemIds?: string[];
-  equippedStarFlairId?: string | null;
   createdAt?: number;
   updatedAt?: number;
 }
@@ -230,53 +214,6 @@ export function normalizeUserProfile(raw: Partial<UserProfile> & { id: string })
             ),
           ).slice(0, 7)
         : [],
-    stars:
-      typeof raw.stars === 'number' && Number.isFinite(raw.stars)
-        ? Math.max(0, Math.floor(raw.stars))
-        : 0,
-    totalStarsEarned:
-      typeof raw.totalStarsEarned === 'number' && Number.isFinite(raw.totalStarsEarned)
-        ? Math.max(0, Math.floor(raw.totalStarsEarned))
-        : 0,
-    ...(typeof raw.spinTickets === 'number' && Number.isFinite(raw.spinTickets)
-      ? { spinTickets: Math.max(0, Math.floor(raw.spinTickets)) }
-      : {}),
-    streakShields:
-      typeof raw.streakShields === 'number' && Number.isFinite(raw.streakShields)
-        ? Math.max(0, Math.floor(raw.streakShields))
-        : 0,
-    doubleDailyBuff: Boolean(raw.doubleDailyBuff),
-    starAccountInitialized: Boolean(raw.starAccountInitialized),
-    ...(raw.dailyRewards && typeof raw.dailyRewards === 'object'
-      ? { dailyRewards: raw.dailyRewards }
-      : {}),
-    ...(raw.spinState && typeof raw.spinState === 'object'
-      ? { spinState: raw.spinState }
-      : {}),
-    ...(raw.questProgress && typeof raw.questProgress === 'object'
-      ? { questProgress: raw.questProgress }
-      : {}),
-    unlockedStarItemIds: Array.isArray(raw.unlockedStarItemIds)
-      ? Array.from(
-          new Set(
-            raw.unlockedStarItemIds.filter(
-              (id): id is string => typeof id === 'string' && id.trim().length > 0,
-            ),
-          ),
-        )
-      : raw.unlockedStarItemIds && typeof raw.unlockedStarItemIds === 'object'
-        ? Array.from(
-            new Set(
-              Object.values(raw.unlockedStarItemIds as Record<string, unknown>).filter(
-                (id): id is string => typeof id === 'string' && id.trim().length > 0,
-              ),
-            ),
-          )
-        : [],
-    equippedStarFlairId:
-      typeof raw.equippedStarFlairId === 'string' && raw.equippedStarFlairId.trim()
-        ? raw.equippedStarFlairId.trim()
-        : null,
     ...(typeof raw.createdAt === 'number' && Number.isFinite(raw.createdAt)
       ? { createdAt: raw.createdAt }
       : {}),
@@ -577,14 +514,6 @@ export async function createAccount(params: {
       profileFrameId: null,
       profileAnimationId: null,
       profileCloseAnimationId: null,
-      stars: 0,
-      totalStarsEarned: 0,
-      spinTickets: 1,
-      streakShields: 0,
-      doubleDailyBuff: false,
-      starAccountInitialized: true,
-      unlockedStarItemIds: [],
-      equippedStarFlairId: null,
       createdAt: now,
       updatedAt: now,
     };
@@ -751,26 +680,6 @@ export async function updateUserProfile(
       nameStyle: updated.nameStyle ?? null,
       profileCloseAnimationId: updated.profileCloseAnimationId ?? null,
       equippedBadgeIds: cleanBadges,
-      stars:
-        typeof updated.stars === 'number' && Number.isFinite(updated.stars)
-          ? Math.max(0, Math.floor(updated.stars))
-          : 0,
-      totalStarsEarned:
-        typeof updated.totalStarsEarned === 'number' &&
-        Number.isFinite(updated.totalStarsEarned)
-          ? Math.max(0, Math.floor(updated.totalStarsEarned))
-          : 0,
-      streakShields:
-        typeof updated.streakShields === 'number' &&
-        Number.isFinite(updated.streakShields)
-          ? Math.max(0, Math.floor(updated.streakShields))
-          : 0,
-      doubleDailyBuff: Boolean(updated.doubleDailyBuff),
-      starAccountInitialized: Boolean(updated.starAccountInitialized),
-      unlockedStarItemIds: Array.isArray(updated.unlockedStarItemIds)
-        ? updated.unlockedStarItemIds
-        : [],
-      equippedStarFlairId: updated.equippedStarFlairId ?? null,
       updatedAt: now,
     };
     if (typeof finalUser.createdAt !== 'number' || !Number.isFinite(finalUser.createdAt)) {

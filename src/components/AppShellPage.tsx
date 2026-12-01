@@ -23,7 +23,6 @@ import {
   Settings,
   Snowflake,
   Sparkles,
-  Star,
   UserX,
   Users,
   X,
@@ -114,13 +113,6 @@ import {
   type SilentMentionToast,
 } from '../lib/mentions';
 import { TwemojiText } from './Twemoji';
-import { StarsHubModal, type StarsHubTab } from './StarsHubModal';
-import {
-  getEffectiveStars,
-  hasClaimableStarAction,
-  playStarClaimSound,
-  tipMemberStars,
-} from '../lib/stars';
 
 interface AppShellPageProps {
   user: UserProfile;
@@ -171,7 +163,6 @@ export function AppShellPage({
   const [serverMenuOpen, setServerMenuOpen] = useState(false);
   const [createServerOpen, setCreateServerOpen] = useState(false);
   const [accountSwitcherOpen, setAccountSwitcherOpen] = useState(false);
-  const [starsHubTab, setStarsHubTab] = useState<StarsHubTab | null>(null);
   const [installModalOpen, setInstallModalOpen] = useState(false);
   const {
     isInstallable,
@@ -255,8 +246,6 @@ export function AppShellPage({
   const canPin = canPinMessages(user, server);
   const decoration = getAvatarDecorationById(user.avatarDecorationId);
   const decorationAsset = decoration?.items?.[0]?.asset ?? null;
-  const userStars = getEffectiveStars(user);
-  const starActionReady = hasClaimableStarAction(user);
 
   const channels = useMemo(
     () =>
@@ -1278,29 +1267,6 @@ export function AppShellPage({
             </button>
           </div>
 
-          {/* Talky Stars, Daily Rewards & Spin Wheel Hub */}
-          <div className="relative w-full flex items-center justify-center group shrink-0">
-            <button
-              type="button"
-              onClick={() => setStarsHubTab('daily')}
-              title={`Stars & Spin Wheel (${userStars.toLocaleString()} Stars)`}
-              aria-label="Open Talky Stars & Spin Wheel Hub"
-              className={`relative w-12 h-12 flex items-center justify-center transition-all duration-150 cursor-pointer ${
-                starsHubTab !== null
-                  ? 'rounded-[16px] bg-amber-500/25 border border-amber-400/55 text-amber-200 shadow-[0_0_16px_rgba(251,191,36,0.28)]'
-                  : 'rounded-[24px] hover:rounded-[16px] bg-amber-500/10 hover:bg-amber-500/22 border border-amber-400/25 hover:border-amber-300/55 text-amber-300 hover:text-amber-200'
-              }`}
-            >
-              <Star className="w-5 h-5 fill-current" />
-              {starActionReady && (
-                <span
-                  aria-hidden="true"
-                  className="absolute top-1.5 right-1.5 w-2.5 h-2.5 rounded-full bg-amber-300 border-2 border-[#0d0e12]"
-                />
-              )}
-            </button>
-          </div>
-
           {/* Download / Install Mobile & Desktop App Button (under Global) */}
           {!isInstalled && (
             <div className="relative w-full flex items-center justify-center group shrink-0">
@@ -2030,22 +1996,6 @@ export function AppShellPage({
                         </button>
                       </>
                     )}
-                    <button
-                      type="button"
-                      onClick={() => setStarsHubTab(starActionReady ? 'daily' : 'wheel')}
-                      aria-label={`Open Stars Hub (${userStars.toLocaleString()} Stars)`}
-                      title="Open Stars, Daily Rewards & Spin Wheel"
-                      className="relative h-9 md:h-8 px-2.5 rounded-lg md:rounded-md bg-amber-500/12 hover:bg-amber-500/22 border border-amber-400/30 text-amber-200 text-xs font-bold inline-flex items-center gap-1.5 transition-colors shrink-0 cursor-pointer tabular-nums"
-                    >
-                      <Star className="w-3.5 h-3.5 text-amber-300 fill-amber-300 shrink-0" />
-                      <span>{userStars.toLocaleString()}</span>
-                      {starActionReady && (
-                        <span
-                          aria-hidden="true"
-                          className="w-1.5 h-1.5 rounded-full bg-amber-300 shrink-0"
-                        />
-                      )}
-                    </button>
                     {typeof Notification !== 'undefined' && notifPermission === 'default' && (
                       <button
                         type="button"
@@ -2438,19 +2388,6 @@ export function AppShellPage({
                               }
                               onToggleRole={(roleId) =>
                                 handleToggleSelectedMemberRole(selectedMember.id, roleId)
-                              }
-                              onTipStars={
-                                selectedMember.id !== user.id
-                                  ? async (amount) => {
-                                      const res = await tipMemberStars(
-                                        user,
-                                        selectedMember,
-                                        amount,
-                                      );
-                                      if (res.ok) playStarClaimSound();
-                                      return res;
-                                    }
-                                  : undefined
                               }
                             />
                             {(() => {
@@ -3051,17 +2988,6 @@ export function AppShellPage({
       <AnimatePresence>
         {installModalOpen && (
           <InstallAppModal onClose={() => setInstallModalOpen(false)} />
-        )}
-      </AnimatePresence>
-
-      {/* Talky Stars, Daily Rewards, Spin Wheel & Star Vault Hub */}
-      <AnimatePresence>
-        {starsHubTab !== null && (
-          <StarsHubModal
-            user={user}
-            initialTab={starsHubTab}
-            onClose={() => setStarsHubTab(null)}
-          />
         )}
       </AnimatePresence>
 

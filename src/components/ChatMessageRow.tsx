@@ -8,7 +8,6 @@ import {
   Pin,
   PinOff,
   SmilePlus,
-  Star,
   Trash2,
 } from 'lucide-react';
 import { DEFAULT_CROP, type UserProfile } from '../lib/storage';
@@ -181,7 +180,6 @@ export interface ChatMessageRowProps {
   onCommitEdit: (msg: ChannelMessage) => void;
   onDelete: (msg: ChannelMessage) => void;
   onTogglePin: (msg: ChannelMessage) => void;
-  onTipAuthor?: (msg: ChannelMessage, amount: number) => Promise<{ ok: boolean; error?: string }>;
 }
 
 export const ChatMessageRow = memo(function ChatMessageRow({
@@ -219,12 +217,9 @@ export const ChatMessageRow = memo(function ChatMessageRow({
   onCommitEdit,
   onDelete,
   onTogglePin,
-  onTipAuthor,
 }: ChatMessageRowProps) {
   const [isHovered, setIsHovered] = useState(false);
   const [copied, setCopied] = useState(false);
-  const [tipMenuOpen, setTipMenuOpen] = useState(false);
-  const [tipBusy, setTipBusy] = useState(false);
 
   const displayName =
     authorProfile?.displayName ||
@@ -351,11 +346,11 @@ export const ChatMessageRow = memo(function ChatMessageRow({
       } ${isGrouped ? 'py-0.5' : 'mt-3.5 pt-1 pb-0.5'}`}
     >
       {/* Floating hover / tap toolbar */}
-      {!isEditing && (canReact || canReply || canEdit || canDelete || canPin || msg.content || (!isOwn && onTipAuthor)) && (
+      {!isEditing && (canReact || canReply || canEdit || canDelete || canPin || msg.content) && (
         <div
           data-reaction-picker="true"
           className={`transition-opacity absolute -top-4 right-1 sm:right-2 z-20 flex items-center gap-0.5 rounded-lg bg-[#0e0f11]/95 border border-white/15 p-0.5 shadow-xl ${
-            pickerOpen || isTapped || tipMenuOpen
+            pickerOpen || isTapped
               ? 'opacity-100 pointer-events-auto'
               : 'opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto focus-within:opacity-100 focus-within:pointer-events-auto'
           }`}
@@ -396,47 +391,6 @@ export const ChatMessageRow = memo(function ChatMessageRow({
             >
               <CornerUpLeft className="w-4 h-4 md:w-3.5 md:h-3.5" />
             </button>
-          )}
-
-          {!isOwn && onTipAuthor && (
-            <div className="relative">
-              <button
-                type="button"
-                onClick={() => setTipMenuOpen((v) => !v)}
-                title={`Gift Stars to ${displayName}`}
-                aria-label={`Gift Stars to ${displayName}`}
-                className={`w-8 h-8 md:w-7 md:h-7 rounded-md flex items-center justify-center transition-colors cursor-pointer ${
-                  tipMenuOpen
-                    ? 'text-amber-300 bg-amber-500/20'
-                    : 'text-amber-300/80 hover:text-amber-200 hover:bg-amber-500/15'
-                }`}
-              >
-                <Star className="w-4 h-4 md:w-3.5 md:h-3.5 fill-current" />
-              </button>
-              {tipMenuOpen && (
-                <div className="absolute right-0 top-full mt-1.5 z-30 rounded-xl bg-[#101218]/98 border border-amber-400/35 p-2 shadow-2xl flex items-center gap-1 whitespace-nowrap">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-amber-200/80 px-1">
-                    Gift
-                  </span>
-                  {[10, 25, 50, 100].map((amt) => (
-                    <button
-                      key={amt}
-                      type="button"
-                      disabled={tipBusy}
-                      onClick={async () => {
-                        setTipBusy(true);
-                        await onTipAuthor(msg, amt);
-                        setTipBusy(false);
-                        setTipMenuOpen(false);
-                      }}
-                      className="px-2 py-1 rounded-md bg-amber-500/15 hover:bg-amber-500/30 border border-amber-400/35 text-[11px] font-bold text-amber-200 tabular-nums transition-colors cursor-pointer disabled:opacity-50"
-                    >
-                      +{amt} ⭐
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
           )}
 
           {canPin && (

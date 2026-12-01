@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Award, Camera, Check, ChevronDown, Lock, Plus, Star, X } from 'lucide-react';
+import { Camera, Check, ChevronDown, Lock, Plus, X } from 'lucide-react';
 import type { UserProfile } from '../lib/storage';
 import {
   buildRoleNamePresentation,
@@ -10,7 +10,6 @@ import { buildUserNamePresentation } from '../lib/userStyles';
 import { getProfileEffectById } from '../lib/profileEffects';
 import { getAvatarDecorationById, getProfileFrameById } from '../lib/vitroCatalog';
 import { getUserEquippedBadges, type GlobalBadge } from '../lib/badges';
-import { getEffectiveStars, getUserStarFlair } from '../lib/stars';
 import { AvatarMedia, BannerMedia } from './ProfileMedia';
 import { ProfileEffectOverlay } from './ProfileEffectOverlay';
 import { ProfileFrameOverlay } from './ProfileFrameOverlay';
@@ -32,7 +31,6 @@ interface ProfileCardProps {
   canManageRoles?: boolean;
   canToggleRole?: (role: ServerRole) => boolean;
   onToggleRole?: (roleId: string) => void;
-  onTipStars?: (amount: number) => Promise<{ ok: boolean; error?: string }>;
 }
 
 export function ProfileCard({
@@ -50,21 +48,14 @@ export function ProfileCard({
   canManageRoles = false,
   canToggleRole,
   onToggleRole,
-  onTipStars,
 }: ProfileCardProps) {
   const [roleDropdownOpen, setRoleDropdownOpen] = useState(false);
   const [roleSearch, setRoleSearch] = useState('');
-  const [tippingAmount, setTippingAmount] = useState<number | null>(null);
-  const [tipStatus, setTipStatus] = useState<{ tone: 'ok' | 'err'; text: string } | null>(
-    null,
-  );
   const roleDropdownRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     setRoleDropdownOpen(false);
     setRoleSearch('');
-    setTipStatus(null);
-    setTippingAmount(null);
   }, [profile.id]);
 
   useEffect(() => {
@@ -133,8 +124,6 @@ export function ProfileCard({
 
   const profileTheme = profile.profileTheme ?? null;
   const namePres = buildUserNamePresentation(profile.nameStyle);
-  const profileStars = getEffectiveStars(profile);
-  const starFlair = getUserStarFlair(profile);
 
   const themedOuterStyle = profileTheme
     ? {
@@ -306,21 +295,6 @@ export function ProfileCard({
                   @{profile.username.trim().replace(/^@+/, '') || 'user'}
                   {profile.pronouns.trim() ? ` · ${profile.pronouns.trim()}` : ''}
                 </p>
-                <div className="mt-1.5 flex items-center gap-2 flex-wrap text-[11px] font-semibold">
-                  <span className="inline-flex items-center gap-1 text-amber-300 tabular-nums">
-                    <Star className="w-3 h-3 fill-amber-300 shrink-0" />
-                    {profileStars.toLocaleString()} Stars
-                  </span>
-                  {starFlair && (
-                    <span
-                      className="inline-flex items-center gap-1"
-                      style={{ color: starFlair.accentColor }}
-                    >
-                      · <Award className="w-3 h-3 shrink-0" />
-                      {starFlair.label}
-                    </span>
-                  )}
-                </div>
               </div>
 
               {(assignedRoles.length > 0 || assignableRoles.length > 0) && (
@@ -483,46 +457,6 @@ export function ProfileCard({
                   </p>
                 )}
               </div>
-              {onTipStars && (
-                <div className="pt-3.5 border-t border-white/10 space-y-2">
-                  <p className="text-[11px] font-bold uppercase tracking-wider text-white/60">
-                    Gift Stars
-                  </p>
-                  <div className="grid grid-cols-4 gap-1.5">
-                    {[10, 25, 50, 100].map((amt) => (
-                      <button
-                        key={amt}
-                        type="button"
-                        disabled={tippingAmount !== null}
-                        onClick={async () => {
-                          setTippingAmount(amt);
-                          setTipStatus(null);
-                          const res = await onTipStars(amt);
-                          setTippingAmount(null);
-                          setTipStatus(
-                            res.ok
-                              ? { tone: 'ok', text: `Gifted +${amt} Stars!` }
-                              : { tone: 'err', text: res.error || 'Could not gift Stars.' },
-                          );
-                        }}
-                        className="h-8 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/35 text-xs font-bold text-amber-200 tabular-nums inline-flex items-center justify-center gap-1 transition-colors cursor-pointer disabled:opacity-50"
-                      >
-                        <Star className="w-3 h-3 text-amber-300 fill-amber-300 shrink-0" />
-                        <span>{amt}</span>
-                      </button>
-                    ))}
-                  </div>
-                  {tipStatus && (
-                    <p
-                      className={`text-[11px] font-medium ${
-                        tipStatus.tone === 'ok' ? 'text-emerald-300' : 'text-rose-300'
-                      }`}
-                    >
-                      {tipStatus.text}
-                    </p>
-                  )}
-                </div>
-              )}
             </div>
 
             <div className="pt-3.5 border-t border-white/10 space-y-1.5">

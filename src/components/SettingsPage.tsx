@@ -4,17 +4,13 @@ import { AnimatePresence, motion } from 'motion/react';
 import {
   ArrowLeftRight,
   Bot,
-  CalendarDays,
   Check,
   ChevronLeft,
   ChevronRight,
   LogOut,
   RotateCcw,
-  ShoppingBag,
   Snowflake,
   Sparkles,
-  Star,
-  Trophy,
   UserPlus,
   X,
 } from 'lucide-react';
@@ -78,16 +74,6 @@ import {
   type UserNameStyle,
   type UserProfileTheme,
 } from '../lib/userStyles';
-import { StarsHubModal, type StarsHubTab } from './StarsHubModal';
-import {
-  getEffectiveSpinTickets,
-  getEffectiveStars,
-  getNormalizedDailyRewards,
-  getStreakShields,
-  getUserStarFlair,
-  hasClaimableStarAction,
-  hasDoubleDailyBuff,
-} from '../lib/stars';
 
 interface SettingsPageProps {
   user: UserProfile;
@@ -102,7 +88,6 @@ interface SettingsPageProps {
 
 type SettingsTab =
   | 'profiles'
-  | 'stars-rewards'
   | 'switch-accounts'
   | 'install-app'
   | 'avatar-decorations'
@@ -144,7 +129,6 @@ export function SettingsPage({
   const [pendingCrop, setPendingCrop] = useState<PendingCrop | null>(null);
   const [saveError, setSaveError] = useState('');
   const [pendingStaffAppsCount, setPendingStaffAppsCount] = useState(0);
-  const [starsHubTab, setStarsHubTab] = useState<StarsHubTab | null>(null);
 
   useEffect(() => {
     if (!isAdmin) {
@@ -254,36 +238,6 @@ export function SettingsPage({
       if (idx >= 0) setPreviewCloseAnimationIndex(idx);
     }
   }, [user.id]);
-
-  // Keep live Star economy fields synced without clobbering unsaved profile edits
-  useEffect(() => {
-    setDraft((prev) => ({
-      ...prev,
-      stars: user.stars,
-      totalStarsEarned: user.totalStarsEarned,
-      spinTickets: user.spinTickets,
-      streakShields: user.streakShields,
-      doubleDailyBuff: user.doubleDailyBuff,
-      starAccountInitialized: user.starAccountInitialized,
-      dailyRewards: user.dailyRewards,
-      spinState: user.spinState,
-      questProgress: user.questProgress,
-      unlockedStarItemIds: user.unlockedStarItemIds,
-      equippedStarFlairId: user.equippedStarFlairId,
-    }));
-  }, [
-    user.stars,
-    user.totalStarsEarned,
-    user.spinTickets,
-    user.streakShields,
-    user.doubleDailyBuff,
-    user.starAccountInitialized,
-    user.dailyRewards,
-    user.spinState,
-    user.questProgress,
-    user.unlockedStarItemIds,
-    user.equippedStarFlairId,
-  ]);
 
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
@@ -658,7 +612,6 @@ export function SettingsPage({
 
   const activeTabLabel: Record<SettingsTab, string> = {
     profiles: 'Profiles',
-    'stars-rewards': 'Stars & Rewards',
     'switch-accounts': 'Switch Accounts',
     'install-app': 'Install App',
     'avatar-decorations': 'Avatar Decorations',
@@ -756,28 +709,6 @@ export function SettingsPage({
           >
             <span>Profiles</span>
             <ChevronRight className="w-4 h-4 text-white/35 md:hidden" />
-          </button>
-          <button
-            type="button"
-            onClick={() => selectTab('stars-rewards')}
-            className={`w-full text-left px-2.5 md:px-2 py-2.5 md:py-1.5 rounded-lg md:rounded-none text-[15px] flex items-center justify-between transition-colors cursor-pointer ${
-              activeTab === 'stars-rewards'
-                ? 'font-semibold text-white bg-white/[0.06] md:bg-transparent'
-                : 'font-medium text-amber-200/80 md:text-amber-300/75 hover:text-amber-200'
-            }`}
-          >
-            <span className="inline-flex items-center gap-1.5">
-              <span>Stars &amp; Rewards</span>
-            </span>
-            <div className="flex items-center gap-1.5 shrink-0">
-              <span className="text-[11px] font-bold text-amber-300 tabular-nums">
-                {getEffectiveStars(user).toLocaleString()} ★
-              </span>
-              {hasClaimableStarAction(user) && (
-                <span className="w-2 h-2 rounded-full bg-amber-300" />
-              )}
-              <ChevronRight className="w-4 h-4 text-white/35 md:hidden" />
-            </div>
           </button>
           <button
             type="button"
@@ -2672,144 +2603,6 @@ export function SettingsPage({
               </div>
             )}
 
-            {activeTab === 'stars-rewards' && (() => {
-              const stars = getEffectiveStars(user);
-              const tickets = getEffectiveSpinTickets(user);
-              const daily = getNormalizedDailyRewards(user);
-              const shields = getStreakShields(user);
-              const doubled = hasDoubleDailyBuff(user);
-              const flair = getUserStarFlair(user);
-              return (
-                <div className="space-y-6">
-                  <div className="border-b border-white/10 pb-4 flex flex-wrap items-center justify-between gap-3">
-                    <div>
-                      <h1
-                        className="text-[18px] font-bold uppercase tracking-wide text-white"
-                        style={{ fontFamily: 'var(--font-display)' }}
-                      >
-                        Stars &amp; Rewards
-                      </h1>
-                      <p className="mt-1 text-xs text-white/55">
-                        Claim Daily Rewards, spin the Star Wheel, complete quests, and unlock Star Vault collectibles.
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setStarsHubTab('daily')}
-                      className="h-10 px-4 rounded-xl bg-amber-400 hover:bg-amber-300 text-[#1a1103] text-xs font-extrabold inline-flex items-center gap-2 transition-colors cursor-pointer"
-                    >
-                      <Star className="w-4 h-4 fill-[#1a1103]" />
-                      <span>Open Full Stars Hub</span>
-                    </button>
-                  </div>
-
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                    <div className="mac-glass-subtle rounded-xl p-4 border border-amber-400/25 space-y-1">
-                      <span className="text-[11px] font-bold uppercase tracking-wider text-white/55">
-                        Star Balance
-                      </span>
-                      <p className="text-xl font-extrabold text-amber-300 tabular-nums">
-                        {stars.toLocaleString()} ⭐
-                      </p>
-                    </div>
-                    <div className="mac-glass-subtle rounded-xl p-4 border border-white/10 space-y-1">
-                      <span className="text-[11px] font-bold uppercase tracking-wider text-white/55">
-                        Spin Tickets
-                      </span>
-                      <p className="text-xl font-extrabold text-emerald-300 tabular-nums">
-                        {tickets}
-                      </p>
-                    </div>
-                    <div className="mac-glass-subtle rounded-xl p-4 border border-white/10 space-y-1">
-                      <span className="text-[11px] font-bold uppercase tracking-wider text-white/55">
-                        Daily Streak
-                      </span>
-                      <p className="text-xl font-extrabold text-orange-300 tabular-nums">
-                        {daily.streak}d
-                      </p>
-                    </div>
-                    <div className="mac-glass-subtle rounded-xl p-4 border border-white/10 space-y-1">
-                      <span className="text-[11px] font-bold uppercase tracking-wider text-white/55">
-                        Equipped Flair
-                      </span>
-                      <p
-                        className="text-sm font-bold truncate pt-1"
-                        style={{ color: flair?.accentColor || 'rgba(255,255,255,0.55)' }}
-                      >
-                        {flair ? flair.label : 'None yet'}
-                      </p>
-                    </div>
-                  </div>
-
-                  {(shields > 0 || doubled) && (
-                    <div className="mac-glass-subtle rounded-xl px-4 py-3 border border-white/12 flex flex-wrap items-center gap-4 text-xs font-semibold text-white/80">
-                      {shields > 0 && (
-                        <span className="text-cyan-300 tabular-nums">
-                          {shields} Streak Shield{shields === 1 ? '' : 's'} ready
-                        </span>
-                      )}
-                      {doubled && (
-                        <span className="text-pink-300">
-                          2x Daily Reward Booster active for your next claim
-                        </span>
-                      )}
-                    </div>
-                  )}
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    {(
-                      [
-                        {
-                          tab: 'daily' as StarsHubTab,
-                          title: 'Daily Rewards Calendar',
-                          desc: 'Claim escalating Stars & Spin Tickets across a 7-day cycle.',
-                          icon: CalendarDays,
-                        },
-                        {
-                          tab: 'wheel' as StarsHubTab,
-                          title: 'Star Spin Wheel Arcade',
-                          desc: 'Spin for Stars, Free Tickets, Boosters, and the 750-Star Jackpot.',
-                          icon: Sparkles,
-                        },
-                        {
-                          tab: 'vault' as StarsHubTab,
-                          title: 'Star Vault Exchange',
-                          desc: 'Unlock exclusive Star Themes, Name Styles, Flairs, and Spin Tickets.',
-                          icon: ShoppingBag,
-                        },
-                        {
-                          tab: 'quests' as StarsHubTab,
-                          title: 'Quests & Leaderboard',
-                          desc: 'Complete daily tasks and climb the live Community Star Leaders.',
-                          icon: Trophy,
-                        },
-                      ]
-                    ).map((card) => {
-                      const Icon = card.icon;
-                      return (
-                        <button
-                          key={card.tab}
-                          type="button"
-                          onClick={() => setStarsHubTab(card.tab)}
-                          className="mac-glass-subtle rounded-xl p-4 border border-white/12 hover:border-amber-400/45 text-left flex items-start gap-3 transition-colors cursor-pointer"
-                        >
-                          <div className="w-10 h-10 rounded-xl bg-amber-500/15 border border-amber-400/30 flex items-center justify-center shrink-0">
-                            <Icon className="w-5 h-5 text-amber-300" />
-                          </div>
-                          <div className="min-w-0">
-                            <p className="text-sm font-bold text-white">{card.title}</p>
-                            <p className="text-xs text-white/55 mt-0.5 leading-relaxed">
-                              {card.desc}
-                            </p>
-                          </div>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              );
-            })()}
-
             {activeTab === 'bot-auth' && (
               <div className="space-y-6">
                 <div className="border-b border-white/10 pb-4">
@@ -2974,16 +2767,6 @@ export function SettingsPage({
         )}
       </AnimatePresence>
 
-      {/* Stars & Rewards Hub Modal */}
-      <AnimatePresence>
-        {starsHubTab !== null && (
-          <StarsHubModal
-            user={user}
-            initialTab={starsHubTab}
-            onClose={() => setStarsHubTab(null)}
-          />
-        )}
-      </AnimatePresence>
     </div>
   );
 }
