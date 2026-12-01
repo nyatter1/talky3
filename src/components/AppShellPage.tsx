@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { AnimatePresence, motion } from 'motion/react';
 import {
   ChevronDown,
   ChevronLeft,
@@ -186,16 +188,6 @@ export function AppShellPage({
       ) {
         setServerMenuOpen(false);
       }
-      if (
-        selectedMemberId &&
-        popoutRef.current &&
-        !popoutRef.current.contains(e.target as Node)
-      ) {
-        const targetEl = e.target as HTMLElement | null;
-        if (!targetEl?.closest('[data-member-row="true"]')) {
-          setSelectedMemberId(null);
-        }
-      }
     }
     function handleKeyDown(e: KeyboardEvent) {
       if (e.key === 'Escape') {
@@ -209,7 +201,7 @@ export function AppShellPage({
       document.removeEventListener('mousedown', handlePointerDown);
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [serverMenuOpen, selectedMemberId]);
+  }, [serverMenuOpen]);
 
   const { onlineMembers, offlineMembers, roleGroups, ungroupedOnline } = useMemo(() => {
     const allMembers = members.some((m) => m.id === user.id)
@@ -1247,38 +1239,56 @@ export function AppShellPage({
                 <div className="flex-1" />
               )}
 
-              {/* Member Profile Popout (bottom sheet on mobile, floating card on desktop) */}
-              {selectedMember && (
-                <div
-                  onClick={() => setSelectedMemberId(null)}
-                  className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 md:bg-transparent md:backdrop-blur-none md:pointer-events-none md:block md:static"
-                >
-                  <div
-                    ref={popoutRef}
-                    onClick={(e) => e.stopPropagation()}
-                    className="w-full max-w-[380px] max-h-[86dvh] overflow-y-auto rounded-t-2xl sm:rounded-xl md:max-h-none md:overflow-visible md:pointer-events-auto md:absolute md:right-4 md:top-4 md:z-40 md:w-[340px] shadow-2xl relative pb-[env(safe-area-inset-bottom)] md:pb-0"
-                  >
-                    <button
-                      type="button"
-                      onClick={() => setSelectedMemberId(null)}
-                      aria-label="Close profile"
-                      className="md:hidden absolute top-3 right-3 z-30 w-8 h-8 rounded-full bg-black/60 backdrop-blur-md border border-white/20 text-white/85 flex items-center justify-center cursor-pointer"
-                    >
-                      <X className="w-4 h-4" />
-                    </button>
-                    <ProfileCard
-                      profile={selectedMember}
-                      globalBadges={globalBadges}
-                      serverRoles={server.roles}
-                      memberRoleIds={server.memberRoles?.[selectedMember.id] || []}
-                      canManageRoles={canEditMemberRoles}
-                      onToggleRole={(roleId) =>
-                        handleToggleSelectedMemberRole(selectedMember.id, roleId)
-                      }
-                    />
-                  </div>
-                </div>
-              )}
+              {/* Centered User Profile Modal with Blurred Backdrop */}
+              {typeof document !== 'undefined' &&
+                createPortal(
+                  <AnimatePresence>
+                    {selectedMember && (
+                      <motion.div
+                        key="member-profile-modal"
+                        initial={{ opacity: 0 }}
+                        animate={{ opacity: 1 }}
+                        exit={{ opacity: 0 }}
+                        transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
+                        onClick={() => setSelectedMemberId(null)}
+                        role="dialog"
+                        aria-modal="true"
+                        aria-label={`${selectedMember.displayName || selectedMember.username} profile`}
+                        className="fixed inset-0 z-[70] bg-black/60 backdrop-blur-md overflow-y-auto flex items-center justify-center p-4 sm:p-6 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))]"
+                      >
+                        <motion.div
+                          ref={popoutRef}
+                          initial={{ opacity: 0, scale: 0.96 }}
+                          animate={{ opacity: 1, scale: 1 }}
+                          exit={{ opacity: 0, scale: 0.96 }}
+                          transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+                          onClick={(e) => e.stopPropagation()}
+                          className="w-full max-w-[360px] sm:max-w-[380px] my-auto relative shadow-2xl"
+                        >
+                          <button
+                            type="button"
+                            onClick={() => setSelectedMemberId(null)}
+                            aria-label="Close profile"
+                            className="absolute top-3 right-3 z-30 w-8 h-8 rounded-full bg-black/65 hover:bg-black/85 backdrop-blur-md border border-white/20 text-white/85 hover:text-white flex items-center justify-center transition-colors cursor-pointer"
+                          >
+                            <X className="w-4 h-4" />
+                          </button>
+                          <ProfileCard
+                            profile={selectedMember}
+                            globalBadges={globalBadges}
+                            serverRoles={server.roles}
+                            memberRoleIds={server.memberRoles?.[selectedMember.id] || []}
+                            canManageRoles={canEditMemberRoles}
+                            onToggleRole={(roleId) =>
+                              handleToggleSelectedMemberRole(selectedMember.id, roleId)
+                            }
+                          />
+                        </motion.div>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>,
+                  document.body,
+                )}
             </div>
           </>
         )}
