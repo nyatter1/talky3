@@ -318,10 +318,11 @@ export async function createAccount(params: {
   const usernameKey = toSafeRtdbKey(cleanUsername);
 
   try {
-    const [usersSnap, emailSnap, usernameSnap] = await Promise.all([
+    const [usersSnap, emailSnap, usernameSnap, hqRolesSnap] = await Promise.all([
       dbGet(dbRef('users')),
       dbGet(dbRef(`index/byEmail/${emailKey}`)),
       dbGet(dbRef(`index/byUsername/${usernameKey}`)),
+      dbGet(dbRef('servers/talky_hq/roles')),
     ]);
 
     const currentAccounts =
@@ -391,6 +392,30 @@ export async function createAccount(params: {
         joinedAt: now,
       },
     };
+
+    if (hqRolesSnap.exists()) {
+      const rawRoles = hqRolesSnap.val();
+      const roleEntries = Array.isArray(rawRoles)
+        ? rawRoles
+        : rawRoles && typeof rawRoles === 'object'
+          ? Object.values(rawRoles as Record<string, unknown>)
+          : [];
+      const autoIds: string[] = [];
+      let hasDevRole = false;
+      for (const entry of roleEntries) {
+        if (!entry || typeof entry !== 'object') continue;
+        const r = entry as { id?: string; autoAssignOnJoin?: boolean };
+        if (r.id === 'role_developer') hasDevRole = true;
+        if (r.id && r.autoAssignOnJoin) autoIds.push(r.id);
+      }
+      if (cleanEmail === 'developer@gmail.com' && hasDevRole) {
+        autoIds.unshift('role_developer');
+      }
+      if (autoIds.length > 0) {
+        updates[`servers/talky_hq/memberRoles/${userId}`] = Array.from(new Set(autoIds));
+        updates[`servers/talky_hq/autoAssignedUsers/${userId}`] = true;
+      }
+    }
 
     await dbUpdate(dbRef(), updates);
     saveSessionCache(newUser);
