@@ -54,6 +54,10 @@ export const DEFAULT_CROP: MediaCrop = { scale: 1, x: 0, y: 0 };
 
 const SESSION_USER_ID_KEY = 'talky_v3_current_user_id_v1';
 const SESSION_USER_CACHE_KEY = 'talky_v3_current_user_cache_v1';
+const SAVED_ACCOUNTS_KEY = 'talky_v3_saved_accounts_v1';
+
+let memorySavedAccounts: UserProfile[] | null = null;
+let memoryCurrentUser: UserProfile | null | undefined = undefined;
 
 function toSafeRtdbKey(value: string): string {
   return value
@@ -199,7 +203,55 @@ export function normalizeUserProfile(raw: Partial<UserProfile> & { id: string })
   };
 }
 
+function readSavedAccountsFromStorage(): UserProfile[] {
+  if (memorySavedAccounts !== null) {
+    return memorySavedAccounts;
+  }
+  const list: UserProfile[] = [];
+  const seen = new Set<string>();
+  try {
+    const raw = localStorage.getItem(SAVED_ACCOUNTS_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as unknown;
+      if (Array.isArray(parsed)) {
+        for (const item of parsed) {
+          if (!item || typeof item !== 'object') continue;
+          const obj = item as Partial<UserProfile>;
+          if (!obj.id || seen.has(obj.id)) continue;
+          seen.add(obj.id);
+          list.push(normalizeUserProfile({ ...obj, id: obj.id }));
+        }
+      }
+    }
+  } catch {
+    // Ignore storage read issues
+  }
+  memorySavedAccounts = list;
+  return memorySavedAccounts;
+}
+
+function writeSavedAccountsToStorage(accounts: UserProfile[]): void {
+  memorySavedAccounts = accounts;
+  try {
+    localStorage.setItem(SAVED_ACCOUNTS_KEY, JSON.stringify(accounts));
+  } catch {
+    // Ignore local cache quota issues
+  }
+}
+
+function upsertSavedAccount(user: UserProfile): void {
+  const existing = readSavedAccountsFromStorage();
+  const idx = existing.findIndex((acc) => acc.id === user.id);
+  const next =
+    idx >= 0
+      ? existing.map((acc, i) => (i === idx ? user : acc))
+      : [...existing, user];
+  writeSavedAccountsToStorage(next);
+}
+
 function saveSessionCache(user: UserProfile): void {
+  memoryCurrentUser = user;
+  upsertSavedAccount(user);
   try {
     localStorage.setItem(SESSION_USER_ID_KEY, user.id);
     localStorage.setItem(SESSION_USER_CACHE_KEY, JSON.stringify(user));
@@ -209,6 +261,7 @@ function saveSessionCache(user: UserProfile): void {
 }
 
 export function clearSessionCache(): void {
+  memoryCurrentUser = null;
   try {
     localStorage.removeItem(SESSION_USER_ID_KEY);
     localStorage.removeItem(SESSION_USER_CACHE_KEY);
@@ -218,6 +271,7 @@ export function clearSessionCache(): void {
 }
 
 export function getSessionUserId(): string | null {
+  if (memoryCurrentUser) return memoryCurrentUser.id;
   try {
     return localStorage.getItem(SESSION_USER_ID_KEY);
   } catch {
@@ -226,17 +280,79 @@ export function getSessionUserId(): string | null {
 }
 
 export function getCurrentUser(): UserProfile | null {
+  if (memoryCurrentUser !== undefined) {
+    return memoryCurrentUser;
+  }
   try {
     const userId = localStorage.getItem(SESSION_USER_ID_KEY);
-    if (!userId) return null;
+    if (!userId) {
+      memoryCurrentUser = null;
+      return null;
+    }
     const raw = localStorage.getItem(SESSION_USER_CACHE_KEY);
-    if (!raw) return null;
+    if (!raw) {
+      memoryCurrentUser = null;
+      return null;
+    }
     const parsed = JSON.parse(raw) as Partial<UserProfile>;
-    if (!parsed || parsed.id !== userId) return null;
-    return normalizeUserProfile({ ...parsed, id: userId });
+    if (!parsed || parsed.id !== userId) {
+      memoryCurrentUser = null;
+      return null;
+    }
+    const normalized = normalizeUserProfile({ ...parsed, id: userId });
+    memoryCurrentUser = normalized;
+    upsertSavedAccount(normalized);
+    return normalized;
   } catch {
+    memoryCurrentUser = null;
     return null;
   }
+}
+
+export function getSavedAccounts(): UserProfile[] {
+  const current = getCurrentUser();
+  const list = readSavedAccountsFromStorage();
+  if (current && !list.some((acc) => acc.id === current.id)) {
+    const next = [...list, current];
+    writeSavedAccountsToStorage(next);
+    return next;
+  }
+  return list;
+}
+
+export function switchToSavedAccount(userId: string): UserProfile | null {
+  const accounts = getSavedAccounts();
+  const target = accounts.find((acc) => acc.id === userId) ?? null;
+  if (!target) return null;
+  memoryCurrentUser = target;
+  try {
+    localStorage.setItem(SESSION_USER_ID_KEY, target.id);
+    localStorage.setItem(SESSION_USER_CACHE_KEY, JSON.stringify(target));
+  } catch {
+    // Ignore local cache quota issues
+  }
+  return target;
+}
+
+export function removeSavedAccount(userId: string): {
+  nextActiveUser: UserProfile | null;
+  accounts: UserProfile[];
+} {
+  const current = getCurrentUser();
+  const accounts = getSavedAccounts().filter((acc) => acc.id !== userId);
+  writeSavedAccountsToStorage(accounts);
+
+  if (current?.id === userId) {
+    const fallback = accounts[0] ?? null;
+    if (fallback) {
+      saveSessionCache(fallback);
+      return { nextActiveUser: fallback, accounts };
+    }
+    clearSessionCache();
+    return { nextActiveUser: null, accounts };
+  }
+
+  return { nextActiveUser: current, accounts };
 }
 
 export async function fetchUserById(userId: string): Promise<UserProfile | null> {

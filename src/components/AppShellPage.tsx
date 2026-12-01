@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import {
+  ArrowLeftRight,
   ChevronDown,
   ChevronLeft,
   Compass,
@@ -68,6 +69,7 @@ import {
 import { ChannelDividerModal } from './ChannelDividerModal';
 import { ChannelChatView } from './ChannelChatView';
 import { CreateServerModal } from './CreateServerModal';
+import { AccountSwitcherModal } from './AccountSwitcherModal';
 import {
   GlobalServerDirectory,
   type DirectoryFilter,
@@ -75,6 +77,7 @@ import {
 
 interface AppShellPageProps {
   user: UserProfile;
+  savedAccounts: UserProfile[];
   servers: ServerProfile[];
   server: ServerProfile;
   members: UserProfile[];
@@ -84,6 +87,9 @@ interface AppShellPageProps {
   onSelectChannel?: (channelId: string | null) => void;
   onSelectServer: (serverId: string) => void;
   onServerCreated: (server: ServerProfile) => void;
+  onSwitchAccount: (userId: string) => void;
+  onAccountAdded: (user: UserProfile) => void;
+  onRemoveAccount: (userId: string) => void;
   onOpenSettings: () => void;
   onOpenServerSettings: () => void;
 }
@@ -93,6 +99,7 @@ type MobilePanel = 'browse' | 'chat' | 'members';
 
 export function AppShellPage({
   user,
+  savedAccounts,
   servers,
   server,
   members,
@@ -102,6 +109,9 @@ export function AppShellPage({
   onSelectChannel,
   onSelectServer,
   onServerCreated,
+  onSwitchAccount,
+  onAccountAdded,
+  onRemoveAccount,
   onOpenSettings,
   onOpenServerSettings,
 }: AppShellPageProps) {
@@ -113,6 +123,7 @@ export function AppShellPage({
   const [showMembers, setShowMembers] = useState(true);
   const [serverMenuOpen, setServerMenuOpen] = useState(false);
   const [createServerOpen, setCreateServerOpen] = useState(false);
+  const [accountSwitcherOpen, setAccountSwitcherOpen] = useState(false);
   const [userBarHovered, setUserBarHovered] = useState(false);
   const [hoveredMemberId, setHoveredMemberId] = useState<string | null>(null);
   const [selectedMemberId, setSelectedMemberId] = useState<string | null>(null);
@@ -981,6 +992,20 @@ export function AppShellPage({
             </button>
             <button
               type="button"
+              onClick={() => setAccountSwitcherOpen(true)}
+              aria-label="Switch Accounts"
+              title={`Switch Accounts (${savedAccounts.length})`}
+              className="relative w-8 h-8 rounded-md flex items-center justify-center text-white/70 hover:text-white hover:bg-white/[0.1] transition-colors shrink-0 cursor-pointer"
+            >
+              <ArrowLeftRight className="w-4 h-4" />
+              {savedAccounts.length > 1 && (
+                <span className="absolute -top-0.5 -right-0.5 min-w-[14px] h-[14px] px-0.5 rounded-full bg-emerald-500 text-[9px] font-bold text-black flex items-center justify-center tabular-nums">
+                  {savedAccounts.length}
+                </span>
+              )}
+            </button>
+            <button
+              type="button"
               onClick={onOpenSettings}
               aria-label="User Settings"
               title="User Settings"
@@ -1654,6 +1679,26 @@ export function AppShellPage({
           }}
         />
       )}
+
+      {/* Instant Multi-Account Switcher Modal */}
+      <AnimatePresence>
+        {accountSwitcherOpen && (
+          <AccountSwitcherModal
+            currentUser={user}
+            savedAccounts={savedAccounts}
+            onSwitchAccount={(uid) => {
+              onSwitchAccount(uid);
+              setSelectedMemberId(null);
+            }}
+            onAccountAdded={(newUser) => {
+              onAccountAdded(newUser);
+              setSelectedMemberId(null);
+            }}
+            onRemoveAccount={onRemoveAccount}
+            onClose={() => setAccountSwitcherOpen(false)}
+          />
+        )}
+      </AnimatePresence>
     </div>
   );
 }

@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { MotionConfig } from 'motion/react';
 import { Navbar } from './components/Navbar';
 import { HeroTitle } from './components/HeroTitle';
@@ -17,9 +17,12 @@ import {
   clearSessionCache,
   fetchUserById,
   getCurrentUser,
+  getSavedAccounts,
   getSessionUserId,
+  removeSavedAccount,
   subscribeToBetaAccountCount,
   subscribeToUser,
+  switchToSavedAccount,
   type UserProfile,
 } from './lib/storage';
 import {
@@ -50,6 +53,7 @@ function getRouteFromHash(): Route {
 
 export default function App() {
   const [currentUser, setCurrentUser] = useState<UserProfile | null>(() => getCurrentUser());
+  const [savedAccounts, setSavedAccounts] = useState<UserProfile[]>(() => getSavedAccounts());
   const [servers, setServers] = useState<ServerProfile[]>(() => [
     createDefaultServerProfile(),
   ]);
@@ -58,6 +62,9 @@ export default function App() {
   const [presence, setPresence] = useState<Record<string, PresenceRecord>>({});
   const [globalBadges, setGlobalBadges] = useState<GlobalBadge[]>([]);
   const [betaAccountCount, setBetaAccountCount] = useState<number | null>(null);
+
+  const userServersCacheRef = useRef<Map<string, ServerProfile[]>>(new Map());
+  const userActiveServerRef = useRef<Map<string, string>>(new Map());
 
   const [route, setRoute] = useState<Route>(() => {
     const initial = getRouteFromHash();
@@ -110,6 +117,7 @@ export default function App() {
           return;
         }
         setCurrentUser(fresh);
+        setSavedAccounts(getSavedAccounts());
       })
       .catch(() => {
         // Keep cached user if offline momentarily
@@ -119,12 +127,14 @@ export default function App() {
       if (!active) return;
       if (liveUser) {
         setCurrentUser(liveUser);
+        setSavedAccounts(getSavedAccounts());
       }
     });
 
     ensureDefaultServerAndMembership(sessionId).catch(() => {});
     const unsubServers = subscribeToUserServers(currentUser, (liveServers) => {
       if (!active) return;
+      userServersCacheRef.current.set(sessionId, liveServers);
       setServers(liveServers);
     });
     const unsubPresence = subscribeToPresence((livePresence) => {
@@ -201,6 +211,74 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
   }
 
+  function handleSwitchAccount(targetUserId: string) {
+    if (currentUser?.id) {
+      userServersCacheRef.current.set(currentUser.id, servers);
+      userActiveServerRef.current.set(currentUser.id, activeServerId);
+    }
+    const targetUser = switchToSavedAccount(targetUserId);
+    if (!targetUser) return;
+
+    const cachedServers = userServersCacheRef.current.get(targetUser.id);
+    if (cachedServers && cachedServers.length > 0) {
+      setServers(cachedServers);
+    }
+    const cachedActiveServer = userActiveServerRef.current.get(targetUser.id);
+    const nextServerId = cachedActiveServer || DEFAULT_SERVER_ID;
+    setActiveServerId(nextServerId);
+
+    setCurrentUser(targetUser);
+    setSavedAccounts(getSavedAccounts());
+
+    if (route === 'server-settings') {
+      const nextSrv =
+        cachedServers?.find((s) => s.id === nextServerId) ??
+        createDefaultServerProfile();
+      if (!canManageServer(targetUser, nextSrv)) {
+        navigateTo('app', targetUser, nextSrv);
+      }
+    }
+  }
+
+  function handleAccountAdded(newUser: UserProfile) {
+    if (currentUser?.id) {
+      userServersCacheRef.current.set(currentUser.id, servers);
+      userActiveServerRef.current.set(currentUser.id, activeServerId);
+    }
+    setCurrentUser(newUser);
+    setSavedAccounts(getSavedAccounts());
+    if (route === 'login' || route === 'register' || route === 'home') {
+      navigateTo('app', newUser);
+    } else if (route === 'server-settings') {
+      navigateTo('app', newUser);
+    }
+  }
+
+  function handleRemoveAccount(targetUserId: string) {
+    userServersCacheRef.current.delete(targetUserId);
+    userActiveServerRef.current.delete(targetUserId);
+    const { nextActiveUser, accounts } = removeSavedAccount(targetUserId);
+    setSavedAccounts(accounts);
+    setCurrentUser(nextActiveUser);
+
+    if (!nextActiveUser) {
+      navigateTo('login', null);
+      return;
+    }
+
+    const cachedServers = userServersCacheRef.current.get(nextActiveUser.id);
+    if (cachedServers && cachedServers.length > 0) {
+      setServers(cachedServers);
+    }
+    const nextServerId =
+      userActiveServerRef.current.get(nextActiveUser.id) || DEFAULT_SERVER_ID;
+    setActiveServerId(nextServerId);
+
+    if (route === 'server-settings') {
+      navigateTo('app', nextActiveUser);
+    }
+  }
+
   return (
     <MotionConfig reducedMotion="user">
       <div className="relative min-h-dvh bg-[#04090c] text-white overflow-x-hidden">
@@ -261,6 +339,7 @@ export default function App() {
           <main className="relative z-10">
             <AppShellPage
               user={currentUser}
+              savedAccounts={savedAccounts}
               servers={servers}
               server={activeServer}
               members={members}
@@ -273,6 +352,9 @@ export default function App() {
                 );
                 setActiveServerId(created.id);
               }}
+              onSwitchAccount={handleSwitchAccount}
+              onAccountAdded={handleAccountAdded}
+              onRemoveAccount={handleRemoveAccount}
               onOpenSettings={() => navigateTo('settings', currentUser)}
               onOpenServerSettings={() =>
                 navigateTo('server-settings', currentUser, activeServer)
@@ -283,8 +365,15 @@ export default function App() {
           <main className="relative z-10">
             <SettingsPage
               user={currentUser}
+              savedAccounts={savedAccounts}
               globalBadges={globalBadges}
-              onUserUpdated={(updated) => setCurrentUser(updated)}
+              onUserUpdated={(updated) => {
+                setCurrentUser(updated);
+                setSavedAccounts(getSavedAccounts());
+              }}
+              onSwitchAccount={handleSwitchAccount}
+              onAccountAdded={handleAccountAdded}
+              onRemoveAccount={handleRemoveAccount}
               onClose={() => navigateTo('app', currentUser)}
             />
           </main>
@@ -312,6 +401,7 @@ export default function App() {
             <main className="relative z-10">
               <AppShellPage
                 user={currentUser}
+                savedAccounts={savedAccounts}
                 servers={servers}
                 server={activeServer}
                 members={members}
@@ -324,6 +414,9 @@ export default function App() {
                   );
                   setActiveServerId(created.id);
                 }}
+                onSwitchAccount={handleSwitchAccount}
+                onAccountAdded={handleAccountAdded}
+                onRemoveAccount={handleRemoveAccount}
                 onOpenSettings={() => navigateTo('settings', currentUser)}
                 onOpenServerSettings={() =>
                   navigateTo('server-settings', currentUser, activeServer)
@@ -338,7 +431,7 @@ export default function App() {
               betaCount={betaAccountCount}
               onChangeMode={(mode) => navigateTo(mode)}
               onAuthSuccess={(user) => {
-                setCurrentUser(user);
+                handleAccountAdded(user);
                 navigateTo('app', user);
               }}
             />

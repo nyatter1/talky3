@@ -1,0 +1,448 @@
+import { type FormEvent, useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { motion } from 'motion/react';
+import {
+  ArrowLeft,
+  ArrowLeftRight,
+  Check,
+  Lock,
+  LogOut,
+  UserPlus,
+  X,
+} from 'lucide-react';
+import {
+  BETA_MAX_ACCOUNTS,
+  createAccount,
+  loginAccount,
+  subscribeToBetaAccountCount,
+  type UserProfile,
+} from '../lib/storage';
+import { getAvatarDecorationById } from '../lib/vitroCatalog';
+import { AvatarMedia } from './ProfileMedia';
+
+interface AccountSwitcherModalProps {
+  currentUser: UserProfile;
+  savedAccounts: UserProfile[];
+  initialView?: 'list' | 'add';
+  onSwitchAccount: (userId: string) => void;
+  onAccountAdded: (user: UserProfile) => void;
+  onRemoveAccount: (userId: string) => void;
+  onClose: () => void;
+}
+
+export function AccountSwitcherModal({
+  currentUser,
+  savedAccounts,
+  initialView = 'list',
+  onSwitchAccount,
+  onAccountAdded,
+  onRemoveAccount,
+  onClose,
+}: AccountSwitcherModalProps) {
+  const [view, setView] = useState<'list' | 'add'>(initialView);
+  const [addMode, setAddMode] = useState<'login' | 'register'>('login');
+  const [identity, setIdentity] = useState('');
+  const [password, setPassword] = useState('');
+  const [regEmail, setRegEmail] = useState('');
+  const [regDisplayName, setRegDisplayName] = useState('');
+  const [regUsername, setRegUsername] = useState('');
+  const [regPassword, setRegPassword] = useState('');
+  const [betaCount, setBetaCount] = useState<number | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (view !== 'add' || addMode !== 'register') return;
+    return subscribeToBetaAccountCount(setBetaCount);
+  }, [view, addMode]);
+
+  useEffect(() => {
+    function handleKeyDown(e: KeyboardEvent) {
+      if (e.key === 'Escape') {
+        onClose();
+      }
+    }
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [onClose]);
+
+  const isBetaFull = betaCount !== null && betaCount >= BETA_MAX_ACCOUNTS;
+
+  async function handleSubmitAdd(e: FormEvent) {
+    e.preventDefault();
+    if (submitting) return;
+    setError('');
+    setSubmitting(true);
+
+    try {
+      if (addMode === 'login') {
+        const res = await loginAccount(identity, password);
+        if (!res.user) {
+          setError(res.error || 'Invalid login or password.');
+          return;
+        }
+        onAccountAdded(res.user);
+        onClose();
+        return;
+      }
+
+      if (isBetaFull) {
+        setError(
+          `Beta registration is full (${BETA_MAX_ACCOUNTS} / ${BETA_MAX_ACCOUNTS} accounts).`,
+        );
+        return;
+      }
+
+      const res = await createAccount({
+        email: regEmail,
+        displayName: regDisplayName,
+        username: regUsername,
+        password: regPassword,
+      });
+      if (!res.user) {
+        setError(res.error || 'Could not create account.');
+        return;
+      }
+      onAccountAdded(res.user);
+      onClose();
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  if (typeof document === 'undefined') return null;
+
+  return createPortal(
+    <div
+      onClick={onClose}
+      role="dialog"
+      aria-modal="true"
+      aria-label="Switch Accounts"
+      className="fixed inset-0 z-[80] bg-black/65 backdrop-blur-md flex items-center justify-center p-4"
+    >
+      <motion.div
+        initial={{ opacity: 0, scale: 0.96, y: 8 }}
+        animate={{ opacity: 1, scale: 1, y: 0 }}
+        exit={{ opacity: 0, scale: 0.96, y: 8 }}
+        transition={{ duration: 0.14, ease: [0.16, 1, 0.3, 1] }}
+        onClick={(e) => e.stopPropagation()}
+        className="mac-glass w-full max-w-[420px] rounded-2xl border border-white/15 p-5 shadow-2xl space-y-4"
+      >
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            {view === 'add' ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setView('list');
+                  setError('');
+                }}
+                aria-label="Back to accounts"
+                className="w-8 h-8 rounded-lg flex items-center justify-center text-white/70 hover:text-white hover:bg-white/[0.08] cursor-pointer"
+              >
+                <ArrowLeft className="w-4 h-4" />
+              </button>
+            ) : (
+              <div className="w-8 h-8 rounded-lg bg-white/[0.07] border border-white/12 flex items-center justify-center text-sky-300 shrink-0">
+                <ArrowLeftRight className="w-4 h-4" />
+              </div>
+            )}
+            <div className="min-w-0">
+              <h2
+                className="text-base font-bold text-white leading-tight truncate"
+                style={{ fontFamily: 'var(--font-display)' }}
+              >
+                {view === 'list' ? 'Switch Accounts' : 'Add Account'}
+              </h2>
+              <p className="text-[11px] text-white/50 truncate">
+                {view === 'list'
+                  ? `${savedAccounts.length} ${savedAccounts.length === 1 ? 'account' : 'accounts'} ready — instant switch`
+                  : 'Sign into another account to switch anytime'}
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close account switcher"
+            className="w-8 h-8 rounded-lg flex items-center justify-center text-white/60 hover:text-white hover:bg-white/[0.08] cursor-pointer shrink-0"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        {view === 'list' ? (
+          <>
+            <div className="space-y-2 max-h-[320px] overflow-y-auto pr-0.5">
+              {savedAccounts.map((acc) => {
+                const isActive = acc.id === currentUser.id;
+                const deco = getAvatarDecorationById(acc.avatarDecorationId);
+                const decoAsset = deco?.items?.[0]?.asset ?? null;
+
+                return (
+                  <div
+                    key={acc.id}
+                    className={`group rounded-xl border p-2.5 flex items-center gap-3 transition-colors ${
+                      isActive
+                        ? 'bg-white/[0.09] border-emerald-400/40'
+                        : 'bg-black/30 border-white/10 hover:bg-white/[0.06] hover:border-white/25'
+                    }`}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (!isActive) {
+                          onSwitchAccount(acc.id);
+                        }
+                        onClose();
+                      }}
+                      className="flex items-center gap-3 min-w-0 flex-1 text-left cursor-pointer"
+                    >
+                      <div className="relative shrink-0">
+                        <AvatarMedia
+                          avatarUrl={acc.avatarUrl}
+                          avatarColor={acc.avatarColor}
+                          avatarCrop={acc.avatarCrop}
+                          sizeClass="w-10 h-10"
+                          logoClass="w-7 h-7"
+                          decorationAsset={decoAsset}
+                        />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-2">
+                          <span className="text-sm font-semibold text-white truncate">
+                            {acc.displayName || acc.username}
+                          </span>
+                          {isActive && (
+                            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-emerald-500/20 border border-emerald-400/35 text-[10px] font-bold uppercase tracking-wider text-emerald-300 shrink-0">
+                              <Check className="w-2.5 h-2.5" />
+                              Active
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-xs text-white/55 truncate">
+                          @{acc.username}
+                          {acc.email ? ` · ${acc.email}` : ''}
+                        </p>
+                      </div>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => onRemoveAccount(acc.id)}
+                      title={isActive ? 'Log out of this account' : 'Remove account'}
+                      aria-label={`Remove ${acc.username}`}
+                      className="w-8 h-8 rounded-lg flex items-center justify-center text-white/40 hover:text-rose-300 hover:bg-rose-500/15 transition-colors cursor-pointer shrink-0"
+                    >
+                      <LogOut className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="pt-2 border-t border-white/10 flex items-center justify-between gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setError('');
+                  setAddMode('login');
+                  setView('add');
+                }}
+                className="w-full h-10 mac-glass-button glass-sheen-layer rounded-xl text-xs font-semibold text-white inline-flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <UserPlus className="w-4 h-4" />
+                <span>Add Another Account</span>
+              </button>
+            </div>
+          </>
+        ) : (
+          <form onSubmit={handleSubmitAdd} className="space-y-3.5" noValidate>
+            <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-black/40 border border-white/12">
+              <button
+                type="button"
+                onClick={() => {
+                  setAddMode('login');
+                  setError('');
+                }}
+                className={`py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                  addMode === 'login'
+                    ? 'bg-white/[0.15] text-white'
+                    : 'text-white/55 hover:text-white'
+                }`}
+              >
+                Log In
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setAddMode('register');
+                  setError('');
+                }}
+                className={`py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                  addMode === 'register'
+                    ? 'bg-white/[0.15] text-white'
+                    : 'text-white/55 hover:text-white'
+                }`}
+              >
+                Create Account
+              </button>
+            </div>
+
+            {addMode === 'login' ? (
+              <>
+                <div className="space-y-1.5">
+                  <label
+                    htmlFor="switcher-login-identity"
+                    className="block text-[11px] font-bold uppercase tracking-wider text-white/70"
+                  >
+                    Email or Username
+                  </label>
+                  <input
+                    id="switcher-login-identity"
+                    type="text"
+                    value={identity}
+                    onChange={(e) => {
+                      setIdentity(e.target.value);
+                      if (error) setError('');
+                    }}
+                    autoComplete="username"
+                    autoFocus
+                    className="w-full h-10 px-3 rounded-lg bg-black/35 border border-white/15 text-sm text-white placeholder:text-white/30 focus:outline-none focus:border-white/45"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <label
+                    htmlFor="switcher-login-password"
+                    className="block text-[11px] font-bold uppercase tracking-wider text-white/70"
+                  >
+                    Password
+                  </label>
+                  <input
+                    id="switcher-login-password"
+                    type="password"
+                    value={password}
+                    onChange={(e) => {
+                      setPassword(e.target.value);
+                      if (error) setError('');
+                    }}
+                    autoComplete="current-password"
+                    className="w-full h-10 px-3 rounded-lg bg-black/35 border border-white/15 text-sm text-white placeholder:text-white/30 focus:outline-none focus:border-white/45"
+                  />
+                </div>
+              </>
+            ) : (
+              <>
+                {isBetaFull && (
+                  <div className="rounded-xl bg-rose-500/12 border border-rose-400/30 px-3.5 py-2.5 flex items-start gap-2 text-xs text-rose-200">
+                    <Lock className="w-4 h-4 text-rose-300 shrink-0 mt-0.5" />
+                    <span>
+                      Beta signups are full ({BETA_MAX_ACCOUNTS} / {BETA_MAX_ACCOUNTS}).
+                    </span>
+                  </div>
+                )}
+                <div className="space-y-1.5">
+                  <label
+                    htmlFor="switcher-reg-email"
+                    className="block text-[11px] font-bold uppercase tracking-wider text-white/70"
+                  >
+                    Email
+                  </label>
+                  <input
+                    id="switcher-reg-email"
+                    type="email"
+                    disabled={isBetaFull}
+                    value={regEmail}
+                    onChange={(e) => {
+                      setRegEmail(e.target.value);
+                      if (error) setError('');
+                    }}
+                    className="w-full h-10 px-3 rounded-lg bg-black/35 border border-white/15 text-sm text-white focus:outline-none focus:border-white/45 disabled:opacity-45"
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-2.5">
+                  <div className="space-y-1.5">
+                    <label
+                      htmlFor="switcher-reg-display"
+                      className="block text-[11px] font-bold uppercase tracking-wider text-white/70"
+                    >
+                      Display Name
+                    </label>
+                    <input
+                      id="switcher-reg-display"
+                      type="text"
+                      disabled={isBetaFull}
+                      value={regDisplayName}
+                      onChange={(e) => setRegDisplayName(e.target.value)}
+                      className="w-full h-10 px-3 rounded-lg bg-black/35 border border-white/15 text-sm text-white focus:outline-none focus:border-white/45 disabled:opacity-45"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <label
+                      htmlFor="switcher-reg-username"
+                      className="block text-[11px] font-bold uppercase tracking-wider text-white/70"
+                    >
+                      Username
+                    </label>
+                    <input
+                      id="switcher-reg-username"
+                      type="text"
+                      disabled={isBetaFull}
+                      value={regUsername}
+                      onChange={(e) => {
+                        setRegUsername(e.target.value);
+                        if (error) setError('');
+                      }}
+                      className="w-full h-10 px-3 rounded-lg bg-black/35 border border-white/15 text-sm text-white focus:outline-none focus:border-white/45 disabled:opacity-45"
+                    />
+                  </div>
+                </div>
+                <div className="space-y-1.5">
+                  <label
+                    htmlFor="switcher-reg-password"
+                    className="block text-[11px] font-bold uppercase tracking-wider text-white/70"
+                  >
+                    Password
+                  </label>
+                  <input
+                    id="switcher-reg-password"
+                    type="password"
+                    disabled={isBetaFull}
+                    value={regPassword}
+                    onChange={(e) => {
+                      setRegPassword(e.target.value);
+                      if (error) setError('');
+                    }}
+                    className="w-full h-10 px-3 rounded-lg bg-black/35 border border-white/15 text-sm text-white focus:outline-none focus:border-white/45 disabled:opacity-45"
+                  />
+                </div>
+              </>
+            )}
+
+            {error && (
+              <p role="alert" className="text-xs font-medium text-rose-300">
+                {error}
+              </p>
+            )}
+
+            <button
+              type="submit"
+              disabled={submitting || (addMode === 'register' && isBetaFull)}
+              className="w-full h-10 mac-glass-button glass-sheen-layer rounded-xl text-xs font-semibold text-white cursor-pointer disabled:opacity-50"
+            >
+              {submitting
+                ? addMode === 'login'
+                  ? 'Signing In...'
+                  : 'Creating Account...'
+                : addMode === 'login'
+                  ? 'Log In & Switch'
+                  : 'Create & Switch'}
+            </button>
+          </form>
+        )}
+      </motion.div>
+    </div>,
+    document.body,
+  );
+}

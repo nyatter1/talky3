@@ -1,7 +1,18 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'motion/react';
-import { Bot, ChevronLeft, ChevronRight, RotateCcw, Snowflake, X } from 'lucide-react';
+import {
+  ArrowLeftRight,
+  Bot,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  LogOut,
+  RotateCcw,
+  Snowflake,
+  UserPlus,
+  X,
+} from 'lucide-react';
 import {
   AVATAR_COLORS,
   DEFAULT_CROP,
@@ -21,9 +32,11 @@ import {
 } from '../lib/profileAnimations';
 import {
   AVATAR_DECORATIONS,
+  getAvatarDecorationById,
   isChristmasCollectible,
   PROFILE_FRAMES,
 } from '../lib/vitroCatalog';
+import { AccountSwitcherModal } from './AccountSwitcherModal';
 import {
   getUserAssignedBadges,
   isAdminUser,
@@ -49,13 +62,18 @@ import {
 
 interface SettingsPageProps {
   user: UserProfile;
+  savedAccounts?: UserProfile[];
   globalBadges?: GlobalBadge[];
   onUserUpdated: (updated: UserProfile) => void;
+  onSwitchAccount?: (userId: string) => void;
+  onAccountAdded?: (user: UserProfile) => void;
+  onRemoveAccount?: (userId: string) => void;
   onClose: () => void;
 }
 
 type SettingsTab =
   | 'profiles'
+  | 'switch-accounts'
   | 'avatar-decorations'
   | 'profile-effects'
   | 'profile-frames'
@@ -78,12 +96,17 @@ interface PendingCrop {
 
 export function SettingsPage({
   user,
+  savedAccounts = [user],
   globalBadges = [],
   onUserUpdated,
+  onSwitchAccount,
+  onAccountAdded,
+  onRemoveAccount,
   onClose,
 }: SettingsPageProps) {
   const isAdmin = isAdminUser(user);
   const [activeTab, setActiveTab] = useState<SettingsTab>('profiles');
+  const [addAccountOpen, setAddAccountOpen] = useState(false);
   const [mobileShowNav, setMobileShowNav] = useState(true);
   const [draft, setDraft] = useState<UserProfile>(user);
   const [pendingCrop, setPendingCrop] = useState<PendingCrop | null>(null);
@@ -512,6 +535,7 @@ export function SettingsPage({
 
   const activeTabLabel: Record<SettingsTab, string> = {
     profiles: 'Profiles',
+    'switch-accounts': 'Switch Accounts',
     'avatar-decorations': 'Avatar Decorations',
     'profile-effects': 'Profile Effects',
     'profile-frames': 'Profile Frames',
@@ -607,6 +631,25 @@ export function SettingsPage({
           >
             <span>Profiles</span>
             <ChevronRight className="w-4 h-4 text-white/35 md:hidden" />
+          </button>
+          <button
+            type="button"
+            onClick={() => selectTab('switch-accounts')}
+            className={`w-full text-left px-2.5 md:px-2 py-2.5 md:py-1.5 rounded-lg md:rounded-none text-[15px] flex items-center justify-between transition-colors cursor-pointer ${
+              activeTab === 'switch-accounts'
+                ? 'font-semibold text-white bg-white/[0.06] md:bg-transparent'
+                : 'font-medium text-white/60 md:text-white/45 hover:text-white/80'
+            }`}
+          >
+            <span>Switch Accounts</span>
+            <div className="flex items-center gap-1.5 shrink-0">
+              {savedAccounts.length > 1 && (
+                <span className="px-1.5 py-0.5 rounded bg-emerald-500/20 border border-emerald-400/35 text-[10px] font-bold text-emerald-300 tabular-nums">
+                  {savedAccounts.length}
+                </span>
+              )}
+              <ChevronRight className="w-4 h-4 text-white/35 md:hidden" />
+            </div>
           </button>
 
           <div className="border-t border-white/[0.08] pt-3 mt-3 space-y-1">
@@ -1088,6 +1131,105 @@ export function SettingsPage({
                   </div>
                 </div>
               </>
+            )}
+
+            {activeTab === 'switch-accounts' && (
+              <div className="space-y-6">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-4">
+                  <div>
+                    <h1
+                      className="text-[18px] font-bold uppercase tracking-wide text-white flex items-center gap-2"
+                      style={{ fontFamily: 'var(--font-display)' }}
+                    >
+                      <ArrowLeftRight className="w-4 h-4 text-sky-300" />
+                      <span>Switch Accounts</span>
+                    </h1>
+                    <p className="mt-1 text-xs text-white/55">
+                      Log into multiple accounts and switch between them instantaneously.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setAddAccountOpen(true)}
+                    className="mac-glass-button glass-sheen-layer px-4 py-2 rounded-xl text-xs font-semibold text-white inline-flex items-center gap-2 cursor-pointer"
+                  >
+                    <UserPlus className="w-4 h-4" />
+                    <span>Add Account</span>
+                  </button>
+                </div>
+
+                <div className="space-y-2.5">
+                  {savedAccounts.map((acc) => {
+                    const isActive = acc.id === user.id;
+                    const deco = getAvatarDecorationById(acc.avatarDecorationId);
+                    const decoAsset = deco?.items?.[0]?.asset ?? null;
+
+                    return (
+                      <div
+                        key={acc.id}
+                        className={`mac-glass-subtle rounded-xl border p-3.5 flex items-center justify-between gap-3 transition-colors ${
+                          isActive
+                            ? 'border-emerald-400/45 bg-white/[0.08]'
+                            : 'border-white/12 hover:border-white/30'
+                        }`}
+                      >
+                        <div className="flex items-center gap-3 min-w-0 flex-1">
+                          <div className="relative shrink-0">
+                            <AvatarMedia
+                              avatarUrl={acc.avatarUrl}
+                              avatarColor={acc.avatarColor}
+                              avatarCrop={acc.avatarCrop}
+                              sizeClass="w-11 h-11"
+                              logoClass="w-8 h-8"
+                              decorationAsset={decoAsset}
+                            />
+                          </div>
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span className="text-sm font-semibold text-white truncate">
+                                {acc.displayName || acc.username}
+                              </span>
+                              {isActive && (
+                                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-emerald-500/20 border border-emerald-400/35 text-[10px] font-bold uppercase tracking-wider text-emerald-300">
+                                  <Check className="w-2.5 h-2.5" />
+                                  Active
+                                </span>
+                              )}
+                            </div>
+                            <p className="text-xs text-white/55 truncate">
+                              @{acc.username}
+                              {acc.email ? ` · ${acc.email}` : ''}
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-2 shrink-0">
+                          {!isActive && onSwitchAccount && (
+                            <button
+                              type="button"
+                              onClick={() => onSwitchAccount(acc.id)}
+                              className="mac-glass-button glass-sheen-layer px-3.5 py-1.5 rounded-lg text-xs font-semibold text-white cursor-pointer"
+                            >
+                              Switch
+                            </button>
+                          )}
+                          {onRemoveAccount && (
+                            <button
+                              type="button"
+                              onClick={() => onRemoveAccount(acc.id)}
+                              title={isActive ? 'Log out of this account' : 'Remove account'}
+                              aria-label={`Log out ${acc.username}`}
+                              className="w-8 h-8 rounded-lg flex items-center justify-center text-white/50 hover:text-rose-300 hover:bg-rose-500/15 transition-colors cursor-pointer"
+                            >
+                              <LogOut className="w-4 h-4" />
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
             )}
 
             {activeTab === 'avatar-decorations' && (
@@ -1981,6 +2123,21 @@ export function SettingsPage({
           }}
         />
       )}
+
+      {/* Add Account Modal */}
+      <AnimatePresence>
+        {addAccountOpen && onSwitchAccount && onAccountAdded && onRemoveAccount && (
+          <AccountSwitcherModal
+            currentUser={user}
+            savedAccounts={savedAccounts}
+            initialView="add"
+            onSwitchAccount={onSwitchAccount}
+            onAccountAdded={onAccountAdded}
+            onRemoveAccount={onRemoveAccount}
+            onClose={() => setAddAccountOpen(false)}
+          />
+        )}
+      </AnimatePresence>
     </div>
   );
 }
