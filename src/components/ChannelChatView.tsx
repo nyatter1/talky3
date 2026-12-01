@@ -95,6 +95,11 @@ import { PollModal } from './PollModal';
 import { TwemojiText } from './Twemoji';
 import { renderChannelGlyph } from './ServerSidebarItemView';
 import { FESTIVE_EMOJI_REGEX, triggerSnowBurst } from '../lib/snowfall';
+import {
+  playStarClaimSound,
+  recordDailyQuestActivity,
+  tipMemberStars,
+} from '../lib/stars';
 
 interface PendingAttachment {
   id: string;
@@ -1106,11 +1111,51 @@ export function ChannelChatView({
         setSendError(res.error || 'Could not react to message.');
         return;
       }
+      if (res.added) {
+        void recordDailyQuestActivity(user, 'reaction');
+      }
       if (FESTIVE_EMOJI_REGEX.test(emoji)) {
         triggerSnowBurst();
       }
     },
-    [canReact, server.id, channel.id, user.id],
+    [canReact, server.id, channel.id, user],
+  );
+
+  const handleTipMessageAuthor = useCallback(
+    async (
+      msg: ChannelMessage,
+      amount: number,
+    ): Promise<{ ok: boolean; error?: string }> => {
+      if (msg.authorId === user.id) {
+        return { ok: false, error: 'Cannot tip yourself.' };
+      }
+      const authorProfile = memberMap.get(msg.authorId);
+      const targetUser: UserProfile = authorProfile ?? {
+        ...user,
+        id: msg.authorId,
+        displayName: msg.authorName || msg.authorUsername || 'Member',
+        username: msg.authorUsername || 'member',
+      };
+      const res = await tipMemberStars(user, targetUser, amount, {
+        channelName: channel.name,
+      });
+      if (!res.ok) {
+        setSendError(res.error || 'Could not send Star tip.');
+        return res;
+      }
+      playStarClaimSound();
+      if (canReact && !msg.reactions?.['⭐']?.[user.id]) {
+        void toggleMessageReaction(server.id, channel.id, msg, user.id, '⭐');
+      }
+      const recipientName = targetUser.displayName || targetUser.username;
+      const notice = `Gifted +${amount} Stars to ${recipientName}!`;
+      setCommandNotice(notice);
+      window.setTimeout(() => {
+        setCommandNotice((curr) => (curr === notice ? '' : curr));
+      }, 3200);
+      return { ok: true };
+    },
+    [user, memberMap, channel.name, channel.id, server.id, canReact],
   );
 
   async function handleClearServerChatCommand() {
@@ -1188,6 +1233,7 @@ export function ChannelChatView({
     }
     setReplyingTo(null);
     setPollModalOpen(false);
+    void recordDailyQuestActivity(user, 'message');
     recordMessageSentForAutoMod(poll.question, user, server);
     setNowTick(Date.now());
   }
@@ -1334,6 +1380,7 @@ export function ChannelChatView({
       }
     }
 
+    void recordDailyQuestActivity(user, 'message');
     recordMessageSentForAutoMod(trimmed || 'media', user, server);
     if (FESTIVE_EMOJI_REGEX.test(autoModRes.content)) {
       triggerSnowBurst();
@@ -1590,6 +1637,7 @@ export function ChannelChatView({
                   onCommitEdit={commitEdit}
                   onDelete={handleDelete}
                   onTogglePin={handleTogglePin}
+                  onTipAuthor={handleTipMessageAuthor}
                 />
               );
             })}

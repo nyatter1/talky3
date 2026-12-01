@@ -7,6 +7,41 @@ export interface UpdateLogEntry {
 
 export const UPDATE_LOG: UpdateLogEntry[] = [
   {
+    number: 39,
+    title: 'Community Star Leaders & Live Star Moments Feed',
+    tag: 'Features',
+    summary:
+      'Added a real-time Community Star Leaders board ranking members by total Stars earned, current Star balance, active daily streaks, and equipped Star Flairs, alongside a live feed celebrating Supernova Jackpots, Day 7 Chest unlocks, Vault drops, and community Star tips.',
+  },
+  {
+    number: 38,
+    title: 'Member Star Tipping & Celebration Drops in Chat',
+    tag: 'Features',
+    summary:
+      'Added Gift Stars quick-tipping directly from message hover toolbars and member Profile Cards (10, 25, 50, or 100 Stars) with real-time Firebase RTDB transfers, automatic star reaction stamps on tipped messages, and Star balances + Collector Flairs shown right on profiles.',
+  },
+  {
+    number: 37,
+    title: 'Star Vault Exchange & Daily Star Quests',
+    tag: 'Features',
+    summary:
+      'Launched the Star Vault shop where you can spend earned Stars on exclusive Star-tier Profile Themes, animated Display Name Styles, Star Collector Flairs, Spin Tickets, Streak Shields, and 2x Daily Boosters—plus 5 UTC-resetting Daily Star Quests and a Full Daily Sweep bonus.',
+  },
+  {
+    number: 36,
+    title: 'The Star Spin Wheel Arcade with Sound FX & Jackpots',
+    tag: 'Design',
+    summary:
+      'Built an interactive 10-wedge Star Spin Wheel with physics-eased rotation, spring-loaded perimeter peg pointer, synthesized Web Audio tick and win fanfare FX (with mute toggle), Free Ticket spins, 75-Star spins, Streak Shields, 2x Daily multipliers, and a 750-Star Supernova Jackpot.',
+  },
+  {
+    number: 35,
+    title: 'Stars Currency & 7-Day Escalating Daily Rewards',
+    tag: 'Features',
+    summary:
+      'Introduced Stars (Talky’s new community currency) synced live in Firebase RTDB alongside a 7-day Daily Rewards streak calendar—complete with escalating Star payouts, Free Spin Tickets on Days 3, 5, and 7, a 500-Star Day 7 Supernova Chest, UTC reset countdowns, and a starter Free Spin Ticket for every account.',
+  },
+  {
     number: 34,
     title: 'Christmas Vitro Catalog: Festive Decorations, Effects & Custom Profile Frames',
     tag: 'Features',
