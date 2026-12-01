@@ -48,6 +48,10 @@ import {
   type ServerSidebarItem,
 } from '../lib/serverStyles';
 import { getAvatarDecorationById } from '../lib/vitroCatalog';
+import {
+  DEFAULT_PROFILE_ANIMATION,
+  getProfileAnimationById,
+} from '../lib/profileAnimations';
 import { getUserEquippedBadges, type GlobalBadge } from '../lib/badges';
 import { AvatarMedia } from './ProfileMedia';
 import { ProfileCard } from './ProfileCard';
@@ -1298,49 +1302,55 @@ export function AppShellPage({
               {typeof document !== 'undefined' &&
                 createPortal(
                   <AnimatePresence>
-                    {selectedMember && (
-                      <motion.div
-                        key="member-profile-modal"
-                        initial={{ opacity: 0 }}
-                        animate={{ opacity: 1 }}
-                        exit={{ opacity: 0 }}
-                        transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
-                        onClick={() => setSelectedMemberId(null)}
-                        role="dialog"
-                        aria-modal="true"
-                        aria-label={`${selectedMember.displayName || selectedMember.username} profile`}
-                        className="fixed inset-0 z-[70] bg-black/60 backdrop-blur-md overflow-y-auto flex items-center justify-center p-4 sm:p-6 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))]"
-                      >
+                    {selectedMember && (() => {
+                      const openAnim =
+                        getProfileAnimationById(selectedMember.profileAnimationId) ??
+                        DEFAULT_PROFILE_ANIMATION;
+                      return (
                         <motion.div
-                          ref={popoutRef}
-                          initial={{ opacity: 0, scale: 0.96 }}
-                          animate={{ opacity: 1, scale: 1 }}
-                          exit={{ opacity: 0, scale: 0.96 }}
-                          transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
-                          onClick={(e) => e.stopPropagation()}
-                          className="w-full max-w-[360px] sm:max-w-[380px] my-auto relative shadow-2xl"
+                          key="member-profile-modal"
+                          initial={{ opacity: 0 }}
+                          animate={{ opacity: 1 }}
+                          exit={{ opacity: 0 }}
+                          transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
+                          onClick={() => setSelectedMemberId(null)}
+                          role="dialog"
+                          aria-modal="true"
+                          aria-label={`${selectedMember.displayName || selectedMember.username} profile`}
+                          className="fixed inset-0 z-[70] bg-black/60 backdrop-blur-md overflow-y-auto flex items-center justify-center p-4 sm:p-6 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))]"
                         >
-                          <button
-                            type="button"
-                            onClick={() => setSelectedMemberId(null)}
-                            aria-label="Close profile"
-                            className="absolute top-3 right-3 z-30 w-8 h-8 rounded-full bg-black/65 hover:bg-black/85 backdrop-blur-md border border-white/20 text-white/85 hover:text-white flex items-center justify-center transition-colors cursor-pointer"
+                          <motion.div
+                            key={selectedMember.id}
+                            ref={popoutRef}
+                            initial={openAnim.initial}
+                            animate={openAnim.animate}
+                            exit={openAnim.exit}
+                            transition={openAnim.transition}
+                            onClick={(e) => e.stopPropagation()}
+                            className="w-full max-w-[360px] sm:max-w-[380px] my-auto relative shadow-2xl"
                           >
-                            <X className="w-4 h-4" />
-                          </button>
-                          <ProfileCard
-                            profile={selectedMember}
-                            globalBadges={globalBadges}
-                            serverRoles={server.roles}
-                            memberRoleIds={server.memberRoles?.[selectedMember.id] || []}
-                            canManageRoles={canEditMemberRoles}
-                            onToggleRole={(roleId) =>
-                              handleToggleSelectedMemberRole(selectedMember.id, roleId)
-                            }
-                          />
+                            <button
+                              type="button"
+                              onClick={() => setSelectedMemberId(null)}
+                              aria-label="Close profile"
+                              className="absolute top-3 right-3 z-30 w-8 h-8 rounded-full bg-black/65 hover:bg-black/85 backdrop-blur-md border border-white/20 text-white/85 hover:text-white flex items-center justify-center transition-colors cursor-pointer"
+                            >
+                              <X className="w-4 h-4" />
+                            </button>
+                            <ProfileCard
+                              profile={selectedMember}
+                              globalBadges={globalBadges}
+                              serverRoles={server.roles}
+                              memberRoleIds={server.memberRoles?.[selectedMember.id] || []}
+                              canManageRoles={canEditMemberRoles}
+                              onToggleRole={(roleId) =>
+                                handleToggleSelectedMemberRole(selectedMember.id, roleId)
+                              }
+                            />
+                          </motion.div>
                         </motion.div>
-                      </motion.div>
-                    )}
+                      );
+                    })()}
                   </AnimatePresence>,
                   document.body,
                 )}

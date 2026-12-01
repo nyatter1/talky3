@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'motion/react';
-import { Bot, ChevronLeft, ChevronRight, Snowflake, X } from 'lucide-react';
+import { Bot, ChevronLeft, ChevronRight, RotateCcw, Snowflake, X } from 'lucide-react';
 import {
   AVATAR_COLORS,
   DEFAULT_CROP,
@@ -14,6 +14,11 @@ import {
   uploadMediaToCloudinary,
 } from '../lib/cloudinary';
 import { PROFILE_EFFECTS } from '../lib/profileEffects';
+import {
+  PROFILE_ANIMATION_CATEGORIES,
+  PROFILE_ANIMATIONS,
+  type ProfileAnimationCategory,
+} from '../lib/profileAnimations';
 import {
   AVATAR_DECORATIONS,
   isChristmasCollectible,
@@ -54,6 +59,7 @@ type SettingsTab =
   | 'avatar-decorations'
   | 'profile-effects'
   | 'profile-frames'
+  | 'profile-animations'
   | 'staff-applications'
   | 'update-log'
   | 'bot-auth'
@@ -112,8 +118,19 @@ export function SettingsPage({
     return idx >= 0 ? idx : 0;
   });
 
+  const [previewAnimationIndex, setPreviewAnimationIndex] = useState<number>(() => {
+    if (!user.profileAnimationId) return 0;
+    const idx = PROFILE_ANIMATIONS.findIndex((a) => a.id === user.profileAnimationId);
+    return idx >= 0 ? idx : 0;
+  });
+
   const [hoveredSku, setHoveredSku] = useState<string | null>(null);
+  const [hoveredAnimId, setHoveredAnimId] = useState<string | null>(null);
   const [vitroFilter, setVitroFilter] = useState<'all' | 'christmas'>('all');
+  const [animationCategory, setAnimationCategory] = useState<
+    'all' | ProfileAnimationCategory
+  >('all');
+  const [animationReplayNonce, setAnimationReplayNonce] = useState(0);
   const [saving, setSaving] = useState(false);
 
   const avatarInputRef = useRef<HTMLInputElement>(null);
@@ -156,6 +173,10 @@ export function SettingsPage({
       const idx = PROFILE_FRAMES.findIndex((f) => f.sku_id === user.profileFrameId);
       if (idx >= 0) setPreviewFrameIndex(idx);
     }
+    if (user.profileAnimationId) {
+      const idx = PROFILE_ANIMATIONS.findIndex((a) => a.id === user.profileAnimationId);
+      if (idx >= 0) setPreviewAnimationIndex(idx);
+    }
   }, [user.id]);
 
   useEffect(() => {
@@ -181,6 +202,7 @@ export function SettingsPage({
       draft.profileEffectId !== user.profileEffectId ||
       draft.avatarDecorationId !== user.avatarDecorationId ||
       draft.profileFrameId !== user.profileFrameId ||
+      draft.profileAnimationId !== user.profileAnimationId ||
       JSON.stringify(draft.equippedBadgeIds ?? []) !==
         JSON.stringify(user.equippedBadgeIds ?? []) ||
       JSON.stringify(draft.avatarCrop) !== JSON.stringify(user.avatarCrop) ||
@@ -364,6 +386,10 @@ export function SettingsPage({
       const idx = PROFILE_FRAMES.findIndex((f) => f.sku_id === user.profileFrameId);
       if (idx >= 0) setPreviewFrameIndex(idx);
     }
+    if (user.profileAnimationId) {
+      const idx = PROFILE_ANIMATIONS.findIndex((a) => a.id === user.profileAnimationId);
+      if (idx >= 0) setPreviewAnimationIndex(idx);
+    }
   }
 
   async function handleSave() {
@@ -439,19 +465,20 @@ export function SettingsPage({
         : AVATAR_DECORATIONS,
     [vitroFilter],
   );
-  const visibleEffects = useMemo(
-    () =>
-      vitroFilter === 'christmas'
-        ? PROFILE_EFFECTS.filter(isChristmasCollectible)
-        : PROFILE_EFFECTS,
-    [vitroFilter],
-  );
+  const visibleEffects = PROFILE_EFFECTS;
   const visibleFrames = useMemo(
     () =>
       vitroFilter === 'christmas'
         ? PROFILE_FRAMES.filter(isChristmasCollectible)
         : PROFILE_FRAMES,
     [vitroFilter],
+  );
+  const visibleAnimations = useMemo(
+    () =>
+      animationCategory === 'all'
+        ? PROFILE_ANIMATIONS
+        : PROFILE_ANIMATIONS.filter((a) => a.category === animationCategory),
+    [animationCategory],
   );
 
   const safeDecoIdx = Math.min(previewDecoIndex, Math.max(0, visibleDecorations.length - 1));
@@ -466,6 +493,10 @@ export function SettingsPage({
   const previewedFrame = visibleFrames[safeFrameIdx] ?? PROFILE_FRAMES[0];
   const isFrameSelected = draft.profileFrameId === previewedFrame.sku_id;
 
+  const safeAnimIdx = Math.min(previewAnimationIndex, Math.max(0, visibleAnimations.length - 1));
+  const previewedAnimation = visibleAnimations[safeAnimIdx] ?? PROFILE_ANIMATIONS[0];
+  const isAnimationSelected = draft.profileAnimationId === previewedAnimation.id;
+
   function switchVitroFilter(nextFilter: 'all' | 'christmas') {
     setVitroFilter(nextFilter);
     setPreviewDecoIndex(0);
@@ -473,11 +504,18 @@ export function SettingsPage({
     setPreviewFrameIndex(0);
   }
 
+  function switchAnimationCategory(nextCat: 'all' | ProfileAnimationCategory) {
+    setAnimationCategory(nextCat);
+    setPreviewAnimationIndex(0);
+    setAnimationReplayNonce((n) => n + 1);
+  }
+
   const activeTabLabel: Record<SettingsTab, string> = {
     profiles: 'Profiles',
     'avatar-decorations': 'Avatar Decorations',
     'profile-effects': 'Profile Effects',
     'profile-frames': 'Profile Frames',
+    'profile-animations': 'Profile Animations',
     'staff-applications': 'Staff Applications',
     'update-log': 'Update Log',
     'bot-auth': 'BotAUTH',
@@ -488,8 +526,12 @@ export function SettingsPage({
 
   function selectTab(next: SettingsTab) {
     setHoveredSku(null);
+    setHoveredAnimId(null);
     setActiveTab(next);
     setMobileShowNav(false);
+    if (next === 'profile-animations') {
+      setAnimationReplayNonce((n) => n + 1);
+    }
   }
 
   return (
@@ -605,6 +647,18 @@ export function SettingsPage({
               }`}
             >
               <span>Profile Frames</span>
+              <ChevronRight className="w-4 h-4 text-white/35 md:hidden" />
+            </button>
+            <button
+              type="button"
+              onClick={() => selectTab('profile-animations')}
+              className={`w-full text-left px-2.5 md:px-2 py-2.5 md:py-1.5 rounded-lg md:rounded-none text-[15px] flex items-center justify-between transition-colors cursor-pointer ${
+                activeTab === 'profile-animations'
+                  ? 'font-semibold text-white bg-white/[0.06] md:bg-transparent'
+                  : 'font-medium text-white/60 md:text-white/45 hover:text-white/80'
+              }`}
+            >
+              <span>Profile Animations</span>
               <ChevronRight className="w-4 h-4 text-white/35 md:hidden" />
             </button>
           </div>
@@ -1209,37 +1263,11 @@ export function SettingsPage({
             {activeTab === 'profile-effects' && (
               <div className="flex flex-col items-center">
                 <h1
-                  className="text-[20px] font-bold tracking-tight text-white mb-3 text-center"
+                  className="text-[20px] font-bold tracking-tight text-white mb-5 text-center"
                   style={{ fontFamily: 'var(--font-display)' }}
                 >
                   Profile Effects
                 </h1>
-
-                <div className="mb-6 inline-flex items-center gap-1 p-1 rounded-xl bg-black/40 border border-white/12">
-                  <button
-                    type="button"
-                    onClick={() => switchVitroFilter('all')}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer tabular-nums ${
-                      vitroFilter === 'all'
-                        ? 'bg-white/[0.15] text-white'
-                        : 'text-white/55 hover:text-white'
-                    }`}
-                  >
-                    All ({PROFILE_EFFECTS.length})
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => switchVitroFilter('christmas')}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer tabular-nums ${
-                      vitroFilter === 'christmas'
-                        ? 'bg-emerald-500/25 border border-emerald-400/35 text-emerald-100'
-                        : 'text-white/60 hover:text-white'
-                    }`}
-                  >
-                    <Snowflake className="w-3.5 h-3.5 text-sky-300" />
-                    <span>Christmas &amp; Winter</span>
-                  </button>
-                </div>
 
                 <div className="w-full max-w-[340px]">
                   <ProfileCard
@@ -1556,6 +1584,216 @@ export function SettingsPage({
                                 targetWidth={104}
                               />
                             </div>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {activeTab === 'profile-animations' && (
+              <div className="flex flex-col items-center">
+                <h1
+                  className="text-[20px] font-bold tracking-tight text-white mb-1.5 text-center"
+                  style={{ fontFamily: 'var(--font-display)' }}
+                >
+                  Profile Animations
+                </h1>
+                <p className="text-xs text-white/55 text-center mb-4 max-w-md">
+                  Choose how your profile card animates open whenever someone clicks to view your profile.
+                </p>
+
+                <div className="mb-6 flex flex-wrap items-center justify-center gap-1 p-1 rounded-xl bg-black/40 border border-white/12">
+                  {PROFILE_ANIMATION_CATEGORIES.map((cat) => {
+                    const active = animationCategory === cat;
+                    const count =
+                      cat === 'all'
+                        ? PROFILE_ANIMATIONS.length
+                        : PROFILE_ANIMATIONS.filter((a) => a.category === cat).length;
+                    return (
+                      <button
+                        key={cat}
+                        type="button"
+                        onClick={() => switchAnimationCategory(cat)}
+                        className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer tabular-nums ${
+                          active
+                            ? 'bg-white/[0.15] text-white'
+                            : 'text-white/55 hover:text-white'
+                        }`}
+                      >
+                        {cat === 'all' ? `All (${count})` : `${cat} (${count})`}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="w-full max-w-[340px]">
+                  <motion.div
+                    key={`${previewedAnimation.id}_${animationReplayNonce}`}
+                    initial={previewedAnimation.initial}
+                    animate={previewedAnimation.animate}
+                    transition={previewedAnimation.transition}
+                  >
+                    <ProfileCard profile={draft} globalBadges={globalBadges} />
+                  </motion.div>
+                </div>
+
+                <div className="mt-5 text-center space-y-1">
+                  <p className="text-sm font-semibold text-white">{previewedAnimation.name}</p>
+                  <p className="text-xs text-white/50 tabular-nums">
+                    {previewedAnimation.category} · {safeAnimIdx + 1} /{' '}
+                    {visibleAnimations.length}
+                  </p>
+                  <p className="text-xs text-white/60 max-w-xs mx-auto">
+                    {previewedAnimation.description}
+                  </p>
+                </div>
+
+                <div className="mt-4 flex flex-wrap items-center justify-center gap-2.5">
+                  <button
+                    type="button"
+                    aria-label="Previous profile animation"
+                    onClick={() => {
+                      setPreviewAnimationIndex((idx) =>
+                        idx <= 0 ? visibleAnimations.length - 1 : idx - 1,
+                      );
+                      setAnimationReplayNonce((n) => n + 1);
+                    }}
+                    className="mac-glass-button w-10 h-10 rounded-xl flex items-center justify-center text-white cursor-pointer"
+                  >
+                    <ChevronLeft className="w-5 h-5" />
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDraft((prev) => ({
+                        ...prev,
+                        profileAnimationId: previewedAnimation.id,
+                      }));
+                      setAnimationReplayNonce((n) => n + 1);
+                    }}
+                    className={`min-w-[132px] h-10 px-6 rounded-xl text-sm font-semibold transition-colors cursor-pointer ${
+                      isAnimationSelected
+                        ? 'bg-neutral-600 text-white border border-white/25'
+                        : 'mac-glass-button glass-sheen-layer text-white'
+                    }`}
+                  >
+                    {isAnimationSelected ? 'Selected' : 'Select'}
+                  </button>
+
+                  <button
+                    type="button"
+                    aria-label="Next profile animation"
+                    onClick={() => {
+                      setPreviewAnimationIndex((idx) =>
+                        idx >= visibleAnimations.length - 1 ? 0 : idx + 1,
+                      );
+                      setAnimationReplayNonce((n) => n + 1);
+                    }}
+                    className="mac-glass-button w-10 h-10 rounded-xl flex items-center justify-center text-white cursor-pointer"
+                  >
+                    <ChevronRight className="w-5 h-5" />
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setAnimationReplayNonce((n) => n + 1)}
+                    title="Replay open animation"
+                    className="h-10 px-3.5 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/15 text-xs font-semibold text-white/85 hover:text-white inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    <span>Replay</span>
+                  </button>
+                </div>
+
+                {draft.profileAnimationId && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setDraft((prev) => ({
+                        ...prev,
+                        profileAnimationId: null,
+                      }))
+                    }
+                    className="mt-3 text-xs font-medium text-white/50 hover:text-white transition-colors cursor-pointer"
+                  >
+                    Reset to default animation
+                  </button>
+                )}
+
+                {/* Profile Animations Grid (hover to replay mini card entrance) */}
+                <div className="w-full mt-8 pt-6 border-t border-white/10">
+                  <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3.5">
+                    {visibleAnimations.map((anim, idx) => {
+                      const isHovered = hoveredAnimId === anim.id;
+                      const isEquipped = draft.profileAnimationId === anim.id;
+                      const isPreviewed = safeAnimIdx === idx;
+
+                      return (
+                        <button
+                          key={anim.id}
+                          type="button"
+                          onMouseEnter={() => setHoveredAnimId(anim.id)}
+                          onMouseLeave={() =>
+                            setHoveredAnimId((curr) => (curr === anim.id ? null : curr))
+                          }
+                          onFocus={() => setHoveredAnimId(anim.id)}
+                          onBlur={() =>
+                            setHoveredAnimId((curr) => (curr === anim.id ? null : curr))
+                          }
+                          onClick={() => {
+                            setPreviewAnimationIndex(idx);
+                            setDraft((prev) => ({
+                              ...prev,
+                              profileAnimationId: anim.id,
+                            }));
+                            setAnimationReplayNonce((n) => n + 1);
+                          }}
+                          className={`mac-glass-subtle rounded-xl p-2.5 flex flex-col gap-2 text-left transition-colors cursor-pointer ${
+                            isEquipped
+                              ? 'border-white/75 bg-white/[0.11]'
+                              : isPreviewed
+                                ? 'border-white/40 bg-white/[0.06]'
+                                : 'border-white/10 hover:border-white/30'
+                          }`}
+                        >
+                          <div className="w-full text-center px-1">
+                            <span className="block text-xs font-semibold text-white truncate">
+                              {anim.name}
+                            </span>
+                            <span className="block text-[10px] text-white/45 truncate">
+                              {anim.category}
+                            </span>
+                          </div>
+
+                          <div className="relative w-full aspect-[3/4] rounded-lg overflow-hidden bg-black/55 border border-white/10 flex items-center justify-center p-3">
+                            <motion.div
+                              key={isHovered ? `${anim.id}_hover` : `${anim.id}_idle`}
+                              initial={isHovered ? anim.initial : false}
+                              animate={anim.animate}
+                              transition={anim.transition}
+                              className="w-[86px] h-[124px] rounded-lg bg-[#161616] border border-white/15 overflow-hidden shadow-lg"
+                            >
+                              <div
+                                className="h-7"
+                                style={{ backgroundColor: draft.bannerColor || '#5865F2' }}
+                              />
+                              <div className="px-2">
+                                <div
+                                  className="-mt-3 w-6 h-6 rounded-full border-2 border-[#161616]"
+                                  style={{ backgroundColor: draft.avatarColor || '#5865F2' }}
+                                />
+                                <div className="mt-2 h-2 w-11 rounded bg-white/25" />
+                                <div className="mt-1.5 h-1.5 w-14 rounded bg-white/12" />
+                                <div className="mt-3 h-10 rounded bg-white/[0.05] border border-white/10 p-1.5 space-y-1">
+                                  <div className="h-1 w-8 rounded bg-white/20" />
+                                  <div className="h-1 w-12 rounded bg-white/10" />
+                                </div>
+                              </div>
+                            </motion.div>
                           </div>
                         </button>
                       );
