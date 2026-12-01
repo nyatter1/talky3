@@ -201,7 +201,7 @@ export function CustomSlider({
           }
         }}
         onPointerCancel={() => setDragging(false)}
-        className="group relative h-6 flex items-center cursor-pointer touch-none focus:outline-none"
+        className="group relative h-8 sm:h-6 flex items-center cursor-pointer touch-none focus:outline-none"
       >
         {/* Groove */}
         <div className="w-full h-1.5 rounded-full bg-white/[0.1] border border-white/[0.08] overflow-hidden relative">
@@ -213,7 +213,7 @@ export function CustomSlider({
 
         {/* Handle */}
         <div
-          className={`absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-3.5 h-3.5 rounded-full bg-white border border-black/30 shadow-[0_1px_6px_rgba(0,0,0,0.65)] transition-transform duration-100 ${
+          className={`absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-4 h-4 sm:w-3.5 sm:h-3.5 rounded-full bg-white border border-black/30 shadow-[0_1px_6px_rgba(0,0,0,0.65)] transition-transform duration-100 ${
             dragging ? 'scale-125 ring-4 ring-white/20' : 'group-hover:scale-110'
           }`}
           style={{ left: `${pct}%` }}
@@ -344,7 +344,7 @@ export function CustomColorPicker({
 
       {open && (
         <div
-          className={`absolute top-full mt-2 z-50 w-[232px] rounded-xl bg-[#121316]/98 backdrop-blur-2xl border border-white/15 p-3 shadow-[0_18px_48px_rgba(0,0,0,0.75)] space-y-3 ${
+          className={`absolute top-full mt-2 z-50 w-[232px] max-w-[calc(100vw-2rem)] rounded-xl bg-[#121316]/98 backdrop-blur-2xl border border-white/15 p-3 shadow-[0_18px_48px_rgba(0,0,0,0.75)] space-y-3 ${
             align === 'right' ? 'right-0' : 'left-0'
           }`}
         >
@@ -443,7 +443,7 @@ export function CustomColorPicker({
               }}
               onBlur={() => setHexDraft(safeHex.toUpperCase())}
               spellCheck={false}
-              className="flex-1 h-7 px-2 rounded-md bg-black/55 border border-white/15 text-[11px] font-mono uppercase text-white focus:outline-none focus:border-white/45"
+              className="flex-1 min-w-0 h-8 sm:h-7 px-2 rounded-md bg-black/55 border border-white/15 text-[16px] sm:text-[11px] font-mono uppercase text-white focus:outline-none focus:border-white/45"
             />
           </div>
 

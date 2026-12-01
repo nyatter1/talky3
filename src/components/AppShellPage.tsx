@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ChevronDown,
+  ChevronLeft,
   Compass,
   Crown,
   Lock,
   LogOut,
+  MessageSquare,
   Plus,
   Settings,
   Sparkles,
@@ -78,6 +80,7 @@ interface AppShellPageProps {
 }
 
 type ActiveSpace = 'server' | 'dms' | 'discover';
+type MobilePanel = 'browse' | 'chat' | 'members';
 
 export function AppShellPage({
   user,
@@ -94,6 +97,7 @@ export function AppShellPage({
   onOpenServerSettings,
 }: AppShellPageProps) {
   const [activeSpace, setActiveSpace] = useState<ActiveSpace>('server');
+  const [mobilePanel, setMobilePanel] = useState<MobilePanel>('chat');
   const [directoryFilter, setDirectoryFilter] = useState<DirectoryFilter>('all');
   const [globalServers, setGlobalServers] = useState<GlobalServerEntry[]>([]);
   const [leavingServer, setLeavingServer] = useState(false);
@@ -128,6 +132,7 @@ export function AppShellPage({
 
   const serverMenuRef = useRef<HTMLDivElement>(null);
   const popoutRef = useRef<HTMLDivElement>(null);
+  const touchStartRef = useRef<{ x: number; y: number } | null>(null);
 
   const owner = isServerOwner(user, server);
   const canEditServer = canManageServer(user, server);
@@ -365,6 +370,48 @@ export function AppShellPage({
     setDragOver(null);
   }
 
+  function handleTouchStart(e: React.TouchEvent<HTMLDivElement>) {
+    if (e.touches.length !== 1 || window.innerWidth >= 768) return;
+    if (selectedMemberId || itemModal || createServerOpen || serverMenuOpen) {
+      touchStartRef.current = null;
+      return;
+    }
+    const targetEl = e.target as HTMLElement | null;
+    if (targetEl?.closest('input, textarea, select, [data-reaction-picker="true"]')) {
+      touchStartRef.current = null;
+      return;
+    }
+    const t = e.touches[0];
+    touchStartRef.current = { x: t.clientX, y: t.clientY };
+  }
+
+  function handleTouchEnd(e: React.TouchEvent<HTMLDivElement>) {
+    const start = touchStartRef.current;
+    touchStartRef.current = null;
+    if (!start || e.changedTouches.length !== 1 || window.innerWidth >= 768) return;
+
+    const t = e.changedTouches[0];
+    const dx = t.clientX - start.x;
+    const dy = t.clientY - start.y;
+    if (Math.abs(dx) < 68 || Math.abs(dy) > 52 || Math.abs(dx) < Math.abs(dy) * 1.55) {
+      return;
+    }
+
+    if (dx > 0) {
+      if (mobilePanel === 'members') {
+        setMobilePanel('chat');
+      } else if (mobilePanel === 'chat') {
+        setMobilePanel('browse');
+      }
+    } else {
+      if (mobilePanel === 'browse') {
+        setMobilePanel('chat');
+      } else if (mobilePanel === 'chat' && activeSpace === 'server') {
+        setMobilePanel('members');
+      }
+    }
+  }
+
   // Count visible channels belonging to each divider section
   const dividerHiddenCounts = useMemo(() => {
     const counts: Record<string, number> = {};
@@ -417,11 +464,21 @@ export function AppShellPage({
   }, [server, user, collapsedDividerIds, dividerHiddenCounts]);
 
   return (
-    <div className="h-screen w-screen overflow-hidden flex select-none bg-[#080808]/90 backdrop-blur-2xl">
+    <div
+      onTouchStart={handleTouchStart}
+      onTouchEnd={handleTouchEnd}
+      className="h-dvh w-full overflow-hidden flex flex-col md:flex-row select-none bg-[#080808]/90 backdrop-blur-2xl"
+    >
+      {/* Browse Column Pair: 72px Server Rail + 240px (or flex-1 on mobile) Channel/DM Sidebar */}
+      <div
+        className={`${
+          mobilePanel === 'browse' ? 'flex flex-1 min-h-0' : 'hidden md:flex'
+        } md:flex-none md:h-full`}
+      >
       {/* Far-left classic Discord 72px rail */}
       <nav
         aria-label="Servers and Direct Messages"
-        className="w-[72px] shrink-0 h-full bg-[#0d0d0d]/90 backdrop-blur-2xl border-r border-white/[0.08] flex flex-col items-center pt-3 gap-2"
+        className="w-[72px] shrink-0 h-full bg-[#0d0d0d]/90 backdrop-blur-2xl border-r border-white/[0.08] flex flex-col items-center pt-[max(0.75rem,env(safe-area-inset-top))] md:pt-3 gap-2"
       >
         {/* Direct Messages button */}
         <div className="relative w-full flex items-center justify-center group">
@@ -580,6 +637,7 @@ export function AppShellPage({
                 setActiveSpace('discover');
                 setSelectedMemberId(null);
                 setServerMenuOpen(false);
+                setMobilePanel('chat');
               }}
               title="Explore Public Servers"
               aria-label="Explore Public Servers"
@@ -595,7 +653,7 @@ export function AppShellPage({
         </div>
       </nav>
 
-      {/* Classic Discord 240px left sidebar */}
+      {/* Classic Discord 240px left sidebar (expands to fill remaining width on mobile browse mode) */}
       <aside
         style={{
           backgroundColor:
@@ -603,7 +661,7 @@ export function AppShellPage({
               ? hexToRgba(theme.sidebarColor, theme.surfaceOpacity)
               : undefined,
         }}
-        className="w-[240px] shrink-0 h-full bg-[#131313]/90 backdrop-blur-2xl border-r border-white/[0.08] flex flex-col relative"
+        className="flex-1 min-w-0 md:flex-none md:w-[240px] shrink-0 h-full bg-[#131313]/90 backdrop-blur-2xl border-r border-white/[0.08] flex flex-col relative pt-[env(safe-area-inset-top)] md:pt-0"
       >
         {activeSpace === 'dms' ? (
           <>
@@ -644,16 +702,19 @@ export function AppShellPage({
               ).map((tab) => {
                 const active = directoryFilter === tab.id;
                 return (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    onClick={() => setDirectoryFilter(tab.id)}
-                    className={`w-full px-3 py-2 rounded-lg text-[13px] font-medium flex items-center justify-between transition-colors cursor-pointer ${
-                      active
-                        ? 'bg-white/[0.14] text-white'
-                        : 'text-white/65 hover:text-white hover:bg-white/[0.07]'
-                    }`}
-                  >
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => {
+                        setDirectoryFilter(tab.id);
+                        setMobilePanel('chat');
+                      }}
+                      className={`w-full px-3 py-2.5 md:py-2 rounded-lg text-[13px] font-medium flex items-center justify-between transition-colors cursor-pointer ${
+                        active
+                          ? 'bg-white/[0.14] text-white'
+                          : 'text-white/65 hover:text-white hover:bg-white/[0.07]'
+                      }`}
+                    >
                     <span className="truncate">{tab.label}</span>
                     <span className="text-[11px] text-white/50 tabular-nums shrink-0">
                       {tab.count}
@@ -840,7 +901,10 @@ export function AppShellPage({
                     rowStyle={theme.channelRowStyle}
                     accentColor={theme.accentColor}
                     compact={theme.compactMode}
-                    onSelect={() => setActiveChannelId(item.id)}
+                    onSelect={() => {
+                      setActiveChannelId(item.id);
+                      setMobilePanel('chat');
+                    }}
                     editable={canEditChannels}
                     isDragging={draggingId === item.id}
                     dropIndicator={dragOver?.id === item.id ? dragOver.position : null}
@@ -859,11 +923,11 @@ export function AppShellPage({
           </>
         )}
 
-        {/* Flush 52px bottom-left user bar */}
+        {/* Flush 52px bottom-left user bar (Desktop; replaced by Bottom Tab Bar on Mobile) */}
         <div
           onMouseEnter={() => setUserBarHovered(true)}
           onMouseLeave={() => setUserBarHovered(false)}
-          className="relative h-[52px] shrink-0 px-2.5 bg-[#0e0e0e]/95 border-t border-white/[0.08] flex items-center justify-between gap-2"
+          className="relative h-[52px] shrink-0 px-2.5 bg-[#0e0e0e]/95 border-t border-white/[0.08] hidden md:flex items-center justify-between gap-2"
         >
           <button
             type="button"
@@ -903,6 +967,84 @@ export function AppShellPage({
           </button>
         </div>
       </aside>
+      </div>
+
+      {/* Discord-style Mobile Bottom Tab Bar (visible on mobile browse view) */}
+      {mobilePanel === 'browse' && (
+        <nav
+          aria-label="Mobile Navigation"
+          className="md:hidden shrink-0 bg-[#0d0d0f]/98 border-t border-white/[0.1] px-2 pt-1.5 pb-[max(0.4rem,env(safe-area-inset-bottom))] grid grid-cols-4 gap-1 z-30"
+        >
+          <button
+            type="button"
+            onClick={() => {
+              setActiveSpace('server');
+              if (activeChannel) setMobilePanel('chat');
+            }}
+            className={`h-11 rounded-xl flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold transition-colors cursor-pointer ${
+              activeSpace === 'server'
+                ? 'text-white bg-white/[0.1]'
+                : 'text-white/55 hover:text-white'
+            }`}
+          >
+            <MessageSquare className="w-4 h-4" />
+            <span>Servers</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setActiveSpace('dms');
+              setSelectedMemberId(null);
+            }}
+            className={`h-11 rounded-xl flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold transition-colors cursor-pointer ${
+              activeSpace === 'dms'
+                ? 'text-white bg-white/[0.1]'
+                : 'text-white/55 hover:text-white'
+            }`}
+          >
+            <img
+              src="/logo.png"
+              alt=""
+              className="w-4 h-4 object-contain opacity-90"
+            />
+            <span>Messages</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setActiveSpace('discover');
+              setSelectedMemberId(null);
+              setMobilePanel('chat');
+            }}
+            className={`h-11 rounded-xl flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold transition-colors cursor-pointer ${
+              activeSpace === 'discover'
+                ? 'text-emerald-300 bg-emerald-500/15'
+                : 'text-white/55 hover:text-white'
+            }`}
+          >
+            <Compass className="w-4 h-4" />
+            <span>Discover</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={onOpenSettings}
+            className="h-11 rounded-xl flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold text-white/65 hover:text-white transition-colors cursor-pointer"
+          >
+            <AvatarMedia
+              avatarUrl={user.avatarUrl}
+              avatarColor={user.avatarColor}
+              avatarCrop={user.avatarCrop}
+              sizeClass="w-5 h-5"
+              logoClass="w-3.5 h-3.5"
+              decorationAsset={decorationAsset}
+            />
+            <span>You</span>
+          </button>
+        </nav>
+      )}
 
       {/* Main Content Area */}
       <section
@@ -912,7 +1054,9 @@ export function AppShellPage({
               ? hexToRgba(theme.chatColor, theme.surfaceOpacity)
               : undefined,
         }}
-        className="flex-1 h-full bg-[#161616]/80 backdrop-blur-2xl flex flex-col min-w-0 relative overflow-hidden"
+        className={`${
+          mobilePanel === 'chat' ? 'flex' : 'hidden md:flex'
+        } flex-1 h-full bg-[#161616]/80 backdrop-blur-2xl flex-col min-w-0 relative overflow-hidden`}
       >
         {activeSpace === 'discover' ? (
           <GlobalServerDirectory
@@ -920,9 +1064,12 @@ export function AppShellPage({
             entries={globalServers}
             presence={presence}
             filter={directoryFilter}
+            onChangeFilter={setDirectoryFilter}
+            onOpenMobileNav={() => setMobilePanel('browse')}
             onOpenServer={(opened) => {
               setActiveSpace('server');
               onServerCreated(opened);
+              setMobilePanel('chat');
             }}
             onCreateServer={() => setCreateServerOpen(true)}
           />
@@ -966,10 +1113,19 @@ export function AppShellPage({
                 />
               )}
 
-            <div className="relative z-10 h-12 shrink-0 px-4 border-b border-black/50 shadow-[0_1px_0_rgba(255,255,255,0.05)] flex items-center justify-between gap-3">
+            <div className="relative z-10 min-h-12 shrink-0 px-2.5 sm:px-4 pt-[env(safe-area-inset-top)] border-b border-black/50 shadow-[0_1px_0_rgba(255,255,255,0.05)] flex items-center justify-between gap-2 sm:gap-3">
+              <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0 flex-1">
+                <button
+                  type="button"
+                  onClick={() => setMobilePanel('browse')}
+                  aria-label="Open channels and servers"
+                  className="md:hidden w-10 h-10 -ml-1 rounded-lg flex items-center justify-center text-white/80 hover:text-white hover:bg-white/[0.08] shrink-0 cursor-pointer"
+                >
+                  <ChevronLeft className="w-5 h-5" />
+                </button>
               {activeSpace === 'server' ? (
                 <>
-                  <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="flex items-center gap-2 min-w-0 flex-1">
                     {activeChannel ? (
                       <>
                         {renderChannelGlyph(activeChannel, 'w-5 h-5')}
@@ -1030,10 +1186,16 @@ export function AppShellPage({
 
                   <button
                     type="button"
-                    onClick={() => setShowMembers((v) => !v)}
+                    onClick={() => {
+                      if (window.innerWidth < 768) {
+                        setMobilePanel('members');
+                      } else {
+                        setShowMembers((v) => !v);
+                      }
+                    }}
                     aria-label={showMembers ? 'Hide Member List' : 'Show Member List'}
                     title={showMembers ? 'Hide Member List' : 'Show Member List'}
-                    className={`p-1.5 rounded-md transition-colors cursor-pointer ${
+                    className={`w-10 h-10 md:w-auto md:h-auto md:p-1.5 rounded-lg md:rounded-md flex items-center justify-center transition-colors shrink-0 cursor-pointer ${
                       showMembers
                         ? 'text-white hover:bg-white/[0.08]'
                         : 'text-white/50 hover:text-white hover:bg-white/[0.08]'
@@ -1043,8 +1205,11 @@ export function AppShellPage({
                   </button>
                 </>
               ) : (
-                <div />
+                <span className="text-[15px] font-semibold text-white truncate">
+                  Direct Messages
+                </span>
               )}
+              </div>
             </div>
 
             <div className="flex-1 min-h-0 relative flex flex-col">
@@ -1082,22 +1247,36 @@ export function AppShellPage({
                 <div className="flex-1" />
               )}
 
-              {/* Member Profile Popout when clicking someone in the member list or chat */}
+              {/* Member Profile Popout (bottom sheet on mobile, floating card on desktop) */}
               {selectedMember && (
                 <div
-                  ref={popoutRef}
-                  className="absolute right-4 top-4 z-40 w-[340px] max-w-[calc(100%-2rem)] shadow-2xl"
+                  onClick={() => setSelectedMemberId(null)}
+                  className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 md:bg-transparent md:backdrop-blur-none md:pointer-events-none md:block md:static"
                 >
-                  <ProfileCard
-                    profile={selectedMember}
-                    globalBadges={globalBadges}
-                    serverRoles={server.roles}
-                    memberRoleIds={server.memberRoles?.[selectedMember.id] || []}
-                    canManageRoles={canEditMemberRoles}
-                    onToggleRole={(roleId) =>
-                      handleToggleSelectedMemberRole(selectedMember.id, roleId)
-                    }
-                  />
+                  <div
+                    ref={popoutRef}
+                    onClick={(e) => e.stopPropagation()}
+                    className="w-full max-w-[380px] max-h-[86dvh] overflow-y-auto rounded-t-2xl sm:rounded-xl md:max-h-none md:overflow-visible md:pointer-events-auto md:absolute md:right-4 md:top-4 md:z-40 md:w-[340px] shadow-2xl relative pb-[env(safe-area-inset-bottom)] md:pb-0"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => setSelectedMemberId(null)}
+                      aria-label="Close profile"
+                      className="md:hidden absolute top-3 right-3 z-30 w-8 h-8 rounded-full bg-black/60 backdrop-blur-md border border-white/20 text-white/85 flex items-center justify-center cursor-pointer"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                    <ProfileCard
+                      profile={selectedMember}
+                      globalBadges={globalBadges}
+                      serverRoles={server.roles}
+                      memberRoleIds={server.memberRoles?.[selectedMember.id] || []}
+                      canManageRoles={canEditMemberRoles}
+                      onToggleRole={(roleId) =>
+                        handleToggleSelectedMemberRole(selectedMember.id, roleId)
+                      }
+                    />
+                  </div>
                 </div>
               )}
             </div>
@@ -1105,15 +1284,33 @@ export function AppShellPage({
         )}
       </section>
 
-      {/* Classic Discord 240px Right Member List */}
-      {activeSpace === 'server' && showMembers && (
+      {/* Classic Discord 240px Right Member List (full-screen drawer on mobile when mobilePanel === 'members') */}
+      {activeSpace === 'server' && (showMembers || mobilePanel === 'members') && (
         <aside
           aria-label="Members"
           style={{
             backgroundColor: hexToRgba(theme.memberListColor, theme.surfaceOpacity),
           }}
-          className="w-[240px] shrink-0 h-full backdrop-blur-2xl border-l border-white/[0.08] overflow-y-auto px-2 py-4 space-y-5"
+          className={`${
+            mobilePanel === 'members'
+              ? 'fixed inset-0 z-40 flex flex-col bg-[#121214]/98 md:static md:w-[240px]'
+              : 'hidden md:block md:w-[240px]'
+          } shrink-0 h-full backdrop-blur-2xl border-l border-white/[0.08] overflow-y-auto px-3 md:px-2 pt-[env(safe-area-inset-top)] md:pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] md:pb-4 space-y-5`}
         >
+          <div className="md:hidden h-12 -mx-3 px-3 border-b border-white/[0.08] flex items-center justify-between shrink-0 bg-[#111113]/95">
+            <button
+              type="button"
+              onClick={() => setMobilePanel('chat')}
+              className="h-9 px-2 -ml-1 rounded-lg flex items-center gap-1.5 text-sm font-semibold text-white/85 hover:text-white cursor-pointer"
+            >
+              <ChevronLeft className="w-5 h-5" />
+              <span>Back</span>
+            </button>
+            <span className="text-sm font-bold text-white">Members</span>
+            <span className="text-xs font-medium text-white/50 tabular-nums pr-1">
+              {onlineMembers.length} online
+            </span>
+          </div>
           {/* Hoisted Role Groups (Role Name colored/styled while member names stay white) */}
           {roleGroups.map((group) => {
             const rolePres = buildRoleNamePresentation(group.role);

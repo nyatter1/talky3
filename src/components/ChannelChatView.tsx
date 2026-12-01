@@ -139,6 +139,7 @@ export function ChannelChatView({
   const [editingText, setEditingText] = useState('');
   const [savingEdit, setSavingEdit] = useState(false);
   const [hoveredMsgId, setHoveredMsgId] = useState<string | null>(null);
+  const [tappedMsgId, setTappedMsgId] = useState<string | null>(null);
   const [nowTick, setNowTick] = useState(() => Date.now());
 
   const scrollContainerRef = useRef<HTMLDivElement>(null);
@@ -203,6 +204,7 @@ export function ChannelChatView({
     setEditingText('');
     setReplyingTo(null);
     setReactionPickerMsgId(null);
+    setTappedMsgId(null);
     setSendError('');
     shouldStickBottomRef.current = true;
 
@@ -237,16 +239,19 @@ export function ChannelChatView({
   }, [composerText]);
 
   useEffect(() => {
-    if (!reactionPickerMsgId) return;
+    if (!reactionPickerMsgId && !tappedMsgId) return;
     function closePicker(e: MouseEvent) {
       const target = e.target as HTMLElement | null;
-      if (!target?.closest('[data-reaction-picker="true"]')) {
+      if (reactionPickerMsgId && !target?.closest('[data-reaction-picker="true"]')) {
         setReactionPickerMsgId(null);
+      }
+      if (tappedMsgId && !target?.closest(`[data-msg-id="${tappedMsgId}"]`)) {
+        setTappedMsgId(null);
       }
     }
     document.addEventListener('mousedown', closePicker);
     return () => document.removeEventListener('mousedown', closePicker);
-  }, [reactionPickerMsgId]);
+  }, [reactionPickerMsgId, tappedMsgId]);
 
   function handleScroll() {
     const el = scrollContainerRef.current;
@@ -440,13 +445,13 @@ export function ChannelChatView({
       <div
         ref={scrollContainerRef}
         onScroll={handleScroll}
-        className="flex-1 overflow-y-auto px-4 sm:px-6 pt-6 pb-4 flex flex-col"
+        className="flex-1 overflow-y-auto px-3 sm:px-6 pt-4 sm:pt-6 pb-3 sm:pb-4 flex flex-col"
       >
         <div className="mt-auto space-y-5">
           {/* Classic Discord Welcome Banner at top of channel history */}
           <div className="max-w-xl space-y-2 pb-4 border-b border-white/[0.08]">
             <div
-              className="w-14 h-14 rounded-full bg-white/[0.08] border border-white/15 flex items-center justify-center text-white/80 overflow-hidden"
+              className="w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-white/[0.08] border border-white/15 flex items-center justify-center text-white/80 overflow-hidden"
               style={
                 server.theme?.accentColor && server.theme.accentColor !== '#ffffff'
                   ? {
@@ -456,19 +461,19 @@ export function ChannelChatView({
                   : undefined
               }
             >
-              {renderChannelGlyph(channel, 'w-7 h-7') || (
-                <span className="text-xl font-bold text-white/70">
+              {renderChannelGlyph(channel, 'w-6 h-6 sm:w-7 sm:h-7') || (
+                <span className="text-lg sm:text-xl font-bold text-white/70">
                   {channel.prefixSymbol || '#'}
                 </span>
               )}
             </div>
             <h2
-              className={`text-2xl font-bold text-white ${buildChannelTextPresentation(channel).className}`}
+              className={`text-xl sm:text-2xl font-bold text-white break-words ${buildChannelTextPresentation(channel).className}`}
               style={buildChannelTextPresentation(channel).style}
             >
               Welcome to #{channel.name}!
             </h2>
-            <p className="text-sm text-white/55">
+            <p className="text-xs sm:text-sm text-white/55">
               {channel.welcomeMessage?.trim() ||
                 channel.topic.trim() ||
                 `This is the start of the #${channel.name} channel.`}
@@ -515,6 +520,7 @@ export function ChannelChatView({
               const canDelete = isOwn || canModerate;
               const isEditing = editingId === msg.id;
               const isHovered = hoveredMsgId === msg.id;
+              const isTapped = tappedMsgId === msg.id;
               const pickerOpen = reactionPickerMsgId === msg.id;
               const isHighlighted = highlightedMsgId === msg.id;
 
@@ -531,6 +537,7 @@ export function ChannelChatView({
               return (
                 <div
                   key={msg.id}
+                  data-msg-id={msg.id}
                   ref={(el) => {
                     messageRefs.current[msg.id] = el;
                   }}
@@ -538,22 +545,33 @@ export function ChannelChatView({
                   onMouseLeave={() =>
                     setHoveredMsgId((curr) => (curr === msg.id ? null : curr))
                   }
-                  className={`group relative rounded-md px-2 -mx-2 transition-colors ${
+                  onClick={(e) => {
+                    const targetEl = e.target as HTMLElement | null;
+                    if (targetEl?.closest('button, a, textarea, input, [data-reaction-picker="true"]')) {
+                      return;
+                    }
+                    const sel = window.getSelection()?.toString();
+                    if (sel && sel.length > 0) return;
+                    setTappedMsgId((curr) => (curr === msg.id ? null : msg.id));
+                  }}
+                  className={`group relative rounded-md px-2 -mx-1 sm:-mx-2 transition-colors ${
                     isHighlighted
                       ? 'bg-emerald-500/15 py-1.5'
                       : isEditing
                         ? 'bg-white/[0.06] py-1.5'
-                        : 'hover:bg-white/[0.04]'
+                        : isTapped
+                          ? 'bg-white/[0.05]'
+                          : 'hover:bg-white/[0.04]'
                   } ${isGrouped ? 'py-0.5' : 'mt-3.5 pt-1 pb-0.5'}`}
                 >
-                  {/* Floating hover toolbar for react / reply / edit / delete */}
+                  {/* Floating hover / tap toolbar for react / reply / edit / delete */}
                   {!isEditing && (canReact || canReply || isOwn || canDelete) && (
                     <div
                       data-reaction-picker="true"
-                      className={`transition-opacity absolute -top-3.5 right-2 z-20 flex items-center gap-0.5 rounded-lg bg-[#0e0f11]/95 border border-white/15 p-0.5 shadow-xl ${
-                        pickerOpen
-                          ? 'opacity-100'
-                          : 'opacity-0 group-hover:opacity-100 focus-within:opacity-100'
+                      className={`transition-opacity absolute -top-4 right-1 sm:right-2 z-20 flex items-center gap-0.5 rounded-lg bg-[#0e0f11]/95 border border-white/15 p-0.5 shadow-xl ${
+                        pickerOpen || isTapped
+                          ? 'opacity-100 pointer-events-auto'
+                          : 'opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto focus-within:opacity-100 focus-within:pointer-events-auto'
                       }`}
                     >
                       {canReact && (
@@ -566,9 +584,9 @@ export function ChannelChatView({
                           }
                           title="Add Reaction"
                           aria-label="Add reaction"
-                          className="w-7 h-7 rounded-md flex items-center justify-center text-white/70 hover:text-white hover:bg-white/[0.1] transition-colors cursor-pointer"
+                          className="w-8 h-8 md:w-7 md:h-7 rounded-md flex items-center justify-center text-white/75 hover:text-white hover:bg-white/[0.1] transition-colors cursor-pointer"
                         >
-                          <SmilePlus className="w-3.5 h-3.5" />
+                          <SmilePlus className="w-4 h-4 md:w-3.5 md:h-3.5" />
                         </button>
                       )}
 
@@ -578,9 +596,9 @@ export function ChannelChatView({
                           onClick={() => startReplying(msg, displayName)}
                           title="Reply"
                           aria-label="Reply to message"
-                          className="w-7 h-7 rounded-md flex items-center justify-center text-white/70 hover:text-white hover:bg-white/[0.1] transition-colors cursor-pointer"
+                          className="w-8 h-8 md:w-7 md:h-7 rounded-md flex items-center justify-center text-white/75 hover:text-white hover:bg-white/[0.1] transition-colors cursor-pointer"
                         >
-                          <CornerUpLeft className="w-3.5 h-3.5" />
+                          <CornerUpLeft className="w-4 h-4 md:w-3.5 md:h-3.5" />
                         </button>
                       )}
 
@@ -590,9 +608,9 @@ export function ChannelChatView({
                           onClick={() => startEditing(msg)}
                           title="Edit"
                           aria-label="Edit message"
-                          className="w-7 h-7 rounded-md flex items-center justify-center text-white/70 hover:text-white hover:bg-white/[0.1] transition-colors cursor-pointer"
+                          className="w-8 h-8 md:w-7 md:h-7 rounded-md flex items-center justify-center text-white/75 hover:text-white hover:bg-white/[0.1] transition-colors cursor-pointer"
                         >
-                          <Pencil className="w-3.5 h-3.5" />
+                          <Pencil className="w-4 h-4 md:w-3.5 md:h-3.5" />
                         </button>
                       )}
                       {canDelete && (
@@ -601,20 +619,20 @@ export function ChannelChatView({
                           onClick={() => handleDelete(msg)}
                           title="Delete"
                           aria-label="Delete message"
-                          className="w-7 h-7 rounded-md flex items-center justify-center text-white/65 hover:text-rose-300 hover:bg-rose-500/15 transition-colors cursor-pointer"
+                          className="w-8 h-8 md:w-7 md:h-7 rounded-md flex items-center justify-center text-white/70 hover:text-rose-300 hover:bg-rose-500/15 transition-colors cursor-pointer"
                         >
-                          <Trash2 className="w-3.5 h-3.5" />
+                          <Trash2 className="w-4 h-4 md:w-3.5 md:h-3.5" />
                         </button>
                       )}
 
                       {pickerOpen && (
-                        <div className="absolute right-0 top-9 z-30 w-[224px] p-2 rounded-xl bg-[#0e0f11]/98 border border-white/20 shadow-2xl grid grid-cols-4 gap-1">
+                        <div className="absolute right-0 top-10 md:top-9 z-30 w-[224px] max-w-[calc(100vw-2rem)] p-2 rounded-xl bg-[#0e0f11]/98 border border-white/20 shadow-2xl grid grid-cols-4 gap-1">
                           {QUICK_REACTIONS.map((emoji) => (
                             <button
                               key={emoji}
                               type="button"
                               onClick={() => handleToggleReaction(msg, emoji)}
-                              className="h-9 rounded-lg hover:bg-white/[0.12] text-lg flex items-center justify-center transition-colors cursor-pointer"
+                              className="h-10 md:h-9 rounded-lg hover:bg-white/[0.12] text-lg flex items-center justify-center transition-colors cursor-pointer"
                             >
                               {emoji}
                             </button>
@@ -726,7 +744,7 @@ export function ChannelChatView({
                                 commitEdit(msg);
                               }
                             }}
-                            className="w-full rounded-lg bg-black/50 border border-white/25 px-3 py-2 text-[14.5px] leading-[1.4] text-white focus:outline-none focus:border-white/50 resize-none no-scrollbar select-text"
+                            className="w-full rounded-lg bg-black/50 border border-white/25 px-3 py-2 text-[16px] md:text-[14.5px] leading-[1.4] text-white focus:outline-none focus:border-white/50 resize-none no-scrollbar select-text"
                           />
                           <div className="flex items-center gap-1.5 text-[11px] text-white/55">
                             <button
@@ -797,7 +815,7 @@ export function ChannelChatView({
       </div>
 
       {/* Bottom Message Composer or Read-Only Notice */}
-      <div className="shrink-0 px-4 sm:px-6 pb-5 pt-1">
+      <div className="shrink-0 px-3 sm:px-6 pt-1 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:pb-5">
         {sendError && (
           <p className="text-xs font-medium text-rose-300 mb-1.5 px-1">{sendError}</p>
         )}
@@ -829,13 +847,13 @@ export function ChannelChatView({
                     type="button"
                     onClick={() => setReplyingTo(null)}
                     aria-label="Cancel reply"
-                    className="text-white/50 hover:text-white cursor-pointer shrink-0"
+                    className="w-8 h-8 md:w-auto md:h-auto flex items-center justify-center text-white/50 hover:text-white cursor-pointer shrink-0"
                   >
-                    <X className="w-3.5 h-3.5" />
+                    <X className="w-4 h-4 md:w-3.5 md:h-3.5" />
                   </button>
                 </div>
               )}
-              <div className="px-3.5 py-2 flex items-end gap-2.5">
+              <div className="px-3 sm:px-3.5 py-1.5 sm:py-2 flex items-end gap-2">
                 <textarea
                   ref={composerRef}
                   rows={1}
@@ -850,7 +868,7 @@ export function ChannelChatView({
                       ? `Message #${channel.name} (staff only)`
                       : `Message #${channel.name}`
                   }
-                  className="flex-1 bg-transparent py-1.5 text-[14.5px] leading-[1.4] text-white placeholder:text-white/40 focus:outline-none resize-none max-h-[160px] no-scrollbar select-text"
+                  className="flex-1 bg-transparent py-1.5 text-[16px] md:text-[14.5px] leading-[1.4] text-white placeholder:text-white/40 focus:outline-none resize-none max-h-[160px] no-scrollbar select-text"
                 />
                 <button
                   type="button"
@@ -871,9 +889,9 @@ export function ChannelChatView({
                       ? { color: server.theme.accentColor }
                       : undefined
                   }
-                  className="w-8 h-8 mb-0.5 rounded-lg flex items-center justify-center text-white/75 hover:text-white hover:bg-white/[0.1] disabled:opacity-30 disabled:hover:bg-transparent transition-colors shrink-0 cursor-pointer"
+                  className="w-10 h-10 md:w-8 md:h-8 md:mb-0.5 rounded-lg flex items-center justify-center text-white/80 hover:text-white hover:bg-white/[0.1] disabled:opacity-30 disabled:hover:bg-transparent transition-colors shrink-0 cursor-pointer"
                 >
-                  <SendHorizontal className="w-4 h-4" />
+                  <SendHorizontal className="w-5 h-5 md:w-4 md:h-4" />
                 </button>
               </div>
             </div>

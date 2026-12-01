@@ -202,7 +202,7 @@ export default function App() {
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="relative min-h-screen bg-[#050505] text-white overflow-x-hidden">
+      <div className="relative min-h-dvh bg-[#050505] text-white overflow-x-hidden">
         {/* Deep dark monochrome ambient backdrop for macOS frosted glass refraction */}
         <div className="pointer-events-none fixed inset-0 overflow-hidden" aria-hidden="true">
           <div

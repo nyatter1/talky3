@@ -8,7 +8,7 @@ interface NavbarProps {
 
 export function Navbar({ isSignedIn = false, onOpenLogin }: NavbarProps) {
   return (
-    <div className="fixed top-5 right-5 sm:top-6 sm:right-6 z-40">
+    <div className="fixed top-[max(1rem,env(safe-area-inset-top))] right-[max(1rem,env(safe-area-inset-right))] sm:top-6 sm:right-6 z-40">
       <motion.button
         type="button"
         onClick={onOpenLogin}

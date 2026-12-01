@@ -66,6 +66,7 @@ export function SettingsPage({
 }: SettingsPageProps) {
   const isAdmin = isAdminUser(user);
   const [activeTab, setActiveTab] = useState<SettingsTab>('profiles');
+  const [mobileShowNav, setMobileShowNav] = useState(true);
   const [draft, setDraft] = useState<UserProfile>(user);
   const [pendingCrop, setPendingCrop] = useState<PendingCrop | null>(null);
   const [saveError, setSaveError] = useState('');
@@ -374,8 +375,25 @@ export function SettingsPage({
   const previewedFrame = PROFILE_FRAMES[previewFrameIndex];
   const isFrameSelected = draft.profileFrameId === previewedFrame.sku_id;
 
+  const activeTabLabel: Record<SettingsTab, string> = {
+    profiles: 'Profiles',
+    'avatar-decorations': 'Avatar Decorations',
+    'profile-effects': 'Profile Effects',
+    'profile-frames': 'Profile Frames',
+    'update-log': 'Update Log',
+    'bot-auth': 'BotAUTH',
+    'admin-users': 'User Data',
+    'admin-badges': 'Badges',
+  };
+
+  function selectTab(next: SettingsTab) {
+    setHoveredSku(null);
+    setActiveTab(next);
+    setMobileShowNav(false);
+  }
+
   return (
-    <div className="h-screen w-screen overflow-hidden flex bg-[#080808]/90 backdrop-blur-2xl select-none">
+    <div className="h-dvh w-full overflow-hidden flex flex-col md:flex-row bg-[#080808]/90 backdrop-blur-2xl select-none">
       {/* Hidden file inputs supporting PNG, JPG, WEBP, and GIF */}
       <input
         ref={avatarInputRef}
@@ -398,22 +416,45 @@ export function SettingsPage({
         }}
       />
 
-      {/* Left Settings Navigation Column */}
-      <aside className="w-[200px] sm:w-[230px] lg:w-[260px] shrink-0 h-full bg-[#0e0e0e]/92 backdrop-blur-2xl border-r border-white/[0.08] flex justify-end">
-        <div className="w-full max-w-[210px] py-10 px-4 space-y-1">
+      {/* Left Settings Navigation Column (Full-screen list on mobile when mobileShowNav === true) */}
+      <aside
+        className={`${
+          mobileShowNav ? 'flex flex-1 min-h-0' : 'hidden md:flex'
+        } md:flex-none md:w-[230px] lg:w-[260px] shrink-0 h-full bg-[#0e0e0e]/92 backdrop-blur-2xl border-r border-white/[0.08] flex-col md:flex-row md:justify-end overflow-y-auto`}
+      >
+        {/* Mobile Top Bar for Settings Menu */}
+        <div className="md:hidden h-12 shrink-0 px-4 pt-[env(safe-area-inset-top)] border-b border-white/[0.08] flex items-center justify-between bg-[#0e0e0e]/95 sticky top-0 z-10">
+          <span
+            className="text-sm font-bold text-white"
+            style={{ fontFamily: 'var(--font-display)' }}
+          >
+            User Settings
+          </span>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close Settings"
+            className="w-9 h-9 -mr-1 rounded-full flex items-center justify-center text-white/75 hover:text-white hover:bg-white/[0.08] cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        <div className="w-full md:max-w-[210px] py-5 md:py-10 px-4 space-y-1">
           <p className="px-2 pb-1 text-[11px] font-bold uppercase tracking-wider text-white/45">
             User Settings
           </p>
           <button
             type="button"
-            onClick={() => setActiveTab('profiles')}
-            className={`w-full text-left px-2 py-1.5 text-[15px] bg-transparent transition-colors cursor-pointer ${
+            onClick={() => selectTab('profiles')}
+            className={`w-full text-left px-2.5 md:px-2 py-2.5 md:py-1.5 rounded-lg md:rounded-none text-[15px] flex items-center justify-between transition-colors cursor-pointer ${
               activeTab === 'profiles'
-                ? 'font-semibold text-white'
-                : 'font-medium text-white/45 hover:text-white/80'
+                ? 'font-semibold text-white bg-white/[0.06] md:bg-transparent'
+                : 'font-medium text-white/60 md:text-white/45 hover:text-white/80'
             }`}
           >
-            Profiles
+            <span>Profiles</span>
+            <ChevronRight className="w-4 h-4 text-white/35 md:hidden" />
           </button>
 
           <div className="border-t border-white/[0.08] pt-3 mt-3 space-y-1">
@@ -422,45 +463,39 @@ export function SettingsPage({
             </p>
             <button
               type="button"
-              onClick={() => {
-                setHoveredSku(null);
-                setActiveTab('avatar-decorations');
-              }}
-              className={`w-full text-left px-2 py-1.5 text-[15px] bg-transparent transition-colors cursor-pointer ${
+              onClick={() => selectTab('avatar-decorations')}
+              className={`w-full text-left px-2.5 md:px-2 py-2.5 md:py-1.5 rounded-lg md:rounded-none text-[15px] flex items-center justify-between transition-colors cursor-pointer ${
                 activeTab === 'avatar-decorations'
-                  ? 'font-semibold text-white'
-                  : 'font-medium text-white/45 hover:text-white/80'
+                  ? 'font-semibold text-white bg-white/[0.06] md:bg-transparent'
+                  : 'font-medium text-white/60 md:text-white/45 hover:text-white/80'
               }`}
             >
-              Avatar Decorations
+              <span>Avatar Decorations</span>
+              <ChevronRight className="w-4 h-4 text-white/35 md:hidden" />
             </button>
             <button
               type="button"
-              onClick={() => {
-                setHoveredSku(null);
-                setActiveTab('profile-effects');
-              }}
-              className={`w-full text-left px-2 py-1.5 text-[15px] bg-transparent transition-colors cursor-pointer ${
+              onClick={() => selectTab('profile-effects')}
+              className={`w-full text-left px-2.5 md:px-2 py-2.5 md:py-1.5 rounded-lg md:rounded-none text-[15px] flex items-center justify-between transition-colors cursor-pointer ${
                 activeTab === 'profile-effects'
-                  ? 'font-semibold text-white'
-                  : 'font-medium text-white/45 hover:text-white/80'
+                  ? 'font-semibold text-white bg-white/[0.06] md:bg-transparent'
+                  : 'font-medium text-white/60 md:text-white/45 hover:text-white/80'
               }`}
             >
-              Profile Effects
+              <span>Profile Effects</span>
+              <ChevronRight className="w-4 h-4 text-white/35 md:hidden" />
             </button>
             <button
               type="button"
-              onClick={() => {
-                setHoveredSku(null);
-                setActiveTab('profile-frames');
-              }}
-              className={`w-full text-left px-2 py-1.5 text-[15px] bg-transparent transition-colors cursor-pointer ${
+              onClick={() => selectTab('profile-frames')}
+              className={`w-full text-left px-2.5 md:px-2 py-2.5 md:py-1.5 rounded-lg md:rounded-none text-[15px] flex items-center justify-between transition-colors cursor-pointer ${
                 activeTab === 'profile-frames'
-                  ? 'font-semibold text-white'
-                  : 'font-medium text-white/45 hover:text-white/80'
+                  ? 'font-semibold text-white bg-white/[0.06] md:bg-transparent'
+                  : 'font-medium text-white/60 md:text-white/45 hover:text-white/80'
               }`}
             >
-              Profile Frames
+              <span>Profile Frames</span>
+              <ChevronRight className="w-4 h-4 text-white/35 md:hidden" />
             </button>
           </div>
 
@@ -470,17 +505,15 @@ export function SettingsPage({
             </p>
             <button
               type="button"
-              onClick={() => {
-                setHoveredSku(null);
-                setActiveTab('update-log');
-              }}
-              className={`w-full text-left px-2 py-1.5 text-[15px] bg-transparent transition-colors cursor-pointer ${
+              onClick={() => selectTab('update-log')}
+              className={`w-full text-left px-2.5 md:px-2 py-2.5 md:py-1.5 rounded-lg md:rounded-none text-[15px] flex items-center justify-between transition-colors cursor-pointer ${
                 activeTab === 'update-log'
-                  ? 'font-semibold text-white'
-                  : 'font-medium text-white/45 hover:text-white/80'
+                  ? 'font-semibold text-white bg-white/[0.06] md:bg-transparent'
+                  : 'font-medium text-white/60 md:text-white/45 hover:text-white/80'
               }`}
             >
-              Update Log
+              <span>Update Log</span>
+              <ChevronRight className="w-4 h-4 text-white/35 md:hidden" />
             </button>
           </div>
 
@@ -490,52 +523,46 @@ export function SettingsPage({
             </p>
             <button
               type="button"
-              onClick={() => {
-                setHoveredSku(null);
-                setActiveTab('bot-auth');
-              }}
-              className={`w-full text-left px-2 py-1.5 text-[15px] bg-transparent transition-colors cursor-pointer ${
+              onClick={() => selectTab('bot-auth')}
+              className={`w-full text-left px-2.5 md:px-2 py-2.5 md:py-1.5 rounded-lg md:rounded-none text-[15px] flex items-center justify-between transition-colors cursor-pointer ${
                 activeTab === 'bot-auth'
-                  ? 'font-semibold text-white'
-                  : 'font-medium text-white/45 hover:text-white/80'
+                  ? 'font-semibold text-white bg-white/[0.06] md:bg-transparent'
+                  : 'font-medium text-white/60 md:text-white/45 hover:text-white/80'
               }`}
             >
-              BotAUTH
+              <span>BotAUTH</span>
+              <ChevronRight className="w-4 h-4 text-white/35 md:hidden" />
             </button>
           </div>
 
           {isAdmin && (
-            <div className="border-t border-white/[0.08] pt-3 mt-3 space-y-1">
+            <div className="border-t border-white/[0.08] pt-3 mt-3 space-y-1 pb-8 md:pb-0">
               <p className="px-2 pb-1 text-[11px] font-bold uppercase tracking-wider text-emerald-400/80">
                 Admin
               </p>
               <button
                 type="button"
-                onClick={() => {
-                  setHoveredSku(null);
-                  setActiveTab('admin-users');
-                }}
-                className={`w-full text-left px-2 py-1.5 text-[15px] bg-transparent transition-colors cursor-pointer ${
+                onClick={() => selectTab('admin-users')}
+                className={`w-full text-left px-2.5 md:px-2 py-2.5 md:py-1.5 rounded-lg md:rounded-none text-[15px] flex items-center justify-between transition-colors cursor-pointer ${
                   activeTab === 'admin-users'
-                    ? 'font-semibold text-white'
-                    : 'font-medium text-white/45 hover:text-white/80'
+                    ? 'font-semibold text-white bg-white/[0.06] md:bg-transparent'
+                    : 'font-medium text-white/60 md:text-white/45 hover:text-white/80'
                 }`}
               >
-                User Data
+                <span>User Data</span>
+                <ChevronRight className="w-4 h-4 text-white/35 md:hidden" />
               </button>
               <button
                 type="button"
-                onClick={() => {
-                  setHoveredSku(null);
-                  setActiveTab('admin-badges');
-                }}
-                className={`w-full text-left px-2 py-1.5 text-[15px] bg-transparent transition-colors cursor-pointer ${
+                onClick={() => selectTab('admin-badges')}
+                className={`w-full text-left px-2.5 md:px-2 py-2.5 md:py-1.5 rounded-lg md:rounded-none text-[15px] flex items-center justify-between transition-colors cursor-pointer ${
                   activeTab === 'admin-badges'
-                    ? 'font-semibold text-white'
-                    : 'font-medium text-white/45 hover:text-white/80'
+                    ? 'font-semibold text-white bg-white/[0.06] md:bg-transparent'
+                    : 'font-medium text-white/60 md:text-white/45 hover:text-white/80'
                 }`}
               >
-                Badges
+                <span>Badges</span>
+                <ChevronRight className="w-4 h-4 text-white/35 md:hidden" />
               </button>
             </div>
           )}
@@ -543,9 +570,36 @@ export function SettingsPage({
       </aside>
 
       {/* Main Settings Content Pane */}
-      <main className="flex-1 h-full overflow-y-auto bg-[#161616]/80 backdrop-blur-2xl relative">
-        <div className="max-w-[900px] mx-auto flex items-start justify-between px-6 sm:px-10 py-10 pb-28 gap-8">
-          <div className="flex-1 max-w-[780px]">
+      <main
+        className={`${
+          mobileShowNav ? 'hidden md:block' : 'flex-1 min-h-0 flex flex-col md:block'
+        } md:flex-1 h-full overflow-y-auto bg-[#161616]/80 backdrop-blur-2xl relative`}
+      >
+        {/* Mobile Active Section Header */}
+        <div className="md:hidden sticky top-0 z-20 min-h-12 px-3 pt-[env(safe-area-inset-top)] bg-[#141416]/95 backdrop-blur-xl border-b border-white/[0.08] flex items-center justify-between gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => setMobileShowNav(true)}
+            className="h-9 px-2 -ml-1 rounded-lg flex items-center gap-1 text-sm font-semibold text-white/85 hover:text-white cursor-pointer"
+          >
+            <ChevronLeft className="w-5 h-5" />
+            <span>Settings</span>
+          </button>
+          <span className="text-sm font-bold text-white truncate">
+            {activeTabLabel[activeTab]}
+          </span>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close Settings"
+            className="w-9 h-9 -mr-1 rounded-full flex items-center justify-center text-white/75 hover:text-white hover:bg-white/[0.08] cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        <div className="max-w-[900px] mx-auto flex items-start justify-between px-4 sm:px-10 py-6 md:py-10 pb-32 gap-8">
+          <div className="flex-1 min-w-0 max-w-[780px]">
             {activeTab === 'profiles' && (
               <>
                 <div className="mb-5">
@@ -574,7 +628,7 @@ export function SettingsPage({
                         value={draft.displayName}
                         onChange={(e) => setDraft({ ...draft, displayName: e.target.value })}
                         placeholder={draft.username || 'Display Name'}
-                        className="w-full h-9 px-3 rounded-lg bg-black/35 border border-white/15 text-sm text-white placeholder:text-white/35 focus:outline-none focus:border-white/45 transition-colors"
+                        className="w-full h-10 sm:h-9 px-3 rounded-lg bg-black/35 border border-white/15 text-[16px] sm:text-sm text-white placeholder:text-white/35 focus:outline-none focus:border-white/45 transition-colors"
                       />
                     </div>
 
@@ -592,7 +646,7 @@ export function SettingsPage({
                         value={draft.username}
                         onChange={(e) => setDraft({ ...draft, username: e.target.value })}
                         placeholder="username"
-                        className="w-full h-9 px-3 rounded-lg bg-black/35 border border-white/15 text-sm text-white placeholder:text-white/35 focus:outline-none focus:border-white/45 transition-colors"
+                        className="w-full h-10 sm:h-9 px-3 rounded-lg bg-black/35 border border-white/15 text-[16px] sm:text-sm text-white placeholder:text-white/35 focus:outline-none focus:border-white/45 transition-colors"
                       />
                     </div>
 
@@ -610,7 +664,7 @@ export function SettingsPage({
                         value={draft.pronouns}
                         onChange={(e) => setDraft({ ...draft, pronouns: e.target.value })}
                         placeholder="Add your pronouns"
-                        className="w-full h-9 px-3 rounded-lg bg-black/35 border border-white/15 text-sm text-white placeholder:text-white/35 focus:outline-none focus:border-white/45 transition-colors"
+                        className="w-full h-10 sm:h-9 px-3 rounded-lg bg-black/35 border border-white/15 text-[16px] sm:text-sm text-white placeholder:text-white/35 focus:outline-none focus:border-white/45 transition-colors"
                       />
                     </div>
 
@@ -707,7 +761,7 @@ export function SettingsPage({
                           value={draft.aboutMe}
                           onChange={(e) => setDraft({ ...draft, aboutMe: e.target.value })}
                           placeholder="You can use this space to share a little about yourself."
-                          className="w-full p-3 pb-7 rounded-lg bg-black/35 border border-white/15 text-sm text-white placeholder:text-white/35 focus:outline-none focus:border-white/45 transition-colors resize-none"
+                          className="w-full p-3 pb-7 rounded-lg bg-black/35 border border-white/15 text-[16px] sm:text-sm text-white placeholder:text-white/35 focus:outline-none focus:border-white/45 transition-colors resize-none"
                         />
                         <span className="absolute right-3 bottom-2 text-[11px] text-white/45 tabular-nums">
                           {190 - draft.aboutMe.length}
@@ -1352,8 +1406,8 @@ export function SettingsPage({
             )}
           </div>
 
-          {/* Classic Discord sticky ESC close circle anchored right beside the content */}
-          <div className="sticky top-10 shrink-0 flex flex-col items-center gap-1 pt-0.5">
+          {/* Classic Discord sticky ESC close circle anchored right beside the content (Desktop) */}
+          <div className="hidden md:flex sticky top-10 shrink-0 flex-col items-center gap-1 pt-0.5">
             <button
               type="button"
               onClick={onClose}
@@ -1378,7 +1432,7 @@ export function SettingsPage({
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: 20 }}
                 transition={{ type: 'spring', stiffness: 420, damping: 28 }}
-                className="fixed bottom-5 inset-x-0 z-40 px-4 flex justify-center pointer-events-none"
+                className="fixed bottom-[max(1rem,env(safe-area-inset-bottom))] sm:bottom-5 inset-x-0 z-40 px-3 sm:px-4 flex justify-center pointer-events-none"
               >
                 <div className="pointer-events-auto mac-glass w-full max-w-[660px] rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 border border-white/20 shadow-2xl">
                   <div className="space-y-0.5">

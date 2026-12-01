@@ -124,7 +124,7 @@ export function AdminUsersTab({ actingUser, globalBadges }: AdminUsersTabProps) 
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search by email, username, display name, or ID..."
-            className="w-full h-9 pl-9 pr-3 rounded-lg bg-black/35 border border-white/15 text-xs text-white placeholder:text-white/35 focus:outline-none focus:border-white/45 transition-colors"
+            className="w-full h-10 sm:h-9 pl-9 pr-3 rounded-lg bg-black/35 border border-white/15 text-[16px] sm:text-xs text-white placeholder:text-white/35 focus:outline-none focus:border-white/45 transition-colors"
           />
         </div>
         <span className="text-[11px] font-bold uppercase tracking-wider text-white/50 tabular-nums">
@@ -408,7 +408,7 @@ function DataRow({
       <div className="flex items-center gap-1.5 min-w-0 justify-end">
         <span
           className={`text-white/90 text-right ${mono ? 'font-mono text-[10.5px]' : ''} ${
-            truncate ? 'truncate max-w-[200px]' : 'break-all'
+            truncate ? 'truncate max-w-[140px] sm:max-w-[200px]' : 'break-all'
           }`}
           title={value}
         >
@@ -744,7 +744,7 @@ export function AdminBadgesTab({
                 value={badgeName}
                 onChange={(e) => setBadgeName(e.target.value)}
                 placeholder="e.g. Founder, Early Tester, Verified Dev"
-                className="w-full h-9 px-3 rounded-lg bg-black/35 border border-white/15 text-sm text-white placeholder:text-white/35 focus:outline-none focus:border-white/45 transition-colors"
+                className="w-full h-11 sm:h-9 px-3 rounded-lg bg-black/35 border border-white/15 text-[16px] sm:text-sm text-white placeholder:text-white/35 focus:outline-none focus:border-white/45 transition-colors"
               />
             </div>
 
@@ -804,7 +804,7 @@ export function AdminBadgesTab({
               value={recipientSearch}
               onChange={(e) => setRecipientSearch(e.target.value)}
               placeholder="Filter users to assign..."
-              className="w-full h-8 pl-8 pr-3 rounded-lg bg-black/35 border border-white/12 text-xs text-white placeholder:text-white/35 focus:outline-none focus:border-white/40"
+              className="w-full h-10 sm:h-8 pl-8 pr-3 rounded-lg bg-black/35 border border-white/12 text-[16px] sm:text-xs text-white placeholder:text-white/35 focus:outline-none focus:border-white/40"
             />
           </div>
 

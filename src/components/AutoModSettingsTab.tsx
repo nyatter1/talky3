@@ -189,7 +189,7 @@ export function AutoModSettingsTab({
               }
             }}
             placeholder="Add word or phrase (comma-separated)..."
-            className="flex-1 h-10 px-3 rounded-lg bg-black/35 border border-white/15 text-sm text-white placeholder:text-white/35 focus:outline-none focus:border-white/45 transition-colors"
+            className="flex-1 min-w-0 h-11 sm:h-10 px-3 rounded-lg bg-black/35 border border-white/15 text-[16px] sm:text-sm text-white placeholder:text-white/35 focus:outline-none focus:border-white/45 transition-colors"
           />
           <button
             type="button"

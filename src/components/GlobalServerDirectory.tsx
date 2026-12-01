@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Compass, LogOut, Search } from 'lucide-react';
+import { ChevronLeft, Compass, LogOut, Search } from 'lucide-react';
 import type { UserProfile } from '../lib/storage';
 import {
   DEFAULT_SERVER_ID,
@@ -18,6 +18,8 @@ interface GlobalServerDirectoryProps {
   entries: GlobalServerEntry[];
   presence: Record<string, PresenceRecord>;
   filter: DirectoryFilter;
+  onChangeFilter?: (next: DirectoryFilter) => void;
+  onOpenMobileNav?: () => void;
   onOpenServer: (server: ServerProfile) => void;
   onCreateServer: () => void;
 }
@@ -27,6 +29,8 @@ export function GlobalServerDirectory({
   entries,
   presence,
   filter,
+  onChangeFilter,
+  onOpenMobileNav,
   onOpenServer,
   onCreateServer,
 }: GlobalServerDirectoryProps) {
@@ -72,62 +76,117 @@ export function GlobalServerDirectory({
   }
 
   return (
-    <div className="h-full w-full overflow-y-auto bg-[#161616]/80 backdrop-blur-2xl">
-      <div className="max-w-[1060px] mx-auto px-6 sm:px-8 py-7 space-y-6">
-        {/* Classic Discord Discovery Hero + Search */}
-        <div className="rounded-2xl border border-white/12 bg-gradient-to-br from-white/[0.06] via-black/40 to-black/60 p-6 space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <div className="space-y-1">
-              <div className="flex items-center gap-2.5">
-                <Compass className="w-5 h-5 text-emerald-400 shrink-0" />
-                <h1
-                  className="text-xl font-bold tracking-tight text-white"
-                  style={{ fontFamily: 'var(--font-display)' }}
-                >
-                  {filter === 'joined'
-                    ? 'Your Joined Servers'
-                    : filter === 'discover'
-                      ? 'Servers to Join'
-                      : 'Explore Servers'}
-                </h1>
-              </div>
-              <p className="text-xs text-white/55">
-                Browse public Talky v3 communities and jump right in.
-              </p>
-            </div>
-
-            <div className="flex items-center gap-3">
-              <span className="text-xs text-white/50 tabular-nums whitespace-nowrap">
-                {filtered.length} {filtered.length === 1 ? 'Server' : 'Servers'}
-              </span>
-              <button
-                type="button"
-                onClick={onCreateServer}
-                className="mac-glass-button glass-sheen-layer px-3.5 py-2 rounded-lg text-xs font-semibold text-white cursor-pointer whitespace-nowrap shrink-0"
-              >
-                Create Server
-              </button>
-            </div>
-          </div>
-
-          <div className="relative max-w-md">
-            <Search className="w-4 h-4 text-white/45 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <input
-              type="text"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search servers by name or topic..."
-              aria-label="Search public servers"
-              className="w-full h-10 pl-10 pr-3 rounded-lg bg-black/45 border border-white/15 text-sm text-white placeholder:text-white/35 focus:outline-none focus:border-white/45 transition-colors"
-            />
-          </div>
-
-          {actionError && (
-            <p role="alert" className="text-xs font-medium text-rose-300">
-              {actionError}
-            </p>
-          )}
+    <div className="h-full w-full overflow-y-auto bg-[#161616]/80 backdrop-blur-2xl flex flex-col">
+      {onOpenMobileNav && (
+        <div className="md:hidden h-12 shrink-0 px-3 border-b border-white/[0.08] bg-[#111113]/95 flex items-center justify-between gap-2 pt-[env(safe-area-inset-top)]">
+          <button
+            type="button"
+            onClick={onOpenMobileNav}
+            className="h-9 px-2 -ml-1 rounded-lg flex items-center gap-1.5 text-sm font-semibold text-white/85 hover:text-white hover:bg-white/[0.08] cursor-pointer"
+          >
+            <ChevronLeft className="w-5 h-5" />
+            <span>Servers</span>
+          </button>
+          <span className="text-sm font-bold text-white flex items-center gap-1.5">
+            <Compass className="w-4 h-4 text-emerald-400" />
+            Discover
+          </span>
+          <div className="w-16" />
         </div>
+      )}
+
+      <div className="flex-1 overflow-y-auto">
+        <div className="max-w-[1060px] mx-auto px-4 sm:px-8 py-5 sm:py-7 space-y-5 sm:space-y-6">
+          {/* Classic Discord Discovery Hero + Search */}
+          <div className="rounded-2xl border border-white/12 bg-gradient-to-br from-white/[0.06] via-black/40 to-black/60 p-4 sm:p-6 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3 sm:gap-4">
+              <div className="space-y-1">
+                <div className="flex items-center gap-2.5">
+                  <Compass className="w-5 h-5 text-emerald-400 shrink-0" />
+                  <h1
+                    className="text-lg sm:text-xl font-bold tracking-tight text-white"
+                    style={{ fontFamily: 'var(--font-display)' }}
+                  >
+                    {filter === 'joined'
+                      ? 'Your Joined Servers'
+                      : filter === 'discover'
+                        ? 'Servers to Join'
+                        : 'Explore Servers'}
+                  </h1>
+                </div>
+                <p className="text-xs text-white/55">
+                  Browse public Talky v3 communities and jump right in.
+                </p>
+              </div>
+
+              <div className="flex items-center gap-3">
+                <span className="text-xs text-white/50 tabular-nums whitespace-nowrap">
+                  {filtered.length} {filtered.length === 1 ? 'Server' : 'Servers'}
+                </span>
+                <button
+                  type="button"
+                  onClick={onCreateServer}
+                  className="mac-glass-button glass-sheen-layer px-3.5 py-2 rounded-lg text-xs font-semibold text-white cursor-pointer whitespace-nowrap shrink-0"
+                >
+                  Create Server
+                </button>
+              </div>
+            </div>
+
+            {onChangeFilter && (
+              <div className="flex md:hidden items-center gap-1.5 overflow-x-auto no-scrollbar">
+                {(
+                  [
+                    { id: 'all' as DirectoryFilter, label: 'All Servers', count: entries.length },
+                    {
+                      id: 'joined' as DirectoryFilter,
+                      label: 'Joined',
+                      count: entries.filter((e) => e.isMember).length,
+                    },
+                    {
+                      id: 'discover' as DirectoryFilter,
+                      label: 'Not Joined',
+                      count: entries.filter((e) => !e.isMember).length,
+                    },
+                  ]
+                ).map((tab) => {
+                  const active = filter === tab.id;
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => onChangeFilter(tab.id)}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-semibold border whitespace-nowrap cursor-pointer transition-colors ${
+                        active
+                          ? 'bg-white/[0.15] border-white/30 text-white'
+                          : 'bg-black/35 border-white/10 text-white/60 hover:text-white'
+                      }`}
+                    >
+                      {tab.label} ({tab.count})
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            <div className="relative max-w-md">
+              <Search className="w-4 h-4 text-white/45 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="text"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Search servers by name or topic..."
+                aria-label="Search public servers"
+                className="w-full h-11 sm:h-10 pl-10 pr-3 rounded-lg bg-black/45 border border-white/15 text-[16px] sm:text-sm text-white placeholder:text-white/35 focus:outline-none focus:border-white/45 transition-colors"
+              />
+            </div>
+
+            {actionError && (
+              <p role="alert" className="text-xs font-medium text-rose-300">
+                {actionError}
+              </p>
+            )}
+          </div>
 
         {/* Classic Discord Server Cards Grid */}
         {filtered.length === 0 ? (
@@ -290,6 +349,7 @@ export function GlobalServerDirectory({
             })}
           </div>
         )}
+        </div>
       </div>
     </div>
   );

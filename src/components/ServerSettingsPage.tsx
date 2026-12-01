@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'motion/react';
-import { Camera, ChevronDown, Plus, Sparkles, X } from 'lucide-react';
+import { Camera, ChevronDown, ChevronLeft, ChevronRight, Plus, Sparkles, X } from 'lucide-react';
 import { DEFAULT_CROP, type UserProfile } from '../lib/storage';
 import {
   removeMediaFromRegistryAndCloudinary,
@@ -82,6 +82,7 @@ export function ServerSettingsPage({
   onClose,
 }: ServerSettingsPageProps) {
   const [activeTab, setActiveTab] = useState<ServerSettingsTab>('overview');
+  const [mobileShowNav, setMobileShowNav] = useState(true);
   const [draft, setDraft] = useState<ServerProfile>(server);
   const [pendingCrop, setPendingCrop] = useState<PendingCrop | null>(null);
   const [itemModal, setItemModal] = useState<{
@@ -444,8 +445,22 @@ export function ServerSettingsPage({
 
   const namePresentation = buildServerNameTextPresentation(draft.nameStyle);
 
+  const serverTabLabel: Record<ServerSettingsTab, string> = {
+    overview: 'Overview',
+    'name-style': 'Server Name',
+    theme: 'Appearance & Theme',
+    channels: 'Channels & Dividers',
+    roles: 'Roles',
+    automod: 'AutoMod',
+  };
+
+  function selectServerTab(tab: ServerSettingsTab) {
+    setActiveTab(tab);
+    setMobileShowNav(false);
+  }
+
   return (
-    <div className="h-screen w-screen overflow-hidden flex bg-[#080808]/90 backdrop-blur-2xl select-none">
+    <div className="h-dvh w-full overflow-hidden flex flex-col md:flex-row bg-[#080808]/90 backdrop-blur-2xl select-none">
       {/* Hidden file inputs */}
       <input
         ref={iconInputRef}
@@ -468,92 +483,146 @@ export function ServerSettingsPage({
         }}
       />
 
-      {/* Left Navigation Sidebar */}
-      <aside className="w-[200px] sm:w-[230px] lg:w-[260px] shrink-0 h-full bg-[#0e0e0e]/92 backdrop-blur-2xl border-r border-white/[0.08] flex justify-end">
-        <div className="w-full max-w-[210px] py-10 px-4 space-y-1">
+      {/* Left Navigation Sidebar (Full-screen menu on mobile when mobileShowNav === true) */}
+      <aside
+        className={`${
+          mobileShowNav ? 'flex flex-1 min-h-0' : 'hidden md:flex'
+        } md:flex-none md:w-[230px] lg:w-[260px] shrink-0 h-full bg-[#0e0e0e]/92 backdrop-blur-2xl border-r border-white/[0.08] flex-col md:flex-row md:justify-end overflow-y-auto`}
+      >
+        <div className="md:hidden h-12 shrink-0 px-4 pt-[env(safe-area-inset-top)] border-b border-white/[0.08] flex items-center justify-between bg-[#0e0e0e]/95 sticky top-0 z-10">
+          <span
+            className="text-sm font-bold text-white truncate"
+            style={{ fontFamily: 'var(--font-display)' }}
+          >
+            {draft.name || 'Server Settings'}
+          </span>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close Server Settings"
+            className="w-9 h-9 -mr-1 rounded-full flex items-center justify-center text-white/75 hover:text-white hover:bg-white/[0.08] cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        <div className="w-full md:max-w-[210px] py-5 md:py-10 px-4 space-y-1">
           <p className="px-2 pb-1 text-[11px] font-bold uppercase tracking-wider text-white/45 truncate">
             {draft.name || 'Talky HQ'}
           </p>
           <button
             type="button"
-            onClick={() => setActiveTab('overview')}
-            className={`w-full text-left px-2 py-1.5 text-[15px] bg-transparent transition-colors cursor-pointer ${
+            onClick={() => selectServerTab('overview')}
+            className={`w-full text-left px-2.5 md:px-2 py-2.5 md:py-1.5 rounded-lg md:rounded-none text-[15px] flex items-center justify-between transition-colors cursor-pointer ${
               activeTab === 'overview'
-                ? 'font-semibold text-white'
-                : 'font-medium text-white/45 hover:text-white/80'
+                ? 'font-semibold text-white bg-white/[0.06] md:bg-transparent'
+                : 'font-medium text-white/60 md:text-white/45 hover:text-white/80'
             }`}
           >
-            Overview
+            <span>Overview</span>
+            <ChevronRight className="w-4 h-4 text-white/35 md:hidden" />
           </button>
           <button
             type="button"
-            onClick={() => setActiveTab('name-style')}
-            className={`w-full text-left px-2 py-1.5 text-[15px] bg-transparent transition-colors cursor-pointer ${
+            onClick={() => selectServerTab('name-style')}
+            className={`w-full text-left px-2.5 md:px-2 py-2.5 md:py-1.5 rounded-lg md:rounded-none text-[15px] flex items-center justify-between transition-colors cursor-pointer ${
               activeTab === 'name-style'
-                ? 'font-semibold text-white'
-                : 'font-medium text-white/45 hover:text-white/80'
+                ? 'font-semibold text-white bg-white/[0.06] md:bg-transparent'
+                : 'font-medium text-white/60 md:text-white/45 hover:text-white/80'
             }`}
           >
-            Server Name
+            <span>Server Name</span>
+            <ChevronRight className="w-4 h-4 text-white/35 md:hidden" />
           </button>
           <button
             type="button"
-            onClick={() => setActiveTab('theme')}
-            className={`w-full text-left px-2 py-1.5 text-[15px] bg-transparent transition-colors cursor-pointer ${
+            onClick={() => selectServerTab('theme')}
+            className={`w-full text-left px-2.5 md:px-2 py-2.5 md:py-1.5 rounded-lg md:rounded-none text-[15px] flex items-center justify-between transition-colors cursor-pointer ${
               activeTab === 'theme'
-                ? 'font-semibold text-white'
-                : 'font-medium text-white/45 hover:text-white/80'
+                ? 'font-semibold text-white bg-white/[0.06] md:bg-transparent'
+                : 'font-medium text-white/60 md:text-white/45 hover:text-white/80'
             }`}
           >
-            Appearance & Theme
+            <span>Appearance &amp; Theme</span>
+            <ChevronRight className="w-4 h-4 text-white/35 md:hidden" />
           </button>
           <button
             type="button"
-            onClick={() => setActiveTab('channels')}
-            className={`w-full text-left px-2 py-1.5 text-[15px] bg-transparent transition-colors cursor-pointer ${
+            onClick={() => selectServerTab('channels')}
+            className={`w-full text-left px-2.5 md:px-2 py-2.5 md:py-1.5 rounded-lg md:rounded-none text-[15px] flex items-center justify-between transition-colors cursor-pointer ${
               activeTab === 'channels'
-                ? 'font-semibold text-white'
-                : 'font-medium text-white/45 hover:text-white/80'
+                ? 'font-semibold text-white bg-white/[0.06] md:bg-transparent'
+                : 'font-medium text-white/60 md:text-white/45 hover:text-white/80'
             }`}
           >
-            Channels &amp; Dividers
+            <span>Channels &amp; Dividers</span>
+            <ChevronRight className="w-4 h-4 text-white/35 md:hidden" />
           </button>
           <button
             type="button"
-            onClick={() => setActiveTab('roles')}
-            className={`w-full text-left px-2 py-1.5 text-[15px] bg-transparent transition-colors cursor-pointer ${
+            onClick={() => selectServerTab('roles')}
+            className={`w-full text-left px-2.5 md:px-2 py-2.5 md:py-1.5 rounded-lg md:rounded-none text-[15px] flex items-center justify-between transition-colors cursor-pointer ${
               activeTab === 'roles'
-                ? 'font-semibold text-white'
-                : 'font-medium text-white/45 hover:text-white/80'
+                ? 'font-semibold text-white bg-white/[0.06] md:bg-transparent'
+                : 'font-medium text-white/60 md:text-white/45 hover:text-white/80'
             }`}
           >
-            Roles
+            <span>Roles</span>
+            <ChevronRight className="w-4 h-4 text-white/35 md:hidden" />
           </button>
           <button
             type="button"
-            onClick={() => setActiveTab('automod')}
-            className={`w-full text-left px-2 py-1.5 text-[15px] bg-transparent transition-colors cursor-pointer ${
+            onClick={() => selectServerTab('automod')}
+            className={`w-full text-left px-2.5 md:px-2 py-2.5 md:py-1.5 rounded-lg md:rounded-none text-[15px] flex items-center justify-between transition-colors cursor-pointer ${
               activeTab === 'automod'
-                ? 'font-semibold text-white'
-                : 'font-medium text-white/45 hover:text-white/80'
+                ? 'font-semibold text-white bg-white/[0.06] md:bg-transparent'
+                : 'font-medium text-white/60 md:text-white/45 hover:text-white/80'
             }`}
           >
-            AutoMod
+            <span>AutoMod</span>
+            <ChevronRight className="w-4 h-4 text-white/35 md:hidden" />
           </button>
         </div>
       </aside>
 
       {/* Main Content Pane */}
-      <main className="flex-1 h-full overflow-y-auto bg-[#161616]/80 backdrop-blur-2xl relative">
+      <main
+        className={`${
+          mobileShowNav ? 'hidden md:block' : 'flex-1 min-h-0 flex flex-col md:block'
+        } md:flex-1 h-full overflow-y-auto bg-[#161616]/80 backdrop-blur-2xl relative`}
+      >
+        {/* Mobile Active Section Top Bar */}
+        <div className="md:hidden sticky top-0 z-20 min-h-12 px-3 pt-[env(safe-area-inset-top)] bg-[#141416]/95 backdrop-blur-xl border-b border-white/[0.08] flex items-center justify-between gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => setMobileShowNav(true)}
+            className="h-9 px-2 -ml-1 rounded-lg flex items-center gap-1 text-sm font-semibold text-white/85 hover:text-white cursor-pointer"
+          >
+            <ChevronLeft className="w-5 h-5" />
+            <span>Settings</span>
+          </button>
+          <span className="text-sm font-bold text-white truncate">
+            {serverTabLabel[activeTab]}
+          </span>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close Server Settings"
+            className="w-9 h-9 -mr-1 rounded-full flex items-center justify-center text-white/75 hover:text-white hover:bg-white/[0.08] cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
         <div
-          className={`mx-auto flex items-start justify-between px-6 sm:px-10 py-10 pb-28 gap-8 ${
+          className={`mx-auto flex items-start justify-between px-4 sm:px-10 py-6 md:py-10 pb-32 gap-8 ${
             activeTab === 'theme' || activeTab === 'roles' || activeTab === 'automod'
               ? 'max-w-[1140px]'
               : 'max-w-[920px]'
           }`}
         >
           <div
-            className={`flex-1 ${
+            className={`flex-1 min-w-0 ${
               activeTab === 'theme' || activeTab === 'roles' || activeTab === 'automod'
                 ? 'max-w-[1000px]'
                 : 'max-w-[780px]'
@@ -651,7 +720,7 @@ export function ServerSettingsPage({
                         value={draft.name}
                         onChange={(e) => setDraft({ ...draft, name: e.target.value })}
                         placeholder="Talky HQ"
-                        className="w-full h-10 px-3 rounded-lg bg-black/35 border border-white/15 text-sm text-white placeholder:text-white/35 focus:outline-none focus:border-white/45 transition-colors"
+                        className="w-full h-11 sm:h-10 px-3 rounded-lg bg-black/35 border border-white/15 text-[16px] sm:text-sm text-white placeholder:text-white/35 focus:outline-none focus:border-white/45 transition-colors"
                       />
                     </div>
 
@@ -672,7 +741,7 @@ export function ServerSettingsPage({
                             setDraft({ ...draft, description: e.target.value })
                           }
                           placeholder="Tell members what this server is about."
-                          className="w-full p-3 pb-7 rounded-lg bg-black/35 border border-white/15 text-sm text-white placeholder:text-white/35 focus:outline-none focus:border-white/45 transition-colors resize-none"
+                          className="w-full p-3 pb-7 rounded-lg bg-black/35 border border-white/15 text-[16px] sm:text-sm text-white placeholder:text-white/35 focus:outline-none focus:border-white/45 transition-colors resize-none"
                         />
                         <span className="absolute right-3 bottom-2 text-[11px] text-white/45 tabular-nums">
                           {240 - draft.description.length}
@@ -725,7 +794,7 @@ export function ServerSettingsPage({
                     <button
                       type="button"
                       onClick={() => bannerInputRef.current?.click()}
-                      className="group relative w-[240px] h-[135px] rounded-xl overflow-hidden bg-[#131313] border border-white/15 text-left cursor-pointer"
+                      className="group relative w-full max-w-[240px] h-[135px] rounded-xl overflow-hidden bg-[#131313] border border-white/15 text-left cursor-pointer"
                       title="Click to upload server banner"
                     >
                       {draft.bannerUrl ? (
@@ -921,7 +990,7 @@ export function ServerSettingsPage({
                       value={draft.name}
                       onChange={(e) => setDraft({ ...draft, name: e.target.value })}
                       placeholder="Talky HQ"
-                      className="w-full h-10 px-3 rounded-lg bg-black/35 border border-white/12 text-sm text-white placeholder:text-white/35 focus:outline-none focus:border-white/40 transition-colors"
+                      className="w-full h-11 sm:h-10 px-3 rounded-lg bg-black/35 border border-white/12 text-[16px] sm:text-sm text-white placeholder:text-white/35 focus:outline-none focus:border-white/40 transition-colors"
                     />
                   </div>
 
@@ -1653,7 +1722,7 @@ export function ServerSettingsPage({
 
                       {/* Sidebar Preview */}
                       <div
-                        className="w-[155px] shrink-0 h-full border-r border-white/10 flex flex-col overflow-hidden"
+                        className="w-[130px] sm:w-[155px] shrink-0 h-full border-r border-white/10 flex flex-col overflow-hidden"
                         style={{
                           backgroundColor: hexToRgba(
                             draft.theme.sidebarColor,
@@ -1839,7 +1908,7 @@ export function ServerSettingsPage({
 
                 {/* Live Interactive 240px Sidebar Builder Preview */}
                 <div className="grid grid-cols-1 md:grid-cols-[260px_1fr] gap-6 items-start">
-                  <div className="w-[260px] rounded-2xl bg-[#131313] border border-white/15 overflow-hidden shadow-2xl">
+                  <div className="w-full max-w-[280px] md:w-[260px] mx-auto md:mx-0 rounded-2xl bg-[#131313] border border-white/15 overflow-hidden shadow-2xl">
                     <div className="h-12 px-4 border-b border-white/10 flex items-center justify-between">
                       <span
                         className={`text-[15px] font-bold truncate ${namePresentation.className}`}
@@ -1981,8 +2050,8 @@ export function ServerSettingsPage({
             ) : null}
           </div>
 
-          {/* Sticky ESC Close Button */}
-          <div className="sticky top-10 shrink-0 flex flex-col items-center gap-1 pt-0.5">
+          {/* Sticky ESC Close Button (Desktop) */}
+          <div className="hidden md:flex sticky top-10 shrink-0 flex-col items-center gap-1 pt-0.5">
             <button
               type="button"
               onClick={onClose}
@@ -2007,7 +2076,7 @@ export function ServerSettingsPage({
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: 20 }}
                 transition={{ type: 'spring', stiffness: 420, damping: 28 }}
-                className="fixed bottom-5 inset-x-0 z-40 px-4 flex justify-center pointer-events-none"
+                className="fixed bottom-[max(1rem,env(safe-area-inset-bottom))] sm:bottom-5 inset-x-0 z-40 px-3 sm:px-4 flex justify-center pointer-events-none"
               >
                 <div className="pointer-events-auto mac-glass w-full max-w-[660px] rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 border border-white/20 shadow-2xl">
                   <div className="space-y-0.5">

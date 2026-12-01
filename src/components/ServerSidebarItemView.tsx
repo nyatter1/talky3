@@ -560,7 +560,7 @@ export function DividerRowView({
       </div>
 
       {editable && (
-        <div className="absolute right-1.5 top-2 flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity bg-[#0d0e10]/95 border border-white/15 rounded-md px-1 py-0.5 shadow-lg z-20">
+        <div className="absolute right-1.5 top-2 flex items-center gap-0.5 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity bg-[#0d0e10]/95 border border-white/15 rounded-md px-1 py-0.5 shadow-lg z-20">
           <button
             type="button"
             onClick={(e) => {
@@ -647,7 +647,7 @@ export function ChannelRowView({
         ? 'rounded-sm'
         : 'rounded-md';
 
-  const padClass = compact ? 'px-2 py-1' : 'px-2 py-1.5';
+  const padClass = compact ? 'px-2 py-1.5 md:py-1' : 'px-2.5 py-2 md:px-2 md:py-1.5';
 
   const customRowStyle: CSSProperties = {};
   if (item.rowBgColor) {
@@ -755,7 +755,7 @@ export function ChannelRowView({
       </button>
 
       {editable && (
-        <div className="absolute right-2.5 top-1/2 -translate-y-1/2 flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity bg-[#0d0e10]/95 border border-white/15 rounded-md px-1 py-0.5 shadow-lg z-20">
+        <div className="absolute right-2.5 top-1/2 -translate-y-1/2 flex items-center gap-0.5 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity bg-[#0d0e10]/95 border border-white/15 rounded-md px-1 py-0.5 shadow-lg z-20">
           <button
             type="button"
             onClick={(e) => {

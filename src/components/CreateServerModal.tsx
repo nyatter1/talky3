@@ -124,8 +124,8 @@ export function CreateServerModal({
         }}
       />
 
-      <div className="mac-glass w-full max-w-[440px] rounded-2xl overflow-hidden border border-white/20 shadow-2xl">
-        <div className="px-6 pt-5 pb-4 border-b border-white/10 flex items-center justify-between gap-3">
+      <div className="mac-glass w-full max-w-[440px] max-h-[92dvh] overflow-y-auto rounded-2xl border border-white/20 shadow-2xl">
+        <div className="px-4 sm:px-6 pt-4 sm:pt-5 pb-3.5 sm:pb-4 border-b border-white/10 flex items-center justify-between gap-3">
           <div>
             <h2
               className="text-lg font-bold text-white"
@@ -141,13 +141,13 @@ export function CreateServerModal({
             type="button"
             onClick={onCancel}
             aria-label="Close modal"
-            className="w-8 h-8 rounded-full flex items-center justify-center text-white/60 hover:text-white hover:bg-white/[0.1] transition-colors cursor-pointer"
+            className="w-9 h-9 sm:w-8 sm:h-8 rounded-full flex items-center justify-center text-white/60 hover:text-white hover:bg-white/[0.1] transition-colors cursor-pointer shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-6 space-y-5">
+        <form onSubmit={handleSubmit} className="p-4 sm:p-6 space-y-4 sm:space-y-5">
           {/* Optional Server Icon Picker */}
           <div className="flex flex-col items-center gap-2">
             <button
@@ -212,7 +212,7 @@ export function CreateServerModal({
                 if (error) setError('');
               }}
               placeholder="My Awesome Server"
-              className="w-full h-10 px-3 rounded-lg bg-black/40 border border-white/15 text-sm text-white placeholder:text-white/35 focus:outline-none focus:border-white/45 transition-colors"
+              className="w-full h-11 sm:h-10 px-3 rounded-lg bg-black/40 border border-white/15 text-[16px] sm:text-sm text-white placeholder:text-white/35 focus:outline-none focus:border-white/45 transition-colors"
             />
           </div>
 

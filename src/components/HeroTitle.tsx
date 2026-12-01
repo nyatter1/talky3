@@ -22,7 +22,7 @@ export function HeroTitle({
   return (
     <section
       id="top"
-      className="relative min-h-screen w-full flex flex-col items-center justify-center gap-5 px-6 select-none"
+      className="relative min-h-dvh w-full flex flex-col items-center justify-center gap-4 sm:gap-5 px-5 sm:px-6 select-none"
     >
       <motion.img
         src="/logo.png"
@@ -34,7 +34,7 @@ export function HeroTitle({
           filter: 'drop-shadow(0 0 24px rgba(255,255,255,0.4))',
         }}
         transition={{ type: 'spring', stiffness: 380, damping: 22 }}
-        className="w-32 h-32 sm:w-40 sm:h-40 object-contain pointer-events-auto will-change-transform"
+        className="w-28 h-28 sm:w-40 sm:h-40 object-contain pointer-events-auto will-change-transform"
       />
 
       {/* Centered pure white bold text with NO background and fluid hover animation */}
@@ -44,7 +44,7 @@ export function HeroTitle({
         className="inline-flex items-baseline justify-center text-center text-white font-extrabold tracking-tight cursor-default"
         style={{
           fontFamily: 'var(--font-display)',
-          fontSize: 'clamp(3.25rem, 9vw, 7.25rem)',
+          fontSize: 'clamp(2.75rem, 11vw, 7.25rem)',
           lineHeight: 1.05,
         }}
         aria-label="Talky v3!"

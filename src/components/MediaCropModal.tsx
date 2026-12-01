@@ -157,7 +157,7 @@ export function MediaCropModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-md"
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/70 backdrop-blur-md"
       role="dialog"
       aria-modal="true"
       aria-labelledby="crop-modal-title"
@@ -168,10 +168,10 @@ export function MediaCropModal({
         animate={{ opacity: 1, scale: 1, y: 0 }}
         transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
         onClick={(e) => e.stopPropagation()}
-        className="mac-glass w-full max-w-[460px] rounded-2xl overflow-hidden"
+        className="mac-glass w-full max-w-[460px] max-h-[92dvh] overflow-y-auto rounded-2xl"
       >
         {/* Header */}
-        <div className="px-5 py-4 border-b border-white/10 flex items-center justify-between">
+        <div className="px-4 sm:px-5 py-3.5 sm:py-4 border-b border-white/10 flex items-center justify-between">
           <div className="flex items-center gap-2">
             <h2
               id="crop-modal-title"
@@ -202,7 +202,7 @@ export function MediaCropModal({
         </div>
 
         {/* Crop Viewport */}
-        <div className="p-5 space-y-5">
+        <div className="p-3.5 sm:p-5 space-y-4 sm:space-y-5">
           <div className="flex justify-center">
             <div
               ref={viewportRef}
@@ -214,8 +214,8 @@ export function MediaCropModal({
                 dragging ? 'cursor-grabbing' : 'cursor-grab'
               } ${
                 kind === 'avatar' || kind === 'server-icon'
-                  ? 'w-[280px] h-[280px] rounded-xl'
-                  : 'w-full h-[160px] rounded-xl'
+                  ? 'w-[min(280px,calc(100vw-4.5rem))] h-[min(280px,calc(100vw-4.5rem))] rounded-xl'
+                  : 'w-full h-[145px] sm:h-[160px] rounded-xl'
               }`}
             >
               <img
@@ -272,7 +272,7 @@ export function MediaCropModal({
         </div>
 
         {/* Footer Actions */}
-        <div className="px-5 py-3.5 bg-black/25 border-t border-white/10 flex items-center justify-between gap-3">
+        <div className="px-4 sm:px-5 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:py-3.5 bg-black/25 border-t border-white/10 flex items-center justify-between gap-3">
           <button
             type="button"
             onClick={() => {

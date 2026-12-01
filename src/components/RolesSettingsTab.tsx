@@ -276,13 +276,13 @@ export function RolesSettingsTab({
                         setSelectedRoleId(role.id);
                       }
                     }}
-                    className={`group flex items-center justify-between gap-2 px-3 py-2 rounded-lg border transition-colors cursor-pointer ${
+                    className={`group flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 px-3 py-2.5 sm:py-2 rounded-lg border transition-colors cursor-pointer ${
                       isActive
                         ? 'bg-white/[0.11] border-white/30'
                         : 'bg-black/25 border-white/[0.06] hover:bg-white/[0.06]'
                     }`}
                   >
-                    <div className="flex items-center gap-2 min-w-0">
+                    <div className="flex items-center gap-2 min-w-0 flex-1">
                       <span
                         className="w-2.5 h-2.5 rounded-full shrink-0"
                         style={{ backgroundColor: role.colorStart }}
@@ -368,7 +368,7 @@ export function RolesSettingsTab({
               {/* Left: Organized Sectioned Role Editor */}
               <div className="rounded-xl border border-white/10 bg-black/25 overflow-hidden min-w-0">
                 {/* Active Role Summary Header */}
-                <div className="px-5 py-3.5 border-b border-white/10 bg-white/[0.02] flex flex-wrap items-center justify-between gap-3">
+                <div className="px-3.5 sm:px-5 py-3.5 border-b border-white/10 bg-white/[0.02] flex flex-wrap items-center justify-between gap-3">
                   <div className="flex items-center gap-2.5 min-w-0">
                     <span
                       className="w-3 h-3 rounded-full shrink-0"
@@ -395,7 +395,7 @@ export function RolesSettingsTab({
                 </div>
 
                 {/* Section Navigation Buttons */}
-                <div className="px-5 py-3 border-b border-white/10 bg-black/20">
+                <div className="px-3.5 sm:px-5 py-3 border-b border-white/10 bg-black/20">
                   <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
                     <button
                       type="button"
@@ -456,7 +456,7 @@ export function RolesSettingsTab({
                 </div>
 
                 {/* Section Content */}
-                <div className="p-5">
+                <div className="p-3.5 sm:p-5">
                   {activeSection === 'display' && (
                     <div className="space-y-6">
                       <div className="space-y-1.5">
@@ -475,7 +475,7 @@ export function RolesSettingsTab({
                             updateSelectedRole({ name: e.target.value })
                           }
                           placeholder="Moderator"
-                          className="w-full h-10 px-3 rounded-lg bg-black/45 border border-white/15 text-sm text-white placeholder:text-white/35 focus:outline-none focus:border-white/45 transition-colors"
+                          className="w-full h-11 sm:h-10 px-3 rounded-lg bg-black/45 border border-white/15 text-[16px] sm:text-sm text-white placeholder:text-white/35 focus:outline-none focus:border-white/45 transition-colors"
                         />
                       </div>
 
@@ -873,7 +873,7 @@ export function RolesSettingsTab({
                           value={memberSearch}
                           onChange={(e) => setMemberSearch(e.target.value)}
                           placeholder="Search members by name..."
-                          className="w-full h-9 pl-9 pr-3 rounded-lg bg-black/45 border border-white/15 text-xs text-white placeholder:text-white/35 focus:outline-none focus:border-white/45"
+                          className="w-full h-11 sm:h-9 pl-9 pr-3 rounded-lg bg-black/45 border border-white/15 text-[16px] sm:text-xs text-white placeholder:text-white/35 focus:outline-none focus:border-white/45"
                         />
                       </div>
 
