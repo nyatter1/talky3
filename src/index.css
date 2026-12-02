@@ -183,6 +183,12 @@
     0 8px 24px -10px rgba(0, 0, 0, 0.55);
 }
 
+select.discord-glass-input,
+select.discord-glass-input option {
+  background-color: #111111;
+  color: #ffffff;
+}
+
 .discord-glass-popover {
   background: linear-gradient(
     180deg,

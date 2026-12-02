@@ -1390,6 +1390,10 @@ export function AppShellPage({
         userPopupOpen &&
         userPopupRef.current &&
         !userPopupRef.current.contains(e.target as Node) &&
+        !(
+          e.target instanceof Element &&
+          e.target.closest('[data-profile-role-menu="true"]')
+        ) &&
         (!userBarBtnRef.current || !userBarBtnRef.current.contains(e.target as Node))
       ) {
         setUserPopupOpen(false);

@@ -191,6 +191,7 @@ export function resolveMemberPresence(
     (rec?.customStatusText ?? member.customStatusText ?? '').trim();
   const customStatusEmoji =
     (rec?.customStatusEmoji ?? member.customStatusEmoji ?? null) || null;
+
   return {
     status,
     isActive: status !== 'offline',

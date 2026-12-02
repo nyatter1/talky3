@@ -1,17 +1,41 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
+import { createPortal } from 'react-dom';
 import {
   Ban,
   Camera,
   Check,
   ChevronDown,
+  Disc3,
+  ExternalLink,
+  Gamepad2,
+  Github,
+  Globe,
+  Headphones,
+  Instagram,
+  Link2,
   Lock,
   MessageSquare,
+  Music2,
   Plus,
+  Tv,
   UserCheck,
   UserMinus,
   UserPlus,
   X,
+  Youtube,
 } from 'lucide-react';
+import {
+  extractSpotifyEmbedsFromBio,
+  type ProfileLinkPlatform,
+} from '../lib/profileExtras';
 import type { UserProfile } from '../lib/storage';
 import {
   buildRoleNamePresentation,
@@ -87,6 +111,36 @@ interface ProfileCardProps {
   footerContent?: ReactNode;
 }
 
+function renderPlatformIcon(platform: ProfileLinkPlatform) {
+  const cls = 'w-3.5 h-3.5 shrink-0';
+  switch (platform) {
+    case 'spotify':
+      return <Music2 className={`${cls} text-[#1DB954]`} />;
+    case 'youtube':
+      return <Youtube className={`${cls} text-rose-400`} />;
+    case 'twitch':
+      return <Tv className={`${cls} text-violet-400`} />;
+    case 'github':
+      return <Github className={`${cls} text-white/90`} />;
+    case 'instagram':
+      return <Instagram className={`${cls} text-pink-400`} />;
+    case 'soundcloud':
+      return <Headphones className={`${cls} text-orange-400`} />;
+    case 'steam':
+      return <Gamepad2 className={`${cls} text-sky-400`} />;
+    case 'discord':
+      return <MessageSquare className={`${cls} text-indigo-400`} />;
+    case 'tiktok':
+      return <Disc3 className={`${cls} text-cyan-300`} />;
+    case 'twitter':
+      return <Link2 className={`${cls} text-sky-300`} />;
+    case 'website':
+      return <Globe className={`${cls} text-white/80`} />;
+    default:
+      return <Link2 className={`${cls} text-white/80`} />;
+  }
+}
+
 export function ProfileCard({
   profile,
   globalBadges = [],
@@ -114,8 +168,22 @@ export function ProfileCard({
   const [roleDropdownOpen, setRoleDropdownOpen] = useState(false);
   const [roleSearch, setRoleSearch] = useState('');
   const [measuredWidth, setMeasuredWidth] = useState(292);
+  const [roleMenuPosition, setRoleMenuPosition] = useState<{
+    left: number;
+    width: number;
+    top?: number;
+    bottom?: number;
+    maxListHeight: number;
+  } | null>(null);
   const roleDropdownRef = useRef<HTMLDivElement>(null);
+  const roleTriggerRef = useRef<HTMLButtonElement>(null);
+  const roleMenuRef = useRef<HTMLDivElement>(null);
   const cardRef = useRef<HTMLDivElement>(null);
+
+  const { cleanText: bioText, embeds: bioSpotifyEmbeds } = useMemo(
+    () => extractSpotifyEmbedsFromBio(profile.aboutMe, 2),
+    [profile.aboutMe],
+  );
 
   useEffect(() => {
     const el = cardRef.current;
@@ -136,13 +204,60 @@ export function ProfileCard({
     setRoleSearch('');
   }, [profile.id]);
 
+  const updateRoleMenuPosition = useCallback(() => {
+    const btn = roleTriggerRef.current;
+    if (!btn || typeof window === 'undefined') return;
+    const rect = btn.getBoundingClientRect();
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const menuWidth = Math.min(240, Math.max(188, vw - 16));
+    const left = Math.max(8, Math.min(rect.right - menuWidth, vw - menuWidth - 8));
+    const spaceBelow = vh - rect.bottom - 10;
+    const spaceAbove = rect.top - 10;
+    const openBelow = spaceBelow >= 170 || spaceBelow >= spaceAbove;
+    const availableHeight = openBelow ? spaceBelow : spaceAbove;
+    const maxListHeight = Math.max(100, Math.min(208, availableHeight - 56));
+
+    if (openBelow) {
+      setRoleMenuPosition({
+        left,
+        width: menuWidth,
+        top: Math.max(8, rect.bottom + 6),
+        maxListHeight,
+      });
+    } else {
+      setRoleMenuPosition({
+        left,
+        width: menuWidth,
+        bottom: Math.max(8, vh - rect.top + 6),
+        maxListHeight,
+      });
+    }
+  }, []);
+
+  useLayoutEffect(() => {
+    if (!roleDropdownOpen) {
+      setRoleMenuPosition(null);
+      return;
+    }
+    updateRoleMenuPosition();
+    const handleReposition = () => updateRoleMenuPosition();
+    window.addEventListener('resize', handleReposition);
+    window.addEventListener('scroll', handleReposition, true);
+    return () => {
+      window.removeEventListener('resize', handleReposition);
+      window.removeEventListener('scroll', handleReposition, true);
+    };
+  }, [roleDropdownOpen, updateRoleMenuPosition]);
+
   useEffect(() => {
     if (!roleDropdownOpen) return;
     function handleOutside(e: MouseEvent) {
-      if (
-        roleDropdownRef.current &&
-        !roleDropdownRef.current.contains(e.target as Node)
-      ) {
+      const target = e.target as Node | null;
+      if (!target) return;
+      const inTrigger = roleDropdownRef.current?.contains(target) ?? false;
+      const inMenu = roleMenuRef.current?.contains(target) ?? false;
+      if (!inTrigger && !inMenu) {
         setRoleDropdownOpen(false);
       }
     }
@@ -598,64 +713,19 @@ export function ProfileCard({
 
               {(assignedRoles.length > 0 || assignableRoles.length > 0) && (
                 <div className="pt-2 border-t border-white/10 space-y-1.5">
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-white/60">
-                    Roles
-                  </p>
-                  <div className="flex flex-wrap items-center gap-1 max-h-20 overflow-y-auto pr-0.5">
-                    {assignedRoles.map((role) => {
-                      const allowed = Boolean(
-                        canManageRoles &&
-                          onToggleRole &&
-                          (canToggleRole ? canToggleRole(role) : true),
-                      );
-                      const pres = buildRoleNamePresentation(role);
-                      return (
-                        <span
-                          key={role.id}
-                          style={{
-                            borderColor: hexToRgba(role.colorStart, 0.45),
-                            backgroundColor: hexToRgba(role.colorStart, 0.14),
-                          }}
-                          className="px-2 py-0.5 rounded-md text-[11px] font-semibold inline-flex items-center gap-1 border"
-                        >
-                          <RoleIconGlyph
-                            icon={role.icon}
-                            color={role.colorStart}
-                            className="w-3 h-3"
-                          />
-                          <span className={pres.className} style={pres.style}>
-                            {role.name}
-                          </span>
-                          {allowed ? (
-                            <button
-                              type="button"
-                              onClick={() => onToggleRole?.(role.id)}
-                              title={`Remove ${role.name}`}
-                              aria-label={`Remove ${role.name}`}
-                              className="ml-0.5 w-3.5 h-3.5 rounded hover:bg-white/15 text-white/60 hover:text-white inline-flex items-center justify-center transition-colors cursor-pointer"
-                            >
-                              <X className="w-2.5 h-2.5" />
-                            </button>
-                          ) : canManageRoles ? (
-                            <span
-                              title={`Locked: "${role.name}" is ranked equal to or above your highest role`}
-                              className="text-white/45 inline-flex items-center"
-                            >
-                              <Lock className="w-2.5 h-2.5" />
-                            </span>
-                          ) : null}
-                        </span>
-                      );
-                    })}
-
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-white/60">
+                      Roles
+                    </p>
                     {assignableRoles.length > 0 && onToggleRole && (
-                      <div ref={roleDropdownRef} className="relative">
+                      <div ref={roleDropdownRef} className="relative shrink-0">
                         <button
+                          ref={roleTriggerRef}
                           type="button"
                           aria-expanded={roleDropdownOpen}
                           aria-haspopup="menu"
                           onClick={() => setRoleDropdownOpen((v) => !v)}
-                          className="px-2 py-0.5 rounded-md text-[11px] font-semibold inline-flex items-center gap-1 border border-white/18 bg-white/[0.06] hover:bg-white/[0.14] text-white/85 hover:text-white transition-colors cursor-pointer"
+                          className="px-2 py-0.5 rounded-md text-[11px] font-semibold inline-flex items-center gap-1 border border-white/18 bg-white/[0.07] hover:bg-white/[0.15] text-white/85 hover:text-white transition-colors cursor-pointer"
                         >
                           <Plus className="w-3 h-3" />
                           <span>Add Role</span>
@@ -666,96 +736,341 @@ export function ProfileCard({
                           />
                         </button>
 
-                        {roleDropdownOpen && (
-                          <div
-                            role="menu"
-                            className="discord-glass-popover absolute left-0 top-full mt-1.5 z-40 w-56 max-w-[calc(100vw-3rem)] rounded-xl p-1.5 space-y-1"
-                          >
-                            {assignableRoles.length > 5 && (
-                              <input
-                                type="text"
-                                value={roleSearch}
-                                onChange={(e) => setRoleSearch(e.target.value)}
-                                placeholder="Search roles..."
-                                autoFocus
-                                className="w-full h-7 px-2 rounded-md discord-glass-input border text-xs text-white placeholder:text-white/35"
-                              />
-                            )}
-                            <div className="max-h-48 overflow-y-auto space-y-0.5 pr-0.5">
-                              {filteredAssignableRoles.length === 0 ? (
-                                <p className="px-2 py-2 text-[11px] text-white/45 text-center">
-                                  No matching roles
-                                </p>
-                              ) : (
-                                filteredAssignableRoles.map((role) => {
-                                  const has = memberRoleIds?.includes(role.id) ?? false;
-                                  const pres = buildRoleNamePresentation(role);
-                                  return (
-                                    <button
-                                      key={role.id}
-                                      type="button"
-                                      role="menuitemcheckbox"
-                                      aria-checked={has}
-                                      onClick={() => onToggleRole(role.id)}
-                                      className={`w-full px-2 py-1.5 rounded-lg text-left text-xs font-semibold flex items-center justify-between gap-2 transition-colors cursor-pointer ${
-                                        has
-                                          ? 'bg-white/[0.1] hover:bg-white/[0.14]'
-                                          : 'hover:bg-white/[0.08]'
-                                      }`}
-                                    >
-                                      <div className="flex items-center gap-2 min-w-0">
-                                        <span
-                                          className="w-2.5 h-2.5 rounded-full shrink-0 border border-white/20"
-                                          style={{ backgroundColor: role.colorStart }}
-                                        />
-                                        <RoleIconGlyph
-                                          icon={role.icon}
-                                          color={role.colorStart}
-                                          className="w-3.5 h-3.5 shrink-0"
-                                        />
-                                        <span
-                                          className={`truncate ${pres.className}`}
-                                          style={pres.style}
-                                        >
-                                          {role.name}
-                                        </span>
-                                      </div>
-                                      <span
-                                        className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 ${
+                        {roleDropdownOpen &&
+                          roleMenuPosition &&
+                          typeof document !== 'undefined' &&
+                          createPortal(
+                            <div
+                              ref={roleMenuRef}
+                              role="menu"
+                              data-profile-role-menu="true"
+                              onMouseDown={(e) => e.stopPropagation()}
+                              onClick={(e) => e.stopPropagation()}
+                              style={{
+                                left: `${roleMenuPosition.left}px`,
+                                width: `${roleMenuPosition.width}px`,
+                                ...(roleMenuPosition.top !== undefined
+                                  ? { top: `${roleMenuPosition.top}px` }
+                                  : { bottom: `${roleMenuPosition.bottom ?? 8}px` }),
+                              }}
+                              className="fixed z-[130] discord-glass-popover rounded-xl p-1.5 space-y-1 shadow-2xl"
+                            >
+                              {assignableRoles.length > 5 && (
+                                <input
+                                  type="text"
+                                  value={roleSearch}
+                                  onChange={(e) => setRoleSearch(e.target.value)}
+                                  placeholder="Search roles..."
+                                  autoFocus
+                                  className="w-full h-7 px-2 rounded-md discord-glass-input border text-xs text-white placeholder:text-white/35 focus:outline-none focus:border-white/40"
+                                />
+                              )}
+                              <div
+                                style={{ maxHeight: `${roleMenuPosition.maxListHeight}px` }}
+                                className="overflow-y-auto space-y-0.5 pr-0.5"
+                              >
+                                {filteredAssignableRoles.length === 0 ? (
+                                  <p className="px-2 py-2 text-[11px] text-white/45 text-center">
+                                    No matching roles
+                                  </p>
+                                ) : (
+                                  filteredAssignableRoles.map((role) => {
+                                    const has = memberRoleIds?.includes(role.id) ?? false;
+                                    const pres = buildRoleNamePresentation(role);
+                                    return (
+                                      <button
+                                        key={role.id}
+                                        type="button"
+                                        role="menuitemcheckbox"
+                                        aria-checked={has}
+                                        onClick={() => onToggleRole(role.id)}
+                                        className={`w-full px-2 py-1.5 rounded-lg text-left text-xs font-semibold flex items-center justify-between gap-2 transition-colors cursor-pointer ${
                                           has
-                                            ? 'bg-white border-white text-black'
-                                            : 'border-white/25 bg-black/40 text-transparent'
+                                            ? 'bg-white/[0.11] hover:bg-white/[0.16]'
+                                            : 'hover:bg-white/[0.08]'
                                         }`}
                                       >
-                                        <Check className="w-2.5 h-2.5 stroke-[3]" />
-                                      </span>
-                                    </button>
-                                  );
-                                })
-                              )}
-                            </div>
-                          </div>
-                        )}
+                                        <div className="flex items-center gap-2 min-w-0">
+                                          <span
+                                            className="w-2.5 h-2.5 rounded-full shrink-0 border border-white/20"
+                                            style={{ backgroundColor: role.colorStart }}
+                                          />
+                                          <RoleIconGlyph
+                                            icon={role.icon}
+                                            color={role.colorStart}
+                                            className="w-3.5 h-3.5 shrink-0"
+                                          />
+                                          <span
+                                            className={`truncate ${pres.className}`}
+                                            style={pres.style}
+                                          >
+                                            {role.name}
+                                          </span>
+                                        </div>
+                                        <span
+                                          className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 ${
+                                            has
+                                              ? 'bg-white border-white text-black'
+                                              : 'border-white/25 bg-black/40 text-transparent'
+                                          }`}
+                                        >
+                                          <Check className="w-2.5 h-2.5 stroke-[3]" />
+                                        </span>
+                                      </button>
+                                    );
+                                  })
+                                )}
+                              </div>
+                            </div>,
+                            document.body,
+                          )}
                       </div>
                     )}
+                  </div>
+
+                  {assignedRoles.length > 0 ? (
+                    <div className="flex flex-wrap items-center gap-1 max-h-24 overflow-y-auto pr-0.5">
+                      {assignedRoles.map((role) => {
+                        const allowed = Boolean(
+                          canManageRoles &&
+                            onToggleRole &&
+                            (canToggleRole ? canToggleRole(role) : true),
+                        );
+                        const pres = buildRoleNamePresentation(role);
+                        return (
+                          <span
+                            key={role.id}
+                            style={{
+                              borderColor: hexToRgba(role.colorStart, 0.45),
+                              backgroundColor: hexToRgba(role.colorStart, 0.14),
+                            }}
+                            className="px-2 py-0.5 rounded-md text-[11px] font-semibold inline-flex items-center gap-1 border"
+                          >
+                            <RoleIconGlyph
+                              icon={role.icon}
+                              color={role.colorStart}
+                              className="w-3 h-3"
+                            />
+                            <span className={pres.className} style={pres.style}>
+                              {role.name}
+                            </span>
+                            {allowed ? (
+                              <button
+                                type="button"
+                                onClick={() => onToggleRole?.(role.id)}
+                                title={`Remove ${role.name}`}
+                                aria-label={`Remove ${role.name}`}
+                                className="ml-0.5 w-3.5 h-3.5 rounded hover:bg-white/15 text-white/60 hover:text-white inline-flex items-center justify-center transition-colors cursor-pointer"
+                              >
+                                <X className="w-2.5 h-2.5" />
+                              </button>
+                            ) : canManageRoles ? (
+                              <span
+                                title={`Locked: "${role.name}" is ranked equal to or above your highest role`}
+                                className="text-white/45 inline-flex items-center"
+                              >
+                                <Lock className="w-2.5 h-2.5" />
+                              </span>
+                            ) : null}
+                          </span>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <p className="text-[11px] text-white/40 italic">
+                      No roles assigned yet
+                    </p>
+                  )}
+                </div>
+              )}
+
+              <div className="pt-2 border-t border-white/10 space-y-1.5">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-white/60">
+                  About Me
+                </p>
+                {!profile.aboutMe.trim() ? (
+                  <p className="text-xs text-white/35 italic">
+                    You can use this space to share a little about yourself.
+                  </p>
+                ) : (
+                  <div className="space-y-2">
+                    {bioText && (
+                      <p className="text-xs text-white/85 whitespace-pre-wrap break-words leading-snug max-h-24 overflow-y-auto pr-0.5">
+                        {bioText}
+                      </p>
+                    )}
+                    {bioSpotifyEmbeds.length > 0 && (
+                      <div className="space-y-1.5">
+                        {bioSpotifyEmbeds.map((embed) => (
+                          <div
+                            key={`${embed.type}_${embed.id}`}
+                            className="rounded-xl overflow-hidden border border-[#1DB954]/30 bg-black/70 shadow-sm"
+                          >
+                            <div className="px-2.5 py-1 bg-[#1DB954]/10 border-b border-[#1DB954]/20 flex items-center justify-between gap-2">
+                              <span className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-[#1DB954]">
+                                <Music2 className="w-3 h-3 shrink-0" />
+                                <span>Spotify {embed.type}</span>
+                              </span>
+                              <a
+                                href={embed.openUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                title="Open in Spotify"
+                                className="text-white/55 hover:text-[#1DB954] transition-colors inline-flex items-center gap-1 text-[10px] font-semibold"
+                              >
+                                <span>Open</span>
+                                <ExternalLink className="w-2.5 h-2.5" />
+                              </a>
+                            </div>
+                            <iframe
+                              title={`Spotify ${embed.type}`}
+                              src={embed.embedUrl}
+                              width="100%"
+                              height={embed.height}
+                              allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
+                              loading="lazy"
+                              className="block w-full border-0 bg-[#121212]"
+                            />
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              {(profile.profileLinks?.length ?? 0) > 0 && (
+                <div className="pt-2 border-t border-white/10 space-y-1.5">
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-white/60">
+                    Links
+                  </p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {profile.profileLinks!.map((lnk) => (
+                      <a
+                        key={lnk.id}
+                        href={lnk.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        title={lnk.url}
+                        className="inline-flex items-center gap-1.5 max-w-full px-2 py-1 rounded-md bg-white/[0.07] hover:bg-white/[0.15] border border-white/12 hover:border-white/30 text-[11px] font-medium text-white/90 hover:text-white transition-colors"
+                      >
+                        {renderPlatformIcon(lnk.platform)}
+                        <span className="truncate max-w-[140px]">{lnk.label}</span>
+                        <ExternalLink className="w-2.5 h-2.5 text-white/45 shrink-0" />
+                      </a>
+                    ))}
                   </div>
                 </div>
               )}
 
-              <div className="pt-2 border-t border-white/10 space-y-1">
-                <p className="text-[10px] font-bold uppercase tracking-wider text-white/60">
-                  About Me
-                </p>
-                {profile.aboutMe.trim() ? (
-                  <p className="text-xs text-white/85 whitespace-pre-wrap break-words leading-snug max-h-20 overflow-y-auto pr-0.5">
-                    {profile.aboutMe}
+              {(profile.profileWidgets?.filter((w) => w.visible !== false).length ?? 0) > 0 && (
+                <div className="pt-2 border-t border-white/10 space-y-1.5">
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-white/60">
+                    Widgets
                   </p>
-                ) : (
-                  <p className="text-xs text-white/35 italic">
-                    You can use this space to share a little about yourself.
-                  </p>
-                )}
-              </div>
+                  <div className="space-y-1.5 max-h-48 overflow-y-auto pr-0.5">
+                    {profile.profileWidgets!
+                      .filter((w) => w.visible !== false)
+                      .map((widget) => {
+                        const accent = widget.accentColor || '#ffffff';
+                        return (
+                          <div
+                            key={widget.id}
+                            className="rounded-lg bg-black/35 border border-white/10 px-2.5 py-2 space-y-1.5"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span
+                                className="text-[10px] font-bold uppercase tracking-wider truncate"
+                                style={{ color: accent }}
+                              >
+                                {widget.title}
+                              </span>
+                            </div>
+
+                            {widget.type === 'note' && (
+                              <p className="text-[11px] text-white/85 whitespace-pre-wrap break-words leading-snug">
+                                {widget.content?.trim() || 'Empty note widget'}
+                              </p>
+                            )}
+
+                            {widget.type === 'favorites' && (
+                              <div className="flex flex-wrap gap-1">
+                                {(widget.tags ?? []).length > 0 ? (
+                                  widget.tags!.map((tag, idx) => (
+                                    <span
+                                      key={`${widget.id}_t_${idx}`}
+                                      className="px-1.5 py-0.5 rounded bg-white/[0.08] border border-white/12 text-[10px] font-medium text-white/90"
+                                    >
+                                      {tag}
+                                    </span>
+                                  ))
+                                ) : (
+                                  <span className="text-[11px] text-white/40 italic">
+                                    No items added yet
+                                  </span>
+                                )}
+                              </div>
+                            )}
+
+                            {widget.type === 'stats' && (
+                              <div className="space-y-1">
+                                {(widget.rows ?? []).length > 0 ? (
+                                  widget.rows!.map((row, idx) => (
+                                    <div
+                                      key={`${widget.id}_r_${idx}`}
+                                      className="flex items-center justify-between gap-2 text-[11px]"
+                                    >
+                                      <span className="text-white/55 truncate">
+                                        {row.label}
+                                      </span>
+                                      <span className="font-semibold text-white/90 truncate">
+                                        {row.value}
+                                      </span>
+                                    </div>
+                                  ))
+                                ) : (
+                                  <span className="text-[11px] text-white/40 italic">
+                                    No rows configured
+                                  </span>
+                                )}
+                              </div>
+                            )}
+
+                            {widget.type === 'progress' && (() => {
+                              const maxVal = Math.max(1, Number(widget.progressMax) || 100);
+                              const currVal = Math.max(
+                                0,
+                                Math.min(maxVal, Number(widget.progressCurrent) || 0),
+                              );
+                              const pct = Math.round((currVal / maxVal) * 100);
+                              return (
+                                <div className="space-y-1">
+                                  <div className="flex items-center justify-between gap-2 text-[11px]">
+                                    <span className="text-white/80 truncate">
+                                      {widget.progressLabel || 'Progress'}
+                                    </span>
+                                    <span className="text-white/60 tabular-nums shrink-0">
+                                      {currVal}/{maxVal} ({pct}%)
+                                    </span>
+                                  </div>
+                                  <div className="h-1.5 w-full rounded-full bg-white/12 overflow-hidden">
+                                    <div
+                                      className="h-full rounded-full transition-all"
+                                      style={{
+                                        width: `${pct}%`,
+                                        backgroundColor: accent,
+                                      }}
+                                    />
+                                  </div>
+                                </div>
+                              );
+                            })()}
+                          </div>
+                        );
+                      })}
+                  </div>
+                </div>
+              )}
 
               {socialActions?.mutualServerNames && (
                 <div className="pt-2 border-t border-white/10 space-y-1">

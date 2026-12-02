@@ -34,6 +34,7 @@ import {
   subscribeToUser,
   switchToSavedAccount,
   type UserProfile,
+  type UserStatus,
 } from './lib/storage';
 import {
   connectUserPresence,
@@ -84,7 +85,11 @@ export default function App() {
 
   const userServersCacheRef = useRef<Map<string, ServerProfile[]>>(new Map());
   const userActiveServerRef = useRef<Map<string, string>>(new Map());
-  const presenceMetaRef = useRef({
+  const presenceMetaRef = useRef<{
+    status: UserStatus;
+    customStatusText: string;
+    customStatusEmoji: string | null;
+  }>({
     status: currentUser?.status ?? 'online',
     customStatusText: currentUser?.customStatusText ?? '',
     customStatusEmoji: currentUser?.customStatusEmoji ?? null,
@@ -96,7 +101,11 @@ export default function App() {
       customStatusText: currentUser?.customStatusText ?? '',
       customStatusEmoji: currentUser?.customStatusEmoji ?? null,
     };
-  }, [currentUser?.status, currentUser?.customStatusText, currentUser?.customStatusEmoji]);
+  }, [
+    currentUser?.status,
+    currentUser?.customStatusText,
+    currentUser?.customStatusEmoji,
+  ]);
 
   const [route, setRoute] = useState<Route>(() => {
     const initial = getRouteFromHash();

@@ -18,6 +18,7 @@ import {
   UserPlus,
   X,
 } from 'lucide-react';
+import { ProfileLinksAndWidgetsEditor } from './ProfileLinksAndWidgetsEditor';
 import {
   AVATAR_COLORS,
   DEFAULT_CROP,
@@ -189,7 +190,7 @@ export function SettingsPage({
   const { isInstalled: isAppInstalled } = usePWAInstall();
   const [activeTab, setActiveTab] = useState<SettingsTab>('profiles');
   const [profileSectionTab, setProfileSectionTab] = useState<
-    'identity' | 'appearance' | 'status-badges'
+    'identity' | 'appearance' | 'links-widgets' | 'status-badges'
   >('identity');
   const [addAccountOpen, setAddAccountOpen] = useState(false);
   const [mobileShowNav, setMobileShowNav] = useState(true);
@@ -406,6 +407,10 @@ export function SettingsPage({
       (draft.profileCloseAnimationId ?? null) !== (user.profileCloseAnimationId ?? null) ||
       JSON.stringify(draft.equippedBadgeIds ?? []) !==
         JSON.stringify(user.equippedBadgeIds ?? []) ||
+      JSON.stringify(draft.profileLinks ?? []) !==
+        JSON.stringify(user.profileLinks ?? []) ||
+      JSON.stringify(draft.profileWidgets ?? []) !==
+        JSON.stringify(user.profileWidgets ?? []) ||
       JSON.stringify(normalizePrivacySettings(draft.privacy)) !==
         JSON.stringify(normalizePrivacySettings(user.privacy)) ||
       JSON.stringify(draft.avatarCrop) !== JSON.stringify(user.avatarCrop) ||
@@ -1362,6 +1367,7 @@ export function SettingsPage({
                       [
                         { id: 'identity', label: 'Identity' },
                         { id: 'appearance', label: 'Style & Media' },
+                        { id: 'links-widgets', label: 'Links & Widgets' },
                         { id: 'status-badges', label: 'Status & Badges' },
                       ] as const
                     ).map((tab) => {
@@ -1476,18 +1482,21 @@ export function SettingsPage({
                             <textarea
                               id="profile-about"
                               rows={4}
-                              maxLength={190}
+                              maxLength={280}
                               value={draft.aboutMe}
                               onChange={(e) =>
                                 setDraft({ ...draft, aboutMe: e.target.value })
                               }
-                              placeholder="You can use this space to share a little about yourself."
+                              placeholder="Share a little about yourself or paste a Spotify song / playlist link..."
                               className="w-full p-3 pb-7 rounded-lg discord-glass-input text-[16px] sm:text-sm text-white placeholder:text-white/35 focus:outline-none focus:border-white/45 transition-colors resize-none"
                             />
                             <span className="absolute right-3 bottom-2 text-[11px] text-white/45 tabular-nums">
-                              {190 - draft.aboutMe.length}
+                              {280 - draft.aboutMe.length}
                             </span>
                           </div>
+                          <p className="text-[11px] text-white/45">
+                            Tip: Paste any Spotify song, album, or playlist link in your bio to render a playable mini player on your profile.
+                          </p>
                         </div>
                       </div>
                     )}
@@ -1925,6 +1934,19 @@ export function SettingsPage({
                           })()}
                         </div>
                       </>
+                    )}
+
+                    {profileSectionTab === 'links-widgets' && (
+                      <ProfileLinksAndWidgetsEditor
+                        links={draft.profileLinks ?? []}
+                        widgets={draft.profileWidgets ?? []}
+                        onChangeLinks={(nextLinks) =>
+                          setDraft((prev) => ({ ...prev, profileLinks: nextLinks }))
+                        }
+                        onChangeWidgets={(nextWidgets) =>
+                          setDraft((prev) => ({ ...prev, profileWidgets: nextWidgets }))
+                        }
+                      />
                     )}
 
                     {profileSectionTab === 'status-badges' && (

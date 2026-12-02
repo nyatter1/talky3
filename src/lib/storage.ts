@@ -8,6 +8,12 @@ import {
   type UserNameStyle,
   type UserProfileTheme,
 } from './userStyles';
+import {
+  normalizeProfileLinks,
+  normalizeProfileWidgets,
+  type ProfileLinkItem,
+  type ProfileWidgetItem,
+} from './profileExtras';
 
 export type UserStatus = 'online' | 'idle' | 'dnd' | 'invisible';
 
@@ -107,6 +113,8 @@ export interface UserProfile {
   profileAnimationId: string | null;
   profileCloseAnimationId?: string | null;
   equippedBadgeIds?: string[];
+  profileLinks?: ProfileLinkItem[];
+  profileWidgets?: ProfileWidgetItem[];
   privacy?: UserPrivacySettings;
   isPlatformAdmin?: boolean;
   verified?: boolean;
@@ -232,7 +240,7 @@ export function normalizeUserProfile(raw: Partial<UserProfile> & { id: string })
     displayName: raw.displayName ?? raw.username ?? 'user',
     username: raw.username ?? 'user',
     pronouns: raw.pronouns ?? '',
-    aboutMe: raw.aboutMe ?? '',
+    aboutMe: typeof raw.aboutMe === 'string' ? raw.aboutMe.slice(0, 280) : '',
     status: normalizeUserStatus(raw.status),
     customStatusText:
       typeof raw.customStatusText === 'string'
@@ -303,6 +311,8 @@ export function normalizeUserProfile(raw: Partial<UserProfile> & { id: string })
             ),
           ).slice(0, 7)
         : [],
+    profileLinks: normalizeProfileLinks(raw.profileLinks),
+    profileWidgets: normalizeProfileWidgets(raw.profileWidgets),
     privacy: normalizePrivacySettings(raw.privacy),
     isPlatformAdmin: Boolean(raw.isPlatformAdmin),
     verified: Boolean(raw.verified),
@@ -788,6 +798,7 @@ export async function updateUserProfile(
       ...updated,
       username: cleanUsername,
       displayName: cleanDisplayName,
+      aboutMe: (updated.aboutMe ?? '').slice(0, 280),
       status: cleanStatus,
       customStatusText: cleanCustomStatusText,
       customStatusEmoji: cleanCustomStatusEmoji,
@@ -799,6 +810,8 @@ export async function updateUserProfile(
       nameStyle: updated.nameStyle ?? null,
       profileCloseAnimationId: updated.profileCloseAnimationId ?? null,
       equippedBadgeIds: cleanBadges,
+      profileLinks: normalizeProfileLinks(updated.profileLinks),
+      profileWidgets: normalizeProfileWidgets(updated.profileWidgets),
       privacy: normalizePrivacySettings(updated.privacy ?? previousUser.privacy),
       isPlatformAdmin: Boolean(previousUser.isPlatformAdmin),
       verified: Boolean(previousUser.verified),
@@ -811,13 +824,11 @@ export async function updateUserProfile(
     }
 
     updates[`users/${updated.id}`] = finalUser;
-    updates[`presence/${updated.id}`] = {
-      online: cleanStatus !== 'invisible',
-      status: cleanStatus,
-      customStatusText: cleanCustomStatusText || null,
-      customStatusEmoji: cleanCustomStatusEmoji,
-      lastSeen: dbServerTimestamp(),
-    };
+    updates[`presence/${updated.id}/online`] = cleanStatus !== 'invisible';
+    updates[`presence/${updated.id}/status`] = cleanStatus;
+    updates[`presence/${updated.id}/customStatusText`] = cleanCustomStatusText || null;
+    updates[`presence/${updated.id}/customStatusEmoji`] = cleanCustomStatusEmoji;
+    updates[`presence/${updated.id}/lastSeen`] = dbServerTimestamp();
 
     await dbUpdate(dbRef(), updates);
     saveSessionCache(finalUser);
@@ -1094,13 +1105,11 @@ export async function updateUserStatus(
       [`users/${user.id}/customStatusText`]: cleanText,
       [`users/${user.id}/customStatusEmoji`]: cleanEmoji,
       [`users/${user.id}/updatedAt`]: now,
-      [`presence/${user.id}`]: {
-        online: cleanStatus !== 'invisible',
-        status: cleanStatus,
-        customStatusText: cleanText || null,
-        customStatusEmoji: cleanEmoji,
-        lastSeen: dbServerTimestamp(),
-      },
+      [`presence/${user.id}/online`]: cleanStatus !== 'invisible',
+      [`presence/${user.id}/status`]: cleanStatus,
+      [`presence/${user.id}/customStatusText`]: cleanText || null,
+      [`presence/${user.id}/customStatusEmoji`]: cleanEmoji,
+      [`presence/${user.id}/lastSeen`]: dbServerTimestamp(),
     });
     saveSessionCache(nextUser);
     return { ok: true, user: nextUser };
