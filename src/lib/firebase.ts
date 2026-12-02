@@ -3,14 +3,38 @@ import { getDatabase, type Database } from 'firebase/database';
 import { getAnalytics, isSupported } from 'firebase/analytics';
 
 const firebaseConfig = {
-  apiKey: (import.meta.env.VITE_FIREBASE_API_KEY || '').trim(),
-  authDomain: (import.meta.env.VITE_FIREBASE_AUTH_DOMAIN || '').trim(),
-  databaseURL: (import.meta.env.VITE_FIREBASE_DATABASE_URL || '').trim(),
-  projectId: (import.meta.env.VITE_FIREBASE_PROJECT_ID || '').trim(),
-  storageBucket: (import.meta.env.VITE_FIREBASE_STORAGE_BUCKET || '').trim(),
-  messagingSenderId: (import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID || '').trim(),
-  appId: (import.meta.env.VITE_FIREBASE_APP_ID || '').trim(),
-  measurementId: (import.meta.env.VITE_FIREBASE_MEASUREMENT_ID || '').trim(),
+  apiKey: (
+    import.meta.env.VITE_FIREBASE_API_KEY ||
+    'AIzaSyBRHvPZfdnWJRqB91eXvJsF0d02qRlV2BY'
+  ).trim(),
+  authDomain: (
+    import.meta.env.VITE_FIREBASE_AUTH_DOMAIN ||
+    'yapperv3.firebaseapp.com'
+  ).trim(),
+  databaseURL: (
+    import.meta.env.VITE_FIREBASE_DATABASE_URL ||
+    'https://yapperv3-default-rtdb.firebaseio.com'
+  ).trim(),
+  projectId: (
+    import.meta.env.VITE_FIREBASE_PROJECT_ID ||
+    'yapperv3'
+  ).trim(),
+  storageBucket: (
+    import.meta.env.VITE_FIREBASE_STORAGE_BUCKET ||
+    'yapperv3.firebasestorage.app'
+  ).trim(),
+  messagingSenderId: (
+    import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID ||
+    '873974642176'
+  ).trim(),
+  appId: (
+    import.meta.env.VITE_FIREBASE_APP_ID ||
+    '1:873974642176:web:1db337d7f5c3acf3768ae5'
+  ).trim(),
+  measurementId: (
+    import.meta.env.VITE_FIREBASE_MEASUREMENT_ID ||
+    'G-6KQ3CB849J'
+  ).trim(),
 };
 
 const resolvedDatabaseUrl =
