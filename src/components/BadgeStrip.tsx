@@ -1,4 +1,5 @@
 import type { GlobalBadge } from '../lib/badges';
+import { Tooltip } from './Tooltip';
 
 interface UserBadgesInlineProps {
   badges: GlobalBadge[];
@@ -23,23 +24,24 @@ export function UserBadgesInline({
 
   return (
     <span
-      className={`inline-flex items-center gap-1 shrink-0 align-middle ${className}`}
+      className={`inline-flex items-center gap-1 shrink-0 align-middle leading-none ${className}`}
     >
       {badges.map((badge) => (
-        <span
-          key={badge.id}
-          title={badge.name}
-          aria-label={badge.name}
-          className="inline-flex items-center justify-center rounded-[4px] shrink-0"
-        >
-          <img
-            src={badge.imageUrl}
-            alt={badge.name}
-            referrerPolicy="no-referrer"
-            draggable={false}
-            className={`${iconClass} object-contain pointer-events-none select-none`}
-          />
-        </span>
+        <Tooltip key={badge.id} content={badge.name} side="top">
+          <span
+            tabIndex={0}
+            aria-label={badge.name}
+            className="inline-flex items-center justify-center rounded-[4px] shrink-0 p-[1px] hover:scale-110 transition-transform cursor-default"
+          >
+            <img
+              src={badge.imageUrl}
+              alt={badge.name}
+              referrerPolicy="no-referrer"
+              draggable={false}
+              className={`${iconClass} object-contain pointer-events-none select-none block`}
+            />
+          </span>
+        </Tooltip>
       ))}
     </span>
   );

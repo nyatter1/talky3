@@ -54,7 +54,7 @@ export interface MessageReplyRef {
 
 export interface MessageAttachment {
   id: string;
-  kind: 'image' | 'video';
+  kind: 'image' | 'video' | 'audio';
   url: string;
   fileName: string;
   mimeType: string;
@@ -109,13 +109,19 @@ function normalizeAttachments(raw: unknown): MessageAttachment[] | undefined {
   for (const item of raw) {
     if (!item || typeof item !== 'object') continue;
     const rec = item as Partial<MessageAttachment>;
-    if (!rec.url || (rec.kind !== 'image' && rec.kind !== 'video')) continue;
+    if (!rec.url || (rec.kind !== 'image' && rec.kind !== 'video' && rec.kind !== 'audio')) {
+      continue;
+    }
     list.push({
       id: rec.id || `att_${list.length}`,
       kind: rec.kind,
       url: rec.url,
-      fileName: rec.fileName || (rec.kind === 'video' ? 'video.mp4' : 'image.png'),
-      mimeType: rec.mimeType || (rec.kind === 'video' ? 'video/mp4' : 'image/png'),
+      fileName:
+        rec.fileName ||
+        (rec.kind === 'video' ? 'video.mp4' : rec.kind === 'audio' ? 'audio.mp3' : 'image.png'),
+      mimeType:
+        rec.mimeType ||
+        (rec.kind === 'video' ? 'video/mp4' : rec.kind === 'audio' ? 'audio/mpeg' : 'image/png'),
       size: Number(rec.size) || 0,
       width: typeof rec.width === 'number' ? rec.width : undefined,
       height: typeof rec.height === 'number' ? rec.height : undefined,

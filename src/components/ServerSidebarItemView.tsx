@@ -7,6 +7,7 @@ import {
   Flame,
   GripVertical,
   Hash,
+  Image as ImageIcon,
   Lock,
   Megaphone,
   Pencil,
@@ -150,11 +151,13 @@ export function renderChannelGlyph(
   if (iconStyle === 'lock') return <Lock className={baseClass} style={colorStyle} />;
   if (iconStyle === 'compass') return <Compass className={baseClass} style={colorStyle} />;
 
-  return item.kind === 'announcement' ? (
-    <Megaphone className={baseClass} style={colorStyle} />
-  ) : (
-    <Hash className={baseClass} style={colorStyle} />
-  );
+  if (item.kind === 'announcement') {
+    return <Megaphone className={baseClass} style={colorStyle} />;
+  }
+  if (item.kind === 'media') {
+    return <ImageIcon className={baseClass} style={colorStyle} />;
+  }
+  return <Hash className={baseClass} style={colorStyle} />;
 }
 
 interface DragProps {
@@ -173,6 +176,7 @@ interface DividerRowProps extends DragProps {
   hiddenCount?: number;
   onToggleCollapse?: () => void;
   editable?: boolean;
+  showMobileActions?: boolean;
   onEdit?: () => void;
   onDuplicate?: () => void;
   onDelete?: () => void;
@@ -184,6 +188,7 @@ export function DividerRowView({
   hiddenCount = 0,
   onToggleCollapse,
   editable = false,
+  showMobileActions = false,
   onEdit,
   onDuplicate,
   onDelete,
@@ -560,7 +565,13 @@ export function DividerRowView({
       </div>
 
       {editable && (
-        <div className="absolute right-1.5 top-2 flex items-center gap-0.5 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity discord-glass-popover rounded-md px-1 py-0.5 z-20">
+        <div
+          className={`absolute right-1.5 top-2 flex items-center gap-0.5 transition-opacity discord-glass-popover rounded-md px-1 py-0.5 z-20 ${
+            showMobileActions
+              ? 'opacity-100 pointer-events-auto'
+              : 'opacity-0 pointer-events-none'
+          } md:opacity-0 md:pointer-events-none md:group-hover:opacity-100 md:group-hover:pointer-events-auto`}
+        >
           <button
             type="button"
             onClick={(e) => {
@@ -615,6 +626,7 @@ interface ChannelRowProps extends DragProps {
   compact?: boolean;
   onSelect?: () => void;
   editable?: boolean;
+  showMobileActions?: boolean;
   onEdit?: () => void;
   onDuplicate?: () => void;
   onDelete?: () => void;
@@ -629,6 +641,7 @@ export function ChannelRowView({
   compact = false,
   onSelect,
   editable = false,
+  showMobileActions = false,
   onEdit,
   onDuplicate,
   onDelete,
@@ -766,7 +779,13 @@ export function ChannelRowView({
       </button>
 
       {editable && (
-        <div className="absolute right-2.5 top-1/2 -translate-y-1/2 flex items-center gap-0.5 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity discord-glass-popover rounded-md px-1 py-0.5 z-20">
+        <div
+          className={`absolute right-2.5 top-1/2 -translate-y-1/2 flex items-center gap-0.5 transition-opacity discord-glass-popover rounded-md px-1 py-0.5 z-20 ${
+            showMobileActions
+              ? 'opacity-100 pointer-events-auto'
+              : 'opacity-0 pointer-events-none'
+          } md:opacity-0 md:pointer-events-none md:group-hover:opacity-100 md:group-hover:pointer-events-auto`}
+        >
           <button
             type="button"
             onClick={(e) => {

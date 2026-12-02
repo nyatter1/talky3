@@ -9,6 +9,7 @@ import {
   Eye,
   EyeOff,
   Hash,
+  Image as ImageIcon,
   Lock,
   Megaphone,
   Palette,
@@ -526,11 +527,12 @@ export function ChannelDividerModal({
                       <span className="block text-[11px] font-bold uppercase tracking-wider text-white/70">
                         Channel Type
                       </span>
-                      <div className="grid grid-cols-2 gap-2">
+                      <div className="grid grid-cols-3 gap-2">
                         {(
                           [
                             { id: 'text', label: 'Text', icon: Hash },
                             { id: 'announcement', label: 'Updates', icon: Megaphone },
+                            { id: 'media', label: 'Media', icon: ImageIcon },
                           ] as Array<{ id: ChannelKind; label: string; icon: typeof Hash }>
                         ).map((opt) => {
                           const Icon = opt.icon;

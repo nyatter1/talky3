@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   Ban,
   Camera,
@@ -74,6 +74,7 @@ interface ProfileCardProps {
   canToggleRole?: (role: ServerRole) => boolean;
   onToggleRole?: (roleId: string) => void;
   socialActions?: ProfileSocialActions;
+  footerContent?: ReactNode;
 }
 
 export function ProfileCard({
@@ -97,6 +98,7 @@ export function ProfileCard({
   canToggleRole,
   onToggleRole,
   socialActions,
+  footerContent,
 }: ProfileCardProps) {
   const [roleDropdownOpen, setRoleDropdownOpen] = useState(false);
   const [roleSearch, setRoleSearch] = useState('');
@@ -254,16 +256,17 @@ export function ProfileCard({
             interactiveMedia ? 'group/bg' : ''
           }`}
         >
-          {/* Opaque 2nd Banner / Lower Profile Backdrop (from bottom of top banner to end of profile) */}
+          {/* 2nd Banner / Lower Profile Backdrop (from bottom of top banner to end of profile) */}
           {profile.profileBgUrl && (
-            <div className="pointer-events-none absolute inset-0 z-0 overflow-hidden bg-[#101012]">
+            <div className="pointer-events-none absolute inset-0 z-0 overflow-hidden bg-transparent">
               <img
                 src={profile.profileBgUrl}
                 alt="Profile backdrop"
                 referrerPolicy="no-referrer"
                 draggable={false}
-                className="w-full h-full object-cover pointer-events-none"
+                className="w-full h-full object-cover pointer-events-none transition-opacity duration-150"
                 style={{
+                  opacity: profile.profileBgOpacity ?? 1,
                   transform: `translate(${profile.profileBgCrop.x}%, ${profile.profileBgCrop.y}%) scale(${profile.profileBgCrop.scale})`,
                   transformOrigin: 'center center',
                 }}
@@ -353,7 +356,7 @@ export function ProfileCard({
                     {profile.displayName.trim() || profile.username.trim() || 'user'}
                   </p>
                   {equippedBadges.length > 0 && (
-                    <span className="inline-flex items-center px-1.5 py-1 rounded-md bg-white/[0.06] border border-white/10">
+                    <span className="inline-flex items-center px-2 py-1 rounded-md bg-white/[0.07] border border-white/12 shadow-sm">
                       <UserBadgesInline badges={equippedBadges} size="sm" />
                     </span>
                   )}
@@ -742,6 +745,10 @@ export function ProfileCard({
                 </span>
               </div>
             </div>
+
+            {footerContent && (
+              <div className="pt-3 border-t border-white/10">{footerContent}</div>
+            )}
           </div>
         </div>
       </div>

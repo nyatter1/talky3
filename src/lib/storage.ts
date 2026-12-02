@@ -96,6 +96,7 @@ export interface UserProfile {
   bannerCrop: MediaCrop;
   profileBgUrl: string | null;
   profileBgCrop: MediaCrop;
+  profileBgOpacity?: number;
   profileTheme?: UserProfileTheme | null;
   nameStyle?: UserNameStyle | null;
   profileEffectId: string | null;
@@ -261,6 +262,10 @@ export function normalizeUserProfile(raw: Partial<UserProfile> & { id: string })
           y: Number(raw.profileBgCrop.y) || 0,
         }
       : { ...DEFAULT_CROP },
+    profileBgOpacity:
+      typeof raw.profileBgOpacity === 'number' && Number.isFinite(raw.profileBgOpacity)
+        ? Math.max(0.15, Math.min(1, Number(raw.profileBgOpacity.toFixed(2))))
+        : 1,
     profileTheme: normalizeUserProfileTheme(raw.profileTheme),
     nameStyle: normalizeUserNameStyle(raw.nameStyle),
     profileEffectId: raw.profileEffectId ?? null,
@@ -589,6 +594,7 @@ export async function createAccount(params: {
       bannerCrop: { ...DEFAULT_CROP },
       profileBgUrl: null,
       profileBgCrop: { ...DEFAULT_CROP },
+      profileBgOpacity: 1,
       profileTheme: null,
       nameStyle: null,
       profileEffectId: null,
@@ -769,6 +775,10 @@ export async function updateUserProfile(
       status: cleanStatus,
       customStatusText: cleanCustomStatusText,
       customStatusEmoji: cleanCustomStatusEmoji,
+      profileBgOpacity:
+        typeof updated.profileBgOpacity === 'number' && Number.isFinite(updated.profileBgOpacity)
+          ? Math.max(0.15, Math.min(1, Number(updated.profileBgOpacity.toFixed(2))))
+          : 1,
       profileTheme: updated.profileTheme ?? null,
       nameStyle: updated.nameStyle ?? null,
       profileCloseAnimationId: updated.profileCloseAnimationId ?? null,

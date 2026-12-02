@@ -358,9 +358,18 @@ export async function uploadMediaToCloudinary(
   return finalUrl;
 }
 
-const VIDEO_EXT_REGEX = /\.(mp4|webm|mov|m4v|ogg|ogv)$/i;
+const VIDEO_EXT_REGEX = /\.(mp4|webm|mov|m4v|ogv)$/i;
+const AUDIO_EXT_REGEX = /\.(mp3|wav|ogg|m4a|aac|flac)$/i;
+
+export function isSupportedChatAudio(file: File): boolean {
+  const lower = file.name.toLowerCase();
+  if (file.type.startsWith('audio/')) return true;
+  if (file.type.startsWith('video/')) return false;
+  return AUDIO_EXT_REGEX.test(lower);
+}
 
 export function isSupportedChatVideo(file: File): boolean {
+  if (isSupportedChatAudio(file)) return false;
   return (
     file.type.startsWith('video/') || VIDEO_EXT_REGEX.test(file.name.toLowerCase())
   );
@@ -375,9 +384,12 @@ export function isSupportedChatImage(file: File): boolean {
 
 function optimizeChatDeliveryUrl(
   secureUrl: string,
-  kind: 'image' | 'video',
+  kind: 'image' | 'video' | 'audio',
   isGif: boolean,
 ): string {
+  if (kind === 'audio') {
+    return secureUrl;
+  }
   if (kind === 'video') {
     const marker = '/video/upload/';
     if (!secureUrl.includes(marker)) return secureUrl;
@@ -442,19 +454,28 @@ export async function uploadChatAttachmentToCloudinary(
   file: File,
   onProgress?: (percent: number) => void,
 ): Promise<MessageAttachment> {
-  const isVideo = isSupportedChatVideo(file);
-  const isImage = !isVideo && isSupportedChatImage(file);
+  const isAudio = isSupportedChatAudio(file);
+  const isVideo = !isAudio && isSupportedChatVideo(file);
+  const isImage = !isAudio && !isVideo && isSupportedChatImage(file);
 
-  if (!isVideo && !isImage) {
-    throw new Error(`Unsupported file "${file.name}". Upload images, GIFs, or videos.`);
+  if (!isAudio && !isVideo && !isImage) {
+    throw new Error(
+      `Unsupported file "${file.name}". Upload images, GIFs, videos, or audio files.`,
+    );
   }
 
-  const maxBytes = isVideo ? 50 * 1024 * 1024 : 15 * 1024 * 1024;
+  const maxBytes = isVideo
+    ? 50 * 1024 * 1024
+    : isAudio
+      ? 25 * 1024 * 1024
+      : 15 * 1024 * 1024;
   if (file.size > maxBytes) {
     throw new Error(
       isVideo
         ? `"${file.name}" exceeds the 50 MB video limit.`
-        : `"${file.name}" exceeds the 15 MB image limit.`,
+        : isAudio
+          ? `"${file.name}" exceeds the 25 MB audio limit.`
+          : `"${file.name}" exceeds the 15 MB image limit.`,
     );
   }
 
@@ -474,7 +495,7 @@ export async function uploadChatAttachmentToCloudinary(
   }
 
   if (!CLOUDINARY_CLOUD_NAME || !CLOUDINARY_UPLOAD_PRESET) {
-    if (!isVideo && uploadBlob.size <= 1.5 * 1024 * 1024) {
+    if (!isVideo && !isAudio && uploadBlob.size <= 1.5 * 1024 * 1024) {
       const dataUrl = await blobToDataUrl(uploadBlob);
       onProgress?.(100);
       return {
@@ -488,18 +509,22 @@ export async function uploadChatAttachmentToCloudinary(
         height,
       };
     }
-    throw new Error('Cloud media storage is not configured for video uploads.');
+    throw new Error('Cloud media storage is not configured for video or audio uploads.');
   }
 
   const cleanName =
     file.name.replace(/[^a-zA-Z0-9._-]/g, '_') ||
-    (isVideo ? `chat_video_${Date.now()}.mp4` : `chat_image_${Date.now()}.webp`);
+    (isVideo
+      ? `chat_video_${Date.now()}.mp4`
+      : isAudio
+        ? `chat_audio_${Date.now()}.mp3`
+        : `chat_image_${Date.now()}.webp`);
 
   const formData = new FormData();
   formData.append('file', uploadBlob, cleanName);
   formData.append('upload_preset', CLOUDINARY_UPLOAD_PRESET);
 
-  const resourceType = isVideo ? 'video' : 'image';
+  const resourceType = isVideo || isAudio ? 'video' : 'image';
   const endpoint = `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD_NAME}/${resourceType}/upload`;
   const data = await uploadWithProgress(endpoint, formData, onProgress);
 
@@ -507,11 +532,13 @@ export async function uploadChatAttachmentToCloudinary(
     throw new Error(data.error?.message || 'Attachment upload failed.');
   }
 
-  const finalUrl = optimizeChatDeliveryUrl(
-    data.secure_url,
-    isVideo ? 'video' : 'image',
-    isGif,
-  );
+  const kind: 'image' | 'video' | 'audio' = isAudio
+    ? 'audio'
+    : isVideo
+      ? 'video'
+      : 'image';
+
+  const finalUrl = optimizeChatDeliveryUrl(data.secure_url, kind, isGif);
 
   const resolvedWidth =
     typeof data.width === 'number' && Number.isFinite(data.width)
@@ -528,10 +555,12 @@ export async function uploadChatAttachmentToCloudinary(
 
   return {
     id: `att_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-    kind: isVideo ? 'video' : 'image',
+    kind,
     url: finalUrl,
     fileName: file.name,
-    mimeType: file.type || (isVideo ? 'video/mp4' : 'image/png'),
+    mimeType:
+      file.type ||
+      (isVideo ? 'video/mp4' : isAudio ? 'audio/mpeg' : 'image/png'),
     size: data.bytes || uploadBlob.size || file.size,
     ...(resolvedWidth !== undefined ? { width: resolvedWidth } : {}),
     ...(resolvedHeight !== undefined ? { height: resolvedHeight } : {}),

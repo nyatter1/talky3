@@ -1,5 +1,6 @@
 import type { UserProfile } from './storage';
 import type { ChannelMessage, MessageMentions } from './messages';
+import type { ServerChannelItem } from './serverStyles';
 
 export type MentionCandidate =
   | {
@@ -39,6 +40,46 @@ export function extractActiveMentionQuery(
     startIndex: clamped - triggerLen,
     endIndex: clamped,
   };
+}
+
+export function extractActiveChannelMentionQuery(
+  text: string,
+  cursorPos: number,
+): ActiveMentionQuery | null {
+  const clamped = Math.max(0, Math.min(text.length, cursorPos));
+  const before = text.slice(0, clamped);
+  const match = before.match(/(?:^|[\s(])#([a-zA-Z0-9_-]{0,48})$/);
+  if (!match) return null;
+
+  const query = match[1];
+  const triggerLen = 1 + query.length;
+  return {
+    query,
+    startIndex: clamped - triggerLen,
+    endIndex: clamped,
+  };
+}
+
+export function searchChannelMentionCandidates(
+  query: string,
+  channels: ServerChannelItem[],
+  limit = 10,
+): ServerChannelItem[] {
+  const q = query.trim().toLowerCase();
+  if (!q) return channels.slice(0, limit);
+
+  const exact: ServerChannelItem[] = [];
+  const prefix: ServerChannelItem[] = [];
+  const contains: ServerChannelItem[] = [];
+
+  for (const ch of channels) {
+    const name = (ch.name || '').toLowerCase();
+    if (name === q) exact.push(ch);
+    else if (name.startsWith(q)) prefix.push(ch);
+    else if (name.includes(q)) contains.push(ch);
+  }
+
+  return [...exact, ...prefix, ...contains].slice(0, limit);
 }
 
 export function searchMentionCandidates(
@@ -187,10 +228,11 @@ export type MessageSegment =
   | { type: 'text'; value: string }
   | { type: 'mention-special'; handle: 'everyone' | 'here'; raw: string }
   | { type: 'mention-user'; user: UserProfile; raw: string }
+  | { type: 'mention-channel'; channel: ServerChannelItem; raw: string }
   | { type: 'url'; url: string; raw: string };
 
 const INLINE_TOKEN_REGEX =
-  /(@(?:everyone|here|[a-zA-Z0-9_.-]{1,32})(?=$|[\s.,!?;:)])|https?:\/\/[^\s<>()]+[^\s<>().,!?;:'"])/gi;
+  /(@(?:everyone|here|[a-zA-Z0-9_.-]{1,32})(?=$|[\s.,!?;:)])|#[a-zA-Z0-9_-]{1,48}(?=$|[\s.,!?;:)])|https?:\/\/[^\s<>()]+[^\s<>().,!?;:'"])/gi;
 
 export function buildMemberUsernameMap(
   members: UserProfile[],
@@ -204,10 +246,23 @@ export function buildMemberUsernameMap(
   return byUsername;
 }
 
+export function buildChannelNameMap(
+  channels: ServerChannelItem[],
+): Map<string, ServerChannelItem> {
+  const byName = new Map<string, ServerChannelItem>();
+  for (const ch of channels) {
+    if (ch.name) {
+      byName.set(ch.name.trim().toLowerCase(), ch);
+    }
+  }
+  return byName;
+}
+
 export function parseMessageSegmentsWithMap(
   content: string,
   byUsername: Map<string, UserProfile>,
   allowEveryone = true,
+  byChannelName?: Map<string, ServerChannelItem>,
 ): MessageSegment[] {
   if (!content) return [];
 
@@ -221,8 +276,8 @@ export function parseMessageSegmentsWithMap(
     const start = match.index;
     const prevChar = start > 0 ? content[start - 1] : '';
 
-    // Require whitespace/start/paren before @mentions so emails like foo@bar.com aren't treated as mentions
-    if (token.startsWith('@') && prevChar && !/[\s(]/.test(prevChar)) {
+    // Require whitespace/start/paren before @mentions and #channels so URL hashes or emails aren't treated as mentions
+    if ((token.startsWith('@') || token.startsWith('#')) && prevChar && !/[\s(]/.test(prevChar)) {
       continue;
     }
 
@@ -246,6 +301,14 @@ export function parseMessageSegmentsWithMap(
           segments.push({ type: 'text', value: token });
         }
       }
+    } else if (token.startsWith('#')) {
+      const chName = token.slice(1).toLowerCase();
+      const matchedChannel = byChannelName?.get(chName);
+      if (matchedChannel) {
+        segments.push({ type: 'mention-channel', channel: matchedChannel, raw: token });
+      } else {
+        segments.push({ type: 'text', value: token });
+      }
     } else {
       segments.push({ type: 'url', url: token, raw: token });
     }
@@ -264,12 +327,14 @@ export function parseMessageSegments(
   content: string,
   members: UserProfile[],
   allowEveryone = true,
+  channels?: ServerChannelItem[],
 ): MessageSegment[] {
   if (!content) return [];
   return parseMessageSegmentsWithMap(
     content,
     buildMemberUsernameMap(members),
     allowEveryone,
+    channels ? buildChannelNameMap(channels) : undefined,
   );
 }
 

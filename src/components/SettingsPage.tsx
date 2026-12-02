@@ -80,7 +80,7 @@ import {
   MediaCropModal,
   type CropApplyResult,
 } from './MediaCropModal';
-import { CustomColorPicker } from './CustomControls';
+import { CustomColorPicker, CustomSlider } from './CustomControls';
 import {
   DEFAULT_USER_NAME_STYLE,
   USER_NAME_EFFECTS,
@@ -293,6 +293,8 @@ export function SettingsPage({
       draft.bannerUrl !== user.bannerUrl ||
       draft.bannerColor !== user.bannerColor ||
       draft.profileBgUrl !== user.profileBgUrl ||
+      Number((draft.profileBgOpacity ?? 1).toFixed(2)) !==
+        Number((user.profileBgOpacity ?? 1).toFixed(2)) ||
       JSON.stringify(draft.profileTheme ?? null) !==
         JSON.stringify(user.profileTheme ?? null) ||
       JSON.stringify(draft.nameStyle ?? null) !==
@@ -1234,6 +1236,24 @@ export function SettingsPage({
                       <p className="text-[11px] text-white/45">
                         Fills the lower half of your profile underneath your banner with an opaque PNG, JPG, WEBP, or animated .GIF.
                       </p>
+                      {draft.profileBgUrl && (
+                        <div className="pt-1">
+                          <CustomSlider
+                            label="Backdrop Opacity"
+                            min={15}
+                            max={100}
+                            step={1}
+                            unit="%"
+                            value={Math.round((draft.profileBgOpacity ?? 1) * 100)}
+                            onChange={(pct) =>
+                              setDraft({
+                                ...draft,
+                                profileBgOpacity: Number((pct / 100).toFixed(2)),
+                              })
+                            }
+                          />
+                        </div>
+                      )}
                     </div>
 
                     {/* Nitro Two-Tone Profile Theme */}
@@ -2635,6 +2655,7 @@ export function SettingsPage({
                         initial={previewedAnimation.initial}
                         animate={previewedAnimation.animate}
                         transition={previewedAnimation.transition}
+                        style={{ willChange: 'transform, opacity' }}
                       >
                         <ProfileCard profile={draft} globalBadges={globalBadges} />
                       </motion.div>
@@ -2817,6 +2838,7 @@ export function SettingsPage({
                               transition: previewedCloseAnimation.transition,
                             }}
                             transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
+                            style={{ willChange: 'transform, opacity' }}
                             className="w-full"
                           >
                             <ProfileCard profile={draft} globalBadges={globalBadges} />

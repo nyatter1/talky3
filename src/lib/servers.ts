@@ -199,7 +199,12 @@ export function createDefaultChannelItem(
   order = 0,
   overrides?: Partial<ServerChannelItem>,
 ): ServerChannelItem {
-  const kind = overrides?.kind === 'announcement' ? 'announcement' : 'text';
+  const kind =
+    overrides?.kind === 'announcement'
+      ? 'announcement'
+      : overrides?.kind === 'media'
+        ? 'media'
+        : 'text';
   const base: ServerChannelItem = {
     id: overrides?.id || `ch_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
     type: 'channel',
@@ -703,9 +708,16 @@ function createStarterItems(prefix = 'starter'): Record<string, ServerSidebarIte
     name: 'general',
     kind: 'text',
   });
+  const chMedia = createDefaultChannelItem(2, {
+    id: `ch_${prefix}_media`,
+    name: 'media',
+    kind: 'media',
+    topic: 'Share pictures, videos, and music',
+  });
   return {
     [div.id]: div,
     [ch.id]: ch,
+    [chMedia.id]: chMedia,
   };
 }
 
@@ -1090,6 +1102,25 @@ export async function ensureDefaultServerAndMembership(userId: string): Promise<
 
     if (val.items === undefined) {
       updates[`servers/${DEFAULT_SERVER_ID}/items`] = createStarterItems('starter');
+    } else {
+      const hasMediaChannel = normalized.items.some(
+        (item) =>
+          item.type === 'channel' &&
+          (item.kind === 'media' ||
+            item.id === 'ch_starter_media' ||
+            item.name.trim().toLowerCase() === 'media'),
+      );
+      if (!hasMediaChannel) {
+        const nextOrder =
+          normalized.items.reduce((max, item) => Math.max(max, item.order), -1) + 1;
+        updates[`servers/${DEFAULT_SERVER_ID}/items/ch_starter_media`] =
+          createDefaultChannelItem(nextOrder, {
+            id: 'ch_starter_media',
+            name: 'media',
+            kind: 'media',
+            topic: 'Share pictures, videos, and music',
+          });
+      }
     }
   }
 

@@ -15,6 +15,7 @@ import {
   Download,
   Lock,
   LogOut,
+  MessageCircle,
   MessageSquare,
   PanelRight,
   Pencil,
@@ -148,6 +149,7 @@ import {
   saveChannelLastSeenMap,
   type SilentMentionToast,
 } from '../lib/mentions';
+import { Tooltip } from './Tooltip';
 import { TwemojiText } from './Twemoji';
 
 interface AppShellPageProps {
@@ -248,9 +250,11 @@ const MemberRow = memo(function MemberRow({
             size="xs"
           />
           {isOwner && (
-            <span title="Server Owner" className="shrink-0">
-              <Crown className="w-3.5 h-3.5 text-amber-400" />
-            </span>
+            <Tooltip content="Server Owner" side="top">
+              <span className="shrink-0 inline-flex items-center">
+                <Crown className="w-3.5 h-3.5 text-amber-400" />
+              </span>
+            </Tooltip>
           )}
           {taggedRole && taggedPres && (
             <span
@@ -318,100 +322,107 @@ const SelfUserDock = memo(function SelfUserDock({
       onMouseLeave={() => setHovered(false)}
       className="relative h-[52px] shrink-0 px-2.5 discord-glass-dock hidden md:flex items-center justify-between gap-2"
     >
-      <button
-        ref={userBarBtnRef}
-        type="button"
-        onClick={onTogglePopup}
-        aria-expanded={userPopupOpen}
-        title="View Profile & Status"
-        className={`flex items-center gap-2.5 min-w-0 flex-1 text-left rounded-md px-1 py-1 -mx-1 transition-colors cursor-pointer ${
-          userPopupOpen ? 'bg-white/[0.12]' : 'hover:bg-white/[0.08]'
-        }`}
-      >
-        <div className="relative shrink-0 overflow-visible">
-          <AvatarMedia
-            avatarUrl={user.avatarUrl}
-            avatarColor={user.avatarColor}
-            avatarCrop={user.avatarCrop}
-            sizeClass="w-9 h-9"
-            logoClass="w-7 h-7"
-            decorationAsset={decorationAsset}
-            decorationAnimate={hovered}
-          />
-          <PresenceDot
-            status={status}
-            size="sm"
-            ringColor="#080808"
-            className="absolute -bottom-0.5 -right-0.5 z-30"
-          />
-        </div>
-        <div className="min-w-0">
-          <p
-            className={`text-[13px] font-semibold text-white leading-tight truncate ${selfNamePres.className}`}
-            style={selfNamePres.style}
-          >
-            {user.displayName || user.username}
-          </p>
-          <p className="text-[11px] text-white/55 leading-tight truncate flex items-center gap-1">
-            {customStatusText || customStatusEmoji ? (
-              <>
-                {customStatusEmoji && (
-                  <span className="shrink-0">
-                    <TwemojiText text={customStatusEmoji} />
-                  </span>
-                )}
-                {customStatusText && (
-                  <span className="truncate">
-                    <TwemojiText text={customStatusText} />
-                  </span>
-                )}
-              </>
-            ) : (
-              <span>{STATUS_LABELS[status]}</span>
-            )}
-          </p>
-        </div>
-      </button>
-
-      <div className="flex items-center gap-0.5 shrink-0">
+      <Tooltip content="View Profile & Status" side="top">
         <button
+          ref={userBarBtnRef}
           type="button"
-          onClick={onCycleSnow}
-          aria-label={`Snowfall mode: ${snowMode}. Click to switch.`}
-          title={`Snowfall: ${snowMode === 'blizzard' ? 'Blizzard' : snowMode === 'gentle' ? 'Gentle' : 'Off'}`}
-          className={`w-8 h-8 rounded-md flex items-center justify-center transition-colors shrink-0 cursor-pointer ${
-            snowMode === 'off'
-              ? 'text-white/40 hover:text-white hover:bg-white/[0.08]'
-              : snowMode === 'blizzard'
-                ? 'text-white bg-white/[0.18] hover:bg-white/[0.26]'
-                : 'text-white/85 hover:text-white hover:bg-white/[0.1]'
+          onClick={onTogglePopup}
+          aria-expanded={userPopupOpen}
+          className={`flex items-center gap-2.5 min-w-0 flex-1 text-left rounded-md px-1 py-1 -mx-1 transition-colors cursor-pointer ${
+            userPopupOpen ? 'bg-white/[0.12]' : 'hover:bg-white/[0.08]'
           }`}
         >
-          <Snowflake className="w-4 h-4" />
+          <div className="relative shrink-0 overflow-visible">
+            <AvatarMedia
+              avatarUrl={user.avatarUrl}
+              avatarColor={user.avatarColor}
+              avatarCrop={user.avatarCrop}
+              sizeClass="w-9 h-9"
+              logoClass="w-7 h-7"
+              decorationAsset={decorationAsset}
+              decorationAnimate={hovered}
+            />
+            <PresenceDot
+              status={status}
+              size="sm"
+              ringColor="#080808"
+              className="absolute -bottom-0.5 -right-0.5 z-30"
+            />
+          </div>
+          <div className="min-w-0">
+            <p
+              className={`text-[13px] font-semibold text-white leading-tight truncate ${selfNamePres.className}`}
+              style={selfNamePres.style}
+            >
+              {user.displayName || user.username}
+            </p>
+            <p className="text-[11px] text-white/55 leading-tight truncate flex items-center gap-1">
+              {customStatusText || customStatusEmoji ? (
+                <>
+                  {customStatusEmoji && (
+                    <span className="shrink-0">
+                      <TwemojiText text={customStatusEmoji} />
+                    </span>
+                  )}
+                  {customStatusText && (
+                    <span className="truncate">
+                      <TwemojiText text={customStatusText} />
+                    </span>
+                  )}
+                </>
+              ) : (
+                <span>{STATUS_LABELS[status]}</span>
+              )}
+            </p>
+          </div>
         </button>
-        <button
-          type="button"
-          onClick={onOpenSwitcher}
-          aria-label="Switch Accounts"
-          title={`Switch Accounts (${savedAccountsCount})`}
-          className="relative w-8 h-8 rounded-md flex items-center justify-center text-white/70 hover:text-white hover:bg-white/[0.1] transition-colors shrink-0 cursor-pointer"
+      </Tooltip>
+
+      <div className="flex items-center gap-0.5 shrink-0">
+        <Tooltip
+          content={`Snowfall: ${snowMode === 'blizzard' ? 'Blizzard' : snowMode === 'gentle' ? 'Gentle' : 'Off'}`}
+          side="top"
         >
-          <ArrowLeftRight className="w-4 h-4" />
-          {savedAccountsCount > 1 && (
-            <span className="absolute -top-0.5 -right-0.5 min-w-[14px] h-[14px] px-0.5 rounded-full bg-white text-[9px] font-bold text-black flex items-center justify-center tabular-nums">
-              {savedAccountsCount}
-            </span>
-          )}
-        </button>
-        <button
-          type="button"
-          onClick={onOpenSettings}
-          aria-label="User Settings"
-          title="User Settings"
-          className="w-8 h-8 rounded-md flex items-center justify-center text-white/70 hover:text-white hover:bg-white/[0.1] transition-colors shrink-0 cursor-pointer"
-        >
-          <Settings className="w-4 h-4" />
-        </button>
+          <button
+            type="button"
+            onClick={onCycleSnow}
+            aria-label={`Snowfall mode: ${snowMode}. Click to switch.`}
+            className={`w-8 h-8 rounded-md flex items-center justify-center transition-colors shrink-0 cursor-pointer ${
+              snowMode === 'off'
+                ? 'text-white/40 hover:text-white hover:bg-white/[0.08]'
+                : snowMode === 'blizzard'
+                  ? 'text-white bg-white/[0.18] hover:bg-white/[0.26]'
+                  : 'text-white/85 hover:text-white hover:bg-white/[0.1]'
+            }`}
+          >
+            <Snowflake className="w-4 h-4" />
+          </button>
+        </Tooltip>
+        <Tooltip content={`Switch Accounts (${savedAccountsCount})`} side="top">
+          <button
+            type="button"
+            onClick={onOpenSwitcher}
+            aria-label="Switch Accounts"
+            className="relative w-8 h-8 rounded-md flex items-center justify-center text-white/70 hover:text-white hover:bg-white/[0.1] transition-colors shrink-0 cursor-pointer"
+          >
+            <ArrowLeftRight className="w-4 h-4" />
+            {savedAccountsCount > 1 && (
+              <span className="absolute -top-0.5 -right-0.5 min-w-[14px] h-[14px] px-0.5 rounded-full bg-white text-[9px] font-bold text-black flex items-center justify-center tabular-nums">
+                {savedAccountsCount}
+              </span>
+            )}
+          </button>
+        </Tooltip>
+        <Tooltip content="User Settings" side="top">
+          <button
+            type="button"
+            onClick={onOpenSettings}
+            aria-label="User Settings"
+            className="w-8 h-8 rounded-md flex items-center justify-center text-white/70 hover:text-white hover:bg-white/[0.1] transition-colors shrink-0 cursor-pointer"
+          >
+            <Settings className="w-4 h-4" />
+          </button>
+        </Tooltip>
       </div>
     </div>
   );
@@ -442,6 +453,7 @@ export function AppShellPage({
   const [leavingServer, setLeavingServer] = useState(false);
   const [showMembers, setShowMembers] = useState(true);
   const [serverMenuOpen, setServerMenuOpen] = useState(false);
+  const [mobileEditChannels, setMobileEditChannels] = useState(false);
   const [createServerOpen, setCreateServerOpen] = useState(false);
   const [accountSwitcherOpen, setAccountSwitcherOpen] = useState(false);
   const [installModalOpen, setInstallModalOpen] = useState(false);
@@ -1661,7 +1673,7 @@ export function AppShellPage({
     <div
       onTouchStart={handleTouchStart}
       onTouchEnd={handleTouchEnd}
-      className="h-dvh w-full overflow-hidden flex flex-col md:flex-row select-none discord-glass-backdrop"
+      className="fixed inset-0 md:static md:h-dvh w-full overflow-hidden flex flex-col md:flex-row select-none discord-glass-backdrop"
     >
       {/* Browse Column Pair: 72px Server Rail + 240px (or flex-1 on mobile) Channel/DM Sidebar */}
       <div
@@ -1687,28 +1699,29 @@ export function AppShellPage({
             }`}
           />
           <div className="relative w-12 h-12 shrink-0">
-            <button
-              type="button"
-              onClick={() => {
-                setActiveSpace('dms');
-                setSelectedMemberId(null);
-                setServerMenuOpen(false);
-              }}
-              title="Direct Messages"
-              aria-label="Direct Messages"
-              className={`w-12 h-12 flex items-center justify-center transition-all duration-150 cursor-pointer ${
-                activeSpace === 'dms'
-                  ? 'rounded-[16px] bg-white/[0.16] border border-white/[0.24] shadow-[inset_0_1px_0_rgba(255,255,255,0.22)]'
-                  : 'rounded-[24px] hover:rounded-[16px] bg-white/[0.08] hover:bg-white/[0.14] border border-white/[0.1]'
-              }`}
-            >
-              <img
-                src="/logo.png"
-                alt="Direct Messages"
-                referrerPolicy="no-referrer"
-                className="w-8 h-8 object-contain"
-              />
-            </button>
+            <Tooltip content="Direct Messages" side="right">
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveSpace('dms');
+                  setSelectedMemberId(null);
+                  setServerMenuOpen(false);
+                }}
+                aria-label="Direct Messages"
+                className={`w-12 h-12 flex items-center justify-center transition-all duration-150 cursor-pointer ${
+                  activeSpace === 'dms'
+                    ? 'rounded-[16px] bg-white/[0.16] border border-white/[0.24] shadow-[inset_0_1px_0_rgba(255,255,255,0.22)]'
+                    : 'rounded-[24px] hover:rounded-[16px] bg-white/[0.08] hover:bg-white/[0.14] border border-white/[0.1]'
+                }`}
+              >
+                <img
+                  src="/logo.png"
+                  alt="Direct Messages"
+                  referrerPolicy="no-referrer"
+                  className="w-8 h-8 object-contain"
+                />
+              </button>
+            </Tooltip>
             {totalDmNotifications > 0 && (
               <span
                 aria-label={`${totalDmNotifications} direct message or friend notifications`}
@@ -1751,14 +1764,14 @@ export function AppShellPage({
                   }`}
                 />
                 <div className="relative w-12 h-12 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setActiveSpace('server');
-                      onSelectServer(srv.id);
-                    }}
-                    title={srv.name}
-                    aria-label={srv.name}
+                  <Tooltip content={srv.name} side="right">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveSpace('server');
+                        onSelectServer(srv.id);
+                      }}
+                      aria-label={srv.name}
                     style={
                       isActiveSrv
                         ? {
@@ -1810,7 +1823,8 @@ export function AppShellPage({
                         {initials || 'S'}
                       </span>
                     )}
-                  </button>
+                    </button>
+                  </Tooltip>
                   {srvMentions > 0 && (
                     <span
                       aria-label={`${srvMentions} unread mention${srvMentions === 1 ? '' : 's'} in ${srv.name}`}
@@ -1826,15 +1840,16 @@ export function AppShellPage({
 
           {/* Create Personal Server (+) Button */}
           <div className="relative w-full flex items-center justify-center group shrink-0">
-            <button
-              type="button"
-              onClick={() => setCreateServerOpen(true)}
-              title="Add a Server"
-              aria-label="Add a Server"
-              className="w-12 h-12 rounded-[24px] hover:rounded-[16px] bg-white/[0.06] hover:bg-white/[0.16] border border-white/[0.1] hover:border-white/40 text-white/75 hover:text-white flex items-center justify-center transition-all duration-100 cursor-pointer"
-            >
-              <Plus className="w-5 h-5" />
-            </button>
+            <Tooltip content="Add a Server" side="right">
+              <button
+                type="button"
+                onClick={() => setCreateServerOpen(true)}
+                aria-label="Add a Server"
+                className="w-12 h-12 rounded-[24px] hover:rounded-[16px] bg-white/[0.06] hover:bg-white/[0.16] border border-white/[0.1] hover:border-white/40 text-white/75 hover:text-white flex items-center justify-center transition-all duration-100 cursor-pointer"
+              >
+                <Plus className="w-5 h-5" />
+              </button>
+            </Tooltip>
           </div>
 
           {/* Explore Public Servers (Classic Discord Compass Button) */}
@@ -1847,52 +1862,57 @@ export function AppShellPage({
                   : 'h-0 opacity-0 group-hover:h-5 group-hover:opacity-100'
               }`}
             />
-            <button
-              type="button"
-              onClick={() => {
-                setActiveSpace('discover');
-                setSelectedMemberId(null);
-                setServerMenuOpen(false);
-                setMobilePanel('chat');
-              }}
-              title="Explore Public Servers"
-              aria-label="Explore Public Servers"
-              className={`w-12 h-12 flex items-center justify-center transition-all duration-100 cursor-pointer ${
-                activeSpace === 'discover'
-                  ? 'rounded-[16px] bg-white/[0.2] border border-white/45 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.25)]'
-                  : 'rounded-[24px] hover:rounded-[16px] bg-white/[0.06] hover:bg-white/[0.16] border border-white/[0.1] hover:border-white/40 text-white/75 hover:text-white'
-              }`}
-            >
-              <Compass className="w-5 h-5" />
-            </button>
+            <Tooltip content="Explore Public Servers" side="right">
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveSpace('discover');
+                  setSelectedMemberId(null);
+                  setServerMenuOpen(false);
+                  setMobilePanel('chat');
+                }}
+                aria-label="Explore Public Servers"
+                className={`w-12 h-12 flex items-center justify-center transition-all duration-100 cursor-pointer ${
+                  activeSpace === 'discover'
+                    ? 'rounded-[16px] bg-white/[0.2] border border-white/45 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.25)]'
+                    : 'rounded-[24px] hover:rounded-[16px] bg-white/[0.06] hover:bg-white/[0.16] border border-white/[0.1] hover:border-white/40 text-white/75 hover:text-white'
+                }`}
+              >
+                <Compass className="w-5 h-5" />
+              </button>
+            </Tooltip>
           </div>
         </div>
 
         {/* Download / Install App pinned cleanly to bottom of rail */}
         {!isInstalled && (
           <div className="w-full pt-1 pb-3 flex flex-col items-center gap-2 border-t border-white/[0.06] shrink-0">
-            <button
-              type="button"
-              onClick={async () => {
-                if (isInIframe || !isInstallable || installState === 'installing') {
-                  setInstallModalOpen(true);
-                  return;
-                }
-                const accepted = await triggerPWAInstall();
-                if (!accepted) {
-                  setInstallModalOpen(true);
-                }
-              }}
-              title={
+            <Tooltip
+              content={
                 installState === 'installing'
                   ? 'Confirming app install...'
                   : 'Download / Install App'
               }
-              aria-label="Download / Install App"
-              className="relative w-11 h-11 rounded-[22px] hover:rounded-[14px] bg-white/[0.06] hover:bg-white/[0.16] border border-white/[0.1] hover:border-white/40 text-white/75 hover:text-white flex items-center justify-center transition-all duration-100 cursor-pointer"
+              side="right"
             >
-              <Download className="w-4 h-4" />
-            </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  if (isInIframe || !isInstallable || installState === 'installing') {
+                    setInstallModalOpen(true);
+                    return;
+                  }
+                  const accepted = await triggerPWAInstall();
+                  if (!accepted) {
+                    setInstallModalOpen(true);
+                  }
+                }}
+                aria-label="Download / Install App"
+                className="relative w-11 h-11 rounded-[22px] hover:rounded-[14px] bg-white/[0.06] hover:bg-white/[0.16] border border-white/[0.1] hover:border-white/40 text-white/75 hover:text-white flex items-center justify-center transition-all duration-100 cursor-pointer"
+              >
+                <Download className="w-4 h-4" />
+              </button>
+            </Tooltip>
           </div>
         )}
       </nav>
@@ -2329,6 +2349,20 @@ export function AppShellPage({
                         <span>Create Divider</span>
                         <Sparkles className="w-4 h-4 text-white/80" />
                       </button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMobileEditChannels((v) => !v);
+                          setServerMenuOpen(false);
+                        }}
+                        className="md:hidden w-full px-3 py-2 rounded-lg text-[13px] font-medium text-white/90 hover:text-white hover:bg-white/[0.12] flex items-center justify-between transition-colors cursor-pointer"
+                      >
+                        <span>
+                          {mobileEditChannels ? 'Done Editing Channels' : 'Edit Channels'}
+                        </span>
+                        <Pencil className="w-4 h-4 text-white/80" />
+                      </button>
                     </>
                   )}
 
@@ -2429,6 +2463,7 @@ export function AppShellPage({
                       }))
                     }
                     editable={canEditChannels}
+                    showMobileActions={mobileEditChannels}
                     isDragging={draggingId === item.id}
                     dropIndicator={dragOver?.id === item.id ? dragOver.position : null}
                     onDragStart={(e) => handleItemDragStart(e, item.id)}
@@ -2454,6 +2489,7 @@ export function AppShellPage({
                       setMobilePanel('chat');
                     }}
                     editable={canEditChannels}
+                    showMobileActions={mobileEditChannels}
                     isDragging={draggingId === item.id}
                     dropIndicator={dragOver?.id === item.id ? dragOver.position : null}
                     onDragStart={(e) => handleItemDragStart(e, item.id)}
@@ -2527,11 +2563,7 @@ export function AppShellPage({
                 : 'text-white/55 hover:text-white'
             }`}
           >
-            <img
-              src="/logo.png"
-              alt=""
-              className="w-4 h-4 object-contain opacity-90"
-            />
+            <MessageCircle className="w-4 h-4" />
             <span>Messages</span>
             {totalDmNotifications > 0 && (
               <span className="absolute top-1 right-3 min-w-[15px] h-[15px] px-1 rounded-full bg-rose-500 text-white text-[9px] font-bold flex items-center justify-center tabular-nums">
@@ -2743,25 +2775,29 @@ export function AppShellPage({
                   <div className="flex items-center gap-0.5 sm:gap-1 shrink-0">
                     {activeChannel && (
                       <>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setPinnedDrawerOpen((v) => !v);
-                            setSearchDrawerOpen(false);
-                          }}
-                          aria-label="Pinned Messages"
-                          title={`Pinned Messages (${pinnedMessages.length})`}
-                          className={`relative w-9 h-9 md:w-8 md:h-8 rounded-lg md:rounded-md flex items-center justify-center transition-colors shrink-0 cursor-pointer ${
-                            pinnedDrawerOpen
-                              ? 'text-white bg-white/[0.18]'
-                              : 'text-white/65 hover:text-white hover:bg-white/[0.08]'
-                          }`}
+                        <Tooltip
+                          content={`Pinned Messages (${pinnedMessages.length})`}
+                          side="bottom"
                         >
-                          <Pin className="w-4 h-4" />
-                          {pinnedMessages.length > 0 && (
-                            <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-white" />
-                          )}
-                        </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setPinnedDrawerOpen((v) => !v);
+                              setSearchDrawerOpen(false);
+                            }}
+                            aria-label="Pinned Messages"
+                            className={`relative w-9 h-9 md:w-8 md:h-8 rounded-lg md:rounded-md flex items-center justify-center transition-colors shrink-0 cursor-pointer ${
+                              pinnedDrawerOpen
+                                ? 'text-white bg-white/[0.18]'
+                                : 'text-white/65 hover:text-white hover:bg-white/[0.08]'
+                            }`}
+                          >
+                            <Pin className="w-4 h-4" />
+                            {pinnedMessages.length > 0 && (
+                              <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-white" />
+                            )}
+                          </button>
+                        </Tooltip>
                         <button
                           type="button"
                           onClick={() => {
@@ -2775,7 +2811,6 @@ export function AppShellPage({
                             });
                           }}
                           aria-label="Search Messages"
-                          title="Search Messages (Ctrl+F)"
                           className={`sm:hidden w-9 h-9 rounded-lg flex items-center justify-center transition-colors shrink-0 cursor-pointer ${
                             searchDrawerOpen
                               ? 'text-white bg-white/[0.18]'
@@ -2784,51 +2819,55 @@ export function AppShellPage({
                         >
                           <Search className="w-4 h-4" />
                         </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setPinnedDrawerOpen(false);
-                            setSearchDrawerOpen((v) => {
-                              const next = !v;
-                              if (next) {
-                                requestAnimationFrame(() => searchInputRef.current?.focus());
-                              }
-                              return next;
-                            });
-                          }}
-                          aria-label="Search Messages"
-                          title="Search Messages (Ctrl+F)"
-                          className={`hidden sm:flex items-center justify-between w-36 h-6 px-2 mx-0.5 rounded bg-black/45 hover:bg-black/60 border text-xs transition-colors shrink-0 cursor-pointer ${
-                            searchDrawerOpen
-                              ? 'border-white/50 text-white'
-                              : 'border-white/[0.1] text-white/45 hover:text-white/75'
-                          }`}
-                        >
-                          <span className="truncate">Search</span>
-                          <Search className="w-3.5 h-3.5 shrink-0" />
-                        </button>
+                        <Tooltip content="Search Messages (Ctrl+F)" side="bottom">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setPinnedDrawerOpen(false);
+                              setSearchDrawerOpen((v) => {
+                                const next = !v;
+                                if (next) {
+                                  requestAnimationFrame(() => searchInputRef.current?.focus());
+                                }
+                                return next;
+                              });
+                            }}
+                            aria-label="Search Messages"
+                            className={`hidden sm:flex items-center justify-between w-36 h-6 px-2 mx-0.5 rounded bg-black/45 hover:bg-black/60 border text-xs transition-colors shrink-0 cursor-pointer ${
+                              searchDrawerOpen
+                                ? 'border-white/50 text-white'
+                                : 'border-white/[0.1] text-white/45 hover:text-white/75'
+                            }`}
+                          >
+                            <span className="truncate">Search</span>
+                            <Search className="w-3.5 h-3.5 shrink-0" />
+                          </button>
+                        </Tooltip>
                       </>
                     )}
                     {typeof Notification !== 'undefined' && notifPermission === 'default' && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          Notification.requestPermission()
-                            .then((res) => setNotifPermission(res))
-                            .catch(() => {});
-                        }}
-                        aria-label="Enable silent mention alerts"
-                        title="Enable silent desktop/mobile mention alerts (no sound)"
-                        className="w-9 h-9 md:w-8 md:h-8 rounded-lg md:rounded-md flex items-center justify-center text-white/75 hover:text-white hover:bg-white/[0.1] transition-colors shrink-0 cursor-pointer"
+                      <Tooltip
+                        content="Enable silent mention alerts (no sound)"
+                        side="bottom"
                       >
-                        <Bell className="w-4 h-4" />
-                      </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            Notification.requestPermission()
+                              .then((res) => setNotifPermission(res))
+                              .catch(() => {});
+                          }}
+                          aria-label="Enable silent mention alerts"
+                          className="w-9 h-9 md:w-8 md:h-8 rounded-lg md:rounded-md flex items-center justify-center text-white/75 hover:text-white hover:bg-white/[0.1] transition-colors shrink-0 cursor-pointer"
+                        >
+                          <Bell className="w-4 h-4" />
+                        </button>
+                      </Tooltip>
                     )}
                     <button
                       type="button"
                       onClick={cycleSnowMode}
                       aria-label={`Snowfall mode: ${snowMode}. Click to switch.`}
-                      title={`Snowfall: ${snowMode === 'blizzard' ? 'Blizzard' : snowMode === 'gentle' ? 'Gentle' : 'Off'}`}
                       className={`md:hidden w-9 h-9 rounded-lg flex items-center justify-center transition-colors shrink-0 cursor-pointer ${
                         snowMode === 'off'
                           ? 'text-white/45 hover:text-white hover:bg-white/[0.08]'
@@ -2839,25 +2878,29 @@ export function AppShellPage({
                     >
                       <Snowflake className="w-4 h-4" />
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (window.innerWidth < 768) {
-                          setMobilePanel('members');
-                        } else {
-                          setShowMembers((v) => !v);
-                        }
-                      }}
-                      aria-label={showMembers ? 'Hide Member List' : 'Show Member List'}
-                      title={showMembers ? 'Hide Member List' : 'Show Member List'}
-                      className={`w-9 h-9 md:w-8 md:h-8 rounded-lg md:rounded-md flex items-center justify-center transition-colors shrink-0 cursor-pointer ${
-                        showMembers
-                          ? 'text-white hover:bg-white/[0.08]'
-                          : 'text-white/50 hover:text-white hover:bg-white/[0.08]'
-                      }`}
+                    <Tooltip
+                      content={showMembers ? 'Hide Member List' : 'Show Member List'}
+                      side="bottom"
                     >
-                      <Users className="w-5 h-5" />
-                    </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (window.innerWidth < 768) {
+                            setMobilePanel('members');
+                          } else {
+                            setShowMembers((v) => !v);
+                          }
+                        }}
+                        aria-label={showMembers ? 'Hide Member List' : 'Show Member List'}
+                        className={`w-9 h-9 md:w-8 md:h-8 rounded-lg md:rounded-md flex items-center justify-center transition-colors shrink-0 cursor-pointer ${
+                          showMembers
+                            ? 'text-white hover:bg-white/[0.08]'
+                            : 'text-white/50 hover:text-white hover:bg-white/[0.08]'
+                        }`}
+                      >
+                        <Users className="w-5 h-5" />
+                      </button>
+                    </Tooltip>
                   </div>
                 </>
               ) : activeDmPeer && activeDmPeerPresence ? (
@@ -2967,25 +3010,29 @@ export function AppShellPage({
                       return null;
                     })()}
 
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setPinnedDrawerOpen((v) => !v);
-                        setSearchDrawerOpen(false);
-                      }}
-                      aria-label="Pinned Messages"
-                      title={`Pinned Messages (${pinnedMessages.length})`}
-                      className={`relative w-9 h-9 md:w-8 md:h-8 rounded-lg md:rounded-md flex items-center justify-center transition-colors shrink-0 cursor-pointer ${
-                        pinnedDrawerOpen
-                          ? 'text-white bg-white/[0.18]'
-                          : 'text-white/65 hover:text-white hover:bg-white/[0.08]'
-                      }`}
+                    <Tooltip
+                      content={`Pinned Messages (${pinnedMessages.length})`}
+                      side="bottom"
                     >
-                      <Pin className="w-4 h-4" />
-                      {pinnedMessages.length > 0 && (
-                        <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-white" />
-                      )}
-                    </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPinnedDrawerOpen((v) => !v);
+                          setSearchDrawerOpen(false);
+                        }}
+                        aria-label="Pinned Messages"
+                        className={`relative w-9 h-9 md:w-8 md:h-8 rounded-lg md:rounded-md flex items-center justify-center transition-colors shrink-0 cursor-pointer ${
+                          pinnedDrawerOpen
+                            ? 'text-white bg-white/[0.18]'
+                            : 'text-white/65 hover:text-white hover:bg-white/[0.08]'
+                        }`}
+                      >
+                        <Pin className="w-4 h-4" />
+                        {pinnedMessages.length > 0 && (
+                          <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-white" />
+                        )}
+                      </button>
+                    </Tooltip>
 
                     <button
                       type="button"
@@ -3000,7 +3047,6 @@ export function AppShellPage({
                         });
                       }}
                       aria-label="Search DM"
-                      title="Search Messages (Ctrl+F)"
                       className={`sm:hidden w-9 h-9 rounded-lg flex items-center justify-center transition-colors shrink-0 cursor-pointer ${
                         searchDrawerOpen
                           ? 'text-white bg-white/[0.18]'
@@ -3010,53 +3056,58 @@ export function AppShellPage({
                       <Search className="w-4 h-4" />
                     </button>
 
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setPinnedDrawerOpen(false);
-                        setSearchDrawerOpen((v) => {
-                          const next = !v;
-                          if (next) {
-                            requestAnimationFrame(() => searchInputRef.current?.focus());
-                          }
-                          return next;
-                        });
-                      }}
-                      aria-label="Search DM"
-                      title="Search Messages (Ctrl+F)"
-                      className={`hidden sm:flex items-center justify-between w-36 h-6 px-2 mx-0.5 rounded bg-black/45 hover:bg-black/60 border text-xs transition-colors shrink-0 cursor-pointer ${
-                        searchDrawerOpen
-                          ? 'border-white/50 text-white'
-                          : 'border-white/[0.1] text-white/45 hover:text-white/75'
-                      }`}
-                    >
-                      <span className="truncate">Search</span>
-                      <Search className="w-3.5 h-3.5 shrink-0" />
-                    </button>
+                    <Tooltip content="Search Messages (Ctrl+F)" side="bottom">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPinnedDrawerOpen(false);
+                          setSearchDrawerOpen((v) => {
+                            const next = !v;
+                            if (next) {
+                              requestAnimationFrame(() => searchInputRef.current?.focus());
+                            }
+                            return next;
+                          });
+                        }}
+                        aria-label="Search DM"
+                        className={`hidden sm:flex items-center justify-between w-36 h-6 px-2 mx-0.5 rounded bg-black/45 hover:bg-black/60 border text-xs transition-colors shrink-0 cursor-pointer ${
+                          searchDrawerOpen
+                            ? 'border-white/50 text-white'
+                            : 'border-white/[0.1] text-white/45 hover:text-white/75'
+                        }`}
+                      >
+                        <span className="truncate">Search</span>
+                        <Search className="w-3.5 h-3.5 shrink-0" />
+                      </button>
+                    </Tooltip>
 
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (window.innerWidth < 1024) {
-                          setSelectedMemberId(activeDmPeer.id);
-                        } else {
-                          setShowDmProfilePanel((v) => !v);
-                        }
-                      }}
-                      aria-label={
+                    <Tooltip
+                      content={
                         showDmProfilePanel ? 'Hide User Profile' : 'Show User Profile'
                       }
-                      title={
-                        showDmProfilePanel ? 'Hide User Profile' : 'Show User Profile'
-                      }
-                      className={`w-9 h-9 md:w-8 md:h-8 rounded-lg md:rounded-md flex items-center justify-center transition-colors shrink-0 cursor-pointer ${
-                        showDmProfilePanel
-                          ? 'text-white hover:bg-white/[0.08]'
-                          : 'text-white/50 hover:text-white hover:bg-white/[0.08]'
-                      }`}
+                      side="bottom"
                     >
-                      <PanelRight className="w-4 h-4" />
-                    </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (window.innerWidth < 1024) {
+                            setSelectedMemberId(activeDmPeer.id);
+                          } else {
+                            setShowDmProfilePanel((v) => !v);
+                          }
+                        }}
+                        aria-label={
+                          showDmProfilePanel ? 'Hide User Profile' : 'Show User Profile'
+                        }
+                        className={`w-9 h-9 md:w-8 md:h-8 rounded-lg md:rounded-md flex items-center justify-center transition-colors shrink-0 cursor-pointer ${
+                          showDmProfilePanel
+                            ? 'text-white hover:bg-white/[0.08]'
+                            : 'text-white/50 hover:text-white hover:bg-white/[0.08]'
+                        }`}
+                      >
+                        <PanelRight className="w-4 h-4" />
+                      </button>
+                    </Tooltip>
                   </div>
                 </>
               ) : (
@@ -3325,6 +3376,10 @@ export function AppShellPage({
                   onSelectAuthor={(authorId) =>
                     setSelectedMemberId((curr) => (curr === authorId ? null : authorId))
                   }
+                  onSelectChannel={(cid) => {
+                    setActiveChannelId(cid);
+                    setMobilePanel('chat');
+                  }}
                 />
               ) : activeSpace === 'server' ? (
                 <div className="flex-1 flex items-center justify-center p-6 text-center">
@@ -3470,6 +3525,7 @@ export function AppShellPage({
                             }}
                             transition={openAnim.transition}
                             onClick={(e) => e.stopPropagation()}
+                            style={{ willChange: 'transform, opacity' }}
                             className="w-full max-w-[360px] sm:max-w-[380px] my-auto relative shadow-2xl"
                           >
                             <ProfileCard
@@ -3875,140 +3931,139 @@ export function AppShellPage({
                     transition: closeAnim.transition,
                   }}
                   transition={openAnim.transition}
-                  className="fixed bottom-[60px] left-2 md:left-[80px] z-[75] w-[min(340px,calc(100vw-1rem))] max-h-[calc(100dvh-76px)] overflow-y-auto no-scrollbar shadow-2xl"
+                  style={{ willChange: 'transform, opacity' }}
+                  className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] md:bottom-[60px] left-0 right-0 mx-auto md:mx-0 md:left-[80px] md:right-auto z-[75] w-[min(340px,calc(100vw-1rem))] max-h-[calc(100dvh-6.25rem)] md:max-h-[calc(100dvh-76px)] overflow-y-auto no-scrollbar shadow-2xl"
                 >
-                  <div className="relative">
-                    <ProfileCard
-                      profile={user}
-                      globalBadges={globalBadges}
-                      effectiveStatus={selfPresence.status}
-                      customStatusText={selfPresence.customStatusText}
-                      customStatusEmoji={selfPresence.customStatusEmoji}
-                      onClose={() => setUserPopupOpen(false)}
-                      closeLabel="Close profile popup"
-                      serverRoles={activeSpace === 'server' ? server.roles : undefined}
-                      memberRoleIds={
-                        activeSpace === 'server' ? server.memberRoles?.[user.id] || [] : []
-                      }
-                      canManageRoles={
-                        activeSpace === 'server' &&
-                        canEditMemberRoles &&
-                        canActOnMemberHierarchy(user, server, user.id, user)
-                      }
-                      canToggleRole={
-                        activeSpace === 'server'
-                          ? (role) => canAssignSpecificRole(user, server, role)
-                          : undefined
-                      }
-                      onToggleRole={
-                        activeSpace === 'server'
-                          ? (roleId) => handleToggleSelectedMemberRole(user.id, roleId)
-                          : undefined
-                      }
-                    />
+                  <ProfileCard
+                    profile={user}
+                    globalBadges={globalBadges}
+                    effectiveStatus={selfPresence.status}
+                    customStatusText={selfPresence.customStatusText}
+                    customStatusEmoji={selfPresence.customStatusEmoji}
+                    onClose={() => setUserPopupOpen(false)}
+                    closeLabel="Close profile popup"
+                    serverRoles={activeSpace === 'server' ? server.roles : undefined}
+                    memberRoleIds={
+                      activeSpace === 'server' ? server.memberRoles?.[user.id] || [] : []
+                    }
+                    canManageRoles={
+                      activeSpace === 'server' &&
+                      canEditMemberRoles &&
+                      canActOnMemberHierarchy(user, server, user.id, user)
+                    }
+                    canToggleRole={
+                      activeSpace === 'server'
+                        ? (role) => canAssignSpecificRole(user, server, role)
+                        : undefined
+                    }
+                    onToggleRole={
+                      activeSpace === 'server'
+                        ? (roleId) => handleToggleSelectedMemberRole(user.id, roleId)
+                        : undefined
+                    }
+                    footerContent={
+                      <div className="space-y-2.5">
+                        <div className="grid grid-cols-2 gap-1.5">
+                          {USER_STATUS_OPTIONS.map((opt) => {
+                            const currentPref = user.status ?? 'online';
+                            const selected = currentPref === opt.id;
+                            const dotStatus: EffectiveStatus =
+                              opt.id === 'invisible' ? 'offline' : opt.id;
+                            return (
+                              <button
+                                key={opt.id}
+                                type="button"
+                                disabled={savingStatus}
+                                onClick={() => handleQuickStatusChange(opt.id)}
+                                className={`h-8 px-2.5 rounded-lg text-xs font-semibold flex items-center gap-2 transition-colors cursor-pointer border ${
+                                  selected
+                                    ? 'bg-white text-black border-white'
+                                    : 'bg-white/[0.05] hover:bg-white/[0.12] border-white/10 text-white/85'
+                                }`}
+                              >
+                                <PresenceDot
+                                  status={dotStatus}
+                                  size="xs"
+                                  ringColor={selected ? '#ffffff' : '#121212'}
+                                />
+                                <span className="truncate">{opt.label}</span>
+                              </button>
+                            );
+                          })}
+                        </div>
 
-                    {/* Status & Custom Status Switcher */}
-                    <div className="mt-2 rounded-xl discord-glass-popover p-2.5 space-y-2.5">
-                      <div className="grid grid-cols-2 gap-1.5">
-                        {USER_STATUS_OPTIONS.map((opt) => {
-                          const currentPref = user.status ?? 'online';
-                          const selected = currentPref === opt.id;
-                          const dotStatus: EffectiveStatus =
-                            opt.id === 'invisible' ? 'offline' : opt.id;
-                          return (
+                        <div className="flex items-center gap-1.5">
+                          <input
+                            type="text"
+                            value={statusEmojiInput}
+                            onChange={(e) => setStatusEmojiInput(e.target.value.slice(0, 6))}
+                            placeholder="😀"
+                            aria-label="Custom status emoji"
+                            className="w-10 h-8 text-center rounded-lg discord-glass-input border text-[16px] sm:text-sm text-white placeholder:text-white/30 shrink-0"
+                          />
+                          <input
+                            type="text"
+                            value={statusCustomInput}
+                            onChange={(e) => setStatusCustomInput(e.target.value.slice(0, 80))}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') {
+                                e.preventDefault();
+                                void handleSaveCustomStatus();
+                              }
+                            }}
+                            placeholder="Set custom status..."
+                            aria-label="Custom status text"
+                            className="flex-1 min-w-0 h-8 px-2.5 rounded-lg discord-glass-input border text-[16px] sm:text-xs text-white placeholder:text-white/35"
+                          />
+                          {(statusCustomInput || statusEmojiInput) && (
                             <button
-                              key={opt.id}
                               type="button"
                               disabled={savingStatus}
-                              onClick={() => handleQuickStatusChange(opt.id)}
-                              className={`h-8 px-2.5 rounded-lg text-xs font-semibold flex items-center gap-2 transition-colors cursor-pointer border ${
-                                selected
-                                  ? 'bg-white text-black border-white'
-                                  : 'bg-white/[0.05] hover:bg-white/[0.12] border-white/10 text-white/85'
-                              }`}
+                              onClick={() => void handleClearCustomStatus()}
+                              title="Clear custom status"
+                              aria-label="Clear custom status"
+                              className="w-8 h-8 rounded-lg bg-white/[0.06] hover:bg-white/[0.14] border border-white/10 text-white/70 hover:text-white flex items-center justify-center shrink-0 cursor-pointer"
                             >
-                              <PresenceDot
-                                status={dotStatus}
-                                size="xs"
-                                ringColor={selected ? '#ffffff' : '#121212'}
-                              />
-                              <span className="truncate">{opt.label}</span>
+                              <X className="w-3.5 h-3.5" />
                             </button>
-                          );
-                        })}
-                      </div>
-
-                      <div className="flex items-center gap-1.5">
-                        <input
-                          type="text"
-                          value={statusEmojiInput}
-                          onChange={(e) => setStatusEmojiInput(e.target.value.slice(0, 6))}
-                          placeholder="😀"
-                          aria-label="Custom status emoji"
-                          className="w-10 h-8 text-center rounded-lg discord-glass-input border text-sm text-white placeholder:text-white/30 shrink-0"
-                        />
-                        <input
-                          type="text"
-                          value={statusCustomInput}
-                          onChange={(e) => setStatusCustomInput(e.target.value.slice(0, 80))}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter') {
-                              e.preventDefault();
-                              void handleSaveCustomStatus();
-                            }
-                          }}
-                          placeholder="Set custom status..."
-                          aria-label="Custom status text"
-                          className="flex-1 min-w-0 h-8 px-2.5 rounded-lg discord-glass-input border text-xs text-white placeholder:text-white/35"
-                        />
-                        {(statusCustomInput || statusEmojiInput) && (
+                          )}
                           <button
                             type="button"
                             disabled={savingStatus}
-                            onClick={() => void handleClearCustomStatus()}
-                            title="Clear custom status"
-                            aria-label="Clear custom status"
-                            className="w-8 h-8 rounded-lg bg-white/[0.06] hover:bg-white/[0.14] border border-white/10 text-white/70 hover:text-white flex items-center justify-center shrink-0 cursor-pointer"
+                            onClick={() => void handleSaveCustomStatus()}
+                            className="h-8 px-2.5 rounded-lg bg-white hover:bg-neutral-200 text-xs font-semibold text-black shrink-0 cursor-pointer disabled:opacity-50"
                           >
-                            <X className="w-3.5 h-3.5" />
+                            Save
                           </button>
-                        )}
-                        <button
-                          type="button"
-                          disabled={savingStatus}
-                          onClick={() => void handleSaveCustomStatus()}
-                          className="h-8 px-2.5 rounded-lg bg-white hover:bg-neutral-200 text-xs font-semibold text-black shrink-0 cursor-pointer disabled:opacity-50"
-                        >
-                          Save
-                        </button>
-                      </div>
+                        </div>
 
-                      <div className="pt-1 border-t border-white/10 flex items-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setUserPopupOpen(false);
-                            onOpenSettings();
-                          }}
-                          className="flex-1 h-8 px-3 rounded-lg bg-white/[0.08] hover:bg-white/[0.15] text-xs font-semibold text-white inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
-                        >
-                          <Pencil className="w-3.5 h-3.5" />
-                          <span>Edit Profile</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setUserPopupOpen(false);
-                            setAccountSwitcherOpen(true);
-                          }}
-                          className="h-8 px-3 rounded-lg bg-white/[0.04] hover:bg-white/[0.12] border border-white/10 text-xs font-semibold text-white/85 hover:text-white inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
-                        >
-                          <ArrowLeftRight className="w-3.5 h-3.5" />
-                          <span>Switch</span>
-                        </button>
+                        <div className="pt-1.5 border-t border-white/10 flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setUserPopupOpen(false);
+                              onOpenSettings();
+                            }}
+                            className="flex-1 h-8 px-3 rounded-lg bg-white/[0.08] hover:bg-white/[0.15] text-xs font-semibold text-white inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                          >
+                            <Pencil className="w-3.5 h-3.5" />
+                            <span>Edit Profile</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setUserPopupOpen(false);
+                              setAccountSwitcherOpen(true);
+                            }}
+                            className="h-8 px-3 rounded-lg bg-white/[0.04] hover:bg-white/[0.12] border border-white/10 text-xs font-semibold text-white/85 hover:text-white inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                          >
+                            <ArrowLeftRight className="w-3.5 h-3.5" />
+                            <span>Switch</span>
+                          </button>
+                        </div>
                       </div>
-                    </div>
-                  </div>
+                    }
+                  />
                 </motion.div>
               );
             })()}

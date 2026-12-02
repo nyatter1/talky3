@@ -4,7 +4,7 @@
  */
 
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
-import { MotionConfig } from 'motion/react';
+import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import { Navbar } from './components/Navbar';
 import { HeroTitle } from './components/HeroTitle';
 import { DiscordAuthPage, type AuthMode } from './components/DiscordAuthPage';
@@ -351,7 +351,10 @@ export default function App() {
               />
             </main>
           </>
-        ) : route === 'app' && currentUser ? (
+        ) : (route === 'app' ||
+            route === 'settings' ||
+            route === 'server-settings') &&
+          currentUser ? (
           <main className="relative z-10">
             <AppShellPage
               user={currentUser}
@@ -376,74 +379,69 @@ export default function App() {
                 navigateTo('server-settings', currentUser, activeServer)
               }
             />
+
+            <AnimatePresence>
+              {route === 'settings' && (
+                <motion.div
+                  key="settings-overlay"
+                  initial={{ opacity: 0, scale: 1.03 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  exit={{ opacity: 0, scale: 0.96 }}
+                  transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+                  style={{ willChange: 'transform, opacity' }}
+                  className="fixed inset-0 z-50 bg-[#050505]/95"
+                >
+                  <Suspense fallback={<div className="h-dvh w-full bg-[#080808]/95" />}>
+                    <SettingsPage
+                      user={currentUser}
+                      savedAccounts={savedAccounts}
+                      globalBadges={globalBadges}
+                      onUserUpdated={(updated) => {
+                        setCurrentUser(updated);
+                        setSavedAccounts(getSavedAccounts());
+                      }}
+                      onSwitchAccount={handleSwitchAccount}
+                      onAccountAdded={handleAccountAdded}
+                      onRemoveAccount={handleRemoveAccount}
+                      onClose={() => navigateTo('app', currentUser)}
+                    />
+                  </Suspense>
+                </motion.div>
+              )}
+
+              {route === 'server-settings' &&
+                canAccessServerSettings(currentUser, activeServer) && (
+                  <motion.div
+                    key="server-settings-overlay"
+                    initial={{ opacity: 0, scale: 1.03 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    exit={{ opacity: 0, scale: 0.96 }}
+                    transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+                    style={{ willChange: 'transform, opacity' }}
+                    className="fixed inset-0 z-50 bg-[#050505]/95"
+                  >
+                    <Suspense fallback={<div className="h-dvh w-full bg-[#080808]/95" />}>
+                      <ServerSettingsPage
+                        user={currentUser}
+                        server={activeServer}
+                        members={members}
+                        onServerUpdated={(updated) =>
+                          setServers((prev) =>
+                            prev.map((s) => (s.id === updated.id ? updated : s)),
+                          )
+                        }
+                        onServerDeleted={(deletedId) => {
+                          setServers((prev) => prev.filter((s) => s.id !== deletedId));
+                          setActiveServerId(DEFAULT_SERVER_ID);
+                          navigateTo('app', currentUser, createDefaultServerProfile());
+                        }}
+                        onClose={() => navigateTo('app', currentUser)}
+                      />
+                    </Suspense>
+                  </motion.div>
+                )}
+            </AnimatePresence>
           </main>
-        ) : route === 'settings' && currentUser ? (
-          <main className="relative z-10">
-            <Suspense fallback={<div className="h-dvh w-full bg-[#080808]/90" />}>
-              <SettingsPage
-                user={currentUser}
-                savedAccounts={savedAccounts}
-                globalBadges={globalBadges}
-                onUserUpdated={(updated) => {
-                  setCurrentUser(updated);
-                  setSavedAccounts(getSavedAccounts());
-                }}
-                onSwitchAccount={handleSwitchAccount}
-                onAccountAdded={handleAccountAdded}
-                onRemoveAccount={handleRemoveAccount}
-                onClose={() => navigateTo('app', currentUser)}
-              />
-            </Suspense>
-          </main>
-        ) : route === 'server-settings' && currentUser ? (
-          canAccessServerSettings(currentUser, activeServer) ? (
-            <main className="relative z-10">
-              <Suspense fallback={<div className="h-dvh w-full bg-[#080808]/90" />}>
-                <ServerSettingsPage
-                  user={currentUser}
-                  server={activeServer}
-                  members={members}
-                  onServerUpdated={(updated) =>
-                    setServers((prev) =>
-                      prev.map((s) => (s.id === updated.id ? updated : s)),
-                    )
-                  }
-                  onServerDeleted={(deletedId) => {
-                    setServers((prev) => prev.filter((s) => s.id !== deletedId));
-                    setActiveServerId(DEFAULT_SERVER_ID);
-                    navigateTo('app', currentUser, createDefaultServerProfile());
-                  }}
-                  onClose={() => navigateTo('app', currentUser)}
-                />
-              </Suspense>
-            </main>
-          ) : (
-            <main className="relative z-10">
-              <AppShellPage
-                user={currentUser}
-                savedAccounts={savedAccounts}
-                servers={servers}
-                server={activeServer}
-                members={members}
-                presence={presence}
-                globalBadges={globalBadges}
-                onSelectServer={(serverId) => setActiveServerId(serverId)}
-                onServerCreated={(created) => {
-                  setServers((prev) =>
-                    prev.some((s) => s.id === created.id) ? prev : [...prev, created],
-                  );
-                  setActiveServerId(created.id);
-                }}
-                onSwitchAccount={handleSwitchAccount}
-                onAccountAdded={handleAccountAdded}
-                onRemoveAccount={handleRemoveAccount}
-                onOpenSettings={() => navigateTo('settings', currentUser)}
-                onOpenServerSettings={() =>
-                  navigateTo('server-settings', currentUser, activeServer)
-                }
-              />
-            </main>
-          )
         ) : (
           <main className="relative z-10">
             <DiscordAuthPage

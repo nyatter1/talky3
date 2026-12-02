@@ -9,6 +9,7 @@ import {
   Film,
   ImagePlus,
   Lock,
+  Music,
   Play,
   SendHorizontal,
   ShieldAlert,
@@ -31,6 +32,7 @@ import {
   canSendInLocked,
   canSendMessages,
   canUseSlashCommands,
+  canUserViewChannel,
   checkIsOwner,
 } from '../lib/roles';
 import {
@@ -64,6 +66,7 @@ import {
   type TypingUserEntry,
 } from '../lib/messages';
 import {
+  isSupportedChatAudio,
   isSupportedChatImage,
   isSupportedChatVideo,
   uploadChatAttachmentToCloudinary,
@@ -82,17 +85,24 @@ import {
   type EmojiEntry,
 } from '../lib/emojis';
 import {
+  buildChannelNameMap,
   buildMemberUsernameMap,
+  extractActiveChannelMentionQuery,
   extractActiveMentionQuery,
   extractMessageMentions,
+  searchChannelMentionCandidates,
   searchMentionCandidates,
   type MentionCandidate,
 } from '../lib/mentions';
 import { EmojiAutocompletePopup, EmojiBoard } from './EmojiBoard';
-import { MentionAutocompletePopup } from './MentionAutocompletePopup';
+import {
+  ChannelMentionAutocompletePopup,
+  MentionAutocompletePopup,
+} from './MentionAutocompletePopup';
 import { ChatMessageRow } from './ChatMessageRow';
 import { PollModal } from './PollModal';
 import { AvatarMedia } from './ProfileMedia';
+import { Tooltip } from './Tooltip';
 import { TwemojiText } from './Twemoji';
 import { renderChannelGlyph } from './ServerSidebarItemView';
 import { FESTIVE_EMOJI_REGEX, triggerSnowBurst } from '../lib/snowfall';
@@ -100,7 +110,7 @@ import { FESTIVE_EMOJI_REGEX, triggerSnowBurst } from '../lib/snowfall';
 interface PendingAttachment {
   id: string;
   file: File;
-  kind: 'image' | 'video';
+  kind: 'image' | 'video' | 'audio';
   previewUrl: string;
   progress: number;
   status: 'queued' | 'uploading' | 'done' | 'error';
@@ -128,6 +138,7 @@ interface ChannelChatViewProps {
   dmContext?: DmChatContext;
   onMessagesChange?: (messages: ChannelMessage[]) => void;
   onSelectAuthor: (authorId: string) => void;
+  onSelectChannel?: (channelId: string) => void;
 }
 
 const SLASH_TEXT_COMMANDS: Record<string, string> = {
@@ -380,6 +391,7 @@ export function ChannelChatView({
   dmContext,
   onMessagesChange,
   onSelectAuthor,
+  onSelectChannel,
 }: ChannelChatViewProps) {
   const [messages, setMessages] = useState<ChannelMessage[]>([]);
   const [typingUsers, setTypingUsers] = useState<TypingUserEntry[]>([]);
@@ -396,6 +408,8 @@ export function ChannelChatView({
   const [dismissedTriggerAt, setDismissedTriggerAt] = useState<number | null>(null);
   const [mentionIndex, setMentionIndex] = useState(0);
   const [dismissedMentionAt, setDismissedMentionAt] = useState<number | null>(null);
+  const [channelMentionIndex, setChannelMentionIndex] = useState(0);
+  const [dismissedChannelAt, setDismissedChannelAt] = useState<number | null>(null);
   const [pendingAttachments, setPendingAttachments] = useState<PendingAttachment[]>([]);
   const [isDraggingFiles, setIsDraggingFiles] = useState(false);
   const [highlightedMsgId, setHighlightedMsgId] = useState<string | null>(null);
@@ -513,6 +527,22 @@ export function ChannelChatView({
     [allMembersList],
   );
 
+  const visibleServerChannels = useMemo(
+    () =>
+      isDm
+        ? []
+        : server.items.filter(
+            (it): it is ServerChannelItem =>
+              it.type === 'channel' && canUserViewChannel(user, server, it),
+          ),
+    [isDm, server, user],
+  );
+
+  const channelsByName = useMemo(
+    () => (isDm ? undefined : buildChannelNameMap(visibleServerChannels)),
+    [isDm, visibleServerChannels],
+  );
+
   useEffect(() => {
     return () => {
       for (const att of pendingAttachmentsRef.current) {
@@ -585,6 +615,7 @@ export function ChannelChatView({
     setCommandNotice('');
     setIsScrolledUp(false);
     setDismissedMentionAt(null);
+    setDismissedChannelAt(null);
     setPendingAttachments((prev) => {
       for (const att of prev) {
         if (att.previewUrl.startsWith('blob:')) {
@@ -801,6 +832,35 @@ export function ChannelChatView({
     }
   }, [activeMentionMatch, dismissedMentionAt]);
 
+  const activeChannelMatch = useMemo(() => {
+    if (isDm || !canSpeak) return null;
+    const match = extractActiveChannelMentionQuery(composerText, composerCursor);
+    if (!match) return null;
+    if (dismissedChannelAt !== null && dismissedChannelAt === match.startIndex) {
+      return null;
+    }
+    return match;
+  }, [isDm, canSpeak, composerText, composerCursor, dismissedChannelAt]);
+
+  const channelAutocompleteResults = useMemo<ServerChannelItem[]>(() => {
+    if (!activeChannelMatch) return [];
+    return searchChannelMentionCandidates(
+      activeChannelMatch.query,
+      visibleServerChannels,
+      10,
+    );
+  }, [activeChannelMatch, visibleServerChannels]);
+
+  useEffect(() => {
+    setChannelMentionIndex(0);
+  }, [activeChannelMatch?.query, activeChannelMatch?.startIndex]);
+
+  useEffect(() => {
+    if (!activeChannelMatch && dismissedChannelAt !== null) {
+      setDismissedChannelAt(null);
+    }
+  }, [activeChannelMatch, dismissedChannelAt]);
+
   const registerMessageRef = useCallback(
     (msgId: string, el: HTMLDivElement | null) => {
       if (el) {
@@ -866,9 +926,23 @@ export function ChannelChatView({
     setDismissedMentionAt(null);
   }
 
+  function applyAutocompleteChannel(targetChannel: ServerChannelItem) {
+    if (!activeChannelMatch) return;
+    const before = composerText.slice(0, activeChannelMatch.startIndex);
+    const after = composerText.slice(activeChannelMatch.endIndex);
+    const inserted = `#${targetChannel.name}`;
+    const spacer = after.startsWith(' ') ? '' : ' ';
+    const nextText = `${before}${inserted}${spacer}${after}`;
+    const nextCursor = before.length + inserted.length + spacer.length;
+    desiredCursorRef.current = { offset: nextCursor, focus: true };
+    setComposerText(nextText);
+    setComposerCursor(nextCursor);
+    setDismissedChannelAt(null);
+  }
+
   function queueAttachmentFiles(files: FileList | File[]) {
     if (!canSpeak || !canUploadMedia) {
-      setSendError('You do not have permission to attach images or videos here.');
+      setSendError('You do not have permission to attach images, videos, or audio here.');
       return;
     }
     const incoming = Array.from(files);
@@ -876,7 +950,7 @@ export function ChannelChatView({
 
     const remainingSlots = Math.max(0, 10 - pendingAttachments.length);
     if (remainingSlots === 0) {
-      setSendError('You can attach up to 10 images or videos per message.');
+      setSendError('You can attach up to 10 files per message.');
       return;
     }
 
@@ -884,25 +958,32 @@ export function ChannelChatView({
     const skipped: string[] = [];
 
     for (const file of incoming.slice(0, remainingSlots)) {
-      const isVideo = isSupportedChatVideo(file);
-      const isImage = !isVideo && isSupportedChatImage(file);
-      if (!isVideo && !isImage) {
+      const isAudio = isSupportedChatAudio(file);
+      const isVideo = !isAudio && isSupportedChatVideo(file);
+      const isImage = !isAudio && !isVideo && isSupportedChatImage(file);
+      if (!isAudio && !isVideo && !isImage) {
         skipped.push(file.name);
         continue;
       }
-      const maxBytes = isVideo ? 50 * 1024 * 1024 : 15 * 1024 * 1024;
+      const maxBytes = isVideo
+        ? 50 * 1024 * 1024
+        : isAudio
+          ? 25 * 1024 * 1024
+          : 15 * 1024 * 1024;
       if (file.size > maxBytes) {
         setSendError(
           isVideo
             ? `"${file.name}" is too large (max 50 MB for videos).`
-            : `"${file.name}" is too large (max 15 MB for images).`,
+            : isAudio
+              ? `"${file.name}" is too large (max 25 MB for audio).`
+              : `"${file.name}" is too large (max 15 MB for images).`,
         );
         continue;
       }
       toAdd.push({
         id: `pending_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
         file,
-        kind: isVideo ? 'video' : 'image',
+        kind: isAudio ? 'audio' : isVideo ? 'video' : 'image',
         previewUrl: URL.createObjectURL(file),
         progress: 0,
         status: 'queued',
@@ -964,6 +1045,9 @@ export function ChannelChatView({
     }
     if (dismissedMentionAt !== null && nextCursor <= dismissedMentionAt) {
       setDismissedMentionAt(null);
+    }
+    if (dismissedChannelAt !== null && nextCursor <= dismissedChannelAt) {
+      setDismissedChannelAt(null);
     }
     if (sendError) setSendError('');
 
@@ -1139,6 +1223,7 @@ export function ChannelChatView({
     if (sending) return;
     setComposerEmojiOpen(false);
     setDismissedMentionAt(null);
+    setDismissedChannelAt(null);
     setDismissedTriggerAt(null);
     clearLocalTyping();
 
@@ -1408,6 +1493,36 @@ export function ChannelChatView({
       }
     }
 
+    if (activeChannelMatch && channelAutocompleteResults.length > 0) {
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        setChannelMentionIndex(
+          (prev) => (prev + 1) % channelAutocompleteResults.length,
+        );
+        return;
+      }
+      if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        setChannelMentionIndex((prev) =>
+          prev === 0 ? channelAutocompleteResults.length - 1 : prev - 1,
+        );
+        return;
+      }
+      if (e.key === 'Tab' || (e.key === 'Enter' && !e.shiftKey)) {
+        e.preventDefault();
+        const picked =
+          channelAutocompleteResults[channelMentionIndex] ??
+          channelAutocompleteResults[0];
+        if (picked) applyAutocompleteChannel(picked);
+        return;
+      }
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        setDismissedChannelAt(activeChannelMatch.startIndex);
+        return;
+      }
+    }
+
     if (activeEmojiMatch && emojiAutocompleteResults.length > 0) {
       if (e.key === 'ArrowDown') {
         e.preventDefault();
@@ -1529,11 +1644,11 @@ export function ChannelChatView({
           </div>
           <p className="text-sm font-semibold text-white">
             {dmContext
-              ? `Drop images or videos to send to @${dmContext.peer.username}`
-              : `Drop images or videos to upload to #${channel.name}`}
+              ? `Drop images, videos, or audio to send to @${dmContext.peer.username}`
+              : `Drop images, videos, or audio to upload to #${channel.name}`}
           </p>
           <p className="text-xs text-white/55">
-            Supports multiple PNG, JPG, GIF, WebP, MP4, WebM, and MOV files
+            Supports PNG, JPG, GIF, WebP, MP4, WebM, MOV, MP3, WAV, OGG, and M4A
           </p>
         </div>
       )}
@@ -1639,6 +1754,7 @@ export function ChannelChatView({
                   channelId={channel.id}
                   globalBadges={globalBadges}
                   membersByUsername={membersByUsername}
+                  channelsByName={channelsByName}
                   canReact={canReact}
                   canReply={canReply}
                   canEditOwn={canEditOwn}
@@ -1655,6 +1771,7 @@ export function ChannelChatView({
                   registerMessageRef={registerMessageRef}
                   onTapMessage={handleTapMessage}
                   onSelectAuthor={onSelectAuthor}
+                  onSelectChannel={onSelectChannel}
                   onJumpToMessage={jumpToMessage}
                   onToggleReaction={handleToggleReaction}
                   onOpenReactionBoard={openReactionBoardForMessage}
@@ -1848,8 +1965,22 @@ export function ChannelChatView({
               />
             )}
 
+            {/* Composer #Channel Mention Autocomplete */}
+            {!activeMentionMatch &&
+              activeChannelMatch &&
+              channelAutocompleteResults.length > 0 && (
+                <ChannelMentionAutocompletePopup
+                  query={activeChannelMatch.query}
+                  channels={channelAutocompleteResults}
+                  selectedIndex={channelMentionIndex}
+                  onHoverIndex={setChannelMentionIndex}
+                  onSelect={applyAutocompleteChannel}
+                />
+              )}
+
             {/* Composer Emoji Autocomplete */}
             {!activeMentionMatch &&
+              !activeChannelMatch &&
               activeEmojiMatch &&
               emojiAutocompleteResults.length > 0 && (
                 <EmojiAutocompletePopup
@@ -1865,7 +1996,7 @@ export function ChannelChatView({
               ref={fileInputRef}
               type="file"
               multiple
-              accept="image/*,video/*,.mp4,.webm,.mov,.m4v,.gif"
+              accept="image/*,video/*,audio/*,.mp4,.webm,.mov,.m4v,.gif,.mp3,.wav,.ogg,.m4a,.aac,.flac"
               className="hidden"
               onChange={(e) => {
                 if (e.target.files) {
@@ -1907,7 +2038,16 @@ export function ChannelChatView({
                       key={att.id}
                       className="relative w-24 h-24 rounded-xl bg-black/60 border border-white/15 overflow-hidden shrink-0 group/att"
                     >
-                      {att.kind === 'video' ? (
+                      {att.kind === 'audio' ? (
+                        <div className="w-full h-full flex flex-col items-center justify-center bg-gradient-to-br from-white/[0.08] to-black/70 p-2">
+                          <div className="w-8 h-8 rounded-lg bg-white/[0.1] border border-white/20 flex items-center justify-center text-white mb-1">
+                            <Music className="w-4 h-4" />
+                          </div>
+                          <span className="px-1.5 py-0.5 rounded bg-black/70 text-[9px] font-bold text-white/85 uppercase tracking-wider">
+                            AUDIO
+                          </span>
+                        </div>
+                      ) : att.kind === 'video' ? (
                         <>
                           <video
                             src={att.previewUrl}
@@ -1978,31 +2118,33 @@ export function ChannelChatView({
 
               <div className="px-2 sm:px-3 py-1.5 flex items-end gap-1">
                 {canUploadMedia && (
-                  <button
-                    type="button"
-                    disabled={sending}
-                    onClick={() => fileInputRef.current?.click()}
-                    aria-label="Upload images or videos"
-                    title="Upload images or videos (multiple supported)"
-                    className="w-9 h-9 md:w-8 md:h-8 rounded-lg flex items-center justify-center text-white/65 hover:text-white hover:bg-white/[0.1] disabled:opacity-35 transition-colors shrink-0 cursor-pointer"
-                  >
-                    <ImagePlus className="w-5 h-5 md:w-[18px] md:h-[18px]" />
-                  </button>
+                  <Tooltip content="Upload images, video, or audio" side="top">
+                    <button
+                      type="button"
+                      disabled={sending}
+                      onClick={() => fileInputRef.current?.click()}
+                      aria-label="Upload images, videos, or audio"
+                      className="w-9 h-9 md:w-8 md:h-8 rounded-lg flex items-center justify-center text-white/65 hover:text-white hover:bg-white/[0.1] disabled:opacity-35 transition-colors shrink-0 cursor-pointer"
+                    >
+                      <ImagePlus className="w-5 h-5 md:w-[18px] md:h-[18px]" />
+                    </button>
+                  </Tooltip>
                 )}
                 {canStartPoll && (
-                  <button
-                    type="button"
-                    disabled={sending}
-                    onClick={() => {
-                      setComposerEmojiOpen(false);
-                      setPollModalOpen(true);
-                    }}
-                    aria-label="Create poll"
-                    title="Create a poll (or type /poll)"
-                    className="w-9 h-9 md:w-8 md:h-8 rounded-lg flex items-center justify-center text-white/65 hover:text-white hover:bg-white/[0.1] disabled:opacity-35 transition-colors shrink-0 cursor-pointer"
-                  >
-                    <BarChart2 className="w-5 h-5 md:w-[18px] md:h-[18px]" />
-                  </button>
+                  <Tooltip content="Create Poll (/poll)" side="top">
+                    <button
+                      type="button"
+                      disabled={sending}
+                      onClick={() => {
+                        setComposerEmojiOpen(false);
+                        setPollModalOpen(true);
+                      }}
+                      aria-label="Create poll"
+                      className="w-9 h-9 md:w-8 md:h-8 rounded-lg flex items-center justify-center text-white/65 hover:text-white hover:bg-white/[0.1] disabled:opacity-35 transition-colors shrink-0 cursor-pointer"
+                    >
+                      <BarChart2 className="w-5 h-5 md:w-[18px] md:h-[18px]" />
+                    </button>
+                  </Tooltip>
                 )}
                 <div className="relative flex-1 min-w-0">
                   {composerText.length === 0 && (
@@ -2042,7 +2184,10 @@ export function ChannelChatView({
                       const files = e.clipboardData?.files;
                       if (files && files.length > 0) {
                         const hasMedia = Array.from(files).some(
-                          (f) => isSupportedChatImage(f) || isSupportedChatVideo(f),
+                          (f) =>
+                            isSupportedChatImage(f) ||
+                            isSupportedChatVideo(f) ||
+                            isSupportedChatAudio(f),
                         );
                         if (hasMedia) {
                           e.preventDefault();
@@ -2072,48 +2217,57 @@ export function ChannelChatView({
                     className="w-full min-h-[36px] md:min-h-[32px] py-2 md:py-1.5 px-1 text-[16px] md:text-[14.5px] leading-[1.35] text-white focus:outline-none max-h-[160px] overflow-y-auto no-scrollbar whitespace-pre-wrap break-words select-text"
                   />
                 </div>
-                <button
-                  type="button"
-                  data-composer-emoji="true"
-                  onClick={() => {
-                    setComposerEmojiOpen((v) => !v);
-                    setReactionPickerMsgId(null);
-                  }}
-                  aria-label="Open emoji board"
-                  title="Emoji board (or type ::)"
-                  className={`w-9 h-9 md:w-8 md:h-8 rounded-lg flex items-center justify-center transition-colors shrink-0 cursor-pointer ${
-                    composerEmojiOpen
-                      ? 'text-white bg-white/[0.15]'
-                      : 'text-white/65 hover:text-white hover:bg-white/[0.1]'
-                  }`}
-                >
-                  <Smile className="w-5 h-5 md:w-[18px] md:h-[18px]" />
-                </button>
-                <button
-                  type="button"
-                  onClick={handleSend}
-                  disabled={
-                    sending ||
-                    (!composerText.trim() && pendingAttachments.length === 0) ||
-                    cooldownSecLeft > 0 ||
-                    spamMuteSecLeft > 0 ||
-                    modTimeoutSecLeft > 0
+                <Tooltip content="Emoji Board (::)" side="top">
+                  <button
+                    type="button"
+                    data-composer-emoji="true"
+                    onClick={() => {
+                      setComposerEmojiOpen((v) => !v);
+                      setReactionPickerMsgId(null);
+                    }}
+                    aria-label="Open emoji board"
+                    className={`w-9 h-9 md:w-8 md:h-8 rounded-lg flex items-center justify-center transition-colors shrink-0 cursor-pointer ${
+                      composerEmojiOpen
+                        ? 'text-white bg-white/[0.15]'
+                        : 'text-white/65 hover:text-white hover:bg-white/[0.1]'
+                    }`}
+                  >
+                    <Smile className="w-5 h-5 md:w-[18px] md:h-[18px]" />
+                  </button>
+                </Tooltip>
+                <Tooltip
+                  content={
+                    sending && pendingAttachments.length > 0
+                      ? 'Uploading media...'
+                      : 'Send Message'
                   }
-                  aria-label="Send message"
-                  title={sending && pendingAttachments.length > 0 ? 'Uploading media...' : 'Send message'}
-                  style={
-                    (composerText.trim() || pendingAttachments.length > 0) &&
-                    cooldownSecLeft === 0 &&
-                    spamMuteSecLeft === 0 &&
-                    modTimeoutSecLeft === 0 &&
-                    server.theme?.accentColor
-                      ? { color: server.theme.accentColor }
-                      : undefined
-                  }
-                  className="w-9 h-9 md:w-8 md:h-8 rounded-lg flex items-center justify-center text-white/80 hover:text-white hover:bg-white/[0.1] disabled:opacity-30 disabled:hover:bg-transparent transition-colors shrink-0 cursor-pointer"
+                  side="top"
                 >
-                  <SendHorizontal className="w-5 h-5 md:w-4 md:h-4" />
-                </button>
+                  <button
+                    type="button"
+                    onClick={handleSend}
+                    disabled={
+                      sending ||
+                      (!composerText.trim() && pendingAttachments.length === 0) ||
+                      cooldownSecLeft > 0 ||
+                      spamMuteSecLeft > 0 ||
+                      modTimeoutSecLeft > 0
+                    }
+                    aria-label="Send message"
+                    style={
+                      (composerText.trim() || pendingAttachments.length > 0) &&
+                      cooldownSecLeft === 0 &&
+                      spamMuteSecLeft === 0 &&
+                      modTimeoutSecLeft === 0 &&
+                      server.theme?.accentColor
+                        ? { color: server.theme.accentColor }
+                        : undefined
+                    }
+                    className="w-9 h-9 md:w-8 md:h-8 rounded-lg flex items-center justify-center text-white/80 hover:text-white hover:bg-white/[0.1] disabled:opacity-30 disabled:hover:bg-transparent transition-colors shrink-0 cursor-pointer"
+                  >
+                    <SendHorizontal className="w-5 h-5 md:w-4 md:h-4" />
+                  </button>
+                </Tooltip>
               </div>
             </div>
 

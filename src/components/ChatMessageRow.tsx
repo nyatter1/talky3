@@ -17,7 +17,7 @@ import {
   canMentionEveryone,
   getMemberHoistedRole,
 } from '../lib/roles';
-import { hexToRgba } from '../lib/serverStyles';
+import { hexToRgba, type ServerChannelItem } from '../lib/serverStyles';
 import { buildUserNamePresentation } from '../lib/userStyles';
 import type { ChannelMessage } from '../lib/messages';
 import { getAvatarDecorationById } from '../lib/vitroCatalog';
@@ -32,6 +32,7 @@ import { AvatarMedia } from './ProfileMedia';
 import { UserBadgesInline } from './BadgeStrip';
 import { ChatMediaGallery } from './ChatMediaGallery';
 import { PollMessageCard } from './PollMessageCard';
+import { Tooltip } from './Tooltip';
 import { TwemojiImg, TwemojiText } from './Twemoji';
 
 function formatMessageTimestamp(ts: number): string {
@@ -154,6 +155,8 @@ export interface ChatMessageRowProps {
   channelId: string;
   globalBadges: GlobalBadge[];
   membersByUsername: Map<string, UserProfile>;
+  channelsByName?: Map<string, ServerChannelItem>;
+  onSelectChannel?: (channelId: string) => void;
   canReact: boolean;
   canReply: boolean;
   canEditOwn?: boolean;
@@ -191,6 +194,8 @@ export const ChatMessageRow = memo(function ChatMessageRow({
   channelId,
   globalBadges,
   membersByUsername,
+  channelsByName,
+  onSelectChannel,
   canReact,
   canReply,
   canEditOwn = true,
@@ -291,9 +296,10 @@ export const ChatMessageRow = memo(function ChatMessageRow({
             msg.content,
             membersByUsername,
             allowEveryoneRender,
+            channelsByName,
           )
         : [],
-    [msg.content, membersByUsername, allowEveryoneRender],
+    [msg.content, membersByUsername, allowEveryoneRender, channelsByName],
   );
 
   async function handleCopy() {
@@ -358,99 +364,105 @@ export const ChatMessageRow = memo(function ChatMessageRow({
           {canReact && (
             <>
               {['👍', '❤️', '😂'].map((quickEmoji) => (
-                <button
-                  key={quickEmoji}
-                  type="button"
-                  onClick={() => onToggleReaction(msg, quickEmoji)}
-                  title={`React with ${quickEmoji}`}
-                  aria-label={`React with ${quickEmoji}`}
-                  className="hidden sm:flex w-7 h-7 rounded-md items-center justify-center hover:bg-white/[0.1] transition-colors cursor-pointer"
-                >
-                  <TwemojiImg emoji={quickEmoji} className="w-4 h-4" />
-                </button>
+                <Tooltip key={quickEmoji} content={`React ${quickEmoji}`} side="top">
+                  <button
+                    type="button"
+                    onClick={() => onToggleReaction(msg, quickEmoji)}
+                    aria-label={`React with ${quickEmoji}`}
+                    className="hidden sm:flex w-7 h-7 rounded-md items-center justify-center hover:bg-white/[0.1] transition-colors cursor-pointer"
+                  >
+                    <TwemojiImg emoji={quickEmoji} className="w-4 h-4" />
+                  </button>
+                </Tooltip>
               ))}
-              <button
-                type="button"
-                onClick={() => onOpenReactionBoard(msg.id)}
-                title="Add Reaction"
-                aria-label="Open reaction emoji board"
-                className="w-8 h-8 md:w-7 md:h-7 rounded-md flex items-center justify-center text-white/75 hover:text-white hover:bg-white/[0.1] transition-colors cursor-pointer"
-              >
-                <SmilePlus className="w-4 h-4 md:w-3.5 md:h-3.5" />
-              </button>
+              <Tooltip content="Add Reaction" side="top">
+                <button
+                  type="button"
+                  onClick={() => onOpenReactionBoard(msg.id)}
+                  aria-label="Open reaction emoji board"
+                  className="w-8 h-8 md:w-7 md:h-7 rounded-md flex items-center justify-center text-white/75 hover:text-white hover:bg-white/[0.1] transition-colors cursor-pointer"
+                >
+                  <SmilePlus className="w-4 h-4 md:w-3.5 md:h-3.5" />
+                </button>
+              </Tooltip>
             </>
           )}
 
           {canReply && (
-            <button
-              type="button"
-              onClick={() => onStartReply(msg, displayName)}
-              title="Reply"
-              aria-label="Reply to message"
-              className="w-8 h-8 md:w-7 md:h-7 rounded-md flex items-center justify-center text-white/75 hover:text-white hover:bg-white/[0.1] transition-colors cursor-pointer"
-            >
-              <CornerUpLeft className="w-4 h-4 md:w-3.5 md:h-3.5" />
-            </button>
+            <Tooltip content="Reply" side="top">
+              <button
+                type="button"
+                onClick={() => onStartReply(msg, displayName)}
+                aria-label="Reply to message"
+                className="w-8 h-8 md:w-7 md:h-7 rounded-md flex items-center justify-center text-white/75 hover:text-white hover:bg-white/[0.1] transition-colors cursor-pointer"
+              >
+                <CornerUpLeft className="w-4 h-4 md:w-3.5 md:h-3.5" />
+              </button>
+            </Tooltip>
           )}
 
           {canPin && (
-            <button
-              type="button"
-              onClick={() => onTogglePin(msg)}
-              title={msg.pinned ? 'Unpin message' : 'Pin message'}
-              aria-label={msg.pinned ? 'Unpin message' : 'Pin message'}
-              className={`w-8 h-8 md:w-7 md:h-7 rounded-md flex items-center justify-center transition-colors cursor-pointer ${
-                msg.pinned
-                  ? 'text-amber-300 bg-amber-500/15 hover:bg-amber-500/25'
-                  : 'text-white/75 hover:text-amber-200 hover:bg-white/[0.1]'
-              }`}
-            >
-              {msg.pinned ? (
-                <PinOff className="w-4 h-4 md:w-3.5 md:h-3.5" />
-              ) : (
-                <Pin className="w-4 h-4 md:w-3.5 md:h-3.5" />
-              )}
-            </button>
+            <Tooltip content={msg.pinned ? 'Unpin' : 'Pin'} side="top">
+              <button
+                type="button"
+                onClick={() => onTogglePin(msg)}
+                aria-label={msg.pinned ? 'Unpin message' : 'Pin message'}
+                className={`w-8 h-8 md:w-7 md:h-7 rounded-md flex items-center justify-center transition-colors cursor-pointer ${
+                  msg.pinned
+                    ? 'text-amber-300 bg-amber-500/15 hover:bg-amber-500/25'
+                    : 'text-white/75 hover:text-amber-200 hover:bg-white/[0.1]'
+                }`}
+              >
+                {msg.pinned ? (
+                  <PinOff className="w-4 h-4 md:w-3.5 md:h-3.5" />
+                ) : (
+                  <Pin className="w-4 h-4 md:w-3.5 md:h-3.5" />
+                )}
+              </button>
+            </Tooltip>
           )}
 
           {(msg.content || msg.poll?.question) && (
-            <button
-              type="button"
-              onClick={handleCopy}
-              title={copied ? 'Copied!' : 'Copy text'}
-              aria-label="Copy message text"
-              className="w-8 h-8 md:w-7 md:h-7 rounded-md flex items-center justify-center text-white/70 hover:text-white hover:bg-white/[0.1] transition-colors cursor-pointer"
-            >
-              {copied ? (
-                <Check className="w-4 h-4 md:w-3.5 md:h-3.5 text-white" />
-              ) : (
-                <Copy className="w-4 h-4 md:w-3.5 md:h-3.5" />
-              )}
-            </button>
+            <Tooltip content={copied ? 'Copied!' : 'Copy'} side="top">
+              <button
+                type="button"
+                onClick={handleCopy}
+                aria-label="Copy message text"
+                className="w-8 h-8 md:w-7 md:h-7 rounded-md flex items-center justify-center text-white/70 hover:text-white hover:bg-white/[0.1] transition-colors cursor-pointer"
+              >
+                {copied ? (
+                  <Check className="w-4 h-4 md:w-3.5 md:h-3.5 text-white" />
+                ) : (
+                  <Copy className="w-4 h-4 md:w-3.5 md:h-3.5" />
+                )}
+              </button>
+            </Tooltip>
           )}
 
           {canEdit && (
-            <button
-              type="button"
-              onClick={() => onStartEdit(msg)}
-              title="Edit"
-              aria-label="Edit message"
-              className="w-8 h-8 md:w-7 md:h-7 rounded-md flex items-center justify-center text-white/75 hover:text-white hover:bg-white/[0.1] transition-colors cursor-pointer"
-            >
-              <Pencil className="w-4 h-4 md:w-3.5 md:h-3.5" />
-            </button>
+            <Tooltip content="Edit" side="top">
+              <button
+                type="button"
+                onClick={() => onStartEdit(msg)}
+                aria-label="Edit message"
+                className="w-8 h-8 md:w-7 md:h-7 rounded-md flex items-center justify-center text-white/75 hover:text-white hover:bg-white/[0.1] transition-colors cursor-pointer"
+              >
+                <Pencil className="w-4 h-4 md:w-3.5 md:h-3.5" />
+              </button>
+            </Tooltip>
           )}
 
           {canDelete && (
-            <button
-              type="button"
-              onClick={() => onDelete(msg)}
-              title="Delete"
-              aria-label="Delete message"
-              className="w-8 h-8 md:w-7 md:h-7 rounded-md flex items-center justify-center text-white/70 hover:text-rose-300 hover:bg-rose-500/15 transition-colors cursor-pointer"
-            >
-              <Trash2 className="w-4 h-4 md:w-3.5 md:h-3.5" />
-            </button>
+            <Tooltip content="Delete" side="top">
+              <button
+                type="button"
+                onClick={() => onDelete(msg)}
+                aria-label="Delete message"
+                className="w-8 h-8 md:w-7 md:h-7 rounded-md flex items-center justify-center text-white/70 hover:text-rose-300 hover:bg-rose-500/15 transition-colors cursor-pointer"
+              >
+                <Trash2 className="w-4 h-4 md:w-3.5 md:h-3.5" />
+              </button>
+            </Tooltip>
           )}
         </div>
       )}
@@ -519,9 +531,11 @@ export const ChatMessageRow = memo(function ChatMessageRow({
               </button>
               <UserBadgesInline badges={authorBadges} size="sm" />
               {isAuthorOwner && (
-                <span title="Server Owner" className="shrink-0">
-                  <Crown className="w-3.5 h-3.5 text-amber-400" />
-                </span>
+                <Tooltip content="Server Owner" side="top">
+                  <span className="shrink-0 inline-flex items-center">
+                    <Crown className="w-3.5 h-3.5 text-amber-400" />
+                  </span>
+                </Tooltip>
               )}
               <span className="text-[11px] text-white/40 tabular-nums select-none">
                 {formatMessageTimestamp(msg.createdAt)}
@@ -620,6 +634,25 @@ export const ChatMessageRow = memo(function ChatMessageRow({
                         </button>
                       );
                     }
+                    if (seg.type === 'mention-channel') {
+                      const canJump = Boolean(onSelectChannel);
+                      return (
+                        <button
+                          key={sIdx}
+                          type="button"
+                          disabled={!canJump}
+                          onClick={() => onSelectChannel?.(seg.channel.id)}
+                          className={`inline-flex items-center gap-0.5 px-1.5 py-0.2 rounded bg-white/[0.13] border border-white/15 text-white font-semibold transition-colors ${
+                            canJump
+                              ? 'hover:bg-white/[0.22] hover:border-white/30 cursor-pointer'
+                              : 'cursor-default'
+                          }`}
+                        >
+                          <span className="text-white/60">#</span>
+                          <span>{seg.channel.name}</span>
+                        </button>
+                      );
+                    }
                     if (seg.type === 'url') {
                       if (!authorCanEmbedLinks) {
                         return <span key={sIdx}>{seg.raw}</span>;
@@ -696,16 +729,17 @@ export const ChatMessageRow = memo(function ChatMessageRow({
                     </button>
                   ))}
                   {canReact && (
-                    <button
-                      type="button"
-                      data-reaction-picker="true"
-                      onClick={() => onOpenReactionBoard(msg.id)}
-                      title="Add reaction"
-                      aria-label="Add reaction from emoji board"
-                      className="px-2 py-0.5 rounded-md border border-white/10 bg-white/[0.04] hover:bg-white/[0.12] text-white/60 hover:text-white inline-flex items-center justify-center transition-colors cursor-pointer"
-                    >
-                      <SmilePlus className="w-3.5 h-3.5" />
-                    </button>
+                    <Tooltip content="Add Reaction" side="top">
+                      <button
+                        type="button"
+                        data-reaction-picker="true"
+                        onClick={() => onOpenReactionBoard(msg.id)}
+                        aria-label="Add reaction from emoji board"
+                        className="px-2 py-0.5 rounded-md border border-white/10 bg-white/[0.04] hover:bg-white/[0.12] text-white/60 hover:text-white inline-flex items-center justify-center transition-colors cursor-pointer"
+                      >
+                        <SmilePlus className="w-3.5 h-3.5" />
+                      </button>
+                    </Tooltip>
                   )}
                 </div>
               )}
