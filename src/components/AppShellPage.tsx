@@ -5051,9 +5051,10 @@ export function AppShellPage({
                               transition={openAnim.transition}
                               onClick={(e) => e.stopPropagation()}
                               style={{ willChange: 'transform, opacity' }}
-                              className="w-full max-w-[300px] sm:max-w-[308px] relative shadow-2xl"
+                              className="w-fit max-w-[min(860px,calc(100vw-1.5rem))] relative"
                             >
                             <ProfileCard
+                              layout="full"
                               profile={selectedMember}
                               globalBadges={globalBadges}
                               globalRanks={resolvedGlobalRanks}
@@ -5120,145 +5121,145 @@ export function AppShellPage({
                                   </div>
                                 ) : undefined
                               }
-                            />
-                            {(() => {
-                              const canModerateHierarchy =
-                                selectedMember.id !== user.id &&
-                                canActOnMemberHierarchy(
-                                  user,
-                                  server,
-                                  selectedMember.id,
-                                  selectedMember,
-                                );
-                              const canKickTarget =
-                                server.id !== DEFAULT_SERVER_ID &&
-                                canKickMembers(user, server) &&
-                                canModerateHierarchy;
-                              const canTimeoutTarget =
-                                canTimeoutMembers(user, server) && canModerateHierarchy;
-                              const targetTimeoutUntil =
-                                server.memberTimeouts?.[selectedMember.id] ?? 0;
-                              const targetTimedOutMs =
-                                targetTimeoutUntil > Date.now()
-                                  ? targetTimeoutUntil - Date.now()
-                                  : 0;
-                              const showModActions =
-                                Boolean(memberActionError) ||
-                                canKickTarget ||
-                                canTimeoutTarget;
+                              belowCenterContent={(() => {
+                                const canModerateHierarchy =
+                                  selectedMember.id !== user.id &&
+                                  canActOnMemberHierarchy(
+                                    user,
+                                    server,
+                                    selectedMember.id,
+                                    selectedMember,
+                                  );
+                                const canKickTarget =
+                                  server.id !== DEFAULT_SERVER_ID &&
+                                  canKickMembers(user, server) &&
+                                  canModerateHierarchy;
+                                const canTimeoutTarget =
+                                  canTimeoutMembers(user, server) && canModerateHierarchy;
+                                const targetTimeoutUntil =
+                                  server.memberTimeouts?.[selectedMember.id] ?? 0;
+                                const targetTimedOutMs =
+                                  targetTimeoutUntil > Date.now()
+                                    ? targetTimeoutUntil - Date.now()
+                                    : 0;
+                                const showModActions =
+                                  Boolean(memberActionError) ||
+                                  canKickTarget ||
+                                  canTimeoutTarget;
 
-                              if (!showModActions) return null;
+                                if (!showModActions) return null;
 
-                              return (
-                                <div className="mt-2 rounded-xl discord-glass-popover p-2.5 space-y-2">
-                                  {memberActionError && (
-                                    <p className="text-xs font-medium text-rose-300">
-                                      {memberActionError}
-                                    </p>
-                                  )}
+                                return (
+                                  <div className="mt-2 rounded-xl discord-glass-popover p-2.5 space-y-2">
+                                    {memberActionError && (
+                                      <p className="text-xs font-medium text-rose-300">
+                                        {memberActionError}
+                                      </p>
+                                    )}
 
-                                  {canTimeoutTarget && (
-                                    <div className="space-y-1.5">
-                                      <div className="flex items-center justify-between gap-2 text-[11px] font-bold uppercase tracking-wider text-white/55">
-                                        <span className="inline-flex items-center gap-1">
-                                          <Clock className="w-3 h-3 text-amber-300" />
-                                          Timeout Member
-                                        </span>
-                                        {targetTimedOutMs > 0 && (
-                                          <span className="text-amber-300 tabular-nums">
-                                            {Math.ceil(targetTimedOutMs / 1000)}s left
+                                    {canTimeoutTarget && (
+                                      <div className="space-y-1.5">
+                                        <div className="flex items-center justify-between gap-2 text-[11px] font-bold uppercase tracking-wider text-white/55">
+                                          <span className="inline-flex items-center gap-1">
+                                            <Clock className="w-3 h-3 text-amber-300" />
+                                            Timeout Member
                                           </span>
-                                        )}
-                                      </div>
-                                      <div className="flex flex-wrap items-center gap-1.5">
-                                        {(
-                                          [
-                                            { label: '1m', ms: 60_000 },
-                                            { label: '5m', ms: 5 * 60_000 },
-                                            { label: '10m', ms: 10 * 60_000 },
-                                            { label: '1h', ms: 60 * 60_000 },
-                                          ] as const
-                                        ).map((opt) => (
-                                          <button
-                                            key={opt.label}
-                                            type="button"
-                                            disabled={timingOutMember}
-                                            onClick={() =>
-                                              handleTimeoutSelectedMember(
-                                                selectedMember,
-                                                opt.ms,
-                                              )
-                                            }
-                                            className="px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/30 text-xs font-semibold text-amber-200 disabled:opacity-50 transition-colors cursor-pointer"
-                                          >
-                                            {opt.label}
-                                          </button>
-                                        ))}
-                                        {targetTimedOutMs > 0 && (
-                                          <button
-                                            type="button"
-                                            disabled={timingOutMember}
-                                            onClick={() =>
-                                              handleTimeoutSelectedMember(
-                                                selectedMember,
-                                                0,
-                                              )
-                                            }
-                                            className="ml-auto px-2.5 py-1 rounded-lg bg-white hover:bg-neutral-200 border border-white text-xs font-semibold text-black disabled:opacity-50 transition-colors cursor-pointer"
-                                          >
-                                            Clear
-                                          </button>
-                                        )}
-                                      </div>
-                                    </div>
-                                  )}
-
-                                  {canKickTarget &&
-                                    (confirmKickMemberId === selectedMember.id ? (
-                                      <div className="flex items-center justify-between gap-2">
-                                        <span className="text-xs text-rose-200 truncate">
-                                          Kick{' '}
-                                          {selectedMember.displayName ||
-                                            selectedMember.username}
-                                          ?
-                                        </span>
-                                        <div className="flex items-center gap-1.5 shrink-0">
-                                          <button
-                                            type="button"
-                                            onClick={() => setConfirmKickMemberId(null)}
-                                            className="px-2.5 py-1 rounded-lg text-xs font-medium text-white/70 hover:text-white cursor-pointer"
-                                          >
-                                            Cancel
-                                          </button>
-                                          <button
-                                            type="button"
-                                            disabled={kickingMember}
-                                            onClick={() =>
-                                              handleKickSelectedMember(selectedMember)
-                                            }
-                                            className="px-3 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 text-xs font-semibold text-white disabled:opacity-50 cursor-pointer"
-                                          >
-                                            {kickingMember
-                                              ? 'Kicking...'
-                                              : 'Confirm Kick'}
-                                          </button>
+                                          {targetTimedOutMs > 0 && (
+                                            <span className="text-amber-300 tabular-nums">
+                                              {Math.ceil(targetTimedOutMs / 1000)}s left
+                                            </span>
+                                          )}
+                                        </div>
+                                        <div className="flex flex-wrap items-center gap-1.5">
+                                          {(
+                                            [
+                                              { label: '1m', ms: 60_000 },
+                                              { label: '5m', ms: 5 * 60_000 },
+                                              { label: '10m', ms: 10 * 60_000 },
+                                              { label: '1h', ms: 60 * 60_000 },
+                                            ] as const
+                                          ).map((opt) => (
+                                            <button
+                                              key={opt.label}
+                                              type="button"
+                                              disabled={timingOutMember}
+                                              onClick={() =>
+                                                handleTimeoutSelectedMember(
+                                                  selectedMember,
+                                                  opt.ms,
+                                                )
+                                              }
+                                              className="px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/30 text-xs font-semibold text-amber-200 disabled:opacity-50 transition-colors cursor-pointer"
+                                            >
+                                              {opt.label}
+                                            </button>
+                                          ))}
+                                          {targetTimedOutMs > 0 && (
+                                            <button
+                                              type="button"
+                                              disabled={timingOutMember}
+                                              onClick={() =>
+                                                handleTimeoutSelectedMember(
+                                                  selectedMember,
+                                                  0,
+                                                )
+                                              }
+                                              className="ml-auto px-2.5 py-1 rounded-lg bg-white hover:bg-neutral-200 border border-white text-xs font-semibold text-black disabled:opacity-50 transition-colors cursor-pointer"
+                                            >
+                                              Clear
+                                            </button>
+                                          )}
                                         </div>
                                       </div>
-                                    ) : (
-                                      <button
-                                        type="button"
-                                        onClick={() =>
-                                          setConfirmKickMemberId(selectedMember.id)
-                                        }
-                                        className="w-full h-8 px-3 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/30 text-xs font-semibold text-rose-200 inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
-                                      >
-                                        <UserMinus className="w-3.5 h-3.5" />
-                                        <span>Kick from Server</span>
-                                      </button>
-                                    ))}
-                                </div>
-                              );
-                            })()}
+                                    )}
+
+                                    {canKickTarget &&
+                                      (confirmKickMemberId === selectedMember.id ? (
+                                        <div className="flex items-center justify-between gap-2">
+                                          <span className="text-xs text-rose-200 truncate">
+                                            Kick{' '}
+                                            {selectedMember.displayName ||
+                                              selectedMember.username}
+                                            ?
+                                          </span>
+                                          <div className="flex items-center gap-1.5 shrink-0">
+                                            <button
+                                              type="button"
+                                              onClick={() => setConfirmKickMemberId(null)}
+                                              className="px-2.5 py-1 rounded-lg text-xs font-medium text-white/70 hover:text-white cursor-pointer"
+                                            >
+                                              Cancel
+                                            </button>
+                                            <button
+                                              type="button"
+                                              disabled={kickingMember}
+                                              onClick={() =>
+                                                handleKickSelectedMember(selectedMember)
+                                              }
+                                              className="px-3 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 text-xs font-semibold text-white disabled:opacity-50 cursor-pointer"
+                                            >
+                                              {kickingMember
+                                                ? 'Kicking...'
+                                                : 'Confirm Kick'}
+                                            </button>
+                                          </div>
+                                        </div>
+                                      ) : (
+                                        <button
+                                          type="button"
+                                          onClick={() =>
+                                            setConfirmKickMemberId(selectedMember.id)
+                                          }
+                                          className="w-full h-8 px-3 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/30 text-xs font-semibold text-rose-200 inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                                        >
+                                          <UserMinus className="w-3.5 h-3.5" />
+                                          <span>Kick from Server</span>
+                                        </button>
+                                      ))}
+                                  </div>
+                                );
+                              })()}
+                            />
                             </motion.div>
                           </div>
                         </motion.div>
@@ -5546,6 +5547,24 @@ export function AppShellPage({
                     </div>
 
                     <div className="px-3 pb-3 relative">
+                      {/* Lower Profile Backdrop in Options Area */}
+                      {user.profileBgUrl && (
+                        <div className="pointer-events-none absolute inset-0 z-0 overflow-hidden bg-transparent">
+                          <img
+                            src={user.profileBgUrl}
+                            alt="Profile backdrop"
+                            referrerPolicy="no-referrer"
+                            draggable={false}
+                            className="w-full h-full object-cover pointer-events-none transition-opacity duration-150"
+                            style={{
+                              opacity: user.profileBgOpacity ?? 1,
+                              transform: `translate(${user.profileBgCrop.x}%, ${user.profileBgCrop.y}%) scale(${user.profileBgCrop.scale})`,
+                              transformOrigin: 'center center',
+                            }}
+                          />
+                        </div>
+                      )}
+
                       {/* Overlapping PFP + Decoration + Online Dot */}
                       <div
                         style={
@@ -5577,7 +5596,25 @@ export function AppShellPage({
                       </div>
 
                       {/* Identity: Username, Badges, Handle */}
-                      <div className="rounded-lg bg-black/45 border border-white/10 p-2.5 space-y-2.5">
+                      <div
+                        style={
+                          profileTheme
+                            ? {
+                                background: user.profileBgUrl
+                                  ? 'rgba(8, 8, 8, 0.72)'
+                                  : 'linear-gradient(180deg, rgba(10, 10, 10, 0.62) 0%, rgba(8, 8, 8, 0.76) 100%)',
+                                borderColor: hexToRgba(profileTheme.accentColor, 0.3),
+                              }
+                            : undefined
+                        }
+                        className={`relative z-10 rounded-lg border p-2.5 space-y-2.5 ${
+                          profileTheme
+                            ? ''
+                            : user.profileBgUrl
+                              ? 'bg-black/60 border-white/15'
+                              : 'bg-black/45 border-white/10'
+                        }`}
+                      >
                         <div>
                           <div className="flex items-center gap-1.5 flex-wrap">
                             <p

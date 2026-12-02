@@ -90,6 +90,7 @@ export interface ProfileSocialActions {
 
 interface ProfileCardProps {
   profile: UserProfile;
+  layout?: 'compact' | 'full';
   globalBadges?: GlobalBadge[];
   globalRanks?: GlobalRank[];
   guildTag?: ResolvedGuildTag | null;
@@ -112,6 +113,15 @@ interface ProfileCardProps {
   onToggleRole?: (roleId: string) => void;
   socialActions?: ProfileSocialActions;
   footerContent?: ReactNode;
+  belowCenterContent?: ReactNode;
+}
+
+function getCleanLinkHost(url: string): string {
+  try {
+    return new URL(url).hostname.replace(/^www\./, '');
+  } catch {
+    return url.replace(/^https?:\/\//, '').split('/')[0] || url;
+  }
 }
 
 function renderPlatformIcon(platform: ProfileLinkPlatform) {
@@ -146,6 +156,7 @@ function renderPlatformIcon(platform: ProfileLinkPlatform) {
 
 export function ProfileCard({
   profile,
+  layout = 'compact',
   globalBadges = [],
   globalRanks,
   guildTag,
@@ -168,6 +179,7 @@ export function ProfileCard({
   onToggleRole,
   socialActions,
   footerContent,
+  belowCenterContent,
 }: ProfileCardProps) {
   const [roleDropdownOpen, setRoleDropdownOpen] = useState(false);
   const [roleSearch, setRoleSearch] = useState('');
@@ -368,194 +380,436 @@ export function ProfileCard({
       : profile.customStatusEmoji ?? null;
   const avatarRingColor = profileTheme?.primaryColor || '#0d0d0d';
 
-  return (
-    <div
-      className="relative overflow-visible w-full"
-      style={{
-        paddingTop: extraTop > 0 ? `${extraTop}px` : undefined,
-        paddingBottom: extraBottom > 0 ? `${extraBottom}px` : undefined,
-        paddingLeft: extraHorizontal > 0 ? `${extraHorizontal}px` : undefined,
-        paddingRight: extraHorizontal > 0 ? `${extraHorizontal}px` : undefined,
-      }}
-    >
-      <div ref={cardRef} className="relative overflow-visible w-full">
-        {/* Back layers of Profile Frame */}
-        <ProfileFrameOverlay frame={activeFrame} order="back" targetWidth={targetWidth} />
+  const isFull = layout === 'full';
+  const profileLinks = profile.profileLinks ?? [];
+  const visibleWidgets = useMemo(
+    () => (profile.profileWidgets ?? []).filter((w) => w.visible !== false),
+    [profile.profileWidgets],
+  );
+  const hasLeftLinks = isFull && profileLinks.length > 0;
+  const hasRightWidgets = isFull && visibleWidgets.length > 0;
 
-        <div
-          className="mac-glass rounded-xl overflow-hidden border border-white/15 relative z-10 flex flex-col"
-          style={themedOuterStyle}
-        >
-          {/* Looping Profile Effect Overlay */}
-          <ProfileEffectOverlay effect={activeEffect} />
-
-          {/* Banner */}
-          <div
-            onClick={interactiveMedia ? onClickBanner : undefined}
-            role={interactiveMedia ? 'button' : undefined}
-            tabIndex={interactiveMedia ? 0 : undefined}
-            onKeyDown={
-              interactiveMedia
-                ? (e) => {
-                    if (e.key === 'Enter' || e.key === ' ') onClickBanner?.();
-                  }
-                : undefined
-            }
-            title={interactiveMedia ? 'Click to upload or change banner' : undefined}
-            className={`relative shrink-0 ${interactiveMedia ? 'group cursor-pointer' : ''}`}
+  const renderWidgetItem = (widget: NonNullable<UserProfile['profileWidgets']>[number]) => {
+    const accent = widget.accentColor || '#ffffff';
+    return (
+      <div
+        key={widget.id}
+        className="rounded-lg bg-black/40 border border-white/10 px-2.5 py-2 space-y-1.5"
+      >
+        <div className="flex items-center justify-between gap-2">
+          <span
+            className="text-[10px] font-bold uppercase tracking-wider truncate"
+            style={{ color: accent }}
           >
-            <BannerMedia
-              bannerUrl={profile.bannerUrl}
-              bannerColor={profile.bannerColor}
-              bannerCrop={profile.bannerCrop}
-              heightClass="h-[64px] sm:h-[72px]"
-            />
-            {interactiveMedia && (
-              <div className="absolute inset-0 bg-black/45 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-white z-10">
-                <Camera className="w-3.5 h-3.5" />
-                <span>Change Banner</span>
-              </div>
+            {widget.title}
+          </span>
+        </div>
+
+        {widget.type === 'note' && (
+          <p className="text-[11px] text-white/85 whitespace-pre-wrap break-words leading-snug">
+            {widget.content?.trim() || 'Empty note widget'}
+          </p>
+        )}
+
+        {widget.type === 'favorites' && (
+          <div className="flex flex-wrap gap-1">
+            {(widget.tags ?? []).length > 0 ? (
+              widget.tags!.map((tag, idx) => (
+                <span
+                  key={`${widget.id}_t_${idx}`}
+                  className="px-1.5 py-0.5 rounded bg-white/[0.08] border border-white/12 text-[10px] font-medium text-white/90"
+                >
+                  {tag}
+                </span>
+              ))
+            ) : (
+              <span className="text-[11px] text-white/40 italic">
+                No items added yet
+              </span>
             )}
           </div>
+        )}
 
+        {widget.type === 'stats' && (
+          <div className="space-y-1">
+            {(widget.rows ?? []).length > 0 ? (
+              widget.rows!.map((row, idx) => (
+                <div
+                  key={`${widget.id}_r_${idx}`}
+                  className="flex items-center justify-between gap-2 text-[11px]"
+                >
+                  <span className="text-white/55 truncate">{row.label}</span>
+                  <span className="font-semibold text-white/90 truncate">{row.value}</span>
+                </div>
+              ))
+            ) : (
+              <span className="text-[11px] text-white/40 italic">
+                No rows configured
+              </span>
+            )}
+          </div>
+        )}
+
+        {widget.type === 'progress' && (() => {
+          const maxVal = Math.max(1, Number(widget.progressMax) || 100);
+          const currVal = Math.max(
+            0,
+            Math.min(maxVal, Number(widget.progressCurrent) || 0),
+          );
+          const pct = Math.round((currVal / maxVal) * 100);
+          return (
+            <div className="space-y-1">
+              <div className="flex items-center justify-between gap-2 text-[11px]">
+                <span className="text-white/80 truncate">
+                  {widget.progressLabel || 'Progress'}
+                </span>
+                <span className="text-white/60 tabular-nums shrink-0">
+                  {currVal}/{maxVal} ({pct}%)
+                </span>
+              </div>
+              <div className="h-1.5 w-full rounded-full bg-white/12 overflow-hidden">
+                <div
+                  className="h-full rounded-full transition-all"
+                  style={{
+                    width: `${pct}%`,
+                    backgroundColor: accent,
+                  }}
+                />
+              </div>
+            </div>
+          );
+        })()}
+      </div>
+    );
+  };
+
+  return (
+    <div
+      className={
+        isFull
+          ? 'w-full flex flex-col md:flex-row items-center md:items-start justify-center gap-3.5 overflow-visible'
+          : 'w-full overflow-visible'
+      }
+    >
+      {/* Left Links Section (Full Profile) */}
+      {hasLeftLinks && (
+        <aside
+          aria-label="Profile links"
+          className="order-2 md:order-1 w-full max-w-[308px] md:w-[228px] shrink-0"
+          style={isFull && extraTop > 0 ? { marginTop: `${extraTop}px` } : undefined}
+        >
           <div
-            className={`px-2.5 pb-2.5 relative z-10 flex-1 flex flex-col ${
-              interactiveMedia ? 'group/bg' : ''
-            }`}
+            className="mac-glass rounded-xl overflow-hidden border border-white/15 relative shadow-2xl"
+            style={themedOuterStyle}
           >
-            {/* 2nd Banner / Lower Profile Backdrop (from bottom of top banner to end of profile) */}
             {profile.profileBgUrl && (
               <div className="pointer-events-none absolute inset-0 z-0 overflow-hidden bg-transparent">
                 <img
                   src={profile.profileBgUrl}
-                  alt="Profile backdrop"
+                  alt=""
+                  aria-hidden="true"
                   referrerPolicy="no-referrer"
                   draggable={false}
-                  className="w-full h-full object-cover pointer-events-none transition-opacity duration-150"
+                  className="w-full h-full object-cover pointer-events-none opacity-45"
                   style={{
-                    opacity: profile.profileBgOpacity ?? 1,
                     transform: `translate(${profile.profileBgCrop.x}%, ${profile.profileBgCrop.y}%) scale(${profile.profileBgCrop.scale})`,
                     transformOrigin: 'center center',
                   }}
                 />
               </div>
             )}
-
-            {interactiveMedia && onClickProfileBg && (
-              <button
-                type="button"
-                onClick={onClickProfileBg}
-                title="Click to upload or change lower profile backdrop"
-                className="absolute top-2 right-2 z-20 px-2 py-1 rounded-md bg-black/75 hover:bg-black/90 border border-white/20 text-[10px] font-bold uppercase tracking-wider text-white flex items-center gap-1 opacity-85 md:opacity-0 md:group-hover/bg:opacity-100 transition-opacity cursor-pointer shadow-lg"
+            <div className="relative z-10 p-3">
+              <div
+                style={themedInnerStyle}
+                className={`rounded-lg border p-2.5 space-y-2 ${
+                  profileTheme
+                    ? ''
+                    : profile.profileBgUrl
+                      ? 'bg-black/65 border-white/15'
+                      : 'bg-black/40 border-white/[0.08]'
+                }`}
               >
-                <Camera className="w-3 h-3" />
-                <span>{profile.profileBgUrl ? 'Backdrop' : 'Add Backdrop'}</span>
-              </button>
-            )}
-
-            {/* Overlapping Avatar + Avatar Decoration */}
-            <div
-              onClick={interactiveMedia ? onClickAvatar : undefined}
-              role={interactiveMedia ? 'button' : undefined}
-              tabIndex={interactiveMedia ? 0 : undefined}
-              onKeyDown={
-                interactiveMedia
-                  ? (e) => {
-                      if (e.key === 'Enter' || e.key === ' ') onClickAvatar?.();
-                    }
-                  : undefined
-              }
-              title={interactiveMedia ? 'Click to upload or change avatar' : undefined}
-              style={
-                profileTheme
-                  ? {
-                      boxShadow: `0 0 0 4px ${profileTheme.primaryColor}`,
-                    }
-                  : undefined
-              }
-              className={`-mt-8 mb-2 w-[64px] h-[64px] rounded-full ${
-                profileTheme ? '' : 'ring-[4px] ring-[#0d0d0d]'
-              } relative z-20 overflow-visible shrink-0 ${
-                interactiveMedia ? 'group cursor-pointer' : ''
-              }`}
-            >
-              <AvatarMedia
-                avatarUrl={profile.avatarUrl}
-                avatarColor={profile.avatarColor}
-                avatarCrop={profile.avatarCrop}
-                sizeClass="w-[64px] h-[64px]"
-                logoClass="w-9 h-9"
-                decorationAsset={decorationAsset}
-                decorationAnimate
-              />
-              <PresenceDot
-                status={resolvedStatus}
-                size="md"
-                ringColor={avatarRingColor}
-                className="absolute -bottom-0.5 -right-0.5 z-30"
-              />
-              {interactiveMedia && (
-                <div className="absolute inset-0 rounded-full bg-black/55 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col items-center justify-center text-[9px] font-bold uppercase tracking-wider text-white text-center px-1 z-30">
-                  <Camera className="w-3.5 h-3.5 mb-0.5" />
-                  <span>Change</span>
+                <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-white/10">
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-white/65">
+                    Links
+                  </p>
+                  <span className="text-[10px] font-semibold text-white/45 tabular-nums">
+                    {profileLinks.length}
+                  </span>
                 </div>
-              )}
-            </div>
-
-            {/* Inner Profile Details Card */}
-            <div
-              style={themedInnerStyle}
-              className={`relative z-10 rounded-lg border p-2.5 flex-1 flex flex-col gap-2 ${
-                profileTheme
-                  ? ''
-                  : profile.profileBgUrl
-                    ? 'bg-black/60 border-white/15'
-                    : 'bg-black/40 border-white/[0.08]'
-              }`}
-            >
-              <div className="space-y-2">
-                <div>
-                  <div className="flex items-center gap-1.5 flex-wrap">
-                    <p
-                      className={`text-[15px] font-bold text-white leading-tight break-words ${namePres.className}`}
-                      style={namePres.style}
+                <div className="space-y-1.5 max-h-[340px] overflow-y-auto pr-0.5">
+                  {profileLinks.map((lnk) => (
+                    <a
+                      key={lnk.id}
+                      href={lnk.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      title={lnk.url}
+                      className="flex items-center gap-2 px-2 py-1.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.14] border border-white/10 hover:border-white/28 transition-colors group"
                     >
-                      {profile.displayName.trim() || profile.username.trim() || 'user'}
-                    </p>
-                    <VerifiedBadgeInline verified={profile.verified} size="sm" />
-                    <GuildTagInline guildTag={guildTag} />
-                    <RankBadgeInline rank={resolvedRank} />
-                    {equippedBadges.length > 0 && (
-                      <span className="inline-flex items-center px-1.5 py-0.5 rounded-md bg-white/[0.07] border border-white/12 shadow-sm">
-                        <UserBadgesInline badges={equippedBadges} size="sm" />
+                      <span className="w-7 h-7 rounded-md bg-black/45 border border-white/10 flex items-center justify-center shrink-0">
+                        {renderPlatformIcon(lnk.platform)}
                       </span>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-xs font-semibold text-white/95 group-hover:text-white truncate leading-tight">
+                          {lnk.label}
+                        </p>
+                        <p className="text-[10px] text-white/45 truncate mt-0.5">
+                          {getCleanLinkHost(lnk.url)}
+                        </p>
+                      </div>
+                      <ExternalLink className="w-3 h-3 text-white/40 group-hover:text-white/80 shrink-0 transition-colors" />
+                    </a>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </div>
+        </aside>
+      )}
+
+      {/* Center Main Profile Card */}
+      <div
+        className={
+          isFull
+            ? 'order-1 md:order-2 w-full max-w-[308px] shrink-0 overflow-visible'
+            : 'w-full overflow-visible'
+        }
+      >
+        <div
+          className="relative overflow-visible w-full"
+          style={{
+            paddingTop: extraTop > 0 ? `${extraTop}px` : undefined,
+            paddingBottom: extraBottom > 0 ? `${extraBottom}px` : undefined,
+            paddingLeft: extraHorizontal > 0 ? `${extraHorizontal}px` : undefined,
+            paddingRight: extraHorizontal > 0 ? `${extraHorizontal}px` : undefined,
+          }}
+        >
+          <div ref={cardRef} className="relative overflow-visible w-full">
+            {/* Back layers of Profile Frame */}
+            <ProfileFrameOverlay frame={activeFrame} order="back" targetWidth={targetWidth} />
+
+            <div
+              className="mac-glass rounded-xl overflow-hidden border border-white/15 relative z-10 flex flex-col shadow-2xl"
+              style={themedOuterStyle}
+            >
+              {/* Looping Profile Effect Overlay */}
+              <ProfileEffectOverlay effect={activeEffect} />
+
+              {/* Banner */}
+              <div
+                onClick={interactiveMedia ? onClickBanner : undefined}
+                role={interactiveMedia ? 'button' : undefined}
+                tabIndex={interactiveMedia ? 0 : undefined}
+                onKeyDown={
+                  interactiveMedia
+                    ? (e) => {
+                        if (e.key === 'Enter' || e.key === ' ') onClickBanner?.();
+                      }
+                    : undefined
+                }
+                title={interactiveMedia ? 'Click to upload or change banner' : undefined}
+                className={`relative shrink-0 ${interactiveMedia ? 'group cursor-pointer' : ''}`}
+              >
+                <BannerMedia
+                  bannerUrl={profile.bannerUrl}
+                  bannerColor={profile.bannerColor}
+                  bannerCrop={profile.bannerCrop}
+                  heightClass={isFull ? 'h-[78px] sm:h-[84px]' : 'h-[64px] sm:h-[72px]'}
+                />
+                {interactiveMedia && (
+                  <div className="absolute inset-0 bg-black/45 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-white z-10">
+                    <Camera className="w-3.5 h-3.5" />
+                    <span>Change Banner</span>
+                  </div>
+                )}
+              </div>
+
+              <div
+                className={`px-2.5 pb-2.5 relative z-10 flex-1 flex flex-col ${
+                  interactiveMedia ? 'group/bg' : ''
+                }`}
+              >
+                {/* 2nd Banner / Lower Profile Backdrop (from bottom of top banner to end of profile) */}
+                {profile.profileBgUrl && (
+                  <div className="pointer-events-none absolute inset-0 z-0 overflow-hidden bg-transparent">
+                    <img
+                      src={profile.profileBgUrl}
+                      alt="Profile backdrop"
+                      referrerPolicy="no-referrer"
+                      draggable={false}
+                      className="w-full h-full object-cover pointer-events-none transition-opacity duration-150"
+                      style={{
+                        opacity: profile.profileBgOpacity ?? 1,
+                        transform: `translate(${profile.profileBgCrop.x}%, ${profile.profileBgCrop.y}%) scale(${profile.profileBgCrop.scale})`,
+                        transformOrigin: 'center center',
+                      }}
+                    />
+                  </div>
+                )}
+
+                {interactiveMedia && onClickProfileBg && (
+                  <button
+                    type="button"
+                    onClick={onClickProfileBg}
+                    title="Click to upload or change lower profile backdrop"
+                    className="absolute top-2 right-2 z-20 px-2 py-1 rounded-md bg-black/75 hover:bg-black/90 border border-white/20 text-[10px] font-bold uppercase tracking-wider text-white flex items-center gap-1 opacity-85 md:opacity-0 md:group-hover/bg:opacity-100 transition-opacity cursor-pointer shadow-lg"
+                  >
+                    <Camera className="w-3 h-3" />
+                    <span>{profile.profileBgUrl ? 'Backdrop' : 'Add Backdrop'}</span>
+                  </button>
+                )}
+
+                {/* Overlapping Avatar + Avatar Decoration (+ Status Bubble in Full Profile) */}
+                <div
+                  className={
+                    isFull
+                      ? '-mt-9 mb-2 flex items-start gap-2.5 relative z-20 overflow-visible'
+                      : 'relative z-20 overflow-visible'
+                  }
+                >
+                  <div
+                    onClick={interactiveMedia ? onClickAvatar : undefined}
+                    role={interactiveMedia ? 'button' : undefined}
+                    tabIndex={interactiveMedia ? 0 : undefined}
+                    onKeyDown={
+                      interactiveMedia
+                        ? (e) => {
+                            if (e.key === 'Enter' || e.key === ' ') onClickAvatar?.();
+                          }
+                        : undefined
+                    }
+                    title={interactiveMedia ? 'Click to upload or change avatar' : undefined}
+                    style={
+                      profileTheme
+                        ? {
+                            boxShadow: `0 0 0 4px ${profileTheme.primaryColor}`,
+                          }
+                        : undefined
+                    }
+                    className={`${isFull ? '' : '-mt-8 mb-2'} w-[64px] h-[64px] rounded-full ${
+                      profileTheme ? '' : 'ring-[4px] ring-[#0d0d0d]'
+                    } relative z-20 overflow-visible shrink-0 ${
+                      interactiveMedia ? 'group cursor-pointer' : ''
+                    }`}
+                  >
+                    <AvatarMedia
+                      avatarUrl={profile.avatarUrl}
+                      avatarColor={profile.avatarColor}
+                      avatarCrop={profile.avatarCrop}
+                      sizeClass="w-[64px] h-[64px]"
+                      logoClass="w-9 h-9"
+                      decorationAsset={decorationAsset}
+                      decorationAnimate
+                    />
+                    <PresenceDot
+                      status={resolvedStatus}
+                      size="md"
+                      ringColor={avatarRingColor}
+                      className="absolute -bottom-0.5 -right-0.5 z-30"
+                    />
+                    {interactiveMedia && (
+                      <div className="absolute inset-0 rounded-full bg-black/55 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col items-center justify-center text-[9px] font-bold uppercase tracking-wider text-white text-center px-1 z-30">
+                        <Camera className="w-3.5 h-3.5 mb-0.5" />
+                        <span>Change</span>
+                      </div>
                     )}
                   </div>
-                  <p className="text-[11px] text-white/65 mt-0.5 break-words">
-                    @{profile.username.trim().replace(/^@+/, '') || 'user'}
-                    {profile.pronouns.trim() ? ` · ${profile.pronouns.trim()}` : ''}
-                  </p>
-                  {(resolvedCustomText || resolvedCustomEmoji) ? (
-                    <div className="mt-1.5 inline-flex items-center gap-1.5 max-w-full px-2 py-0.5 rounded-md bg-white/[0.06] border border-white/12 text-[11px] text-white/90">
-                      <PresenceDot status={resolvedStatus} size="xs" ringColor="#141414" />
-                      {resolvedCustomEmoji && (
-                        <span className="shrink-0 leading-none">
-                          <TwemojiText text={resolvedCustomEmoji} />
-                        </span>
-                      )}
-                      {resolvedCustomText && (
-                        <span className="truncate">
-                          <TwemojiText text={resolvedCustomText} />
-                        </span>
-                      )}
-                    </div>
-                  ) : (
-                    <div className="mt-1 inline-flex items-center gap-1.5 text-[11px] font-medium text-white/55">
-                      <PresenceDot status={resolvedStatus} size="xs" ringColor="#141414" />
-                      <span>{STATUS_LABELS[resolvedStatus]}</span>
+
+                  {isFull && (
+                    <div className="relative flex-1 min-w-0 -mt-3.5 mr-6 flex items-start">
+                      <div className="relative max-w-full rounded-2xl px-2.5 py-1.5 bg-[#0a0a0a]/90 backdrop-blur-md border border-white/22 shadow-[0_8px_22px_rgba(0,0,0,0.82)]">
+                        <span
+                          aria-hidden="true"
+                          className="pointer-events-none absolute -left-2 bottom-1.5 w-2.5 h-2.5 rounded-full bg-[#0a0a0a]/92 border border-white/22"
+                        />
+                        <span
+                          aria-hidden="true"
+                          className="pointer-events-none absolute -left-3.5 -bottom-0.5 w-1.5 h-1.5 rounded-full bg-[#0a0a0a]/92 border border-white/22"
+                        />
+                        {(resolvedCustomText || resolvedCustomEmoji) ? (
+                          <div className="flex items-start gap-1.5 text-[11px] font-medium text-white/95 leading-snug">
+                            {resolvedCustomEmoji && (
+                              <span className="shrink-0 leading-none mt-0.5">
+                                <TwemojiText text={resolvedCustomEmoji} />
+                              </span>
+                            )}
+                            {resolvedCustomText && (
+                              <span className="break-words line-clamp-2">
+                                <TwemojiText text={resolvedCustomText} />
+                              </span>
+                            )}
+                          </div>
+                        ) : (
+                          <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-white/85">
+                            <PresenceDot
+                              status={resolvedStatus}
+                              size="xs"
+                              ringColor="#141414"
+                            />
+                            <span className="truncate">{STATUS_LABELS[resolvedStatus]}</span>
+                          </div>
+                        )}
+                      </div>
                     </div>
                   )}
                 </div>
+
+                {/* Inner Profile Details Card */}
+                <div
+                  style={themedInnerStyle}
+                  className={`relative z-10 rounded-lg border p-2.5 flex-1 flex flex-col gap-2 ${
+                    profileTheme
+                      ? ''
+                      : profile.profileBgUrl
+                        ? 'bg-black/60 border-white/15'
+                        : 'bg-black/40 border-white/[0.08]'
+                  }`}
+                >
+                  <div className="space-y-2">
+                    <div>
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <p
+                          className={`text-[15px] font-bold text-white leading-tight break-words ${namePres.className}`}
+                          style={namePres.style}
+                        >
+                          {profile.displayName.trim() || profile.username.trim() || 'user'}
+                        </p>
+                        <VerifiedBadgeInline verified={profile.verified} size="sm" />
+                        <GuildTagInline guildTag={guildTag} />
+                        <RankBadgeInline rank={resolvedRank} />
+                        {equippedBadges.length > 0 && (
+                          <span className="inline-flex items-center px-1.5 py-0.5 rounded-md bg-white/[0.07] border border-white/12 shadow-sm">
+                            <UserBadgesInline badges={equippedBadges} size="sm" />
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-[11px] text-white/65 mt-0.5 break-words">
+                        @{profile.username.trim().replace(/^@+/, '') || 'user'}
+                        {profile.pronouns.trim() ? ` · ${profile.pronouns.trim()}` : ''}
+                      </p>
+                      {!isFull &&
+                        ((resolvedCustomText || resolvedCustomEmoji) ? (
+                          <div className="mt-1.5 inline-flex items-center gap-1.5 max-w-full px-2 py-0.5 rounded-md bg-white/[0.06] border border-white/12 text-[11px] text-white/90">
+                            <PresenceDot status={resolvedStatus} size="xs" ringColor="#141414" />
+                            {resolvedCustomEmoji && (
+                              <span className="shrink-0 leading-none">
+                                <TwemojiText text={resolvedCustomEmoji} />
+                              </span>
+                            )}
+                            {resolvedCustomText && (
+                              <span className="truncate">
+                                <TwemojiText text={resolvedCustomText} />
+                              </span>
+                            )}
+                          </div>
+                        ) : (
+                          <div className="mt-1 inline-flex items-center gap-1.5 text-[11px] font-medium text-white/55">
+                            <PresenceDot status={resolvedStatus} size="xs" ringColor="#141414" />
+                            <span>{STATUS_LABELS[resolvedStatus]}</span>
+                          </div>
+                        ))}
+                    </div>
 
               {socialActions && (
                 <div className="space-y-2 pt-1">
@@ -944,13 +1198,13 @@ export function ProfileCard({
                 )}
               </div>
 
-              {(profile.profileLinks?.length ?? 0) > 0 && (
+              {!isFull && profileLinks.length > 0 && (
                 <div className="pt-2 border-t border-white/10 space-y-1.5">
                   <p className="text-[10px] font-bold uppercase tracking-wider text-white/60">
                     Links
                   </p>
                   <div className="flex flex-wrap gap-1.5">
-                    {profile.profileLinks!.map((lnk) => (
+                    {profileLinks.map((lnk) => (
                       <a
                         key={lnk.id}
                         href={lnk.url}
@@ -968,111 +1222,13 @@ export function ProfileCard({
                 </div>
               )}
 
-              {(profile.profileWidgets?.filter((w) => w.visible !== false).length ?? 0) > 0 && (
+              {!isFull && visibleWidgets.length > 0 && (
                 <div className="pt-2 border-t border-white/10 space-y-1.5">
                   <p className="text-[10px] font-bold uppercase tracking-wider text-white/60">
                     Widgets
                   </p>
                   <div className="space-y-1.5 max-h-48 overflow-y-auto pr-0.5">
-                    {profile.profileWidgets!
-                      .filter((w) => w.visible !== false)
-                      .map((widget) => {
-                        const accent = widget.accentColor || '#ffffff';
-                        return (
-                          <div
-                            key={widget.id}
-                            className="rounded-lg bg-black/35 border border-white/10 px-2.5 py-2 space-y-1.5"
-                          >
-                            <div className="flex items-center justify-between gap-2">
-                              <span
-                                className="text-[10px] font-bold uppercase tracking-wider truncate"
-                                style={{ color: accent }}
-                              >
-                                {widget.title}
-                              </span>
-                            </div>
-
-                            {widget.type === 'note' && (
-                              <p className="text-[11px] text-white/85 whitespace-pre-wrap break-words leading-snug">
-                                {widget.content?.trim() || 'Empty note widget'}
-                              </p>
-                            )}
-
-                            {widget.type === 'favorites' && (
-                              <div className="flex flex-wrap gap-1">
-                                {(widget.tags ?? []).length > 0 ? (
-                                  widget.tags!.map((tag, idx) => (
-                                    <span
-                                      key={`${widget.id}_t_${idx}`}
-                                      className="px-1.5 py-0.5 rounded bg-white/[0.08] border border-white/12 text-[10px] font-medium text-white/90"
-                                    >
-                                      {tag}
-                                    </span>
-                                  ))
-                                ) : (
-                                  <span className="text-[11px] text-white/40 italic">
-                                    No items added yet
-                                  </span>
-                                )}
-                              </div>
-                            )}
-
-                            {widget.type === 'stats' && (
-                              <div className="space-y-1">
-                                {(widget.rows ?? []).length > 0 ? (
-                                  widget.rows!.map((row, idx) => (
-                                    <div
-                                      key={`${widget.id}_r_${idx}`}
-                                      className="flex items-center justify-between gap-2 text-[11px]"
-                                    >
-                                      <span className="text-white/55 truncate">
-                                        {row.label}
-                                      </span>
-                                      <span className="font-semibold text-white/90 truncate">
-                                        {row.value}
-                                      </span>
-                                    </div>
-                                  ))
-                                ) : (
-                                  <span className="text-[11px] text-white/40 italic">
-                                    No rows configured
-                                  </span>
-                                )}
-                              </div>
-                            )}
-
-                            {widget.type === 'progress' && (() => {
-                              const maxVal = Math.max(1, Number(widget.progressMax) || 100);
-                              const currVal = Math.max(
-                                0,
-                                Math.min(maxVal, Number(widget.progressCurrent) || 0),
-                              );
-                              const pct = Math.round((currVal / maxVal) * 100);
-                              return (
-                                <div className="space-y-1">
-                                  <div className="flex items-center justify-between gap-2 text-[11px]">
-                                    <span className="text-white/80 truncate">
-                                      {widget.progressLabel || 'Progress'}
-                                    </span>
-                                    <span className="text-white/60 tabular-nums shrink-0">
-                                      {currVal}/{maxVal} ({pct}%)
-                                    </span>
-                                  </div>
-                                  <div className="h-1.5 w-full rounded-full bg-white/12 overflow-hidden">
-                                    <div
-                                      className="h-full rounded-full transition-all"
-                                      style={{
-                                        width: `${pct}%`,
-                                        backgroundColor: accent,
-                                      }}
-                                    />
-                                  </div>
-                                </div>
-                              );
-                            })()}
-                          </div>
-                        );
-                      })}
+                    {visibleWidgets.map((widget) => renderWidgetItem(widget))}
                   </div>
                 </div>
               )}
@@ -1141,7 +1297,66 @@ export function ProfileCard({
             <X className="w-3.5 h-3.5 stroke-[2.25]" />
           </button>
         )}
+          </div>
+        </div>
+
+        {belowCenterContent}
       </div>
+
+      {/* Right Widgets Section (Full Profile) */}
+      {hasRightWidgets && (
+        <aside
+          aria-label="Profile widgets"
+          className="order-3 w-full max-w-[308px] md:w-[258px] shrink-0"
+          style={isFull && extraTop > 0 ? { marginTop: `${extraTop}px` } : undefined}
+        >
+          <div
+            className="mac-glass rounded-xl overflow-hidden border border-white/15 relative shadow-2xl"
+            style={themedOuterStyle}
+          >
+            {profile.profileBgUrl && (
+              <div className="pointer-events-none absolute inset-0 z-0 overflow-hidden bg-transparent">
+                <img
+                  src={profile.profileBgUrl}
+                  alt=""
+                  aria-hidden="true"
+                  referrerPolicy="no-referrer"
+                  draggable={false}
+                  className="w-full h-full object-cover pointer-events-none opacity-45"
+                  style={{
+                    transform: `translate(${profile.profileBgCrop.x}%, ${profile.profileBgCrop.y}%) scale(${profile.profileBgCrop.scale})`,
+                    transformOrigin: 'center center',
+                  }}
+                />
+              </div>
+            )}
+            <div className="relative z-10 p-3">
+              <div
+                style={themedInnerStyle}
+                className={`rounded-lg border p-2.5 space-y-2 ${
+                  profileTheme
+                    ? ''
+                    : profile.profileBgUrl
+                      ? 'bg-black/65 border-white/15'
+                      : 'bg-black/40 border-white/[0.08]'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-white/10">
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-white/65">
+                    Widgets
+                  </p>
+                  <span className="text-[10px] font-semibold text-white/45 tabular-nums">
+                    {visibleWidgets.length}
+                  </span>
+                </div>
+                <div className="space-y-2 max-h-[380px] overflow-y-auto pr-0.5">
+                  {visibleWidgets.map((widget) => renderWidgetItem(widget))}
+                </div>
+              </div>
+            </div>
+          </div>
+        </aside>
+      )}
     </div>
   );
 }

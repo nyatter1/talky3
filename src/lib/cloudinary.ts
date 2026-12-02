@@ -326,16 +326,26 @@ export async function uploadMediaToCloudinary(
     },
   );
 
-  const data = (await response.json()) as {
+  const rawResponseText = await response.text();
+  let data: {
     secure_url?: string;
     public_id?: string;
     delete_token?: string;
     original_filename?: string;
     error?: { message?: string };
-  };
+  } = {};
+  try {
+    data = JSON.parse(rawResponseText || '{}');
+  } catch {
+    throw new Error(
+      response.ok
+        ? 'Invalid JSON response from Cloudinary.'
+        : `Media upload failed (${response.status}).`,
+    );
+  }
 
   if (!response.ok || !data.secure_url) {
-    throw new Error(data.error?.message || 'Media upload failed.');
+    throw new Error(data.error?.message || `Media upload failed (${response.status}).`);
   }
 
   const finalUrl = optimizeCloudinaryUrl(data.secure_url, kind, isGif);
