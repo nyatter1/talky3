@@ -113,7 +113,7 @@ export function ProfileCard({
 }: ProfileCardProps) {
   const [roleDropdownOpen, setRoleDropdownOpen] = useState(false);
   const [roleSearch, setRoleSearch] = useState('');
-  const [measuredWidth, setMeasuredWidth] = useState(296);
+  const [measuredWidth, setMeasuredWidth] = useState(292);
   const roleDropdownRef = useRef<HTMLDivElement>(null);
   const cardRef = useRef<HTMLDivElement>(null);
 
@@ -289,7 +289,7 @@ export function ProfileCard({
               bannerUrl={profile.bannerUrl}
               bannerColor={profile.bannerColor}
               bannerCrop={profile.bannerCrop}
-              heightClass="h-[88px] sm:h-[96px]"
+              heightClass="h-[64px] sm:h-[72px]"
             />
             {interactiveMedia && (
               <div className="absolute inset-0 bg-black/45 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-white z-10">
@@ -300,7 +300,7 @@ export function ProfileCard({
           </div>
 
           <div
-            className={`px-3 pb-3 relative z-10 flex-1 flex flex-col ${
+            className={`px-2.5 pb-2.5 relative z-10 flex-1 flex flex-col ${
               interactiveMedia ? 'group/bg' : ''
             }`}
           >
@@ -327,7 +327,7 @@ export function ProfileCard({
                 type="button"
                 onClick={onClickProfileBg}
                 title="Click to upload or change lower profile backdrop"
-                className="absolute top-2 right-2.5 z-20 px-2 py-1 rounded-md bg-black/75 hover:bg-black/90 border border-white/20 text-[10px] font-bold uppercase tracking-wider text-white flex items-center gap-1 opacity-85 md:opacity-0 md:group-hover/bg:opacity-100 transition-opacity cursor-pointer shadow-lg"
+                className="absolute top-2 right-2 z-20 px-2 py-1 rounded-md bg-black/75 hover:bg-black/90 border border-white/20 text-[10px] font-bold uppercase tracking-wider text-white flex items-center gap-1 opacity-85 md:opacity-0 md:group-hover/bg:opacity-100 transition-opacity cursor-pointer shadow-lg"
               >
                 <Camera className="w-3 h-3" />
                 <span>{profile.profileBgUrl ? 'Backdrop' : 'Add Backdrop'}</span>
@@ -350,12 +350,12 @@ export function ProfileCard({
               style={
                 profileTheme
                   ? {
-                      boxShadow: `0 0 0 5px ${profileTheme.primaryColor}`,
+                      boxShadow: `0 0 0 4px ${profileTheme.primaryColor}`,
                     }
                   : undefined
               }
-              className={`-mt-9 mb-2.5 w-[72px] h-[72px] rounded-full ${
-                profileTheme ? '' : 'ring-[5px] ring-[#0d0d0d]'
+              className={`-mt-8 mb-2 w-[64px] h-[64px] rounded-full ${
+                profileTheme ? '' : 'ring-[4px] ring-[#0d0d0d]'
               } relative z-20 overflow-visible shrink-0 ${
                 interactiveMedia ? 'group cursor-pointer' : ''
               }`}
@@ -364,8 +364,8 @@ export function ProfileCard({
                 avatarUrl={profile.avatarUrl}
                 avatarColor={profile.avatarColor}
                 avatarCrop={profile.avatarCrop}
-                sizeClass="w-[72px] h-[72px]"
-                logoClass="w-10 h-10"
+                sizeClass="w-[64px] h-[64px]"
+                logoClass="w-9 h-9"
                 decorationAsset={decorationAsset}
                 decorationAnimate
               />
@@ -373,7 +373,7 @@ export function ProfileCard({
                 status={resolvedStatus}
                 size="md"
                 ringColor={avatarRingColor}
-                className="absolute bottom-0 right-0 z-30"
+                className="absolute -bottom-0.5 -right-0.5 z-30"
               />
               {interactiveMedia && (
                 <div className="absolute inset-0 rounded-full bg-black/55 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col items-center justify-center text-[9px] font-bold uppercase tracking-wider text-white text-center px-1 z-30">
@@ -386,24 +386,24 @@ export function ProfileCard({
             {/* Inner Profile Details Card */}
             <div
               style={themedInnerStyle}
-              className={`relative z-10 rounded-lg border p-3 flex-1 flex flex-col justify-between gap-2.5 ${
+              className={`relative z-10 rounded-lg border p-2.5 flex-1 flex flex-col gap-2 ${
                 profileTheme
                   ? ''
                   : profile.profileBgUrl
-                    ? 'bg-black/55 border-white/15'
-                    : 'bg-black/35 border-white/[0.08]'
+                    ? 'bg-black/60 border-white/15'
+                    : 'bg-black/40 border-white/[0.08]'
               }`}
             >
-              <div className="space-y-2.5">
+              <div className="space-y-2">
                 <div>
                   <div className="flex items-center gap-1.5 flex-wrap">
                     <p
-                      className={`text-[17px] font-bold text-white leading-tight break-words ${namePres.className}`}
+                      className={`text-[15px] font-bold text-white leading-tight break-words ${namePres.className}`}
                       style={namePres.style}
                     >
                       {profile.displayName.trim() || profile.username.trim() || 'user'}
                     </p>
-                    <VerifiedBadgeInline verified={profile.verified} size="md" />
+                    <VerifiedBadgeInline verified={profile.verified} size="sm" />
                     <RankBadgeInline rank={resolvedRank} />
                     {equippedBadges.length > 0 && (
                       <span className="inline-flex items-center px-1.5 py-0.5 rounded-md bg-white/[0.07] border border-white/12 shadow-sm">
@@ -597,11 +597,11 @@ export function ProfileCard({
               )}
 
               {(assignedRoles.length > 0 || assignableRoles.length > 0) && (
-                <div className="pt-2.5 border-t border-white/10 space-y-1.5">
+                <div className="pt-2 border-t border-white/10 space-y-1.5">
                   <p className="text-[10px] font-bold uppercase tracking-wider text-white/60">
                     Roles
                   </p>
-                  <div className="flex flex-wrap items-center gap-1">
+                  <div className="flex flex-wrap items-center gap-1 max-h-20 overflow-y-auto pr-0.5">
                     {assignedRoles.map((role) => {
                       const allowed = Boolean(
                         canManageRoles &&
@@ -742,12 +742,12 @@ export function ProfileCard({
                 </div>
               )}
 
-              <div className="pt-2.5 border-t border-white/10 space-y-1">
+              <div className="pt-2 border-t border-white/10 space-y-1">
                 <p className="text-[10px] font-bold uppercase tracking-wider text-white/60">
                   About Me
                 </p>
                 {profile.aboutMe.trim() ? (
-                  <p className="text-xs text-white/85 whitespace-pre-wrap break-words leading-snug max-h-24 overflow-y-auto pr-0.5">
+                  <p className="text-xs text-white/85 whitespace-pre-wrap break-words leading-snug max-h-20 overflow-y-auto pr-0.5">
                     {profile.aboutMe}
                   </p>
                 ) : (
@@ -758,7 +758,7 @@ export function ProfileCard({
               </div>
 
               {socialActions?.mutualServerNames && (
-                <div className="pt-2.5 border-t border-white/10 space-y-1">
+                <div className="pt-2 border-t border-white/10 space-y-1">
                   <p className="text-[10px] font-bold uppercase tracking-wider text-white/60 tabular-nums">
                     Mutual Servers ({socialActions.mutualServerNames.length})
                   </p>
@@ -771,35 +771,35 @@ export function ProfileCard({
                   )}
                 </div>
               )}
-            </div>
 
-            <div className="pt-2.5 border-t border-white/10 space-y-1">
-              <p className="text-[10px] font-bold uppercase tracking-wider text-white/60">
-                Member Since
-              </p>
-              <div className="flex items-center gap-2 text-xs text-white/80">
-                <img
-                  src="/logo.png"
-                  alt=""
-                  className="w-3.5 h-3.5 object-contain opacity-90"
-                  draggable={false}
-                />
-                <span>
-                  {profile.createdAt
-                    ? new Date(profile.createdAt).toLocaleDateString('en-US', {
-                        month: 'short',
-                        day: 'numeric',
-                        year: 'numeric',
-                      })
-                    : 'Talky v3'}
-                </span>
+              <div className="pt-2 border-t border-white/10 flex items-center justify-between gap-2">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-white/55">
+                  Member Since
+                </p>
+                <div className="flex items-center gap-1.5 text-[11px] font-medium text-white/80">
+                  <img
+                    src="/logo.png"
+                    alt=""
+                    className="w-3.5 h-3.5 object-contain opacity-90"
+                    draggable={false}
+                  />
+                  <span>
+                    {profile.createdAt
+                      ? new Date(profile.createdAt).toLocaleDateString('en-US', {
+                          month: 'short',
+                          day: 'numeric',
+                          year: 'numeric',
+                        })
+                      : 'Talky v3'}
+                  </span>
+                </div>
+              </div>
+
+              {footerContent && (
+                <div className="pt-2 border-t border-white/10">{footerContent}</div>
+              )}
               </div>
             </div>
-
-            {footerContent && (
-              <div className="pt-2.5 border-t border-white/10">{footerContent}</div>
-            )}
-          </div>
           </div>
         </div>
 

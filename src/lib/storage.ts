@@ -507,7 +507,7 @@ export function subscribeToUser(
   });
 }
 
-export const BETA_MAX_ACCOUNTS = 20;
+export const BETA_MAX_ACCOUNTS = 25;
 
 export async function getBetaAccountCount(): Promise<number> {
   const snap = await dbGet(dbRef('users'));

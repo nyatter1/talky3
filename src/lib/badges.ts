@@ -272,6 +272,37 @@ async function syncBadgeEquipForUsers(
   }
 }
 
+export async function grantRewardBadgeToUser(
+  badgeId: string | null | undefined,
+  targetUserId: string,
+): Promise<{ granted: boolean; badge?: GlobalBadge }> {
+  if (!badgeId || !targetUserId) {
+    return { granted: false };
+  }
+  try {
+    const badgeSnap = await dbGet(dbRef(`badges/${badgeId}`));
+    if (!badgeSnap.exists()) {
+      return { granted: false };
+    }
+    const raw = badgeSnap.val() as Partial<GlobalBadge>;
+    const normalized = normalizeGlobalBadge({ ...raw, id: badgeId });
+    if (!normalized) {
+      return { granted: false };
+    }
+
+    if (!normalized.assignedUserIds.includes(targetUserId)) {
+      const nextAssigned = [...normalized.assignedUserIds, targetUserId];
+      await dbUpdate(dbRef(`badges/${badgeId}`), {
+        assignedUserIds: nextAssigned,
+      });
+    }
+    await syncBadgeEquipForUsers(badgeId, [targetUserId], []);
+    return { granted: true, badge: normalized };
+  } catch {
+    return { granted: false };
+  }
+}
+
 export async function createGlobalBadge(
   actingUser: UserProfile,
   params: {

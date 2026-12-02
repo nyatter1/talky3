@@ -298,7 +298,24 @@ export function ServerSettingsPage({
       return cloudUrl;
     });
 
-    uploadPromise.catch(() => {});
+    uploadPromise.catch((err) => {
+      const currentPending = pendingUploadsRef.current[kind];
+      if (currentPending?.promise !== uploadPromise) return;
+      delete pendingUploadsRef.current[kind];
+      revokeBlobUrl(result.previewUrl);
+      setDraft((prev) => {
+        if (prev[urlField] !== result.previewUrl) return prev;
+        return {
+          ...prev,
+          [urlField]: server[urlField] ?? null,
+        };
+      });
+      setSaveError(
+        err instanceof Error
+          ? err.message
+          : 'Could not upload image to Cloudinary. Please try again.',
+      );
+    });
 
     pendingUploadsRef.current[kind] = {
       previewUrl: result.previewUrl,
@@ -353,6 +370,15 @@ export function ServerSettingsPage({
         resolvedBannerUrl === pendingBanner.previewUrl
       ) {
         resolvedBannerUrl = await pendingBanner.promise;
+      }
+
+      if (
+        resolvedIconUrl?.startsWith('blob:') ||
+        resolvedBannerUrl?.startsWith('blob:')
+      ) {
+        throw new Error(
+          'Media upload did not complete. Please re-upload your image and try again.',
+        );
       }
 
       let finalServer: ServerProfile = draftSnapshot;

@@ -14,7 +14,8 @@ export type AdminLogCategory =
   | 'badges'
   | 'ranks'
   | 'applications'
-  | 'verification';
+  | 'verification'
+  | 'feedback';
 
 export interface AdminLogEntry {
   id: string;
@@ -90,7 +91,8 @@ export function subscribeToAdminLogs(
           entry.category === 'badges' ||
           entry.category === 'ranks' ||
           entry.category === 'applications' ||
-          entry.category === 'verification'
+          entry.category === 'verification' ||
+          entry.category === 'feedback'
             ? entry.category
             : 'admin',
         action: String(entry.action),

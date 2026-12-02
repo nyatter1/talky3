@@ -549,6 +549,7 @@ export function AppShellPage({
     install: triggerPWAInstall,
   } = usePWAInstall();
   const [userPopupOpen, setUserPopupOpen] = useState(false);
+  const [statusPickerOpen, setStatusPickerOpen] = useState(false);
   const [statusCustomInput, setStatusCustomInput] = useState(user.customStatusText ?? '');
   const [statusEmojiInput, setStatusEmojiInput] = useState(user.customStatusEmoji ?? '');
   const [savingStatus, setSavingStatus] = useState(false);
@@ -720,6 +721,10 @@ export function AppShellPage({
     setStatusCustomInput(user.customStatusText ?? '');
     setStatusEmojiInput(user.customStatusEmoji ?? '');
   }, [user.id, user.customStatusText, user.customStatusEmoji]);
+
+  useEffect(() => {
+    if (!userPopupOpen) setStatusPickerOpen(false);
+  }, [userPopupOpen]);
 
   useEffect(() => {
     if (visibleChannels.length === 0) {
@@ -4966,7 +4971,7 @@ export function AppShellPage({
                   {showDmProfilePanel && (
                     <aside
                       aria-label="Direct message user profile"
-                      className="hidden lg:block w-[300px] shrink-0 h-full overflow-y-auto overscroll-contain border-l border-white/[0.08] bg-black/25 p-2.5"
+                      className="hidden lg:block w-[296px] shrink-0 h-full overflow-y-auto overscroll-contain border-l border-white/[0.08] bg-black/25 p-2.5"
                     >
                       <ProfileCard
                         profile={activeDmPeer}
@@ -5023,7 +5028,7 @@ export function AppShellPage({
                               transition={openAnim.transition}
                               onClick={(e) => e.stopPropagation()}
                               style={{ willChange: 'transform, opacity' }}
-                              className="w-full max-w-[330px] sm:max-w-[344px] relative shadow-2xl"
+                              className="w-full max-w-[300px] sm:max-w-[308px] relative shadow-2xl"
                             >
                             <ProfileCard
                               profile={selectedMember}
@@ -5437,7 +5442,7 @@ export function AppShellPage({
                   }}
                   transition={openAnim.transition}
                   style={{ willChange: 'transform, opacity' }}
-                  className="fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom))] md:bottom-[56px] left-0 right-0 mx-auto md:mx-0 md:left-[76px] md:right-auto z-[75] w-[min(324px,calc(100vw-1rem))] max-h-[calc(100dvh-5.5rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] md:max-h-[calc(100dvh-72px)] overflow-y-auto overscroll-contain no-scrollbar shadow-2xl"
+                  className="fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom))] md:bottom-[56px] left-0 right-0 mx-auto md:mx-0 md:left-[76px] md:right-auto z-[75] w-[min(300px,calc(100vw-1rem))] max-h-[calc(100dvh-5.5rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] md:max-h-[calc(100dvh-72px)] overflow-y-auto overscroll-contain no-scrollbar shadow-2xl"
                 >
                   <ProfileCard
                     profile={user}
@@ -5467,108 +5472,170 @@ export function AppShellPage({
                         ? (roleId) => handleToggleSelectedMemberRole(user.id, roleId)
                         : undefined
                     }
-                    footerContent={
-                      <div className="space-y-2">
-                        <div className="grid grid-cols-2 gap-1.5">
-                          {USER_STATUS_OPTIONS.map((opt) => {
-                            const currentPref = user.status ?? 'online';
-                            const selected = currentPref === opt.id;
-                            const dotStatus: EffectiveStatus =
-                              opt.id === 'invisible' ? 'offline' : opt.id;
-                            return (
-                              <button
-                                key={opt.id}
-                                type="button"
-                                disabled={savingStatus}
-                                onClick={() => handleQuickStatusChange(opt.id)}
-                                className={`h-7 px-2 rounded-md text-[11px] font-semibold flex items-center gap-1.5 transition-colors cursor-pointer border ${
-                                  selected
-                                    ? 'bg-white text-black border-white'
-                                    : 'bg-white/[0.05] hover:bg-white/[0.12] border-white/10 text-white/85'
-                                }`}
-                              >
-                                <PresenceDot
-                                  status={dotStatus}
-                                  size="xs"
-                                  ringColor={selected ? '#ffffff' : '#121212'}
-                                />
-                                <span className="truncate">{opt.label}</span>
-                              </button>
-                            );
-                          })}
-                        </div>
+                    footerContent={(() => {
+                      const currentPref = user.status ?? 'online';
+                      const activeStatusOpt =
+                        USER_STATUS_OPTIONS.find((o) => o.id === currentPref) ??
+                        USER_STATUS_OPTIONS[0];
+                      const activeDotStatus: EffectiveStatus =
+                        currentPref === 'invisible' ? 'offline' : currentPref;
+                      const customDirty =
+                        statusCustomInput !== (user.customStatusText ?? '') ||
+                        statusEmojiInput !== (user.customStatusEmoji ?? '');
 
-                        <div className="flex items-center gap-1.5">
-                          <input
-                            type="text"
-                            value={statusEmojiInput}
-                            onChange={(e) => setStatusEmojiInput(e.target.value.slice(0, 6))}
-                            placeholder="😀"
-                            aria-label="Custom status emoji"
-                            className="w-9 h-7 text-center rounded-md discord-glass-input border text-[16px] sm:text-xs text-white placeholder:text-white/30 shrink-0"
-                          />
-                          <input
-                            type="text"
-                            value={statusCustomInput}
-                            onChange={(e) => setStatusCustomInput(e.target.value.slice(0, 80))}
-                            onKeyDown={(e) => {
-                              if (e.key === 'Enter') {
-                                e.preventDefault();
-                                void handleSaveCustomStatus();
-                              }
-                            }}
-                            placeholder="Set custom status..."
-                            aria-label="Custom status text"
-                            className="flex-1 min-w-0 h-7 px-2 rounded-md discord-glass-input border text-[16px] sm:text-xs text-white placeholder:text-white/35"
-                          />
-                          {(statusCustomInput || statusEmojiInput) && (
+                      return (
+                        <div className="space-y-1.5">
+                          {/* Compact Discord-style Expandable Status Row */}
+                          <div>
                             <button
                               type="button"
                               disabled={savingStatus}
-                              onClick={() => void handleClearCustomStatus()}
-                              title="Clear custom status"
-                              aria-label="Clear custom status"
-                              className="w-7 h-7 rounded-md bg-white/[0.06] hover:bg-white/[0.14] border border-white/10 text-white/70 hover:text-white flex items-center justify-center shrink-0 cursor-pointer"
+                              aria-expanded={statusPickerOpen}
+                              onClick={() => setStatusPickerOpen((v) => !v)}
+                              className="w-full h-8 px-2.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.11] border border-white/10 flex items-center justify-between gap-2 text-xs font-medium text-white/90 transition-colors cursor-pointer disabled:opacity-50"
                             >
-                              <X className="w-3 h-3" />
+                              <span className="inline-flex items-center gap-2 min-w-0">
+                                <PresenceDot
+                                  status={activeDotStatus}
+                                  size="xs"
+                                  ringColor="#141414"
+                                />
+                                <span className="truncate font-semibold">
+                                  {activeStatusOpt.label}
+                                </span>
+                              </span>
+                              <span className="inline-flex items-center gap-1 text-[10px] font-medium text-white/50 shrink-0">
+                                <span>Status</span>
+                                <ChevronDown
+                                  className={`w-3.5 h-3.5 transition-transform ${
+                                    statusPickerOpen ? 'rotate-180' : ''
+                                  }`}
+                                />
+                              </span>
                             </button>
-                          )}
-                          <button
-                            type="button"
-                            disabled={savingStatus}
-                            onClick={() => void handleSaveCustomStatus()}
-                            className="h-7 px-2 rounded-md bg-white hover:bg-neutral-200 text-[11px] font-semibold text-black shrink-0 cursor-pointer disabled:opacity-50"
-                          >
-                            Save
-                          </button>
-                        </div>
 
-                        <div className="pt-1.5 border-t border-white/10 flex items-center gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setUserPopupOpen(false);
-                              onOpenSettings();
-                            }}
-                            className="flex-1 h-7 px-2.5 rounded-md bg-white/[0.08] hover:bg-white/[0.15] text-[11px] font-semibold text-white inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
-                          >
-                            <Pencil className="w-3 h-3" />
-                            <span>Edit Profile</span>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setUserPopupOpen(false);
-                              setAccountSwitcherOpen(true);
-                            }}
-                            className="h-7 px-2.5 rounded-md bg-white/[0.04] hover:bg-white/[0.12] border border-white/10 text-[11px] font-semibold text-white/85 hover:text-white inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
-                          >
-                            <ArrowLeftRight className="w-3 h-3" />
-                            <span>Switch</span>
-                          </button>
+                            {statusPickerOpen && (
+                              <div className="mt-1 p-1 rounded-lg bg-black/55 border border-white/12 space-y-0.5">
+                                {USER_STATUS_OPTIONS.map((opt) => {
+                                  const selected = currentPref === opt.id;
+                                  const dotStatus: EffectiveStatus =
+                                    opt.id === 'invisible' ? 'offline' : opt.id;
+                                  return (
+                                    <button
+                                      key={opt.id}
+                                      type="button"
+                                      disabled={savingStatus}
+                                      onClick={() => {
+                                        setStatusPickerOpen(false);
+                                        void handleQuickStatusChange(opt.id);
+                                      }}
+                                      className={`w-full h-7 px-2 rounded-md text-[11px] font-medium flex items-center justify-between gap-2 transition-colors cursor-pointer ${
+                                        selected
+                                          ? 'bg-white/[0.14] text-white'
+                                          : 'text-white/75 hover:bg-white/[0.08] hover:text-white'
+                                      }`}
+                                    >
+                                      <span className="inline-flex items-center gap-2 min-w-0">
+                                        <PresenceDot
+                                          status={dotStatus}
+                                          size="xs"
+                                          ringColor="#141414"
+                                        />
+                                        <span className="truncate">{opt.label}</span>
+                                      </span>
+                                      {selected && (
+                                        <Check className="w-3 h-3 text-white shrink-0" />
+                                      )}
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            )}
+                          </div>
+
+                          {/* Sleek Inline Custom Status Pill */}
+                          <div className="h-8 px-2 rounded-lg bg-black/40 border border-white/12 focus-within:border-white/35 flex items-center gap-1.5 transition-colors">
+                            <input
+                              type="text"
+                              value={statusEmojiInput}
+                              onChange={(e) =>
+                                setStatusEmojiInput(e.target.value.slice(0, 6))
+                              }
+                              placeholder="😀"
+                              aria-label="Custom status emoji"
+                              className="w-6 text-center bg-transparent text-[15px] sm:text-xs text-white placeholder:text-white/35 focus:outline-none shrink-0"
+                            />
+                            <span className="w-px h-3.5 bg-white/12 shrink-0" />
+                            <input
+                              type="text"
+                              value={statusCustomInput}
+                              onChange={(e) =>
+                                setStatusCustomInput(e.target.value.slice(0, 80))
+                              }
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter') {
+                                  e.preventDefault();
+                                  void handleSaveCustomStatus();
+                                }
+                              }}
+                              placeholder="Set a custom status..."
+                              aria-label="Custom status text"
+                              className="flex-1 min-w-0 bg-transparent text-[16px] sm:text-xs text-white placeholder:text-white/35 focus:outline-none"
+                            />
+                            {customDirty && (
+                              <button
+                                type="button"
+                                disabled={savingStatus}
+                                onClick={() => void handleSaveCustomStatus()}
+                                title="Save custom status"
+                                aria-label="Save custom status"
+                                className="w-5 h-5 rounded bg-white text-black hover:bg-neutral-200 flex items-center justify-center shrink-0 cursor-pointer disabled:opacity-50"
+                              >
+                                <Check className="w-3 h-3 stroke-[2.5]" />
+                              </button>
+                            )}
+                            {(statusCustomInput || statusEmojiInput) && (
+                              <button
+                                type="button"
+                                disabled={savingStatus}
+                                onClick={() => void handleClearCustomStatus()}
+                                title="Clear custom status"
+                                aria-label="Clear custom status"
+                                className="w-5 h-5 rounded text-white/55 hover:text-white hover:bg-white/[0.1] flex items-center justify-center shrink-0 cursor-pointer disabled:opacity-50"
+                              >
+                                <X className="w-3 h-3" />
+                              </button>
+                            )}
+                          </div>
+
+                          {/* Tidy Footer Actions */}
+                          <div className="pt-1 flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setUserPopupOpen(false);
+                                onOpenSettings();
+                              }}
+                              className="flex-1 h-7 px-2.5 rounded-lg bg-white/[0.08] hover:bg-white/[0.15] border border-white/10 text-[11px] font-semibold text-white inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                            >
+                              <Pencil className="w-3 h-3" />
+                              <span>Edit Profile</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setUserPopupOpen(false);
+                                setAccountSwitcherOpen(true);
+                              }}
+                              className="h-7 px-2.5 rounded-lg bg-white/[0.04] hover:bg-white/[0.12] border border-white/10 text-[11px] font-semibold text-white/80 hover:text-white inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                            >
+                              <ArrowLeftRight className="w-3 h-3" />
+                              <span>Switch</span>
+                            </button>
+                          </div>
                         </div>
-                      </div>
-                    }
+                      );
+                    })()}
                   />
                 </motion.div>
               );

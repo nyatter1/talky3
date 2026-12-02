@@ -2,10 +2,12 @@ import { dbGet, dbRef, dbRemove, dbSet } from './rtdb';
 import { compressChatImageFile, type MediaKind } from './mediaCompression';
 import { type MessageAttachment } from './messages';
 
-const CLOUDINARY_CLOUD_NAME =
-  import.meta.env.VITE_CLOUDINARY_CLOUD_NAME || 'uga4ytvf';
-const CLOUDINARY_UPLOAD_PRESET =
-  import.meta.env.VITE_CLOUDINARY_UPLOAD_PRESET || 'talkyv3';
+const CLOUDINARY_CLOUD_NAME = (
+  import.meta.env.VITE_CLOUDINARY_CLOUD_NAME || 'uga4ytvf'
+).trim();
+const CLOUDINARY_UPLOAD_PRESET = (
+  import.meta.env.VITE_CLOUDINARY_UPLOAD_PRESET || 'talkyv3'
+).trim();
 
 function blobToDataUrl(blob: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -70,9 +72,28 @@ function bytesToHex(bytes: Uint8Array): string {
     .join('');
 }
 
+function fallbackHashHex(bytes: Uint8Array): string {
+  let h1 = 0x811c9dc5;
+  let h2 = 0x811c9dc5 ^ bytes.length;
+  for (let i = 0; i < bytes.length; i++) {
+    h1 ^= bytes[i];
+    h1 = Math.imul(h1, 0x01000193);
+    h2 ^= bytes[i] ^ (i & 0xff);
+    h2 = Math.imul(h2, 0x01000193);
+  }
+  return `${(h1 >>> 0).toString(16).padStart(8, '0')}${(h2 >>> 0).toString(16).padStart(8, '0')}`;
+}
+
 async function computeSha256Hex(buffer: ArrayBuffer): Promise<string> {
-  const digest = await crypto.subtle.digest('SHA-256', buffer);
-  return bytesToHex(new Uint8Array(digest));
+  if (typeof crypto !== 'undefined' && crypto.subtle?.digest) {
+    try {
+      const digest = await crypto.subtle.digest('SHA-256', buffer);
+      return bytesToHex(new Uint8Array(digest));
+    } catch {
+      // Fallback below if subtle crypto is unavailable
+    }
+  }
+  return fallbackHashHex(new Uint8Array(buffer));
 }
 
 async function computeTextSha256Hex(text: string): Promise<string> {
