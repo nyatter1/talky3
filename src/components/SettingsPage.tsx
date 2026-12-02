@@ -61,6 +61,7 @@ import {
   getUserAssignedBadges,
   isAdminUser,
   MAX_EQUIPPED_BADGES,
+  subscribeToAllBadgeApplications,
   type GlobalBadge,
 } from '../lib/badges';
 import { UPDATE_LOG } from '../data/updateLog';
@@ -75,6 +76,7 @@ import {
   AdminRanksTab,
   AdminVerificationTab,
 } from './AdminAccessAndLogsTabs';
+import { BadgeApplicationTab } from './BadgeApplicationTab';
 import { StaffApplicationTab } from './StaffApplicationTab';
 import { VerificationApplicationTab } from './VerificationApplicationTab';
 import { subscribeToAllStaffApplications } from '../lib/staffApplications';
@@ -123,6 +125,7 @@ type SettingsTab =
   | 'profile-frames'
   | 'profile-animations'
   | 'verification'
+  | 'badge-applications'
   | 'staff-applications'
   | 'update-log'
   | 'bot-auth'
@@ -156,6 +159,10 @@ export function SettingsPage({
 }: SettingsPageProps) {
   const isAdmin = isAdminUser(user);
   const resolvedGlobalRanks = globalRanks ?? getCachedGlobalRanks();
+  const openBadgesCount = useMemo(
+    () => globalBadges.filter((b) => b.allowApplications).length,
+    [globalBadges],
+  );
   const { isInstalled: isAppInstalled } = usePWAInstall();
   const [activeTab, setActiveTab] = useState<SettingsTab>('profiles');
   const [addAccountOpen, setAddAccountOpen] = useState(false);
@@ -165,6 +172,7 @@ export function SettingsPage({
   const [saveError, setSaveError] = useState('');
   const [pendingStaffAppsCount, setPendingStaffAppsCount] = useState(0);
   const [pendingVerificationCount, setPendingVerificationCount] = useState(0);
+  const [pendingBadgeAppsCount, setPendingBadgeAppsCount] = useState(0);
   const [privacySocial, setPrivacySocial] = useState<SocialState>(EMPTY_SOCIAL_STATE);
   const [privacyUsers, setPrivacyUsers] = useState<UserProfile[]>([]);
   const [unblockingId, setUnblockingId] = useState<string | null>(null);
@@ -173,6 +181,7 @@ export function SettingsPage({
     if (!isAdmin) {
       setPendingStaffAppsCount(0);
       setPendingVerificationCount(0);
+      setPendingBadgeAppsCount(0);
       return;
     }
     const unsubStaff = subscribeToAllStaffApplications((apps) => {
@@ -181,9 +190,13 @@ export function SettingsPage({
     const unsubVerification = subscribeToAllVerificationApps((apps) => {
       setPendingVerificationCount(apps.filter((a) => a.status === 'pending').length);
     });
+    const unsubBadgeApps = subscribeToAllBadgeApplications((apps) => {
+      setPendingBadgeAppsCount(apps.filter((a) => a.status === 'pending').length);
+    });
     return () => {
       unsubStaff();
       unsubVerification();
+      unsubBadgeApps();
     };
   }, [isAdmin]);
 
@@ -684,6 +697,7 @@ export function SettingsPage({
     'profile-frames': 'Profile Frames',
     'profile-animations': 'Profile Animations',
     verification: 'Verification',
+    'badge-applications': 'Badge Applications',
     'staff-applications': 'Staff Applications',
     'update-log': 'Update Log',
     'bot-auth': 'BotAUTH',
@@ -910,6 +924,25 @@ export function SettingsPage({
             </button>
             <button
               type="button"
+              onClick={() => selectTab('badge-applications')}
+              className={`w-full text-left px-2.5 py-2 md:py-1.5 rounded-[6px] text-[15px] flex items-center justify-between transition-colors cursor-pointer ${
+                activeTab === 'badge-applications'
+                  ? 'font-semibold text-white bg-white/[0.13] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
+                  : 'font-medium text-white/60 hover:text-white/90 hover:bg-white/[0.06]'
+              }`}
+            >
+              <span>Badge Applications</span>
+              <div className="flex items-center gap-1.5 shrink-0">
+                {openBadgesCount > 0 && (
+                  <span className="px-1.5 py-0.5 rounded bg-amber-400/20 border border-amber-400/35 text-[10px] font-bold text-amber-200 tabular-nums">
+                    {openBadgesCount}
+                  </span>
+                )}
+                <ChevronRight className="w-4 h-4 text-white/35 md:hidden" />
+              </div>
+            </button>
+            <button
+              type="button"
               onClick={() => selectTab('staff-applications')}
               className={`w-full text-left px-2.5 py-2 md:py-1.5 rounded-[6px] text-[15px] flex items-center justify-between transition-colors cursor-pointer ${
                 activeTab === 'staff-applications'
@@ -1009,7 +1042,14 @@ export function SettingsPage({
                 }`}
               >
                 <span>Badges</span>
-                <ChevronRight className="w-4 h-4 text-white/35 md:hidden" />
+                <div className="flex items-center gap-1.5 shrink-0">
+                  {pendingBadgeAppsCount > 0 && (
+                    <span className="px-1.5 py-0.5 rounded bg-amber-400 text-[11px] font-bold text-black tabular-nums">
+                      {pendingBadgeAppsCount}
+                    </span>
+                  )}
+                  <ChevronRight className="w-4 h-4 text-white/35 md:hidden" />
+                </div>
               </button>
               <button
                 type="button"
@@ -1096,8 +1136,8 @@ export function SettingsPage({
                   </h1>
                 </div>
 
-                {/* Two-column Discord Profile Editor + Full-Size Live Preview */}
-                <div className="grid grid-cols-1 lg:grid-cols-[1fr_340px] gap-8 items-start">
+                {/* Two-column Discord Profile Editor + Live Preview */}
+                <div className="grid grid-cols-1 lg:grid-cols-[1fr_324px] gap-8 items-start">
                   <div className="space-y-4">
                     <div className="space-y-1.5">
                       <label
@@ -2211,10 +2251,11 @@ export function SettingsPage({
                   </button>
                 </div>
 
-                <div className="w-full max-w-[340px]">
+                <div className="w-full max-w-[324px]">
                   <ProfileCard
                     profile={draft}
                     globalBadges={globalBadges}
+                    globalRanks={resolvedGlobalRanks}
                     decorationIdOverride={previewedDeco.sku_id}
                   />
                 </div>
@@ -2355,10 +2396,11 @@ export function SettingsPage({
                   Profile Effects
                 </h1>
 
-                <div className="w-full max-w-[340px]">
+                <div className="w-full max-w-[324px]">
                   <ProfileCard
                     profile={draft}
                     globalBadges={globalBadges}
+                    globalRanks={resolvedGlobalRanks}
                     effectIdOverride={previewedEffect.sku_id}
                   />
                 </div>
@@ -2530,10 +2572,11 @@ export function SettingsPage({
                   </button>
                 </div>
 
-                <div className="w-full max-w-[340px] pt-2">
+                <div className="w-full max-w-[324px] pt-2">
                   <ProfileCard
                     profile={draft}
                     globalBadges={globalBadges}
+                    globalRanks={resolvedGlobalRanks}
                     frameIdOverride={previewedFrame.sku_id}
                   />
                 </div>
@@ -2755,7 +2798,7 @@ export function SettingsPage({
 
                 {animationTargetTab === 'open' ? (
                   <>
-                    <div className="w-full max-w-[340px]">
+                    <div className="w-full max-w-[324px]">
                       <motion.div
                         key={`${previewedAnimation.id}_${animationReplayNonce}`}
                         initial={previewedAnimation.initial}
@@ -2763,7 +2806,11 @@ export function SettingsPage({
                         transition={previewedAnimation.transition}
                         style={{ willChange: 'transform, opacity' }}
                       >
-                        <ProfileCard profile={draft} globalBadges={globalBadges} />
+                        <ProfileCard
+                          profile={draft}
+                          globalBadges={globalBadges}
+                          globalRanks={resolvedGlobalRanks}
+                        />
                       </motion.div>
                     </div>
 
@@ -2932,7 +2979,7 @@ export function SettingsPage({
                   </>
                 ) : (
                   <>
-                    <div className="w-full max-w-[340px] min-h-[380px] flex items-center justify-center">
+                    <div className="w-full max-w-[324px] min-h-[340px] flex items-center justify-center">
                       <AnimatePresence mode="wait">
                         {closePreviewVisible && (
                           <motion.div
@@ -2947,7 +2994,11 @@ export function SettingsPage({
                             style={{ willChange: 'transform, opacity' }}
                             className="w-full"
                           >
-                            <ProfileCard profile={draft} globalBadges={globalBadges} />
+                            <ProfileCard
+                              profile={draft}
+                              globalBadges={globalBadges}
+                              globalRanks={resolvedGlobalRanks}
+                            />
                           </motion.div>
                         )}
                       </AnimatePresence>
@@ -3213,6 +3264,10 @@ export function SettingsPage({
 
             {activeTab === 'verification' && (
               <VerificationApplicationTab user={user} />
+            )}
+
+            {activeTab === 'badge-applications' && (
+              <BadgeApplicationTab user={user} globalBadges={globalBadges} />
             )}
 
             {activeTab === 'staff-applications' && (

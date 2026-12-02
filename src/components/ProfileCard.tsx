@@ -113,7 +113,23 @@ export function ProfileCard({
 }: ProfileCardProps) {
   const [roleDropdownOpen, setRoleDropdownOpen] = useState(false);
   const [roleSearch, setRoleSearch] = useState('');
+  const [measuredWidth, setMeasuredWidth] = useState(296);
   const roleDropdownRef = useRef<HTMLDivElement>(null);
+  const cardRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const el = cardRef.current;
+    if (!el) return;
+    const syncWidth = () => {
+      const w = el.clientWidth;
+      if (w > 0) setMeasuredWidth(w);
+    };
+    syncWidth();
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(syncWidth);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
 
   useEffect(() => {
     setRoleDropdownOpen(false);
@@ -163,10 +179,24 @@ export function ProfileCard({
   const activeFrame = getProfileFrameById(activeFrameId);
 
   const frameItem = activeFrame?.items?.[0];
-  const targetWidth = 340;
+  const isChristmasFrame = Boolean(activeFrame?.sku_id.startsWith('christmas_'));
+  const targetWidth = measuredWidth;
   const frameScale = frameItem ? targetWidth / (frameItem.inner_width || 1200) : 1;
-  const extraTop = frameItem ? Math.ceil((frameItem.overflow_top ?? 0) * frameScale) : 0;
-  const extraBottom = frameItem ? Math.ceil((frameItem.overflow_bottom ?? 0) * frameScale) : 0;
+  const extraTop = isChristmasFrame
+    ? 14
+    : frameItem
+      ? Math.ceil((frameItem.overflow_top ?? 0) * frameScale)
+      : 0;
+  const extraBottom = isChristmasFrame
+    ? 10
+    : frameItem
+      ? Math.ceil((frameItem.overflow_bottom ?? 0) * frameScale)
+      : 0;
+  const extraHorizontal = isChristmasFrame
+    ? 12
+    : frameItem
+      ? Math.ceil((frameItem.overflow_horizontal ?? 0) * frameScale)
+      : 0;
 
   const assignedRoles =
     serverRoles && memberRoleIds
@@ -223,186 +253,189 @@ export function ProfileCard({
     <div
       className="relative overflow-visible w-full"
       style={{
-        marginTop: extraTop > 0 ? `${extraTop}px` : undefined,
-        marginBottom: extraBottom > 0 ? `${extraBottom}px` : undefined,
+        paddingTop: extraTop > 0 ? `${extraTop}px` : undefined,
+        paddingBottom: extraBottom > 0 ? `${extraBottom}px` : undefined,
+        paddingLeft: extraHorizontal > 0 ? `${extraHorizontal}px` : undefined,
+        paddingRight: extraHorizontal > 0 ? `${extraHorizontal}px` : undefined,
       }}
     >
-      {/* Back layers of Profile Frame */}
-      <ProfileFrameOverlay frame={activeFrame} order="back" targetWidth={targetWidth} />
-
-      <div
-        className="mac-glass rounded-xl overflow-hidden border border-white/15 relative z-10 min-h-[490px] flex flex-col"
-        style={themedOuterStyle}
-      >
-        {/* Looping Profile Effect Overlay */}
-        <ProfileEffectOverlay effect={activeEffect} />
-
-        {/* Banner */}
-        <div
-          onClick={interactiveMedia ? onClickBanner : undefined}
-          role={interactiveMedia ? 'button' : undefined}
-          tabIndex={interactiveMedia ? 0 : undefined}
-          onKeyDown={
-            interactiveMedia
-              ? (e) => {
-                  if (e.key === 'Enter' || e.key === ' ') onClickBanner?.();
-                }
-              : undefined
-          }
-          title={interactiveMedia ? 'Click to upload or change banner' : undefined}
-          className={`relative shrink-0 ${interactiveMedia ? 'group cursor-pointer' : ''}`}
-        >
-          <BannerMedia
-            bannerUrl={profile.bannerUrl}
-            bannerColor={profile.bannerColor}
-            bannerCrop={profile.bannerCrop}
-            heightClass="h-[120px]"
-          />
-          {interactiveMedia && (
-            <div className="absolute inset-0 bg-black/45 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-white z-10">
-              <Camera className="w-3.5 h-3.5" />
-              <span>Change Banner</span>
-            </div>
-          )}
-        </div>
+      <div ref={cardRef} className="relative overflow-visible w-full">
+        {/* Back layers of Profile Frame */}
+        <ProfileFrameOverlay frame={activeFrame} order="back" targetWidth={targetWidth} />
 
         <div
-          className={`px-4 pb-4 relative z-10 flex-1 flex flex-col ${
-            interactiveMedia ? 'group/bg' : ''
-          }`}
+          className="mac-glass rounded-xl overflow-hidden border border-white/15 relative z-10 flex flex-col"
+          style={themedOuterStyle}
         >
-          {/* 2nd Banner / Lower Profile Backdrop (from bottom of top banner to end of profile) */}
-          {profile.profileBgUrl && (
-            <div className="pointer-events-none absolute inset-0 z-0 overflow-hidden bg-transparent">
-              <img
-                src={profile.profileBgUrl}
-                alt="Profile backdrop"
-                referrerPolicy="no-referrer"
-                draggable={false}
-                className="w-full h-full object-cover pointer-events-none transition-opacity duration-150"
-                style={{
-                  opacity: profile.profileBgOpacity ?? 1,
-                  transform: `translate(${profile.profileBgCrop.x}%, ${profile.profileBgCrop.y}%) scale(${profile.profileBgCrop.scale})`,
-                  transformOrigin: 'center center',
-                }}
-              />
-            </div>
-          )}
+          {/* Looping Profile Effect Overlay */}
+          <ProfileEffectOverlay effect={activeEffect} />
 
-          {interactiveMedia && onClickProfileBg && (
-            <button
-              type="button"
-              onClick={onClickProfileBg}
-              title="Click to upload or change lower profile backdrop"
-              className="absolute top-2.5 right-3 z-20 px-2.5 py-1 rounded-md bg-black/75 hover:bg-black/90 border border-white/20 text-[10px] font-bold uppercase tracking-wider text-white flex items-center gap-1 opacity-85 md:opacity-0 md:group-hover/bg:opacity-100 transition-opacity cursor-pointer shadow-lg"
-            >
-              <Camera className="w-3 h-3" />
-              <span>{profile.profileBgUrl ? 'Backdrop' : 'Add Backdrop'}</span>
-            </button>
-          )}
-
-          {/* Overlapping Avatar + Avatar Decoration */}
+          {/* Banner */}
           <div
-            onClick={interactiveMedia ? onClickAvatar : undefined}
+            onClick={interactiveMedia ? onClickBanner : undefined}
             role={interactiveMedia ? 'button' : undefined}
             tabIndex={interactiveMedia ? 0 : undefined}
             onKeyDown={
               interactiveMedia
                 ? (e) => {
-                    if (e.key === 'Enter' || e.key === ' ') onClickAvatar?.();
+                    if (e.key === 'Enter' || e.key === ' ') onClickBanner?.();
                   }
                 : undefined
             }
-            title={interactiveMedia ? 'Click to upload or change avatar' : undefined}
-            style={
-              profileTheme
-                ? {
-                    boxShadow: `0 0 0 6px ${profileTheme.primaryColor}`,
-                  }
-                : undefined
-            }
-            className={`-mt-11 mb-3.5 w-[88px] h-[88px] rounded-full ${
-              profileTheme ? '' : 'ring-[6px] ring-[#0d0d0d]'
-            } relative z-20 overflow-visible shrink-0 ${
-              interactiveMedia ? 'group cursor-pointer' : ''
-            }`}
+            title={interactiveMedia ? 'Click to upload or change banner' : undefined}
+            className={`relative shrink-0 ${interactiveMedia ? 'group cursor-pointer' : ''}`}
           >
-            <AvatarMedia
-              avatarUrl={profile.avatarUrl}
-              avatarColor={profile.avatarColor}
-              avatarCrop={profile.avatarCrop}
-              sizeClass="w-[88px] h-[88px]"
-              logoClass="w-12 h-12"
-              decorationAsset={decorationAsset}
-              decorationAnimate
-            />
-            <PresenceDot
-              status={resolvedStatus}
-              size="lg"
-              ringColor={avatarRingColor}
-              className="absolute bottom-0 right-0 z-30"
+            <BannerMedia
+              bannerUrl={profile.bannerUrl}
+              bannerColor={profile.bannerColor}
+              bannerCrop={profile.bannerCrop}
+              heightClass="h-[88px] sm:h-[96px]"
             />
             {interactiveMedia && (
-              <div className="absolute inset-0 rounded-full bg-black/55 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col items-center justify-center text-[9px] font-bold uppercase tracking-wider text-white text-center px-1 z-30">
-                <Camera className="w-4 h-4 mb-0.5" />
-                <span>Change</span>
+              <div className="absolute inset-0 bg-black/45 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-white z-10">
+                <Camera className="w-3.5 h-3.5" />
+                <span>Change Banner</span>
               </div>
             )}
           </div>
 
-          {/* Full-Size Inner Profile Details Card */}
           <div
-            style={themedInnerStyle}
-            className={`relative z-10 rounded-lg border p-4 flex-1 flex flex-col justify-between gap-4 ${
-              profileTheme
-                ? ''
-                : profile.profileBgUrl
-                  ? 'bg-black/55 border-white/15'
-                  : 'bg-black/35 border-white/[0.08]'
+            className={`px-3 pb-3 relative z-10 flex-1 flex flex-col ${
+              interactiveMedia ? 'group/bg' : ''
             }`}
           >
-            <div className="space-y-4">
-              <div>
-                <div className="flex items-center gap-2 flex-wrap">
-                  <p
-                    className={`text-xl font-bold text-white leading-tight break-words ${namePres.className}`}
-                    style={namePres.style}
-                  >
-                    {profile.displayName.trim() || profile.username.trim() || 'user'}
+            {/* 2nd Banner / Lower Profile Backdrop (from bottom of top banner to end of profile) */}
+            {profile.profileBgUrl && (
+              <div className="pointer-events-none absolute inset-0 z-0 overflow-hidden bg-transparent">
+                <img
+                  src={profile.profileBgUrl}
+                  alt="Profile backdrop"
+                  referrerPolicy="no-referrer"
+                  draggable={false}
+                  className="w-full h-full object-cover pointer-events-none transition-opacity duration-150"
+                  style={{
+                    opacity: profile.profileBgOpacity ?? 1,
+                    transform: `translate(${profile.profileBgCrop.x}%, ${profile.profileBgCrop.y}%) scale(${profile.profileBgCrop.scale})`,
+                    transformOrigin: 'center center',
+                  }}
+                />
+              </div>
+            )}
+
+            {interactiveMedia && onClickProfileBg && (
+              <button
+                type="button"
+                onClick={onClickProfileBg}
+                title="Click to upload or change lower profile backdrop"
+                className="absolute top-2 right-2.5 z-20 px-2 py-1 rounded-md bg-black/75 hover:bg-black/90 border border-white/20 text-[10px] font-bold uppercase tracking-wider text-white flex items-center gap-1 opacity-85 md:opacity-0 md:group-hover/bg:opacity-100 transition-opacity cursor-pointer shadow-lg"
+              >
+                <Camera className="w-3 h-3" />
+                <span>{profile.profileBgUrl ? 'Backdrop' : 'Add Backdrop'}</span>
+              </button>
+            )}
+
+            {/* Overlapping Avatar + Avatar Decoration */}
+            <div
+              onClick={interactiveMedia ? onClickAvatar : undefined}
+              role={interactiveMedia ? 'button' : undefined}
+              tabIndex={interactiveMedia ? 0 : undefined}
+              onKeyDown={
+                interactiveMedia
+                  ? (e) => {
+                      if (e.key === 'Enter' || e.key === ' ') onClickAvatar?.();
+                    }
+                  : undefined
+              }
+              title={interactiveMedia ? 'Click to upload or change avatar' : undefined}
+              style={
+                profileTheme
+                  ? {
+                      boxShadow: `0 0 0 5px ${profileTheme.primaryColor}`,
+                    }
+                  : undefined
+              }
+              className={`-mt-9 mb-2.5 w-[72px] h-[72px] rounded-full ${
+                profileTheme ? '' : 'ring-[5px] ring-[#0d0d0d]'
+              } relative z-20 overflow-visible shrink-0 ${
+                interactiveMedia ? 'group cursor-pointer' : ''
+              }`}
+            >
+              <AvatarMedia
+                avatarUrl={profile.avatarUrl}
+                avatarColor={profile.avatarColor}
+                avatarCrop={profile.avatarCrop}
+                sizeClass="w-[72px] h-[72px]"
+                logoClass="w-10 h-10"
+                decorationAsset={decorationAsset}
+                decorationAnimate
+              />
+              <PresenceDot
+                status={resolvedStatus}
+                size="md"
+                ringColor={avatarRingColor}
+                className="absolute bottom-0 right-0 z-30"
+              />
+              {interactiveMedia && (
+                <div className="absolute inset-0 rounded-full bg-black/55 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col items-center justify-center text-[9px] font-bold uppercase tracking-wider text-white text-center px-1 z-30">
+                  <Camera className="w-3.5 h-3.5 mb-0.5" />
+                  <span>Change</span>
+                </div>
+              )}
+            </div>
+
+            {/* Inner Profile Details Card */}
+            <div
+              style={themedInnerStyle}
+              className={`relative z-10 rounded-lg border p-3 flex-1 flex flex-col justify-between gap-2.5 ${
+                profileTheme
+                  ? ''
+                  : profile.profileBgUrl
+                    ? 'bg-black/55 border-white/15'
+                    : 'bg-black/35 border-white/[0.08]'
+              }`}
+            >
+              <div className="space-y-2.5">
+                <div>
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <p
+                      className={`text-[17px] font-bold text-white leading-tight break-words ${namePres.className}`}
+                      style={namePres.style}
+                    >
+                      {profile.displayName.trim() || profile.username.trim() || 'user'}
+                    </p>
+                    <VerifiedBadgeInline verified={profile.verified} size="md" />
+                    <RankBadgeInline rank={resolvedRank} />
+                    {equippedBadges.length > 0 && (
+                      <span className="inline-flex items-center px-1.5 py-0.5 rounded-md bg-white/[0.07] border border-white/12 shadow-sm">
+                        <UserBadgesInline badges={equippedBadges} size="sm" />
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-[11px] text-white/65 mt-0.5 break-words">
+                    @{profile.username.trim().replace(/^@+/, '') || 'user'}
+                    {profile.pronouns.trim() ? ` · ${profile.pronouns.trim()}` : ''}
                   </p>
-                  <VerifiedBadgeInline verified={profile.verified} size="md" />
-                  <RankBadgeInline rank={resolvedRank} />
-                  {equippedBadges.length > 0 && (
-                    <span className="inline-flex items-center px-2 py-1 rounded-md bg-white/[0.07] border border-white/12 shadow-sm">
-                      <UserBadgesInline badges={equippedBadges} size="sm" />
-                    </span>
+                  {(resolvedCustomText || resolvedCustomEmoji) ? (
+                    <div className="mt-1.5 inline-flex items-center gap-1.5 max-w-full px-2 py-0.5 rounded-md bg-white/[0.06] border border-white/12 text-[11px] text-white/90">
+                      <PresenceDot status={resolvedStatus} size="xs" ringColor="#141414" />
+                      {resolvedCustomEmoji && (
+                        <span className="shrink-0 leading-none">
+                          <TwemojiText text={resolvedCustomEmoji} />
+                        </span>
+                      )}
+                      {resolvedCustomText && (
+                        <span className="truncate">
+                          <TwemojiText text={resolvedCustomText} />
+                        </span>
+                      )}
+                    </div>
+                  ) : (
+                    <div className="mt-1 inline-flex items-center gap-1.5 text-[11px] font-medium text-white/55">
+                      <PresenceDot status={resolvedStatus} size="xs" ringColor="#141414" />
+                      <span>{STATUS_LABELS[resolvedStatus]}</span>
+                    </div>
                   )}
                 </div>
-                <p className="text-xs text-white/65 mt-0.5 break-words">
-                  @{profile.username.trim().replace(/^@+/, '') || 'user'}
-                  {profile.pronouns.trim() ? ` · ${profile.pronouns.trim()}` : ''}
-                </p>
-                {(resolvedCustomText || resolvedCustomEmoji) ? (
-                  <div className="mt-2 inline-flex items-center gap-1.5 max-w-full px-2.5 py-1 rounded-lg bg-white/[0.06] border border-white/12 text-xs text-white/90">
-                    <PresenceDot status={resolvedStatus} size="xs" ringColor="#141414" />
-                    {resolvedCustomEmoji && (
-                      <span className="shrink-0 leading-none">
-                        <TwemojiText text={resolvedCustomEmoji} />
-                      </span>
-                    )}
-                    {resolvedCustomText && (
-                      <span className="truncate">
-                        <TwemojiText text={resolvedCustomText} />
-                      </span>
-                    )}
-                  </div>
-                ) : (
-                  <div className="mt-1.5 inline-flex items-center gap-1.5 text-[11px] font-medium text-white/55">
-                    <PresenceDot status={resolvedStatus} size="xs" ringColor="#141414" />
-                    <span>{STATUS_LABELS[resolvedStatus]}</span>
-                  </div>
-                )}
-              </div>
 
               {socialActions && (
                 <div className="space-y-2 pt-1">
@@ -564,11 +597,11 @@ export function ProfileCard({
               )}
 
               {(assignedRoles.length > 0 || assignableRoles.length > 0) && (
-                <div className="pt-3 border-t border-white/10 space-y-2">
-                  <p className="text-[11px] font-bold uppercase tracking-wider text-white/60">
+                <div className="pt-2.5 border-t border-white/10 space-y-1.5">
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-white/60">
                     Roles
                   </p>
-                  <div className="flex flex-wrap items-center gap-1.5">
+                  <div className="flex flex-wrap items-center gap-1">
                     {assignedRoles.map((role) => {
                       const allowed = Boolean(
                         canManageRoles &&
@@ -583,7 +616,7 @@ export function ProfileCard({
                             borderColor: hexToRgba(role.colorStart, 0.45),
                             backgroundColor: hexToRgba(role.colorStart, 0.14),
                           }}
-                          className="px-2 py-1 rounded-md text-[11px] font-semibold inline-flex items-center gap-1.5 border"
+                          className="px-2 py-0.5 rounded-md text-[11px] font-semibold inline-flex items-center gap-1 border"
                         >
                           <RoleIconGlyph
                             icon={role.icon}
@@ -599,7 +632,7 @@ export function ProfileCard({
                               onClick={() => onToggleRole?.(role.id)}
                               title={`Remove ${role.name}`}
                               aria-label={`Remove ${role.name}`}
-                              className="ml-0.5 w-4 h-4 rounded hover:bg-white/15 text-white/60 hover:text-white inline-flex items-center justify-center transition-colors cursor-pointer"
+                              className="ml-0.5 w-3.5 h-3.5 rounded hover:bg-white/15 text-white/60 hover:text-white inline-flex items-center justify-center transition-colors cursor-pointer"
                             >
                               <X className="w-2.5 h-2.5" />
                             </button>
@@ -622,7 +655,7 @@ export function ProfileCard({
                           aria-expanded={roleDropdownOpen}
                           aria-haspopup="menu"
                           onClick={() => setRoleDropdownOpen((v) => !v)}
-                          className="px-2.5 py-1 rounded-md text-[11px] font-semibold inline-flex items-center gap-1 border border-white/18 bg-white/[0.06] hover:bg-white/[0.14] text-white/85 hover:text-white transition-colors cursor-pointer"
+                          className="px-2 py-0.5 rounded-md text-[11px] font-semibold inline-flex items-center gap-1 border border-white/18 bg-white/[0.06] hover:bg-white/[0.14] text-white/85 hover:text-white transition-colors cursor-pointer"
                         >
                           <Plus className="w-3 h-3" />
                           <span>Add Role</span>
@@ -636,7 +669,7 @@ export function ProfileCard({
                         {roleDropdownOpen && (
                           <div
                             role="menu"
-                            className="discord-glass-popover absolute left-0 top-full mt-1.5 z-40 w-60 rounded-xl p-1.5 space-y-1"
+                            className="discord-glass-popover absolute left-0 top-full mt-1.5 z-40 w-56 max-w-[calc(100vw-3rem)] rounded-xl p-1.5 space-y-1"
                           >
                             {assignableRoles.length > 5 && (
                               <input
@@ -648,7 +681,7 @@ export function ProfileCard({
                                 className="w-full h-7 px-2 rounded-md discord-glass-input border text-xs text-white placeholder:text-white/35"
                               />
                             )}
-                            <div className="max-h-52 overflow-y-auto space-y-0.5 pr-0.5">
+                            <div className="max-h-48 overflow-y-auto space-y-0.5 pr-0.5">
                               {filteredAssignableRoles.length === 0 ? (
                                 <p className="px-2 py-2 text-[11px] text-white/45 text-center">
                                   No matching roles
@@ -709,12 +742,12 @@ export function ProfileCard({
                 </div>
               )}
 
-              <div className="pt-3.5 border-t border-white/10 space-y-1.5">
-                <p className="text-[11px] font-bold uppercase tracking-wider text-white/60">
+              <div className="pt-2.5 border-t border-white/10 space-y-1">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-white/60">
                   About Me
                 </p>
                 {profile.aboutMe.trim() ? (
-                  <p className="text-xs text-white/85 whitespace-pre-wrap break-words leading-relaxed">
+                  <p className="text-xs text-white/85 whitespace-pre-wrap break-words leading-snug max-h-24 overflow-y-auto pr-0.5">
                     {profile.aboutMe}
                   </p>
                 ) : (
@@ -725,12 +758,12 @@ export function ProfileCard({
               </div>
 
               {socialActions?.mutualServerNames && (
-                <div className="pt-3.5 border-t border-white/10 space-y-1.5">
-                  <p className="text-[11px] font-bold uppercase tracking-wider text-white/60 tabular-nums">
+                <div className="pt-2.5 border-t border-white/10 space-y-1">
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-white/60 tabular-nums">
                     Mutual Servers ({socialActions.mutualServerNames.length})
                   </p>
                   {socialActions.mutualServerNames.length > 0 ? (
-                    <p className="text-xs text-white/80 leading-relaxed break-words">
+                    <p className="text-xs text-white/80 leading-snug break-words">
                       {socialActions.mutualServerNames.join(', ')}
                     </p>
                   ) : (
@@ -740,15 +773,15 @@ export function ProfileCard({
               )}
             </div>
 
-            <div className="pt-3.5 border-t border-white/10 space-y-1.5">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-white/60">
+            <div className="pt-2.5 border-t border-white/10 space-y-1">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-white/60">
                 Member Since
               </p>
               <div className="flex items-center gap-2 text-xs text-white/80">
                 <img
                   src="/logo.png"
                   alt=""
-                  className="w-4 h-4 object-contain opacity-90"
+                  className="w-3.5 h-3.5 object-contain opacity-90"
                   draggable={false}
                 />
                 <span>
@@ -764,30 +797,31 @@ export function ProfileCard({
             </div>
 
             {footerContent && (
-              <div className="pt-3 border-t border-white/10">{footerContent}</div>
+              <div className="pt-2.5 border-t border-white/10">{footerContent}</div>
             )}
           </div>
+          </div>
         </div>
+
+        {/* Front layers of Profile Frame */}
+        <ProfileFrameOverlay frame={activeFrame} order="front" targetWidth={targetWidth} />
+
+        {/* Always-on-top Close Button (rendered above decorative frame artwork & borders) */}
+        {onClose && (
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label={closeLabel}
+            style={{
+              top: extraTop > 10 ? `-${Math.min(extraTop - 2, 10)}px` : '8px',
+              right: extraHorizontal >= 6 ? '-6px' : '8px',
+            }}
+            className="absolute z-[60] w-7 h-7 rounded-full bg-black/90 hover:bg-white border border-white/45 text-white hover:text-black flex items-center justify-center transition-colors shadow-[0_6px_22px_rgba(0,0,0,0.9)] cursor-pointer"
+          >
+            <X className="w-3.5 h-3.5 stroke-[2.25]" />
+          </button>
+        )}
       </div>
-
-      {/* Front layers of Profile Frame */}
-      <ProfileFrameOverlay frame={activeFrame} order="front" targetWidth={targetWidth} />
-
-      {/* Always-on-top Close Button (rendered above decorative frame artwork & borders) */}
-      {onClose && (
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label={closeLabel}
-          style={{
-            top: extraTop > 0 ? `${Math.max(-extraTop + 4, -8)}px` : '10px',
-            right: extraTop > 0 ? '-6px' : '10px',
-          }}
-          className="absolute z-[60] w-8 h-8 rounded-full bg-black/90 hover:bg-white border border-white/45 text-white hover:text-black flex items-center justify-center transition-colors shadow-[0_6px_22px_rgba(0,0,0,0.9)] cursor-pointer"
-        >
-          <X className="w-4 h-4 stroke-[2.25]" />
-        </button>
-      )}
     </div>
   );
 }

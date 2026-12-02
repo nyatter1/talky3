@@ -307,21 +307,16 @@ const MemberRow = memo(function MemberRow({
         />
       </div>
       <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-1.5 min-w-0">
+        <div className="flex items-center gap-1 min-w-0">
           <span
             className={`text-sm font-medium ${
               isOfflineGroup ? 'text-white/85' : 'text-white/95'
-            } truncate ${memberNamePres.className}`}
+            } truncate min-w-0 ${memberNamePres.className}`}
             style={memberNamePres.style}
           >
             {member.displayName || member.username}
           </span>
           <VerifiedBadgeInline verified={member.verified} size="xs" />
-          <RankBadgeInline rank={memberRank} compact />
-          <UserBadgesInline
-            badges={getUserEquippedBadges(globalBadges, member)}
-            size="xs"
-          />
           {isOwner && (
             <Tooltip content="Server Owner" side="top">
               <span className="shrink-0 inline-flex items-center">
@@ -329,17 +324,28 @@ const MemberRow = memo(function MemberRow({
               </span>
             </Tooltip>
           )}
-          {taggedRole && taggedPres && (
-            <span
-              className={`text-[10px] font-bold truncate shrink-0 ${taggedPres.className}`}
-              style={taggedPres.style}
-            >
-              {taggedRole.name}
-            </span>
-          )}
         </div>
+        {(memberRank ||
+          (taggedRole && taggedPres) ||
+          getUserEquippedBadges(globalBadges, member).length > 0) && (
+          <div className="mt-0.5 flex flex-wrap items-center gap-1 min-w-0">
+            <RankBadgeInline rank={memberRank} compact />
+            {taggedRole && taggedPres && (
+              <span
+                className={`text-[10px] font-bold truncate max-w-[116px] leading-tight ${taggedPres.className}`}
+                style={taggedPres.style}
+              >
+                {taggedRole.name}
+              </span>
+            )}
+            <UserBadgesInline
+              badges={getUserEquippedBadges(globalBadges, member)}
+              size="xs"
+            />
+          </div>
+        )}
         {(customStatusText || customStatusEmoji) && (
-          <p className="text-[11px] text-white/50 truncate leading-tight flex items-center gap-1">
+          <p className="mt-0.5 text-[11px] text-white/50 truncate leading-tight flex items-center gap-1">
             {customStatusEmoji && (
               <span className="shrink-0">
                 <TwemojiText text={customStatusEmoji} />
@@ -3552,9 +3558,9 @@ export function AppShellPage({
                               />
                             </div>
                             <div className="min-w-0 flex-1">
-                              <div className="flex items-center gap-1.5 min-w-0">
+                              <div className="flex items-center gap-1 min-w-0">
                                 <span
-                                  className={`text-[13px] truncate ${
+                                  className={`text-[13px] truncate min-w-0 ${
                                     isUnread ? 'font-bold text-white' : 'font-medium'
                                   } ${peerNamePres.className}`}
                                   style={peerNamePres.style}
@@ -3562,21 +3568,25 @@ export function AppShellPage({
                                   {peer.displayName || peer.username}
                                 </span>
                                 <VerifiedBadgeInline verified={peer.verified} size="xs" />
-                                <RankBadgeInline
-                                  rank={getUserGlobalRank(peer, resolvedGlobalRanks)}
-                                  compact
-                                />
                                 {isUnread && (
                                   <span
                                     aria-label="Unread direct message"
-                                    className="w-2 h-2 rounded-full bg-white shrink-0"
+                                    className="w-2 h-2 rounded-full bg-white shrink-0 ml-auto"
                                   />
                                 )}
                               </div>
+                              {getUserGlobalRank(peer, resolvedGlobalRanks) && (
+                                <div className="mt-0.5 flex items-center min-w-0">
+                                  <RankBadgeInline
+                                    rank={getUserGlobalRank(peer, resolvedGlobalRanks)}
+                                    compact
+                                  />
+                                </div>
+                              )}
                               {(resolved.customStatusText ||
                                 resolved.customStatusEmoji ||
                                 thread.lastMessageText) && (
-                                <p className="text-[11px] text-white/45 truncate leading-tight">
+                                <p className="mt-0.5 text-[11px] text-white/45 truncate leading-tight">
                                   {resolved.customStatusText || resolved.customStatusEmoji ? (
                                     <span className="inline-flex items-center gap-1">
                                       {resolved.customStatusEmoji && (
@@ -4955,7 +4965,7 @@ export function AppShellPage({
                   {showDmProfilePanel && (
                     <aside
                       aria-label="Direct message user profile"
-                      className="hidden lg:block w-[308px] shrink-0 h-full overflow-y-auto border-l border-white/[0.08] bg-black/25 p-3"
+                      className="hidden lg:block w-[300px] shrink-0 h-full overflow-y-auto overscroll-contain border-l border-white/[0.08] bg-black/25 p-2.5"
                     >
                       <ProfileCard
                         profile={activeDmPeer}
@@ -4997,22 +5007,23 @@ export function AppShellPage({
                           role="dialog"
                           aria-modal="true"
                           aria-label={`${selectedMember.displayName || selectedMember.username} profile`}
-                          className="fixed inset-0 z-[70] bg-black/75 overflow-y-auto flex items-center justify-center p-4 sm:p-6 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))]"
+                          className="fixed inset-0 z-[70] bg-black/75 overflow-y-auto overscroll-contain"
                         >
-                          <motion.div
-                            key={selectedMember.id}
-                            ref={popoutRef}
-                            initial={openAnim.initial}
-                            animate={openAnim.animate}
-                            exit={{
-                              ...closeAnim.exit,
-                              transition: closeAnim.transition,
-                            }}
-                            transition={openAnim.transition}
-                            onClick={(e) => e.stopPropagation()}
-                            style={{ willChange: 'transform, opacity' }}
-                            className="w-full max-w-[360px] sm:max-w-[380px] my-auto relative shadow-2xl"
-                          >
+                          <div className="min-h-full w-full flex items-center justify-center px-3 py-4 sm:p-6 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))]">
+                            <motion.div
+                              key={selectedMember.id}
+                              ref={popoutRef}
+                              initial={openAnim.initial}
+                              animate={openAnim.animate}
+                              exit={{
+                                ...closeAnim.exit,
+                                transition: closeAnim.transition,
+                              }}
+                              transition={openAnim.transition}
+                              onClick={(e) => e.stopPropagation()}
+                              style={{ willChange: 'transform, opacity' }}
+                              className="w-full max-w-[330px] sm:max-w-[344px] relative shadow-2xl"
+                            >
                             <ProfileCard
                               profile={selectedMember}
                               globalBadges={globalBadges}
@@ -5181,16 +5192,17 @@ export function AppShellPage({
                                         onClick={() =>
                                           setConfirmKickMemberId(selectedMember.id)
                                         }
-                                        className="w-full h-8 px-3 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/25 text-xs font-semibold text-rose-200 inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                                        className="w-full h-8 px-3 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/30 text-xs font-semibold text-rose-200 inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
                                       >
-                                        <UserX className="w-3.5 h-3.5" />
+                                        <UserMinus className="w-3.5 h-3.5" />
                                         <span>Kick from Server</span>
                                       </button>
                                     ))}
                                 </div>
                               );
                             })()}
-                          </motion.div>
+                            </motion.div>
+                          </div>
                         </motion.div>
                       );
                     })()}
@@ -5424,7 +5436,7 @@ export function AppShellPage({
                   }}
                   transition={openAnim.transition}
                   style={{ willChange: 'transform, opacity' }}
-                  className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] md:bottom-[60px] left-0 right-0 mx-auto md:mx-0 md:left-[80px] md:right-auto z-[75] w-[min(340px,calc(100vw-1rem))] max-h-[calc(100dvh-6.25rem)] md:max-h-[calc(100dvh-76px)] overflow-y-auto no-scrollbar shadow-2xl"
+                  className="fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom))] md:bottom-[56px] left-0 right-0 mx-auto md:mx-0 md:left-[76px] md:right-auto z-[75] w-[min(324px,calc(100vw-1rem))] max-h-[calc(100dvh-5.5rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] md:max-h-[calc(100dvh-72px)] overflow-y-auto overscroll-contain no-scrollbar shadow-2xl"
                 >
                   <ProfileCard
                     profile={user}
@@ -5455,7 +5467,7 @@ export function AppShellPage({
                         : undefined
                     }
                     footerContent={
-                      <div className="space-y-2.5">
+                      <div className="space-y-2">
                         <div className="grid grid-cols-2 gap-1.5">
                           {USER_STATUS_OPTIONS.map((opt) => {
                             const currentPref = user.status ?? 'online';
@@ -5468,7 +5480,7 @@ export function AppShellPage({
                                 type="button"
                                 disabled={savingStatus}
                                 onClick={() => handleQuickStatusChange(opt.id)}
-                                className={`h-8 px-2.5 rounded-lg text-xs font-semibold flex items-center gap-2 transition-colors cursor-pointer border ${
+                                className={`h-7 px-2 rounded-md text-[11px] font-semibold flex items-center gap-1.5 transition-colors cursor-pointer border ${
                                   selected
                                     ? 'bg-white text-black border-white'
                                     : 'bg-white/[0.05] hover:bg-white/[0.12] border-white/10 text-white/85'
@@ -5492,7 +5504,7 @@ export function AppShellPage({
                             onChange={(e) => setStatusEmojiInput(e.target.value.slice(0, 6))}
                             placeholder="😀"
                             aria-label="Custom status emoji"
-                            className="w-10 h-8 text-center rounded-lg discord-glass-input border text-[16px] sm:text-sm text-white placeholder:text-white/30 shrink-0"
+                            className="w-9 h-7 text-center rounded-md discord-glass-input border text-[16px] sm:text-xs text-white placeholder:text-white/30 shrink-0"
                           />
                           <input
                             type="text"
@@ -5506,7 +5518,7 @@ export function AppShellPage({
                             }}
                             placeholder="Set custom status..."
                             aria-label="Custom status text"
-                            className="flex-1 min-w-0 h-8 px-2.5 rounded-lg discord-glass-input border text-[16px] sm:text-xs text-white placeholder:text-white/35"
+                            className="flex-1 min-w-0 h-7 px-2 rounded-md discord-glass-input border text-[16px] sm:text-xs text-white placeholder:text-white/35"
                           />
                           {(statusCustomInput || statusEmojiInput) && (
                             <button
@@ -5515,16 +5527,16 @@ export function AppShellPage({
                               onClick={() => void handleClearCustomStatus()}
                               title="Clear custom status"
                               aria-label="Clear custom status"
-                              className="w-8 h-8 rounded-lg bg-white/[0.06] hover:bg-white/[0.14] border border-white/10 text-white/70 hover:text-white flex items-center justify-center shrink-0 cursor-pointer"
+                              className="w-7 h-7 rounded-md bg-white/[0.06] hover:bg-white/[0.14] border border-white/10 text-white/70 hover:text-white flex items-center justify-center shrink-0 cursor-pointer"
                             >
-                              <X className="w-3.5 h-3.5" />
+                              <X className="w-3 h-3" />
                             </button>
                           )}
                           <button
                             type="button"
                             disabled={savingStatus}
                             onClick={() => void handleSaveCustomStatus()}
-                            className="h-8 px-2.5 rounded-lg bg-white hover:bg-neutral-200 text-xs font-semibold text-black shrink-0 cursor-pointer disabled:opacity-50"
+                            className="h-7 px-2 rounded-md bg-white hover:bg-neutral-200 text-[11px] font-semibold text-black shrink-0 cursor-pointer disabled:opacity-50"
                           >
                             Save
                           </button>
@@ -5537,9 +5549,9 @@ export function AppShellPage({
                               setUserPopupOpen(false);
                               onOpenSettings();
                             }}
-                            className="flex-1 h-8 px-3 rounded-lg bg-white/[0.08] hover:bg-white/[0.15] text-xs font-semibold text-white inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                            className="flex-1 h-7 px-2.5 rounded-md bg-white/[0.08] hover:bg-white/[0.15] text-[11px] font-semibold text-white inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
                           >
-                            <Pencil className="w-3.5 h-3.5" />
+                            <Pencil className="w-3 h-3" />
                             <span>Edit Profile</span>
                           </button>
                           <button
@@ -5548,9 +5560,9 @@ export function AppShellPage({
                               setUserPopupOpen(false);
                               setAccountSwitcherOpen(true);
                             }}
-                            className="h-8 px-3 rounded-lg bg-white/[0.04] hover:bg-white/[0.12] border border-white/10 text-xs font-semibold text-white/85 hover:text-white inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                            className="h-7 px-2.5 rounded-md bg-white/[0.04] hover:bg-white/[0.12] border border-white/10 text-[11px] font-semibold text-white/85 hover:text-white inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
                           >
-                            <ArrowLeftRight className="w-3.5 h-3.5" />
+                            <ArrowLeftRight className="w-3 h-3" />
                             <span>Switch</span>
                           </button>
                         </div>

@@ -78,7 +78,7 @@ export function RankBadgeInline({
             ? `0 0 10px ${hexToRgba(primary, 0.45)}`
             : undefined,
         }}
-        className={`inline-flex items-center gap-1 rounded-[5px] border shrink-0 align-middle leading-none font-bold tracking-wide uppercase cursor-default select-none ${
+        className={`inline-flex items-center gap-1 rounded-[5px] border shrink-0 max-w-full overflow-hidden align-middle leading-none font-bold tracking-wide uppercase cursor-default select-none ${
           compact ? 'px-1.5 py-[2px] text-[9px]' : 'px-2 py-[3px] text-[10px]'
         } ${className}`}
       >
@@ -86,10 +86,11 @@ export function RankBadgeInline({
           <RoleIconGlyph
             icon={rank.icon}
             color={primary}
-            className={compact ? 'w-2.5 h-2.5' : 'w-3 h-3'}
+            className={`${compact ? 'w-2.5 h-2.5' : 'w-3 h-3'} shrink-0`}
           />
         )}
         <span
+          className="truncate"
           style={
             hasGradient
               ? {

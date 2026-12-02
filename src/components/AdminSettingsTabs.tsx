@@ -8,6 +8,7 @@ import {
   ClipboardList,
   Clock,
   Copy,
+  ExternalLink,
   Eye,
   EyeOff,
   ImagePlus,
@@ -15,6 +16,7 @@ import {
   Search,
   Shield,
   ShieldCheck,
+  Sparkles,
   Trash2,
   UserCheck,
   Users,
@@ -29,11 +31,17 @@ import {
 import {
   ADMIN_EMAIL,
   createGlobalBadge,
+  deleteBadgeApplication,
   deleteGlobalBadge,
   isAdminUser,
   isSuperAdmin,
   MAX_EQUIPPED_BADGES,
+  reviewBadgeApplication,
+  subscribeToAllBadgeApplications,
   updateBadgeAssignments,
+  updateBadgeDetails,
+  type BadgeApplication,
+  type BadgeApplicationStatus,
   type GlobalBadge,
 } from '../lib/badges';
 import {
@@ -72,6 +80,28 @@ export function AdminUsersTab({
   const [search, setSearch] = useState('');
   const [revealedIds, setRevealedIds] = useState<Record<string, boolean>>({});
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [togglingBadgeKey, setTogglingBadgeKey] = useState<string | null>(null);
+
+  async function handleToggleUserBadge(targetUser: UserProfile, badge: GlobalBadge) {
+    const key = `${targetUser.id}:${badge.id}`;
+    if (togglingBadgeKey) return;
+    setTogglingBadgeKey(key);
+    const hasBadge = badge.assignedUserIds.includes(targetUser.id);
+    const nextAssigned = hasBadge
+      ? badge.assignedUserIds.filter((id) => id !== targetUser.id)
+      : [...badge.assignedUserIds, targetUser.id];
+    const res = await updateBadgeAssignments(
+      actingUser,
+      badge.id,
+      nextAssigned,
+      badge.name,
+      badge.assignedUserIds,
+    );
+    setTogglingBadgeKey(null);
+    if (!res.ok) {
+      setError(res.error || 'Could not update badge assignment.');
+    }
+  }
 
   async function loadRecords() {
     setLoading(true);
@@ -388,40 +418,59 @@ export function AdminUsersTab({
                   </div>
                 </div>
 
-                {/* Badges summary */}
-                <div className="pt-2 border-t border-white/[0.08] flex flex-wrap items-center gap-2 text-[11px]">
-                  <span className="font-bold uppercase tracking-wider text-white/45">
-                    Badges ({assignedBadges.length} assigned, {(user.equippedBadgeIds ?? []).length}/{MAX_EQUIPPED_BADGES} equipped):
-                  </span>
-                  {assignedBadges.length === 0 ? (
-                    <span className="text-white/40">None</span>
+                {/* Badges assign & summary */}
+                <div className="pt-2.5 border-t border-white/[0.08] space-y-2 text-[11px]">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-bold uppercase tracking-wider text-white/45">
+                      Badges ({assignedBadges.length} assigned, {(user.equippedBadgeIds ?? []).length}/{MAX_EQUIPPED_BADGES} equipped)
+                    </span>
+                    {globalBadges.length > 0 && (
+                      <span className="text-[10.5px] text-white/40">
+                        Click a badge to grant or revoke
+                      </span>
+                    )}
+                  </div>
+                  {globalBadges.length === 0 ? (
+                    <span className="text-white/40">No global badges created yet</span>
                   ) : (
-                    assignedBadges.map((badge) => {
-                      const isEquipped = equippedSet.has(badge.id);
-                      return (
-                        <span
-                          key={badge.id}
-                          className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md border ${
-                            isEquipped
-                              ? 'bg-white/[0.14] border-white/35 text-white'
-                              : 'bg-white/[0.05] border-white/10 text-white/70'
-                          }`}
-                        >
-                          <img
-                            src={badge.imageUrl}
-                            alt={badge.name}
-                            referrerPolicy="no-referrer"
-                            className="w-3.5 h-3.5 object-contain"
-                          />
-                          <span>{badge.name}</span>
-                          {isEquipped && (
-                            <span className="text-[9px] uppercase font-bold text-white/85">
-                              Equipped
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {globalBadges.map((badge) => {
+                        const isAssigned = badge.assignedUserIds.includes(user.id);
+                        const isEquipped = equippedSet.has(badge.id);
+                        const busy = togglingBadgeKey === `${user.id}:${badge.id}`;
+                        return (
+                          <button
+                            key={badge.id}
+                            type="button"
+                            disabled={Boolean(togglingBadgeKey)}
+                            onClick={() => handleToggleUserBadge(user, badge)}
+                            title={
+                              isAssigned
+                                ? `Click to remove "${badge.name}" from @${user.username}`
+                                : `Click to grant "${badge.name}" to @${user.username}`
+                            }
+                            className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-md border transition-colors cursor-pointer disabled:opacity-50 ${
+                              isAssigned
+                                ? isEquipped
+                                  ? 'bg-white/[0.15] border-white/40 text-white'
+                                  : 'bg-emerald-500/15 border-emerald-400/35 text-emerald-100 hover:bg-emerald-500/25'
+                                : 'bg-black/30 border-white/10 text-white/50 hover:text-white hover:border-white/30'
+                            }`}
+                          >
+                            <img
+                              src={badge.imageUrl}
+                              alt={badge.name}
+                              referrerPolicy="no-referrer"
+                              className="w-3.5 h-3.5 object-contain"
+                            />
+                            <span>{badge.name}</span>
+                            <span className="text-[9px] uppercase font-bold">
+                              {busy ? '...' : isAssigned ? (isEquipped ? 'Equipped' : 'Owned') : '+ Give'}
                             </span>
-                          )}
-                        </span>
-                      );
-                    })
+                          </button>
+                        );
+                      })}
+                    </div>
                   )}
                 </div>
               </article>
@@ -496,6 +545,8 @@ export function AdminBadgesTab({
   const [usersLoading, setUsersLoading] = useState(true);
   const [badgeName, setBadgeName] = useState('');
   const [badgeImageUrl, setBadgeImageUrl] = useState('');
+  const [allowApplications, setAllowApplications] = useState(false);
+  const [applicationPrompt, setApplicationPrompt] = useState('');
   const [uploadingImage, setUploadingImage] = useState(false);
   const [selectedUserIds, setSelectedUserIds] = useState<string[]>([]);
   const [recipientSearch, setRecipientSearch] = useState('');
@@ -505,8 +556,17 @@ export function AdminBadgesTab({
 
   const [editingBadgeId, setEditingBadgeId] = useState<string | null>(null);
   const [editingUserIds, setEditingUserIds] = useState<string[]>([]);
+  const [assignSearch, setAssignSearch] = useState('');
+  const [editingAllowApps, setEditingAllowApps] = useState(false);
+  const [editingPrompt, setEditingPrompt] = useState('');
   const [savingAssign, setSavingAssign] = useState(false);
   const [togglingEquipId, setTogglingEquipId] = useState<string | null>(null);
+
+  const [badgeApps, setBadgeApps] = useState<BadgeApplication[]>([]);
+  const [appStatusFilter, setAppStatusFilter] = useState<'all' | BadgeApplicationStatus>('pending');
+  const [appSearch, setAppSearch] = useState('');
+  const [appNotes, setAppNotes] = useState<Record<string, string>>({});
+  const [busyAppId, setBusyAppId] = useState<string | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -524,8 +584,10 @@ export function AdminBadgesTab({
       .catch(() => {
         if (active) setUsersLoading(false);
       });
+    const unsubApps = subscribeToAllBadgeApplications(setBadgeApps);
     return () => {
       active = false;
+      unsubApps();
     };
   }, [actingUser.id, actingUser.email]);
 
@@ -539,6 +601,41 @@ export function AdminBadgesTab({
         u.email.toLowerCase().includes(q),
     );
   }, [allUsers, recipientSearch]);
+
+  const filteredAssignUsers = useMemo(() => {
+    const q = assignSearch.trim().toLowerCase();
+    if (!q) return allUsers;
+    return allUsers.filter(
+      (u) =>
+        u.username.toLowerCase().includes(q) ||
+        u.displayName.toLowerCase().includes(q) ||
+        u.email.toLowerCase().includes(q),
+    );
+  }, [allUsers, assignSearch]);
+
+  const badgeAppCounts = useMemo(
+    () => ({
+      all: badgeApps.length,
+      pending: badgeApps.filter((a) => a.status === 'pending').length,
+      accepted: badgeApps.filter((a) => a.status === 'accepted').length,
+      declined: badgeApps.filter((a) => a.status === 'declined').length,
+    }),
+    [badgeApps],
+  );
+
+  const filteredBadgeApps = useMemo(() => {
+    const q = appSearch.trim().toLowerCase();
+    return badgeApps.filter((a) => {
+      if (appStatusFilter !== 'all' && a.status !== appStatusFilter) return false;
+      if (!q) return true;
+      return (
+        a.badgeName.toLowerCase().includes(q) ||
+        a.username.toLowerCase().includes(q) ||
+        a.displayName.toLowerCase().includes(q) ||
+        a.reason.toLowerCase().includes(q)
+      );
+    });
+  }, [badgeApps, appStatusFilter, appSearch]);
 
   const equippedIds = actingUser.equippedBadgeIds ?? [];
   const equippedSet = useMemo(() => new Set(equippedIds), [equippedIds]);
@@ -606,6 +703,8 @@ export function AdminBadgesTab({
       name: badgeName,
       imageUrl: badgeImageUrl,
       assignedUserIds: selectedUserIds,
+      allowApplications,
+      applicationPrompt,
     });
     setCreating(false);
 
@@ -617,6 +716,8 @@ export function AdminBadgesTab({
     setBadgeName('');
     setBadgeImageUrl('');
     setSelectedUserIds([]);
+    setAllowApplications(false);
+    setApplicationPrompt('');
     setStatusMsg(
       `Created badge "${res.badge.name}" (${res.badge.assignedUserIds.length} recipient${res.badge.assignedUserIds.length === 1 ? '' : 's'}).`,
     );
@@ -656,19 +757,54 @@ export function AdminBadgesTab({
     if (savingAssign) return;
     setSavingAssign(true);
     setError('');
-    const res = await updateBadgeAssignments(
-      actingUser,
-      badge.id,
-      editingUserIds,
-      badge.name,
-    );
+    const [assignRes, detailsRes] = await Promise.all([
+      updateBadgeAssignments(
+        actingUser,
+        badge.id,
+        editingUserIds,
+        badge.name,
+        badge.assignedUserIds,
+      ),
+      updateBadgeDetails(actingUser, badge, {
+        allowApplications: editingAllowApps,
+        applicationPrompt: editingPrompt,
+      }),
+    ]);
     setSavingAssign(false);
-    if (!res.ok) {
-      setError(res.error || 'Could not update recipients.');
+    if (!assignRes.ok) {
+      setError(assignRes.error || 'Could not update recipients.');
+      return;
+    }
+    if (!detailsRes.ok) {
+      setError(detailsRes.error || 'Could not update application settings.');
       return;
     }
     setEditingBadgeId(null);
-    setStatusMsg(`Updated recipients for "${badge.name}".`);
+    setAssignSearch('');
+    setStatusMsg(`Updated assignments & settings for "${badge.name}".`);
+  }
+
+  async function handleReviewBadgeApp(
+    app: BadgeApplication,
+    status: BadgeApplicationStatus,
+  ) {
+    if (busyAppId) return;
+    setError('');
+    setStatusMsg('');
+    setBusyAppId(app.id);
+    const badge = globalBadges.find((b) => b.id === app.badgeId);
+    const note = appNotes[app.id] ?? app.adminNote ?? '';
+    const res = await reviewBadgeApplication(actingUser, badge, app, status, note);
+    setBusyAppId(null);
+    if (!res.ok) {
+      setError(res.error || 'Could not review badge application.');
+      return;
+    }
+    setStatusMsg(
+      status === 'accepted'
+        ? `Accepted @${app.username}'s application and granted "${app.badgeName}"!`
+        : `Updated @${app.username}'s "${app.badgeName}" application to ${status}.`,
+    );
   }
 
   async function handleDeleteBadge(badge: GlobalBadge) {
@@ -708,7 +844,7 @@ export function AdminBadgesTab({
             </h1>
           </div>
           <p className="mt-1 text-xs text-white/55">
-            Upload badge images, give them a name, and grant them freely to any members on Talky. Recipients can equip up to {MAX_EQUIPPED_BADGES} badges on their profile.
+            Create badges, assign them directly to users (newly granted badges auto-equip if under {MAX_EQUIPPED_BADGES}), or open applications so users can apply for the badges you made.
           </p>
         </div>
 
@@ -728,6 +864,176 @@ export function AdminBadgesTab({
         </div>
       )}
 
+      {/* Badge Applications Review Queue */}
+      <div className="mac-glass-subtle rounded-xl p-4 sm:p-5 border border-white/12 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-sm font-bold text-white flex items-center gap-2">
+              <Sparkles className="w-4 h-4 text-amber-300" />
+              <span>Badge Applications Inbox</span>
+              {badgeAppCounts.pending > 0 && (
+                <span className="px-1.5 py-0.5 rounded bg-amber-400 text-[10px] font-bold text-black tabular-nums">
+                  {badgeAppCounts.pending}
+                </span>
+              )}
+            </h2>
+            <p className="text-[11px] text-white/50 mt-0.5">
+              Accepting an application immediately grants and equips that badge on the user&apos;s profile.
+            </p>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative flex-1 min-w-[200px]">
+            <Search className="w-3.5 h-3.5 text-white/40 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="text"
+              value={appSearch}
+              onChange={(e) => setAppSearch(e.target.value)}
+              placeholder="Search badge applications..."
+              className="w-full h-9 pl-8 pr-3 rounded-lg discord-glass-input text-xs text-white placeholder:text-white/35 focus:outline-none focus:border-white/40"
+            />
+          </div>
+
+          <div className="flex flex-wrap gap-1">
+            {(
+              [
+                { key: 'pending', label: `Pending (${badgeAppCounts.pending})` },
+                { key: 'accepted', label: `Accepted (${badgeAppCounts.accepted})` },
+                { key: 'declined', label: `Declined (${badgeAppCounts.declined})` },
+                { key: 'all', label: `All (${badgeAppCounts.all})` },
+              ] as const
+            ).map((item) => (
+              <button
+                key={item.key}
+                type="button"
+                onClick={() => setAppStatusFilter(item.key)}
+                className={`px-2.5 py-1.5 rounded-lg text-[11px] font-medium border cursor-pointer tabular-nums ${
+                  appStatusFilter === item.key
+                    ? 'bg-white/[0.15] border-white/35 text-white'
+                    : 'bg-black/30 border-white/10 text-white/60 hover:text-white'
+                }`}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {filteredBadgeApps.length === 0 ? (
+          <div className="rounded-lg bg-black/30 border border-white/[0.08] p-5 text-center text-xs text-white/45">
+            No badge applications match this filter. Enable &ldquo;Allow Users to Apply&rdquo; on any badge below to start receiving requests.
+          </div>
+        ) : (
+          <div className="space-y-2.5">
+            {filteredBadgeApps.map((app) => {
+              const liveBadge = globalBadges.find((b) => b.id === app.badgeId);
+              const noteVal = appNotes[app.id] ?? app.adminNote ?? '';
+              return (
+                <div
+                  key={app.id}
+                  className="rounded-xl bg-black/35 border border-white/10 p-3.5 space-y-2.5"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <AvatarMedia
+                        avatarUrl={app.avatarUrl}
+                        avatarColor={app.avatarColor}
+                        avatarCrop={app.avatarCrop}
+                        sizeClass="w-8 h-8"
+                      />
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span className="text-xs font-bold text-white truncate">
+                            {app.displayName}
+                          </span>
+                          <span className="text-[11px] text-white/50">@{app.username}</span>
+                          <span className="text-white/30">→</span>
+                          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-white/[0.08] border border-white/15 text-[11px] font-semibold text-white">
+                            {(liveBadge?.imageUrl || app.badgeImageUrl) && (
+                              <img
+                                src={liveBadge?.imageUrl || app.badgeImageUrl}
+                                alt={app.badgeName}
+                                referrerPolicy="no-referrer"
+                                className="w-3.5 h-3.5 object-contain"
+                              />
+                            )}
+                            <span>{liveBadge?.name || app.badgeName}</span>
+                          </span>
+                          <span
+                            className={`px-1.5 py-0.5 rounded border text-[10px] font-semibold uppercase ${
+                              app.status === 'accepted'
+                                ? 'text-emerald-300 border-emerald-400/30 bg-emerald-500/12'
+                                : app.status === 'declined'
+                                  ? 'text-rose-300 border-rose-400/30 bg-rose-500/12'
+                                  : 'text-amber-300 border-amber-400/30 bg-amber-500/12'
+                            }`}
+                          >
+                            {app.status}
+                          </span>
+                        </div>
+                        <p className="text-[10.5px] text-white/45 tabular-nums">
+                          Submitted {new Date(app.submittedAt).toLocaleString()}
+                        </p>
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => deleteBadgeApplication(actingUser, app.id)}
+                      title="Delete application"
+                      className="w-7 h-7 rounded-lg flex items-center justify-center text-white/45 hover:text-rose-300 hover:bg-rose-500/15 cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+
+                  <div className="rounded-lg bg-black/40 border border-white/[0.07] p-2.5 space-y-1.5 text-xs">
+                    <p className="text-white/85 whitespace-pre-wrap break-words">{app.reason}</p>
+                    {app.proofUrl && (
+                      <div className="flex items-center gap-1.5 text-[11px] text-sky-300">
+                        <ExternalLink className="w-3 h-3 shrink-0" />
+                        <span className="truncate">{app.proofUrl}</span>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <input
+                      type="text"
+                      value={noteVal}
+                      onChange={(e) =>
+                        setAppNotes((prev) => ({ ...prev, [app.id]: e.target.value }))
+                      }
+                      placeholder="Optional note..."
+                      className="flex-1 min-w-[160px] h-8 px-2.5 rounded-lg discord-glass-input text-xs text-white placeholder:text-white/35 focus:outline-none focus:border-white/40"
+                    />
+                    <button
+                      type="button"
+                      disabled={busyAppId === app.id || !liveBadge}
+                      onClick={() => handleReviewBadgeApp(app, 'accepted')}
+                      className="h-8 px-3 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-xs font-semibold text-emerald-200 inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                    >
+                      <Check className="w-3.5 h-3.5" />
+                      <span>{app.status === 'accepted' ? 'Granted' : 'Accept & Grant'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busyAppId === app.id}
+                      onClick={() => handleReviewBadgeApp(app, 'declined')}
+                      className="h-8 px-3 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/35 text-xs font-semibold text-rose-200 inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                    >
+                      <XCircle className="w-3.5 h-3.5" />
+                      <span>Decline</span>
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
       {/* Create Badge Form */}
       <form
         onSubmit={handleCreateBadge}
@@ -736,7 +1042,7 @@ export function AdminBadgesTab({
         <div className="flex items-center justify-between gap-2">
           <h2 className="text-sm font-bold text-white">Create New Badge</h2>
           <span className="text-[11px] text-emerald-300 font-semibold">
-            Released • Full Recipient Control
+            Full Assignment & Applications
           </span>
         </div>
 
@@ -810,12 +1116,43 @@ export function AdminBadgesTab({
           </div>
         </div>
 
+        {/* Allow User Applications Toggle */}
+        <div className="pt-3 border-t border-white/10 space-y-2.5">
+          <label className="flex items-start gap-2.5 cursor-pointer select-none">
+            <input
+              type="checkbox"
+              checked={allowApplications}
+              onChange={(e) => setAllowApplications(e.target.checked)}
+              className="mt-0.5 rounded border-white/30 bg-black/50 accent-white"
+            />
+            <div>
+              <span className="text-xs font-semibold text-white block">
+                Allow Users to Apply for This Badge
+              </span>
+              <span className="text-[11px] text-white/50">
+                When enabled, users will see this badge under Badge Applications in Settings and can submit requests to earn it.
+              </span>
+            </div>
+          </label>
+
+          {allowApplications && (
+            <input
+              type="text"
+              maxLength={240}
+              value={applicationPrompt}
+              onChange={(e) => setApplicationPrompt(e.target.value)}
+              placeholder="Optional requirements / prompt shown to applicants (e.g. 'Share a bug you reported or project you shipped')..."
+              className="w-full h-10 sm:h-9 px-3 rounded-lg discord-glass-input text-[16px] sm:text-xs text-white placeholder:text-white/35 focus:outline-none focus:border-white/45"
+            />
+          )}
+        </div>
+
         {/* Assign To People */}
         <div className="pt-3 border-t border-white/10 space-y-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-[11px] font-bold uppercase tracking-wider text-white/70 inline-flex items-center gap-1.5">
               <Users className="w-3.5 h-3.5" />
-              Give Badge To ({selectedUserIds.length} selected)
+              Assign Badge To ({selectedUserIds.length} selected)
             </span>
 
             <div className="flex items-center gap-2">
@@ -903,9 +1240,6 @@ export function AdminBadgesTab({
           <button
             type="submit"
             disabled={creating || uploadingImage || !badgeName.trim() || !badgeImageUrl}
-            onClick={() => {
-              // handled by form onSubmit; keep creating spinner accurate
-            }}
             className="mac-glass-button glass-sheen-layer px-5 py-2 rounded-xl text-xs font-semibold text-white cursor-pointer disabled:opacity-45"
           >
             {creating ? 'Adding Badge...' : 'Add Badge'}
@@ -913,14 +1247,14 @@ export function AdminBadgesTab({
         </div>
       </form>
 
-      {/* Created Badges + Equip/Unequip (up to 7) */}
+      {/* Created Badges + Assign Users + Applications Settings */}
       <div className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-sm font-bold text-white">
             Your Badges & Global Catalog ({globalBadges.length})
           </h2>
           <span className="text-[11px] text-white/50">
-            Equip up to {MAX_EQUIPPED_BADGES} badges (shows in chat, online list & profile card)
+            Click &ldquo;Assign Users&rdquo; on any badge to grant it to people or toggle applications
           </span>
         </div>
 
@@ -964,6 +1298,11 @@ export function AdminBadgesTab({
                               Equipped
                             </span>
                           )}
+                          {badge.allowApplications && (
+                            <span className="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-200 border border-amber-400/35">
+                              Applications Open
+                            </span>
+                          )}
                         </div>
                         <p className="text-[11px] text-white/50">
                           Assigned to {badge.assignedUserIds.length}{' '}
@@ -994,18 +1333,38 @@ export function AdminBadgesTab({
 
                       <button
                         type="button"
+                        onClick={() =>
+                          updateBadgeDetails(actingUser, badge, {
+                            allowApplications: !badge.allowApplications,
+                          })
+                        }
+                        className={`px-2.5 py-1.5 rounded-lg text-xs font-medium border cursor-pointer transition-colors ${
+                          badge.allowApplications
+                            ? 'bg-amber-500/15 border-amber-400/35 text-amber-200 hover:bg-amber-500/25'
+                            : 'bg-white/[0.06] border-white/10 text-white/70 hover:text-white'
+                        }`}
+                      >
+                        {badge.allowApplications ? 'Close Apps' : 'Open Apps'}
+                      </button>
+
+                      <button
+                        type="button"
                         onClick={() => {
                           if (isEditingRecipients) {
                             setEditingBadgeId(null);
+                            setAssignSearch('');
                           } else {
                             setEditingBadgeId(badge.id);
                             setEditingUserIds([...badge.assignedUserIds]);
+                            setEditingAllowApps(Boolean(badge.allowApplications));
+                            setEditingPrompt(badge.applicationPrompt ?? '');
+                            setAssignSearch('');
                           }
                         }}
-                        className="px-3 py-1.5 rounded-lg text-xs font-medium text-white/80 hover:text-white bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 inline-flex items-center gap-1.5 cursor-pointer"
+                        className="px-3 py-1.5 rounded-lg text-xs font-semibold text-white bg-white/[0.1] hover:bg-white/[0.18] border border-white/20 inline-flex items-center gap-1.5 cursor-pointer"
                       >
                         <UserCheck className="w-3.5 h-3.5" />
-                        <span>{isEditingRecipients ? 'Close' : 'Recipients'}</span>
+                        <span>{isEditingRecipients ? 'Close' : 'Assign Users'}</span>
                       </button>
 
                       <button
@@ -1021,54 +1380,118 @@ export function AdminBadgesTab({
                   </div>
 
                   {isEditingRecipients && (
-                    <div className="pt-3 border-t border-white/10 space-y-2.5">
-                      <p className="text-[11px] font-bold uppercase tracking-wider text-white/60">
-                        Choose Recipients for {badge.name}
-                      </p>
-                      <div className="max-h-40 overflow-y-auto rounded-lg bg-black/35 border border-white/[0.08] divide-y divide-white/[0.06]">
-                        {allUsers.map((u) => {
-                          const isSelf = u.id === actingUser.id;
-                          const checked = editingUserIds.includes(u.id);
-                          return (
-                            <label
-                              key={u.id}
-                              className={`flex items-center justify-between gap-3 px-3 py-1.5 text-xs hover:bg-white/[0.05] cursor-pointer ${
-                                checked ? 'bg-white/[0.06]' : ''
-                              }`}
-                            >
-                              <div className="flex items-center gap-2 min-w-0">
-                                <input
-                                  type="checkbox"
-                                  checked={checked}
-                                  onChange={() => {
-                                    setEditingUserIds((prev) =>
-                                      prev.includes(u.id)
-                                        ? prev.filter((id) => id !== u.id)
-                                        : [...prev, u.id],
-                                    );
-                                  }}
-                                  className="rounded border-white/30 bg-black/50 accent-white"
-                                />
-                                <span className="font-semibold text-white truncate">
-                                  {u.displayName || u.username}
-                                </span>
-                                <span className="text-white/50 truncate">
-                                  @{u.username}
-                                </span>
-                              </div>
-                              {isSelf && (
-                                <span className="text-[10px] font-bold uppercase text-white/60 shrink-0">
-                                  You
-                                </span>
-                              )}
-                            </label>
-                          );
-                        })}
+                    <div className="pt-3 border-t border-white/10 space-y-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <p className="text-[11px] font-bold uppercase tracking-wider text-white/60">
+                          Assign &ldquo;{badge.name}&rdquo; ({editingUserIds.length} selected)
+                        </p>
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setEditingUserIds(allUsers.map((u) => u.id))}
+                            className="text-[11px] text-white/65 hover:text-white cursor-pointer"
+                          >
+                            Select All
+                          </button>
+                          <span className="text-white/25">•</span>
+                          <button
+                            type="button"
+                            onClick={() => setEditingUserIds([])}
+                            className="text-[11px] text-white/65 hover:text-white cursor-pointer"
+                          >
+                            Clear
+                          </button>
+                        </div>
                       </div>
+
+                      <div className="relative">
+                        <Search className="w-3.5 h-3.5 text-white/40 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                        <input
+                          type="text"
+                          value={assignSearch}
+                          onChange={(e) => setAssignSearch(e.target.value)}
+                          placeholder="Search users by name, @username, or email..."
+                          className="w-full h-9 pl-8 pr-3 rounded-lg discord-glass-input text-xs text-white placeholder:text-white/35 focus:outline-none focus:border-white/40"
+                        />
+                      </div>
+
+                      <div className="max-h-44 overflow-y-auto rounded-lg bg-black/35 border border-white/[0.08] divide-y divide-white/[0.06]">
+                        {filteredAssignUsers.length === 0 ? (
+                          <p className="p-3 text-xs text-white/45">No matching users.</p>
+                        ) : (
+                          filteredAssignUsers.map((u) => {
+                            const isSelf = u.id === actingUser.id;
+                            const checked = editingUserIds.includes(u.id);
+                            return (
+                              <label
+                                key={u.id}
+                                className={`flex items-center justify-between gap-3 px-3 py-1.5 text-xs hover:bg-white/[0.05] cursor-pointer ${
+                                  checked ? 'bg-white/[0.06]' : ''
+                                }`}
+                              >
+                                <div className="flex items-center gap-2 min-w-0">
+                                  <input
+                                    type="checkbox"
+                                    checked={checked}
+                                    onChange={() => {
+                                      setEditingUserIds((prev) =>
+                                        prev.includes(u.id)
+                                          ? prev.filter((id) => id !== u.id)
+                                          : [...prev, u.id],
+                                      );
+                                    }}
+                                    className="rounded border-white/30 bg-black/50 accent-white"
+                                  />
+                                  <span className="font-semibold text-white truncate">
+                                    {u.displayName || u.username}
+                                  </span>
+                                  <span className="text-white/50 truncate">
+                                    @{u.username}
+                                  </span>
+                                  <span className="text-white/35 truncate hidden sm:inline">
+                                    {u.email}
+                                  </span>
+                                </div>
+                                {isSelf && (
+                                  <span className="text-[10px] font-bold uppercase text-white/60 shrink-0">
+                                    You
+                                  </span>
+                                )}
+                              </label>
+                            );
+                          })
+                        )}
+                      </div>
+
+                      <div className="rounded-lg bg-black/30 border border-white/[0.08] p-3 space-y-2">
+                        <label className="flex items-center gap-2 text-xs font-semibold text-white cursor-pointer select-none">
+                          <input
+                            type="checkbox"
+                            checked={editingAllowApps}
+                            onChange={(e) => setEditingAllowApps(e.target.checked)}
+                            className="rounded border-white/30 bg-black/50 accent-white"
+                          />
+                          <span>Allow users to apply for this badge</span>
+                        </label>
+                        {editingAllowApps && (
+                          <input
+                            type="text"
+                            maxLength={240}
+                            value={editingPrompt}
+                            onChange={(e) => setEditingPrompt(e.target.value)}
+                            placeholder="Optional criteria / prompt for applicants..."
+                            className="w-full h-8 px-2.5 rounded-lg discord-glass-input text-xs text-white placeholder:text-white/35"
+                          />
+                        )}
+                      </div>
+
                       <div className="flex justify-end gap-2">
                         <button
                           type="button"
-                          onClick={() => setEditingBadgeId(null)}
+                          onClick={() => {
+                            setEditingBadgeId(null);
+                            setAssignSearch('');
+                          }}
                           className="px-3 py-1.5 rounded-lg text-xs text-white/65 hover:text-white cursor-pointer"
                         >
                           Cancel
@@ -1077,9 +1500,9 @@ export function AdminBadgesTab({
                           type="button"
                           disabled={savingAssign}
                           onClick={() => handleSaveAssignments(badge)}
-                          className="mac-glass-button px-3.5 py-1.5 rounded-lg text-xs font-semibold text-white cursor-pointer disabled:opacity-50"
+                          className="mac-glass-button px-4 py-1.5 rounded-lg text-xs font-semibold text-white cursor-pointer disabled:opacity-50"
                         >
-                          {savingAssign ? 'Saving...' : 'Save Recipients'}
+                          {savingAssign ? 'Saving...' : 'Save Assignments'}
                         </button>
                       </div>
                     </div>
