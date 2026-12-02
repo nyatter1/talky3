@@ -142,14 +142,35 @@ export function resolveMemberPresence(
   member: UserProfile,
   presenceMap: Record<string, PresenceRecord | undefined>,
   currentUserId?: string,
+  options?: { friendIds?: Set<string> },
 ): {
   status: EffectiveStatus;
   isActive: boolean;
   customStatusText: string;
   customStatusEmoji: string | null;
 } {
-  const rec = presenceMap[member.id];
   const isSelf = currentUserId === member.id;
+  const statusVis = member.privacy?.whoCanSeeStatus ?? 'everyone';
+  if (!isSelf) {
+    if (statusVis === 'nobody') {
+      return {
+        status: 'offline',
+        isActive: false,
+        customStatusText: '',
+        customStatusEmoji: null,
+      };
+    }
+    if (statusVis === 'friends' && !options?.friendIds?.has(member.id)) {
+      return {
+        status: 'offline',
+        isActive: false,
+        customStatusText: '',
+        customStatusEmoji: null,
+      };
+    }
+  }
+
+  const rec = presenceMap[member.id];
   const preferredStatus = normalizeUserStatus(rec?.status ?? member.status ?? 'online');
   const connected = rec ? Boolean(rec.online) : isSelf;
   const status: EffectiveStatus =

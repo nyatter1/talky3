@@ -3,12 +3,14 @@ import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   ArrowLeftRight,
+  Ban,
   Bot,
   Check,
   ChevronLeft,
   ChevronRight,
   LogOut,
   RotateCcw,
+  Shield,
   Snowflake,
   Sparkles,
   UserPlus,
@@ -17,12 +19,24 @@ import {
 import {
   AVATAR_COLORS,
   DEFAULT_CROP,
+  DEFAULT_PRIVACY_SETTINGS,
   USER_STATUS_OPTIONS,
+  normalizePrivacySettings,
   normalizeUserStatus,
   removeUserMedia,
+  type DmPrivacyLevel,
+  type FriendRequestPrivacyLevel,
+  type StatusPrivacyLevel,
   type UserProfile,
   updateUserProfile,
 } from '../lib/storage';
+import {
+  EMPTY_SOCIAL_STATE,
+  subscribeToAllUsers,
+  subscribeToUserSocialState,
+  unblockUser,
+  type SocialState,
+} from '../lib/social';
 import {
   removeMediaFromRegistryAndCloudinary,
   uploadMediaToCloudinary,
@@ -91,6 +105,7 @@ interface SettingsPageProps {
 
 type SettingsTab =
   | 'profiles'
+  | 'privacy'
   | 'switch-accounts'
   | 'install-app'
   | 'avatar-decorations'
@@ -132,6 +147,9 @@ export function SettingsPage({
   const [pendingCrop, setPendingCrop] = useState<PendingCrop | null>(null);
   const [saveError, setSaveError] = useState('');
   const [pendingStaffAppsCount, setPendingStaffAppsCount] = useState(0);
+  const [privacySocial, setPrivacySocial] = useState<SocialState>(EMPTY_SOCIAL_STATE);
+  const [privacyUsers, setPrivacyUsers] = useState<UserProfile[]>([]);
+  const [unblockingId, setUnblockingId] = useState<string | null>(null);
 
   useEffect(() => {
     if (!isAdmin) {
@@ -142,6 +160,16 @@ export function SettingsPage({
       setPendingStaffAppsCount(apps.filter((a) => a.status === 'pending').length);
     });
   }, [isAdmin]);
+
+  useEffect(() => {
+    if (activeTab !== 'privacy') return;
+    const unsubSocial = subscribeToUserSocialState(user.id, setPrivacySocial);
+    const unsubUsers = subscribeToAllUsers(setPrivacyUsers);
+    return () => {
+      unsubSocial();
+      unsubUsers();
+    };
+  }, [activeTab, user.id]);
 
   const [previewDecoIndex, setPreviewDecoIndex] = useState<number>(() => {
     if (!user.avatarDecorationId) return 0;
@@ -276,6 +304,8 @@ export function SettingsPage({
       (draft.profileCloseAnimationId ?? null) !== (user.profileCloseAnimationId ?? null) ||
       JSON.stringify(draft.equippedBadgeIds ?? []) !==
         JSON.stringify(user.equippedBadgeIds ?? []) ||
+      JSON.stringify(normalizePrivacySettings(draft.privacy)) !==
+        JSON.stringify(normalizePrivacySettings(user.privacy)) ||
       JSON.stringify(draft.avatarCrop) !== JSON.stringify(user.avatarCrop) ||
       JSON.stringify(draft.bannerCrop) !== JSON.stringify(user.bannerCrop) ||
       JSON.stringify(draft.profileBgCrop) !== JSON.stringify(user.profileBgCrop)
@@ -618,6 +648,7 @@ export function SettingsPage({
 
   const activeTabLabel: Record<SettingsTab, string> = {
     profiles: 'Profiles',
+    privacy: 'Privacy & Safety',
     'switch-accounts': 'Switch Accounts',
     'install-app': 'Install App',
     'avatar-decorations': 'Avatar Decorations',
@@ -714,6 +745,18 @@ export function SettingsPage({
             }`}
           >
             <span>Profiles</span>
+            <ChevronRight className="w-4 h-4 text-white/35 md:hidden" />
+          </button>
+          <button
+            type="button"
+            onClick={() => selectTab('privacy')}
+            className={`w-full text-left px-2.5 py-2 md:py-1.5 rounded-[6px] text-[15px] flex items-center justify-between transition-colors cursor-pointer ${
+              activeTab === 'privacy'
+                ? 'font-semibold text-white bg-white/[0.13] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
+                : 'font-medium text-white/60 hover:text-white/90 hover:bg-white/[0.06]'
+            }`}
+          >
+            <span>Privacy &amp; Safety</span>
             <ChevronRight className="w-4 h-4 text-white/35 md:hidden" />
           </button>
           <button
@@ -1600,6 +1643,313 @@ export function SettingsPage({
                 </div>
               </>
             )}
+
+            {activeTab === 'privacy' && (() => {
+              const currentPrivacy = normalizePrivacySettings(
+                draft.privacy ?? DEFAULT_PRIVACY_SETTINGS,
+              );
+              const blockedProfiles = Array.from(privacySocial.blockedIds)
+                .map((id) => privacyUsers.find((u) => u.id === id))
+                .filter((u): u is UserProfile => Boolean(u));
+
+              const dmOptions: Array<{
+                value: DmPrivacyLevel;
+                title: string;
+                desc: string;
+              }> = [
+                {
+                  value: 'everyone',
+                  title: 'Everyone',
+                  desc: 'Anyone on Talky can send you direct messages.',
+                },
+                {
+                  value: 'mutual_servers',
+                  title: 'Friends & Shared Servers',
+                  desc: 'Only friends or members who share a community server with you (excludes Talky HQ).',
+                },
+                {
+                  value: 'friends',
+                  title: 'Friends Only',
+                  desc: 'Only people on your friends list can message you.',
+                },
+                {
+                  value: 'nobody',
+                  title: 'Nobody',
+                  desc: 'Turn off incoming direct messages from everyone.',
+                },
+              ];
+
+              const friendOptions: Array<{
+                value: FriendRequestPrivacyLevel;
+                title: string;
+                desc: string;
+              }> = [
+                {
+                  value: 'everyone',
+                  title: 'Everyone',
+                  desc: 'Anyone on Talky can send you a friend request.',
+                },
+                {
+                  value: 'mutual_servers',
+                  title: 'Shared Servers Only',
+                  desc: 'Only members who share a community server with you (excludes Talky HQ).',
+                },
+                {
+                  value: 'nobody',
+                  title: 'Nobody',
+                  desc: 'Do not allow anyone to send you friend requests.',
+                },
+              ];
+
+              const statusOptions: Array<{
+                value: StatusPrivacyLevel;
+                title: string;
+                desc: string;
+              }> = [
+                {
+                  value: 'everyone',
+                  title: 'Everyone',
+                  desc: 'Show your online presence and custom status to everyone.',
+                },
+                {
+                  value: 'friends',
+                  title: 'Friends Only',
+                  desc: 'Only friends can see when you are active and view your custom status.',
+                },
+                {
+                  value: 'nobody',
+                  title: 'Nobody',
+                  desc: 'Appear offline to everyone and hide your custom status.',
+                },
+              ];
+
+              return (
+                <div className="space-y-7 max-w-[680px]">
+                  <div className="border-b border-white/10 pb-4">
+                    <h1
+                      className="text-[18px] font-bold uppercase tracking-wide text-white flex items-center gap-2"
+                      style={{ fontFamily: 'var(--font-display)' }}
+                    >
+                      <Shield className="w-4 h-4 text-white/85" />
+                      <span>Privacy &amp; Safety</span>
+                    </h1>
+                    <p className="mt-1 text-xs text-white/55">
+                      Control who can direct message you, send friend requests, or view your online status.
+                    </p>
+                  </div>
+
+                  {/* Direct Messages */}
+                  <section className="space-y-2.5">
+                    <div>
+                      <h2 className="text-xs font-bold uppercase tracking-wider text-white/75">
+                        Who Can Send You Direct Messages
+                      </h2>
+                      <p className="text-[11px] text-white/45 mt-0.5">
+                        Blocked users can never message you regardless of this setting.
+                      </p>
+                    </div>
+                    <div className="space-y-1.5">
+                      {dmOptions.map((opt) => {
+                        const selected = currentPrivacy.whoCanDm === opt.value;
+                        return (
+                          <button
+                            key={opt.value}
+                            type="button"
+                            onClick={() =>
+                              setDraft((prev) => ({
+                                ...prev,
+                                privacy: {
+                                  ...normalizePrivacySettings(prev.privacy),
+                                  whoCanDm: opt.value,
+                                },
+                              }))
+                            }
+                            className={`w-full px-3.5 py-2.5 rounded-xl border text-left flex items-center justify-between gap-3 transition-colors cursor-pointer ${
+                              selected
+                                ? 'bg-white/[0.12] border-white/45 text-white'
+                                : 'bg-black/30 border-white/10 text-white/75 hover:border-white/25 hover:text-white'
+                            }`}
+                          >
+                            <div className="min-w-0">
+                              <p className="text-sm font-semibold">{opt.title}</p>
+                              <p className="text-xs text-white/50 mt-0.5">{opt.desc}</p>
+                            </div>
+                            <span
+                              className={`w-4 h-4 rounded-full border shrink-0 flex items-center justify-center ${
+                                selected
+                                  ? 'border-white bg-white'
+                                  : 'border-white/30 bg-transparent'
+                              }`}
+                            >
+                              {selected && <span className="w-1.5 h-1.5 rounded-full bg-black" />}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </section>
+
+                  {/* Friend Requests */}
+                  <section className="border-t border-white/10 pt-5 space-y-2.5">
+                    <div>
+                      <h2 className="text-xs font-bold uppercase tracking-wider text-white/75">
+                        Who Can Send You Friend Requests
+                      </h2>
+                    </div>
+                    <div className="space-y-1.5">
+                      {friendOptions.map((opt) => {
+                        const selected = currentPrivacy.whoCanAddFriend === opt.value;
+                        return (
+                          <button
+                            key={opt.value}
+                            type="button"
+                            onClick={() =>
+                              setDraft((prev) => ({
+                                ...prev,
+                                privacy: {
+                                  ...normalizePrivacySettings(prev.privacy),
+                                  whoCanAddFriend: opt.value,
+                                },
+                              }))
+                            }
+                            className={`w-full px-3.5 py-2.5 rounded-xl border text-left flex items-center justify-between gap-3 transition-colors cursor-pointer ${
+                              selected
+                                ? 'bg-white/[0.12] border-white/45 text-white'
+                                : 'bg-black/30 border-white/10 text-white/75 hover:border-white/25 hover:text-white'
+                            }`}
+                          >
+                            <div className="min-w-0">
+                              <p className="text-sm font-semibold">{opt.title}</p>
+                              <p className="text-xs text-white/50 mt-0.5">{opt.desc}</p>
+                            </div>
+                            <span
+                              className={`w-4 h-4 rounded-full border shrink-0 flex items-center justify-center ${
+                                selected
+                                  ? 'border-white bg-white'
+                                  : 'border-white/30 bg-transparent'
+                              }`}
+                            >
+                              {selected && <span className="w-1.5 h-1.5 rounded-full bg-black" />}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </section>
+
+                  {/* Online & Custom Status Visibility */}
+                  <section className="border-t border-white/10 pt-5 space-y-2.5">
+                    <div>
+                      <h2 className="text-xs font-bold uppercase tracking-wider text-white/75">
+                        Who Can See Your Online &amp; Custom Status
+                      </h2>
+                    </div>
+                    <div className="space-y-1.5">
+                      {statusOptions.map((opt) => {
+                        const selected = currentPrivacy.whoCanSeeStatus === opt.value;
+                        return (
+                          <button
+                            key={opt.value}
+                            type="button"
+                            onClick={() =>
+                              setDraft((prev) => ({
+                                ...prev,
+                                privacy: {
+                                  ...normalizePrivacySettings(prev.privacy),
+                                  whoCanSeeStatus: opt.value,
+                                },
+                              }))
+                            }
+                            className={`w-full px-3.5 py-2.5 rounded-xl border text-left flex items-center justify-between gap-3 transition-colors cursor-pointer ${
+                              selected
+                                ? 'bg-white/[0.12] border-white/45 text-white'
+                                : 'bg-black/30 border-white/10 text-white/75 hover:border-white/25 hover:text-white'
+                            }`}
+                          >
+                            <div className="min-w-0">
+                              <p className="text-sm font-semibold">{opt.title}</p>
+                              <p className="text-xs text-white/50 mt-0.5">{opt.desc}</p>
+                            </div>
+                            <span
+                              className={`w-4 h-4 rounded-full border shrink-0 flex items-center justify-center ${
+                                selected
+                                  ? 'border-white bg-white'
+                                  : 'border-white/30 bg-transparent'
+                              }`}
+                            >
+                              {selected && <span className="w-1.5 h-1.5 rounded-full bg-black" />}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </section>
+
+                  {/* Blocked Accounts */}
+                  <section className="border-t border-white/10 pt-5 space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <div>
+                        <h2 className="text-xs font-bold uppercase tracking-wider text-white/75 flex items-center gap-1.5">
+                          <Ban className="w-3.5 h-3.5" />
+                          <span>Blocked Accounts</span>
+                        </h2>
+                        <p className="text-[11px] text-white/45 mt-0.5">
+                          Manage accounts you have blocked. Unblocking takes effect immediately.
+                        </p>
+                      </div>
+                      <span className="text-[11px] font-semibold text-white/50 tabular-nums">
+                        {blockedProfiles.length} Blocked
+                      </span>
+                    </div>
+
+                    {blockedProfiles.length === 0 ? (
+                      <div className="mac-glass-subtle rounded-xl border border-white/10 p-4 text-xs text-white/45">
+                        You have not blocked anyone.
+                      </div>
+                    ) : (
+                      <div className="space-y-2">
+                        {blockedProfiles.map((bp) => (
+                          <div
+                            key={bp.id}
+                            className="mac-glass-subtle rounded-xl border border-white/12 px-3.5 py-2.5 flex items-center justify-between gap-3"
+                          >
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              <AvatarMedia
+                                avatarUrl={bp.avatarUrl}
+                                avatarColor={bp.avatarColor}
+                                avatarCrop={bp.avatarCrop}
+                                sizeClass="w-8 h-8 shrink-0"
+                                logoClass="w-5 h-5"
+                              />
+                              <div className="min-w-0">
+                                <p className="text-sm font-semibold text-white truncate">
+                                  {bp.displayName || bp.username}
+                                </p>
+                                <p className="text-xs text-white/45 truncate">
+                                  @{bp.username}
+                                </p>
+                              </div>
+                            </div>
+                            <button
+                              type="button"
+                              disabled={unblockingId === bp.id}
+                              onClick={async () => {
+                                setUnblockingId(bp.id);
+                                await unblockUser(user, bp.id);
+                                setUnblockingId(null);
+                              }}
+                              className="h-8 px-3 rounded-lg bg-white/[0.08] hover:bg-white text-xs font-semibold text-white hover:text-black border border-white/15 transition-colors cursor-pointer disabled:opacity-50"
+                            >
+                              {unblockingId === bp.id ? 'Unblocking...' : 'Unblock'}
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </section>
+                </div>
+              );
+            })()}
 
             {activeTab === 'switch-accounts' && (
               <div className="space-y-6">

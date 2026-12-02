@@ -1,0 +1,641 @@
+import { dbGet, dbOnValue, dbRef, dbUpdate } from './rtdb';
+import { normalizeUserProfile, type UserProfile } from './storage';
+import {
+  DEFAULT_SERVER_ID,
+  type GlobalServerEntry,
+  type ServerProfile,
+} from './servers';
+
+export const DM_SERVER_ID = '__dm__';
+
+export interface FriendRecord {
+  userId: string;
+  createdAt: number;
+}
+
+export interface FriendRequestRecord {
+  fromId: string;
+  toId: string;
+  createdAt: number;
+}
+
+export interface BlockedRecord {
+  userId: string;
+  createdAt: number;
+}
+
+export interface DmThreadMeta {
+  dmId: string;
+  peerId: string;
+  createdAt: number;
+  lastMessageAt: number;
+  lastMessageText: string;
+  lastMessageSenderId: string;
+  hidden?: boolean;
+}
+
+export interface SocialState {
+  friendIds: Set<string>;
+  friends: FriendRecord[];
+  incomingRequests: FriendRequestRecord[];
+  outgoingRequests: FriendRequestRecord[];
+  blockedIds: Set<string>;
+  blockedByIds: Set<string>;
+  dmThreads: DmThreadMeta[];
+}
+
+export const EMPTY_SOCIAL_STATE: SocialState = {
+  friendIds: new Set(),
+  friends: [],
+  incomingRequests: [],
+  outgoingRequests: [],
+  blockedIds: new Set(),
+  blockedByIds: new Set(),
+  dmThreads: [],
+};
+
+export function getDmChannelId(userA: string, userB: string): string {
+  const [first, second] = [userA, userB].sort();
+  return `dm_${first}__${second}`;
+}
+
+export function getSharedServers(
+  userAId: string,
+  userBId: string,
+  globalServers: GlobalServerEntry[],
+  ownServers: ServerProfile[] = [],
+  options?: { excludeDefaultHq?: boolean },
+): ServerProfile[] {
+  const byId = new Map<string, ServerProfile>();
+  for (const entry of globalServers) {
+    if (options?.excludeDefaultHq && entry.server.id === DEFAULT_SERVER_ID) {
+      continue;
+    }
+    const hasA = entry.isMember || entry.memberIds.includes(userAId);
+    const hasB = entry.memberIds.includes(userBId);
+    if (hasA && hasB) {
+      byId.set(entry.server.id, entry.server);
+    }
+  }
+  for (const srv of ownServers) {
+    if (options?.excludeDefaultHq && srv.id === DEFAULT_SERVER_ID) {
+      continue;
+    }
+    if (byId.has(srv.id)) continue;
+    const membersA =
+      srv.ownerId === userAId || Boolean(srv.memberRoles?.[userAId]);
+    const membersB =
+      srv.ownerId === userBId || Boolean(srv.memberRoles?.[userBId]);
+    if (membersA && membersB) {
+      byId.set(srv.id, srv);
+    }
+  }
+  return Array.from(byId.values());
+}
+
+export interface SocialPermissionContext {
+  areFriends: boolean;
+  shareCustomServer: boolean;
+  hasBlockedTarget: boolean;
+  isBlockedByTarget: boolean;
+  hasIncomingRequest?: boolean;
+  hasOutgoingRequest?: boolean;
+}
+
+export function buildSocialPermissionContext(
+  currentUserId: string,
+  targetUserId: string,
+  social: SocialState,
+  globalServers: GlobalServerEntry[],
+  ownServers: ServerProfile[] = [],
+): SocialPermissionContext {
+  const sharedCustom = getSharedServers(
+    currentUserId,
+    targetUserId,
+    globalServers,
+    ownServers,
+    { excludeDefaultHq: true },
+  );
+  return {
+    areFriends: social.friendIds.has(targetUserId),
+    shareCustomServer: sharedCustom.length > 0,
+    hasBlockedTarget: social.blockedIds.has(targetUserId),
+    isBlockedByTarget: social.blockedByIds.has(targetUserId),
+    hasIncomingRequest: social.incomingRequests.some((r) => r.fromId === targetUserId),
+    hasOutgoingRequest: social.outgoingRequests.some((r) => r.toId === targetUserId),
+  };
+}
+
+export function computeDmPermission(
+  sender: UserProfile,
+  target: UserProfile,
+  ctx: SocialPermissionContext,
+): { allowed: boolean; reason?: string } {
+  if (sender.id === target.id) {
+    return { allowed: false, reason: 'You cannot send direct messages to yourself.' };
+  }
+  if (ctx.hasBlockedTarget) {
+    return {
+      allowed: false,
+      reason: `You blocked ${target.displayName || target.username}. Unblock them to send messages.`,
+    };
+  }
+  if (ctx.isBlockedByTarget) {
+    return {
+      allowed: false,
+      reason: 'Your message could not be delivered because this user has blocked you.',
+    };
+  }
+  const setting = target.privacy?.whoCanDm ?? 'everyone';
+  const name = target.displayName || target.username;
+  if (setting === 'nobody') {
+    return {
+      allowed: false,
+      reason: `${name} has disabled incoming direct messages in their privacy settings.`,
+    };
+  }
+  if (setting === 'friends' && !ctx.areFriends) {
+    return {
+      allowed: false,
+      reason: `${name} only accepts direct messages from friends.`,
+    };
+  }
+  if (setting === 'mutual_servers' && !ctx.areFriends && !ctx.shareCustomServer) {
+    return {
+      allowed: false,
+      reason: `${name} only accepts direct messages from friends or shared community server members.`,
+    };
+  }
+  return { allowed: true };
+}
+
+export function computeFriendRequestPermission(
+  sender: UserProfile,
+  target: UserProfile,
+  ctx: SocialPermissionContext,
+): { allowed: boolean; reason?: string } {
+  if (sender.id === target.id) {
+    return { allowed: false, reason: 'You cannot send a friend request to yourself.' };
+  }
+  if (ctx.areFriends) {
+    return { allowed: false, reason: 'You are already friends with this user.' };
+  }
+  if (ctx.hasBlockedTarget) {
+    return { allowed: false, reason: 'Unblock this user first to add them as a friend.' };
+  }
+  if (ctx.isBlockedByTarget) {
+    return { allowed: false, reason: 'Could not send friend request to this user.' };
+  }
+  if (ctx.hasOutgoingRequest) {
+    return { allowed: false, reason: 'Friend request already sent.' };
+  }
+  if (ctx.hasIncomingRequest) {
+    return { allowed: true };
+  }
+  const setting = target.privacy?.whoCanAddFriend ?? 'everyone';
+  const name = target.displayName || target.username;
+  if (setting === 'nobody') {
+    return {
+      allowed: false,
+      reason: `${name} is not accepting friend requests right now.`,
+    };
+  }
+  if (setting === 'mutual_servers' && !ctx.shareCustomServer) {
+    return {
+      allowed: false,
+      reason: `${name} only accepts friend requests from shared community server members.`,
+    };
+  }
+  return { allowed: true };
+}
+
+export function subscribeToAllUsers(
+  onChange: (users: UserProfile[]) => void,
+): () => void {
+  return dbOnValue(dbRef('users'), (snap) => {
+    if (!snap.exists()) {
+      onChange([]);
+      return;
+    }
+    const raw = snap.val() as Record<string, Partial<UserProfile>>;
+    const list: UserProfile[] = [];
+    for (const [uid, entry] of Object.entries(raw)) {
+      if (!entry || typeof entry !== 'object') continue;
+      list.push(normalizeUserProfile({ ...entry, id: uid }));
+    }
+    onChange(list);
+  });
+}
+
+export function subscribeToUserSocialState(
+  userId: string,
+  onChange: (state: SocialState) => void,
+): () => void {
+  if (!userId) {
+    onChange(EMPTY_SOCIAL_STATE);
+    return () => {};
+  }
+
+  let friends: FriendRecord[] = [];
+  let incomingRequests: FriendRequestRecord[] = [];
+  let outgoingRequests: FriendRequestRecord[] = [];
+  let blockedIds = new Set<string>();
+  let blockedByIds = new Set<string>();
+  let dmThreads: DmThreadMeta[] = [];
+
+  function emit() {
+    onChange({
+      friendIds: new Set(friends.map((f) => f.userId)),
+      friends,
+      incomingRequests,
+      outgoingRequests,
+      blockedIds,
+      blockedByIds,
+      dmThreads,
+    });
+  }
+
+  const unsubFriends = dbOnValue(dbRef(`social/friends/${userId}`), (snap) => {
+    if (!snap.exists()) {
+      friends = [];
+      emit();
+      return;
+    }
+    const raw = snap.val() as Record<string, Partial<FriendRecord>>;
+    const list: FriendRecord[] = [];
+    for (const [peerId, entry] of Object.entries(raw)) {
+      if (!entry) continue;
+      list.push({
+        userId: entry.userId || peerId,
+        createdAt: Number(entry.createdAt) || 0,
+      });
+    }
+    friends = list;
+    emit();
+  });
+
+  const unsubIncoming = dbOnValue(
+    dbRef(`social/friendRequests/incoming/${userId}`),
+    (snap) => {
+      if (!snap.exists()) {
+        incomingRequests = [];
+        emit();
+        return;
+      }
+      const raw = snap.val() as Record<string, Partial<FriendRequestRecord>>;
+      const list: FriendRequestRecord[] = [];
+      for (const [fromId, entry] of Object.entries(raw)) {
+        if (!entry) continue;
+        list.push({
+          fromId: entry.fromId || fromId,
+          toId: entry.toId || userId,
+          createdAt: Number(entry.createdAt) || 0,
+        });
+      }
+      list.sort((a, b) => b.createdAt - a.createdAt);
+      incomingRequests = list;
+      emit();
+    },
+  );
+
+  const unsubOutgoing = dbOnValue(
+    dbRef(`social/friendRequests/outgoing/${userId}`),
+    (snap) => {
+      if (!snap.exists()) {
+        outgoingRequests = [];
+        emit();
+        return;
+      }
+      const raw = snap.val() as Record<string, Partial<FriendRequestRecord>>;
+      const list: FriendRequestRecord[] = [];
+      for (const [toId, entry] of Object.entries(raw)) {
+        if (!entry) continue;
+        list.push({
+          fromId: entry.fromId || userId,
+          toId: entry.toId || toId,
+          createdAt: Number(entry.createdAt) || 0,
+        });
+      }
+      list.sort((a, b) => b.createdAt - a.createdAt);
+      outgoingRequests = list;
+      emit();
+    },
+  );
+
+  const unsubBlocked = dbOnValue(dbRef(`social/blocked/${userId}`), (snap) => {
+    if (!snap.exists()) {
+      blockedIds = new Set();
+      emit();
+      return;
+    }
+    const raw = snap.val() as Record<string, unknown>;
+    blockedIds = new Set(Object.keys(raw));
+    emit();
+  });
+
+  const unsubBlockedBy = dbOnValue(dbRef(`social/blockedBy/${userId}`), (snap) => {
+    if (!snap.exists()) {
+      blockedByIds = new Set();
+      emit();
+      return;
+    }
+    const raw = snap.val() as Record<string, unknown>;
+    blockedByIds = new Set(Object.keys(raw));
+    emit();
+  });
+
+  const unsubDms = dbOnValue(dbRef(`social/dms/${userId}`), (snap) => {
+    if (!snap.exists()) {
+      dmThreads = [];
+      emit();
+      return;
+    }
+    const raw = snap.val() as Record<string, Partial<DmThreadMeta>>;
+    const list: DmThreadMeta[] = [];
+    for (const [dmId, entry] of Object.entries(raw)) {
+      if (!entry || !entry.peerId) continue;
+      list.push({
+        dmId: entry.dmId || dmId,
+        peerId: entry.peerId,
+        createdAt: Number(entry.createdAt) || 0,
+        lastMessageAt: Number(entry.lastMessageAt) || Number(entry.createdAt) || 0,
+        lastMessageText: typeof entry.lastMessageText === 'string' ? entry.lastMessageText : '',
+        lastMessageSenderId: entry.lastMessageSenderId || '',
+        hidden: Boolean(entry.hidden),
+      });
+    }
+    list.sort((a, b) => b.lastMessageAt - a.lastMessageAt);
+    dmThreads = list;
+    emit();
+  });
+
+  return () => {
+    unsubFriends();
+    unsubIncoming();
+    unsubOutgoing();
+    unsubBlocked();
+    unsubBlockedBy();
+    unsubDms();
+  };
+}
+
+export async function sendFriendRequest(
+  sender: UserProfile,
+  target: UserProfile,
+  ctx: SocialPermissionContext,
+): Promise<{ ok: boolean; autoAccepted?: boolean; error?: string }> {
+  const perm = computeFriendRequestPermission(sender, target, ctx);
+  if (!perm.allowed) {
+    return { ok: false, error: perm.reason || 'Cannot send friend request.' };
+  }
+
+  try {
+    // Live-verify latest target profile & blocks before writing
+    const [targetSnap, targetBlockedSnap] = await Promise.all([
+      dbGet(dbRef(`users/${target.id}`)),
+      dbGet(dbRef(`social/blocked/${target.id}/${sender.id}`)),
+    ]);
+    if (!targetSnap.exists()) {
+      return { ok: false, error: 'User account no longer exists.' };
+    }
+    const freshTarget = normalizeUserProfile({
+      ...(targetSnap.val() as Partial<UserProfile>),
+      id: target.id,
+    });
+    const freshCheck = computeFriendRequestPermission(sender, freshTarget, {
+      ...ctx,
+      isBlockedByTarget: targetBlockedSnap.exists(),
+    });
+    if (!freshCheck.allowed) {
+      return { ok: false, error: freshCheck.reason || 'Cannot send friend request.' };
+    }
+
+    const now = Date.now();
+    // If target already sent an incoming request to sender, auto-accept!
+    const existingIncoming = await dbGet(
+      dbRef(`social/friendRequests/incoming/${sender.id}/${target.id}`),
+    );
+    if (existingIncoming.exists() || ctx.hasIncomingRequest) {
+      await acceptFriendRequest(sender, target.id);
+      return { ok: true, autoAccepted: true };
+    }
+
+    const reqPayload: FriendRequestRecord = {
+      fromId: sender.id,
+      toId: target.id,
+      createdAt: now,
+    };
+
+    await dbUpdate(dbRef(), {
+      [`social/friendRequests/incoming/${target.id}/${sender.id}`]: reqPayload,
+      [`social/friendRequests/outgoing/${sender.id}/${target.id}`]: reqPayload,
+    });
+    return { ok: true };
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : 'Could not send friend request.';
+    return { ok: false, error: msg };
+  }
+}
+
+export async function acceptFriendRequest(
+  actingUser: UserProfile,
+  requesterId: string,
+): Promise<{ ok: boolean; error?: string }> {
+  if (!actingUser?.id || !requesterId) {
+    return { ok: false, error: 'Invalid request.' };
+  }
+  const now = Date.now();
+  try {
+    await dbUpdate(dbRef(), {
+      [`social/friends/${actingUser.id}/${requesterId}`]: {
+        userId: requesterId,
+        createdAt: now,
+      },
+      [`social/friends/${requesterId}/${actingUser.id}`]: {
+        userId: actingUser.id,
+        createdAt: now,
+      },
+      [`social/friendRequests/incoming/${actingUser.id}/${requesterId}`]: null,
+      [`social/friendRequests/outgoing/${requesterId}/${actingUser.id}`]: null,
+      [`social/friendRequests/incoming/${requesterId}/${actingUser.id}`]: null,
+      [`social/friendRequests/outgoing/${actingUser.id}/${requesterId}`]: null,
+    });
+    return { ok: true };
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : 'Could not accept friend request.';
+    return { ok: false, error: msg };
+  }
+}
+
+export async function declineFriendRequest(
+  actingUser: UserProfile,
+  requesterId: string,
+): Promise<{ ok: boolean; error?: string }> {
+  try {
+    await dbUpdate(dbRef(), {
+      [`social/friendRequests/incoming/${actingUser.id}/${requesterId}`]: null,
+      [`social/friendRequests/outgoing/${requesterId}/${actingUser.id}`]: null,
+    });
+    return { ok: true };
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : 'Could not decline friend request.';
+    return { ok: false, error: msg };
+  }
+}
+
+export async function cancelFriendRequest(
+  actingUser: UserProfile,
+  targetId: string,
+): Promise<{ ok: boolean; error?: string }> {
+  try {
+    await dbUpdate(dbRef(), {
+      [`social/friendRequests/incoming/${targetId}/${actingUser.id}`]: null,
+      [`social/friendRequests/outgoing/${actingUser.id}/${targetId}`]: null,
+    });
+    return { ok: true };
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : 'Could not cancel friend request.';
+    return { ok: false, error: msg };
+  }
+}
+
+export async function removeFriend(
+  actingUser: UserProfile,
+  friendId: string,
+): Promise<{ ok: boolean; error?: string }> {
+  try {
+    await dbUpdate(dbRef(), {
+      [`social/friends/${actingUser.id}/${friendId}`]: null,
+      [`social/friends/${friendId}/${actingUser.id}`]: null,
+    });
+    return { ok: true };
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : 'Could not remove friend.';
+    return { ok: false, error: msg };
+  }
+}
+
+export async function blockUser(
+  actingUser: UserProfile,
+  targetId: string,
+): Promise<{ ok: boolean; error?: string }> {
+  if (!actingUser?.id || !targetId || actingUser.id === targetId) {
+    return { ok: false, error: 'Invalid user.' };
+  }
+  const now = Date.now();
+  try {
+    await dbUpdate(dbRef(), {
+      [`social/blocked/${actingUser.id}/${targetId}`]: {
+        userId: targetId,
+        createdAt: now,
+      },
+      [`social/blockedBy/${targetId}/${actingUser.id}`]: true,
+      [`social/friends/${actingUser.id}/${targetId}`]: null,
+      [`social/friends/${targetId}/${actingUser.id}`]: null,
+      [`social/friendRequests/incoming/${actingUser.id}/${targetId}`]: null,
+      [`social/friendRequests/outgoing/${targetId}/${actingUser.id}`]: null,
+      [`social/friendRequests/incoming/${targetId}/${actingUser.id}`]: null,
+      [`social/friendRequests/outgoing/${actingUser.id}/${targetId}`]: null,
+    });
+    return { ok: true };
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : 'Could not block user.';
+    return { ok: false, error: msg };
+  }
+}
+
+export async function unblockUser(
+  actingUser: UserProfile,
+  targetId: string,
+): Promise<{ ok: boolean; error?: string }> {
+  try {
+    await dbUpdate(dbRef(), {
+      [`social/blocked/${actingUser.id}/${targetId}`]: null,
+      [`social/blockedBy/${targetId}/${actingUser.id}`]: null,
+    });
+    return { ok: true };
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : 'Could not unblock user.';
+    return { ok: false, error: msg };
+  }
+}
+
+export async function openOrCreateDmThread(
+  actingUser: UserProfile,
+  peer: UserProfile,
+): Promise<{ ok: boolean; dmId: string; error?: string }> {
+  const dmId = getDmChannelId(actingUser.id, peer.id);
+  const now = Date.now();
+  try {
+    const existingSnap = await dbGet(dbRef(`social/dms/${actingUser.id}/${dmId}`));
+    if (existingSnap.exists()) {
+      const existing = existingSnap.val() as Partial<DmThreadMeta>;
+      if (existing.hidden) {
+        await dbUpdate(dbRef(`social/dms/${actingUser.id}/${dmId}`), {
+          hidden: false,
+        });
+      }
+      return { ok: true, dmId };
+    }
+
+    const thread: DmThreadMeta = {
+      dmId,
+      peerId: peer.id,
+      createdAt: now,
+      lastMessageAt: now,
+      lastMessageText: '',
+      lastMessageSenderId: '',
+      hidden: false,
+    };
+    await dbUpdate(dbRef(), {
+      [`social/dms/${actingUser.id}/${dmId}`]: thread,
+    });
+    return { ok: true, dmId };
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : 'Could not open direct message.';
+    return { ok: false, dmId, error: msg };
+  }
+}
+
+export async function hideDmThread(
+  actingUserId: string,
+  dmId: string,
+): Promise<void> {
+  if (!actingUserId || !dmId) return;
+  try {
+    await dbUpdate(dbRef(`social/dms/${actingUserId}/${dmId}`), {
+      hidden: true,
+    });
+  } catch {
+    // Ignore hide errors
+  }
+}
+
+export async function recordDmMessageActivity(
+  senderId: string,
+  peerId: string,
+  dmId: string,
+  previewText: string,
+): Promise<void> {
+  if (!senderId || !peerId || !dmId) return;
+  const now = Date.now();
+  const cleanPreview = previewText.trim().slice(0, 140);
+  try {
+    await dbUpdate(dbRef(), {
+      [`social/dms/${senderId}/${dmId}/dmId`]: dmId,
+      [`social/dms/${senderId}/${dmId}/peerId`]: peerId,
+      [`social/dms/${senderId}/${dmId}/lastMessageAt`]: now,
+      [`social/dms/${senderId}/${dmId}/lastMessageText`]: cleanPreview,
+      [`social/dms/${senderId}/${dmId}/lastMessageSenderId`]: senderId,
+      [`social/dms/${senderId}/${dmId}/hidden`]: false,
+      [`social/dms/${peerId}/${dmId}/dmId`]: dmId,
+      [`social/dms/${peerId}/${dmId}/peerId`]: senderId,
+      [`social/dms/${peerId}/${dmId}/lastMessageAt`]: now,
+      [`social/dms/${peerId}/${dmId}/lastMessageText`]: cleanPreview,
+      [`social/dms/${peerId}/${dmId}/lastMessageSenderId`]: senderId,
+      [`social/dms/${peerId}/${dmId}/hidden`]: false,
+    });
+  } catch {
+    // Ignore transient thread metadata update issues
+  }
+}

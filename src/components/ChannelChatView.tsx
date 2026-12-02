@@ -16,7 +16,7 @@ import {
   Upload,
   X,
 } from 'lucide-react';
-import { type UserProfile } from '../lib/storage';
+import { DEFAULT_CROP, type UserProfile } from '../lib/storage';
 import { type ServerProfile } from '../lib/servers';
 import {
   canAddReactions,
@@ -92,6 +92,7 @@ import { EmojiAutocompletePopup, EmojiBoard } from './EmojiBoard';
 import { MentionAutocompletePopup } from './MentionAutocompletePopup';
 import { ChatMessageRow } from './ChatMessageRow';
 import { PollModal } from './PollModal';
+import { AvatarMedia } from './ProfileMedia';
 import { TwemojiText } from './Twemoji';
 import { renderChannelGlyph } from './ServerSidebarItemView';
 import { FESTIVE_EMOJI_REGEX, triggerSnowBurst } from '../lib/snowfall';
@@ -106,6 +107,17 @@ interface PendingAttachment {
   error?: string;
 }
 
+export interface DmChatContext {
+  peer: UserProfile;
+  canSend: boolean;
+  blockedReason?: string;
+  isBlockedBySelf?: boolean;
+  onUnblock?: () => void;
+  canAddFriend?: boolean;
+  onAddFriend?: () => void;
+  onAfterMessageSent?: (previewText: string) => void;
+}
+
 interface ChannelChatViewProps {
   user: UserProfile;
   server: ServerProfile;
@@ -113,6 +125,7 @@ interface ChannelChatViewProps {
   members: UserProfile[];
   globalBadges?: GlobalBadge[];
   jumpTarget?: { messageId: string; nonce: number } | null;
+  dmContext?: DmChatContext;
   onMessagesChange?: (messages: ChannelMessage[]) => void;
   onSelectAuthor: (authorId: string) => void;
 }
@@ -364,6 +377,7 @@ export function ChannelChatView({
   members,
   globalBadges = [],
   jumpTarget = null,
+  dmContext,
   onMessagesChange,
   onSelectAuthor,
 }: ChannelChatViewProps) {
@@ -416,21 +430,26 @@ export function ChannelChatView({
   const onMessagesChangeRef = useRef(onMessagesChange);
   onMessagesChangeRef.current = onMessagesChange;
 
-  const canModerate = canManageMessages(user, server);
-  const canEditOwn = canEditOwnMessages(user, server);
-  const canDeleteOwn = canDeleteOwnMessages(user, server);
-  const canPin = canPinMessages(user, server);
-  const canSpeakInLocked = canSendInLocked(user, server);
-  const canSendBase = canSendMessages(user, server);
-  const canSpeak = canSendBase && (!channel.locked || canSpeakInLocked);
-  const canReply = canReplyMessages(user, server) && canSpeak;
-  const canReact = canAddReactions(user, server);
-  const canUploadMedia = canAttachFiles(user, server);
-  const canStartPoll = canCreatePolls(user, server);
-  const canSlash = canUseSlashCommands(user, server);
-  const canPingEveryone = canMentionEveryone(user, server);
-  const { exemptCooldown } = getAutoModExemptions(user, server);
-  const effectiveCooldownSec = getEffectiveCooldownSeconds(server, channel);
+  const isDm = Boolean(dmContext);
+  const canModerate = isDm ? false : canManageMessages(user, server);
+  const canEditOwn = isDm ? true : canEditOwnMessages(user, server);
+  const canDeleteOwn = isDm ? true : canDeleteOwnMessages(user, server);
+  const canPin = isDm ? true : canPinMessages(user, server);
+  const canSpeakInLocked = isDm ? true : canSendInLocked(user, server);
+  const canSendBase = isDm ? Boolean(dmContext?.canSend) : canSendMessages(user, server);
+  const canSpeak = isDm
+    ? Boolean(dmContext?.canSend)
+    : canSendBase && (!channel.locked || canSpeakInLocked);
+  const canReply = isDm ? Boolean(dmContext?.canSend) : canReplyMessages(user, server) && canSpeak;
+  const canReact = isDm ? Boolean(dmContext?.canSend) : canAddReactions(user, server);
+  const canUploadMedia = isDm ? Boolean(dmContext?.canSend) : canAttachFiles(user, server);
+  const canStartPoll = isDm ? Boolean(dmContext?.canSend) : canCreatePolls(user, server);
+  const canSlash = isDm ? true : canUseSlashCommands(user, server);
+  const canPingEveryone = isDm ? false : canMentionEveryone(user, server);
+  const { exemptCooldown } = isDm
+    ? { exemptCooldown: true }
+    : getAutoModExemptions(user, server);
+  const effectiveCooldownSec = isDm ? 0 : getEffectiveCooldownSeconds(server, channel);
 
   const lastOwnChannelMessageAt = useMemo(() => {
     let latest = 0;
@@ -445,20 +464,23 @@ export function ChannelChatView({
 
   const cooldownMsLeft = useMemo(() => {
     void nowTick;
+    if (isDm) return 0;
     return getRemainingCooldownMs(user, server, channel, lastOwnChannelMessageAt);
-  }, [user, server, channel, lastOwnChannelMessageAt, nowTick]);
+  }, [isDm, user, server, channel, lastOwnChannelMessageAt, nowTick]);
 
   const spamMuteMsLeft = useMemo(() => {
     void nowTick;
+    if (isDm) return 0;
     return getRemainingSpamMuteMs(user, server);
-  }, [user, server, nowTick]);
+  }, [isDm, user, server, nowTick]);
 
   const modTimeoutMsLeft = useMemo(() => {
     void nowTick;
+    if (isDm) return 0;
     if (checkIsOwner(user, server)) return 0;
     const until = server.memberTimeouts?.[user.id] ?? 0;
     return until > Date.now() ? until - Date.now() : 0;
-  }, [user, server, nowTick]);
+  }, [isDm, user, server, nowTick]);
 
   const cooldownSecLeft = Math.ceil(cooldownMsLeft / 1000);
   const spamMuteSecLeft = Math.ceil(spamMuteMsLeft / 1000);
@@ -1198,6 +1220,10 @@ export function ChannelChatView({
     const lowerCmd = rawTrimmed.toLowerCase();
 
     if (lowerCmd === '/ear') {
+      if (isDm) {
+        setSendError('Clearing channel chat is only available in servers.');
+        return;
+      }
       await handleClearServerChatCommand();
       return;
     }
@@ -1218,7 +1244,9 @@ export function ChannelChatView({
     }
 
     if (!canSpeak) {
-      setSendError('You do not have permission to send messages in this channel.');
+      setSendError(
+        dmContext?.blockedReason || 'You do not have permission to send messages in this channel.',
+      );
       return;
     }
 
@@ -1236,13 +1264,15 @@ export function ChannelChatView({
     const queuedAttachments = [...pendingAttachments];
     if (!trimmed && queuedAttachments.length === 0) return;
 
-    const autoModRes = evaluateOutgoingMessageAutoMod(
-      trimmed,
-      user,
-      server,
-      channel,
-      lastOwnChannelMessageAt,
-    );
+    const autoModRes = isDm
+      ? { ok: true, content: trimmed }
+      : evaluateOutgoingMessageAutoMod(
+          trimmed,
+          user,
+          server,
+          channel,
+          lastOwnChannelMessageAt,
+        );
     if (!autoModRes.ok) {
       setSendError(autoModRes.error || 'Blocked by server AutoMod.');
       setNowTick(Date.now());
@@ -1334,7 +1364,16 @@ export function ChannelChatView({
       }
     }
 
-    recordMessageSentForAutoMod(trimmed || 'media', user, server);
+    if (!isDm) {
+      recordMessageSentForAutoMod(trimmed || 'media', user, server);
+    } else {
+      const preview =
+        autoModRes.content ||
+        (uploadedAttachments.length > 0
+          ? `Sent ${uploadedAttachments.length} attachment${uploadedAttachments.length > 1 ? 's' : ''}`
+          : 'Message');
+      dmContext?.onAfterMessageSent?.(preview);
+    }
     if (FESTIVE_EMOJI_REGEX.test(autoModRes.content)) {
       triggerSnowBurst();
     }
@@ -1489,7 +1528,9 @@ export function ChannelChatView({
             <Upload className="w-6 h-6" />
           </div>
           <p className="text-sm font-semibold text-white">
-            Drop images or videos to upload to #{channel.name}
+            {dmContext
+              ? `Drop images or videos to send to @${dmContext.peer.username}`
+              : `Drop images or videos to upload to #${channel.name}`}
           </p>
           <p className="text-xs text-white/55">
             Supports multiple PNG, JPG, GIF, WebP, MP4, WebM, and MOV files
@@ -1508,36 +1549,70 @@ export function ChannelChatView({
           className="min-h-full flex flex-col justify-end space-y-4"
         >
           {/* Classic Discord Welcome Banner */}
-          <div className="max-w-xl space-y-2.5 pb-4 px-1 border-b border-white/[0.08]">
-            <div
-              className="w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-white/[0.08] border border-white/15 flex items-center justify-center text-white/80 overflow-hidden"
-              style={
-                server.theme?.accentColor && server.theme.accentColor !== '#ffffff'
-                  ? {
-                      borderColor: hexToRgba(server.theme.accentColor, 0.35),
-                      backgroundColor: hexToRgba(server.theme.accentColor, 0.12),
-                    }
-                  : undefined
-              }
-            >
-              {renderChannelGlyph(channel, 'w-6 h-6 sm:w-7 sm:h-7') || (
-                <span className="text-lg sm:text-xl font-bold text-white/70">
-                  {channel.prefixSymbol || '#'}
-                </span>
-              )}
+          {dmContext ? (
+            <div className="max-w-xl space-y-3 pb-4 px-1 border-b border-white/[0.08]">
+              <button
+                type="button"
+                onClick={() => onSelectAuthor(dmContext.peer.id)}
+                className="cursor-pointer inline-block rounded-full"
+                title={`View ${dmContext.peer.displayName || dmContext.peer.username}'s profile`}
+              >
+                <AvatarMedia
+                  avatarUrl={dmContext.peer.avatarUrl}
+                  avatarColor={dmContext.peer.avatarColor}
+                  avatarCrop={dmContext.peer.avatarCrop ?? DEFAULT_CROP}
+                  sizeClass="w-16 h-16 sm:w-20 sm:h-20"
+                  logoClass="w-10 h-10"
+                />
+              </button>
+              <div className="space-y-1">
+                <h2 className="text-xl sm:text-2xl font-bold text-white break-words">
+                  {dmContext.peer.displayName || dmContext.peer.username}
+                </h2>
+                <p className="text-sm font-medium text-white/60">
+                  @{dmContext.peer.username}
+                </p>
+                <p className="text-xs sm:text-sm text-white/55 pt-1">
+                  This is the beginning of your direct message history with{' '}
+                  <span className="font-semibold text-white/85">
+                    @{dmContext.peer.username}
+                  </span>
+                  .
+                </p>
+              </div>
             </div>
-            <h2
-              className={`text-xl sm:text-2xl font-bold text-white break-words ${buildChannelTextPresentation(channel).className}`}
-              style={buildChannelTextPresentation(channel).style}
-            >
-              Welcome to #{channel.name}!
-            </h2>
-            <p className="text-xs sm:text-sm text-white/55">
-              {channel.welcomeMessage?.trim() ||
-                channel.topic.trim() ||
-                `This is the start of the #${channel.name} channel.`}
-            </p>
-          </div>
+          ) : (
+            <div className="max-w-xl space-y-2.5 pb-4 px-1 border-b border-white/[0.08]">
+              <div
+                className="w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-white/[0.08] border border-white/15 flex items-center justify-center text-white/80 overflow-hidden"
+                style={
+                  server.theme?.accentColor && server.theme.accentColor !== '#ffffff'
+                    ? {
+                        borderColor: hexToRgba(server.theme.accentColor, 0.35),
+                        backgroundColor: hexToRgba(server.theme.accentColor, 0.12),
+                      }
+                    : undefined
+                }
+              >
+                {renderChannelGlyph(channel, 'w-6 h-6 sm:w-7 sm:h-7') || (
+                  <span className="text-lg sm:text-xl font-bold text-white/70">
+                    {channel.prefixSymbol || '#'}
+                  </span>
+                )}
+              </div>
+              <h2
+                className={`text-xl sm:text-2xl font-bold text-white break-words ${buildChannelTextPresentation(channel).className}`}
+                style={buildChannelTextPresentation(channel).style}
+              >
+                Welcome to #{channel.name}!
+              </h2>
+              <p className="text-xs sm:text-sm text-white/55">
+                {channel.welcomeMessage?.trim() ||
+                  channel.topic.trim() ||
+                  `This is the start of the #${channel.name} channel.`}
+              </p>
+            </div>
+          )}
 
           {/* Memoized Messages */}
           <div className="space-y-0.5">
@@ -1648,13 +1723,35 @@ export function ChannelChatView({
 
         {!canSpeak ? (
           <div className="space-y-0.5">
-            <div className="rounded-lg discord-glass-input px-4 py-3 flex items-center gap-2.5 text-xs text-white/55">
-              <Lock className="w-4 h-4 text-white/50 shrink-0" />
-              <span>
-                {channel.locked && !canSpeakInLocked
-                  ? 'This channel is read-only. You do not have permission to send messages here.'
-                  : 'You do not have permission to send messages in this channel.'}
-              </span>
+            <div className="rounded-lg discord-glass-input px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs text-white/65">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <Lock className="w-4 h-4 text-white/50 shrink-0" />
+                <span className="min-w-0">
+                  {dmContext
+                    ? dmContext.blockedReason || 'You cannot send direct messages to this user.'
+                    : channel.locked && !canSpeakInLocked
+                      ? 'This channel is read-only. You do not have permission to send messages here.'
+                      : 'You do not have permission to send messages in this channel.'}
+                </span>
+              </div>
+              {dmContext?.isBlockedBySelf && dmContext.onUnblock && (
+                <button
+                  type="button"
+                  onClick={dmContext.onUnblock}
+                  className="px-3 py-1.5 rounded-lg bg-white text-black hover:bg-neutral-200 text-xs font-semibold shrink-0 cursor-pointer transition-colors"
+                >
+                  Unblock
+                </button>
+              )}
+              {dmContext && !dmContext.isBlockedBySelf && dmContext.canAddFriend && dmContext.onAddFriend && (
+                <button
+                  type="button"
+                  onClick={dmContext.onAddFriend}
+                  className="px-3 py-1.5 rounded-lg bg-white text-black hover:bg-neutral-200 text-xs font-semibold shrink-0 cursor-pointer transition-colors"
+                >
+                  Send Friend Request
+                </button>
+              )}
             </div>
             <div className="h-6 px-1 flex items-center text-[11px] leading-none text-white/55 select-none" />
           </div>
@@ -1663,7 +1760,7 @@ export function ChannelChatView({
             {/* Slash Command Palette (/poll, /shrug, /tableflip, /unflip, /lenny, /ear) */}
             {showSlashCommandsMenu && (
               <div className="mb-1.5 rounded-xl discord-glass-popover overflow-hidden divide-y divide-white/[0.06]">
-                {isDeveloper && '/ear'.startsWith(composerText.trim().toLowerCase()) && (
+                {!isDm && isDeveloper && '/ear'.startsWith(composerText.trim().toLowerCase()) && (
                   <button
                     type="button"
                     onMouseDown={(e) => {
@@ -1913,9 +2010,11 @@ export function ChannelChatView({
                       aria-hidden="true"
                       className="pointer-events-none absolute inset-0 py-2 md:py-1.5 px-1 text-[16px] md:text-[14.5px] leading-[1.35] text-white/40 truncate select-none"
                     >
-                      {channel.locked
-                        ? `Message #${channel.name} (staff only)`
-                        : `Message #${channel.name}`}
+                      {dmContext
+                        ? `Message @${dmContext.peer.username}`
+                        : channel.locked
+                          ? `Message #${channel.name} (staff only)`
+                          : `Message #${channel.name}`}
                     </span>
                   )}
                   <div
@@ -1923,9 +2022,11 @@ export function ChannelChatView({
                     role="textbox"
                     aria-multiline="true"
                     aria-label={
-                      channel.locked
-                        ? `Message #${channel.name} (staff only)`
-                        : `Message #${channel.name}`
+                      dmContext
+                        ? `Message @${dmContext.peer.username}`
+                        : channel.locked
+                          ? `Message #${channel.name} (staff only)`
+                          : `Message #${channel.name}`
                     }
                     contentEditable
                     suppressContentEditableWarning

@@ -20,6 +20,51 @@ export const USER_STATUS_OPTIONS: Array<{
   { id: 'invisible', label: 'Invisible', description: 'Appear offline while signed in' },
 ];
 
+export type DmPrivacyLevel = 'everyone' | 'mutual_servers' | 'friends' | 'nobody';
+export type FriendRequestPrivacyLevel = 'everyone' | 'mutual_servers' | 'nobody';
+export type StatusPrivacyLevel = 'everyone' | 'friends' | 'nobody';
+
+export interface UserPrivacySettings {
+  whoCanDm: DmPrivacyLevel;
+  whoCanAddFriend: FriendRequestPrivacyLevel;
+  whoCanSeeStatus: StatusPrivacyLevel;
+}
+
+export const DEFAULT_PRIVACY_SETTINGS: UserPrivacySettings = {
+  whoCanDm: 'everyone',
+  whoCanAddFriend: 'everyone',
+  whoCanSeeStatus: 'everyone',
+};
+
+export function normalizePrivacySettings(
+  raw: Partial<UserPrivacySettings> | null | undefined,
+): UserPrivacySettings {
+  const whoCanDm: DmPrivacyLevel =
+    raw?.whoCanDm === 'mutual_servers' ||
+    raw?.whoCanDm === 'friends' ||
+    raw?.whoCanDm === 'nobody' ||
+    raw?.whoCanDm === 'everyone'
+      ? raw.whoCanDm
+      : 'everyone';
+  const whoCanAddFriend: FriendRequestPrivacyLevel =
+    raw?.whoCanAddFriend === 'mutual_servers' ||
+    raw?.whoCanAddFriend === 'nobody' ||
+    raw?.whoCanAddFriend === 'everyone'
+      ? raw.whoCanAddFriend
+      : 'everyone';
+  const whoCanSeeStatus: StatusPrivacyLevel =
+    raw?.whoCanSeeStatus === 'friends' ||
+    raw?.whoCanSeeStatus === 'nobody' ||
+    raw?.whoCanSeeStatus === 'everyone'
+      ? raw.whoCanSeeStatus
+      : 'everyone';
+  return {
+    whoCanDm,
+    whoCanAddFriend,
+    whoCanSeeStatus,
+  };
+}
+
 export function normalizeUserStatus(val: unknown): UserStatus {
   if (val === 'idle' || val === 'dnd' || val === 'invisible' || val === 'online') {
     return val;
@@ -59,6 +104,7 @@ export interface UserProfile {
   profileAnimationId: string | null;
   profileCloseAnimationId?: string | null;
   equippedBadgeIds?: string[];
+  privacy?: UserPrivacySettings;
   createdAt?: number;
   updatedAt?: number;
 }
@@ -246,6 +292,7 @@ export function normalizeUserProfile(raw: Partial<UserProfile> & { id: string })
             ),
           ).slice(0, 7)
         : [],
+    privacy: normalizePrivacySettings(raw.privacy),
     ...(typeof raw.createdAt === 'number' && Number.isFinite(raw.createdAt)
       ? { createdAt: raw.createdAt }
       : {}),
@@ -549,6 +596,7 @@ export async function createAccount(params: {
       profileFrameId: null,
       profileAnimationId: null,
       profileCloseAnimationId: null,
+      privacy: { ...DEFAULT_PRIVACY_SETTINGS },
       createdAt: now,
       updatedAt: now,
     };
@@ -725,6 +773,7 @@ export async function updateUserProfile(
       nameStyle: updated.nameStyle ?? null,
       profileCloseAnimationId: updated.profileCloseAnimationId ?? null,
       equippedBadgeIds: cleanBadges,
+      privacy: normalizePrivacySettings(updated.privacy ?? previousUser.privacy),
       updatedAt: now,
     };
     if (typeof finalUser.createdAt !== 'number' || !Number.isFinite(finalUser.createdAt)) {

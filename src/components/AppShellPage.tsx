@@ -6,6 +6,7 @@ import {
   AtSign,
   BarChart2,
   Bell,
+  Check,
   ChevronDown,
   ChevronLeft,
   Clock,
@@ -15,6 +16,7 @@ import {
   Lock,
   LogOut,
   MessageSquare,
+  PanelRight,
   Pencil,
   Pin,
   PinOff,
@@ -23,6 +25,7 @@ import {
   Settings,
   Snowflake,
   Sparkles,
+  UserPlus,
   UserX,
   Users,
   X,
@@ -39,6 +42,8 @@ import {
   DEFAULT_SERVER_ID,
   STATUS_SORT_RANK,
   completeServerOnboarding,
+  createDefaultChannelItem,
+  createDefaultServerProfile,
   isServerOwner,
   kickServerMember,
   leaveServer,
@@ -52,6 +57,28 @@ import {
   type PresenceRecord,
   type ServerProfile,
 } from '../lib/servers';
+import {
+  DM_SERVER_ID,
+  EMPTY_SOCIAL_STATE,
+  acceptFriendRequest,
+  blockUser,
+  buildSocialPermissionContext,
+  cancelFriendRequest,
+  computeDmPermission,
+  computeFriendRequestPermission,
+  declineFriendRequest,
+  getDmChannelId,
+  getSharedServers,
+  hideDmThread,
+  openOrCreateDmThread,
+  recordDmMessageActivity,
+  removeFriend,
+  sendFriendRequest,
+  subscribeToAllUsers,
+  subscribeToUserSocialState,
+  unblockUser,
+  type SocialState,
+} from '../lib/social';
 import {
   buildRoleNamePresentation,
   canAccessServerSettings,
@@ -85,7 +112,8 @@ import {
 } from '../lib/profileAnimations';
 import { getUserEquippedBadges, type GlobalBadge } from '../lib/badges';
 import { AvatarMedia } from './ProfileMedia';
-import { ProfileCard } from './ProfileCard';
+import { ProfileCard, type ProfileSocialActions } from './ProfileCard';
+import { FriendsView } from './FriendsView';
 import { UserBadgesInline } from './BadgeStrip';
 import { PresenceDot, RoleIconGlyph, STATUS_LABELS } from './StatusIndicator';
 import {
@@ -97,7 +125,7 @@ import {
   type DropPosition,
 } from './ServerSidebarItemView';
 import { ChannelDividerModal } from './ChannelDividerModal';
-import { ChannelChatView } from './ChannelChatView';
+import { ChannelChatView, type DmChatContext } from './ChannelChatView';
 import { CreateServerModal } from './CreateServerModal';
 import { AccountSwitcherModal } from './AccountSwitcherModal';
 import { InstallAppModal } from './PWAInstallModal';
@@ -468,7 +496,19 @@ export function AppShellPage({
   const [timingOutMember, setTimingOutMember] = useState(false);
   const [channelViewMode, setChannelViewMode] = useState<'my' | 'all'>('my');
 
+  const [allUsers, setAllUsers] = useState<UserProfile[]>([]);
+  const [socialState, setSocialState] = useState<SocialState>(EMPTY_SOCIAL_STATE);
+  const [dmView, setDmView] = useState<'friends' | 'chat'>('friends');
+  const [activeDmPeerId, setActiveDmPeerId] = useState<string | null>(null);
+  const [dmSidebarSearch, setDmSidebarSearch] = useState('');
+  const [dmPickerOpen, setDmPickerOpen] = useState(false);
+  const [showDmProfilePanel, setShowDmProfilePanel] = useState(true);
+  const [socialBusyAction, setSocialBusyAction] = useState<string | null>(null);
+  const [socialError, setSocialError] = useState('');
+
   const serverMenuRef = useRef<HTMLDivElement>(null);
+  const dmPickerRef = useRef<HTMLDivElement>(null);
+  const dmSearchInputRef = useRef<HTMLInputElement>(null);
   const popoutRef = useRef<HTMLDivElement>(null);
   const userPopupRef = useRef<HTMLDivElement>(null);
   const userBarBtnRef = useRef<HTMLButtonElement>(null);
@@ -514,6 +554,17 @@ export function AppShellPage({
   useEffect(() => {
     setLastSeenMap(loadChannelLastSeenMap(user.id));
     notifiedMsgIdsRef.current.clear();
+    setActiveDmPeerId(null);
+    setDmView('friends');
+    setSocialError('');
+  }, [user.id]);
+
+  useEffect(() => {
+    return subscribeToAllUsers(setAllUsers);
+  }, []);
+
+  useEffect(() => {
+    return subscribeToUserSocialState(user.id, setSocialState);
   }, [user.id]);
 
   useEffect(() => {
@@ -582,7 +633,9 @@ export function AppShellPage({
   useEffect(() => {
     setMemberActionError('');
     setConfirmKickMemberId(null);
-  }, [selectedMemberId]);
+    setSocialError('');
+    setSocialBusyAction(null);
+  }, [selectedMemberId, activeDmPeerId]);
 
   useEffect(() => {
     if (
@@ -610,7 +663,7 @@ export function AppShellPage({
     setPinnedDrawerOpen(false);
     setSearchDrawerOpen(false);
     setSearchQuery('');
-  }, [activeChannelId]);
+  }, [activeChannelId, activeDmPeerId, activeSpace, dmView]);
 
   useEffect(() => {
     if (!user?.id) return;
@@ -622,24 +675,73 @@ export function AppShellPage({
     [visibleChannels, activeChannelId],
   );
 
+  const allUsersMap = useMemo(() => {
+    const map = new Map<string, UserProfile>();
+    for (const u of allUsers) map.set(u.id, u);
+    for (const m of members) map.set(m.id, m);
+    map.set(user.id, user);
+    return map;
+  }, [allUsers, members, user]);
+
+  const activeDmPeer = useMemo(
+    () => (activeDmPeerId ? allUsersMap.get(activeDmPeerId) ?? null : null),
+    [activeDmPeerId, allUsersMap],
+  );
+
+  const activeDmId = useMemo(
+    () => (activeDmPeer ? getDmChannelId(user.id, activeDmPeer.id) : null),
+    [user.id, activeDmPeer],
+  );
+
+  const dmVirtualServer = useMemo<ServerProfile>(
+    () => ({
+      ...createDefaultServerProfile(),
+      id: DM_SERVER_ID,
+      name: 'Direct Messages',
+      ownerId: user.id,
+      ownerEmail: user.email,
+    }),
+    [user.id, user.email],
+  );
+
+  const dmVirtualChannel = useMemo<ServerChannelItem | null>(
+    () =>
+      activeDmPeer && activeDmId
+        ? createDefaultChannelItem(0, {
+            id: activeDmId,
+            name: activeDmPeer.displayName || activeDmPeer.username,
+          })
+        : null,
+    [activeDmPeer, activeDmId],
+  );
+
+  const visibleDmThreads = useMemo(
+    () =>
+      socialState.dmThreads.filter(
+        (t) => !t.hidden && t.peerId !== user.id && allUsersMap.has(t.peerId),
+      ),
+    [socialState.dmThreads, user.id, allUsersMap],
+  );
+
   const activeChannelRef = useRef({
     space: activeSpace,
     serverId: server.id,
     channelId: activeChannel?.id ?? null,
+    dmView,
+    dmId: activeDmId,
   });
   activeChannelRef.current = {
     space: activeSpace,
     serverId: server.id,
     channelId: activeChannel?.id ?? null,
+    dmView,
+    dmId: activeDmId,
   };
 
   const memberLookupRef = useRef<Map<string, UserProfile>>(new Map());
   useEffect(() => {
-    const map = new Map<string, UserProfile>();
-    for (const m of members) map.set(m.id, m);
-    map.set(user.id, user);
-    memberLookupRef.current = map;
-  }, [members, user]);
+    memberLookupRef.current = allUsersMap;
+  }, [allUsersMap]);
 
   function markChannelSeen(srvId: string, chId: string, ts = Date.now()) {
     const key = `${srvId}/${chId}`;
@@ -671,6 +773,30 @@ export function AppShellPage({
       window.removeEventListener('focus', onVis);
     };
   }, [activeSpace, server.id, activeChannel?.id, user.id]);
+
+  const activeDmThreadMeta = useMemo(
+    () => (activeDmId ? visibleDmThreads.find((t) => t.dmId === activeDmId) ?? null : null),
+    [visibleDmThreads, activeDmId],
+  );
+
+  useEffect(() => {
+    if (activeSpace !== 'dms' || dmView !== 'chat' || !activeDmId) return;
+    const ts = Math.max(Date.now(), activeDmThreadMeta?.lastMessageAt ?? 0);
+    const markVisible = () => {
+      if (typeof document === 'undefined' || !document.hidden) {
+        markChannelSeen(DM_SERVER_ID, activeDmId, ts);
+      }
+    };
+    markVisible();
+
+    const onVis = () => markVisible();
+    document.addEventListener('visibilitychange', onVis);
+    window.addEventListener('focus', onVis);
+    return () => {
+      document.removeEventListener('visibilitychange', onVis);
+      window.removeEventListener('focus', onVis);
+    };
+  }, [activeSpace, dmView, activeDmId, activeDmThreadMeta?.lastMessageAt, user.id]);
 
   const watchTargetsKey = useMemo(() => {
     const keys: string[] = [];
@@ -883,13 +1009,32 @@ export function AppShellPage({
     };
   }, [channelHeads, lastSeenMap, activeSpace, server.id, activeChannel?.id, user]);
 
+  const unreadDmCount = useMemo(() => {
+    let count = 0;
+    for (const thread of visibleDmThreads) {
+      if (!thread.lastMessageSenderId || thread.lastMessageSenderId === user.id) continue;
+      const focused =
+        activeSpace === 'dms' &&
+        dmView === 'chat' &&
+        activeDmId === thread.dmId &&
+        (typeof document === 'undefined' || !document.hidden);
+      if (focused) continue;
+      const seenAt = lastSeenMap[`${DM_SERVER_ID}/${thread.dmId}`] ?? 0;
+      if (thread.lastMessageAt > seenAt) count += 1;
+    }
+    return count;
+  }, [visibleDmThreads, user.id, activeSpace, dmView, activeDmId, lastSeenMap]);
+
+  const totalDmNotifications = socialState.incomingRequests.length + unreadDmCount;
+  const totalAppNotifications = totalUnreadMentions + totalDmNotifications;
+
   useEffect(() => {
     if (typeof document === 'undefined') return;
-    document.title = totalUnreadMentions > 0 ? `(${totalUnreadMentions}) Talky v3` : 'Talky v3';
+    document.title = totalAppNotifications > 0 ? `(${totalAppNotifications}) Talky v3` : 'Talky v3';
     return () => {
       document.title = 'Talky v3';
     };
-  }, [totalUnreadMentions]);
+  }, [totalAppNotifications]);
 
   useEffect(() => {
     function handlePointerDown(e: MouseEvent) {
@@ -899,6 +1044,13 @@ export function AppShellPage({
         !serverMenuRef.current.contains(e.target as Node)
       ) {
         setServerMenuOpen(false);
+      }
+      if (
+        dmPickerOpen &&
+        dmPickerRef.current &&
+        !dmPickerRef.current.contains(e.target as Node)
+      ) {
+        setDmPickerOpen(false);
       }
       if (
         userPopupOpen &&
@@ -912,12 +1064,16 @@ export function AppShellPage({
     function handleKeyDown(e: KeyboardEvent) {
       if (e.key === 'Escape') {
         setServerMenuOpen(false);
+        setDmPickerOpen(false);
         setSelectedMemberId(null);
         setUserPopupOpen(false);
         setPinnedDrawerOpen(false);
         setSearchDrawerOpen(false);
       }
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f' && activeSpace === 'server' && activeChannel) {
+      const hasSearchableChat =
+        (activeSpace === 'server' && Boolean(activeChannel)) ||
+        (activeSpace === 'dms' && dmView === 'chat' && Boolean(activeDmPeer));
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f' && hasSearchableChat) {
         e.preventDefault();
         setPinnedDrawerOpen(false);
         setSearchDrawerOpen(true);
@@ -930,7 +1086,7 @@ export function AppShellPage({
       document.removeEventListener('mousedown', handlePointerDown);
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [serverMenuOpen, userPopupOpen, activeSpace, activeChannel]);
+  }, [serverMenuOpen, dmPickerOpen, userPopupOpen, activeSpace, activeChannel, dmView, activeDmPeer]);
 
   const pinnedMessages = useMemo(
     () =>
@@ -1028,7 +1184,9 @@ export function AppShellPage({
     const offline: MemberWithPresence[] = [];
 
     for (const member of allMembers) {
-      const resolved = resolveMemberPresence(member, presence, user.id);
+      const resolved = resolveMemberPresence(member, presence, user.id, {
+        friendIds: socialState.friendIds,
+      });
       const entry: MemberWithPresence = {
         member,
         ...resolved,
@@ -1079,7 +1237,7 @@ export function AppShellPage({
       roleGroups: groups,
       ungroupedOnline: ungrouped,
     };
-  }, [members, presence, user, server]);
+  }, [members, presence, user, server, socialState.friendIds]);
 
   const selfPresence = useMemo(
     () => resolveMemberPresence(user, presence, user.id),
@@ -1089,13 +1247,118 @@ export function AppShellPage({
   const selectedMember = useMemo(() => {
     if (!selectedMemberId) return null;
     if (selectedMemberId === user.id) return user;
-    return members.find((m) => m.id === selectedMemberId) ?? null;
-  }, [selectedMemberId, members, user]);
+    return allUsersMap.get(selectedMemberId) ?? null;
+  }, [selectedMemberId, allUsersMap, user]);
 
   const selectedMemberPresence = useMemo(() => {
     if (!selectedMember) return null;
-    return resolveMemberPresence(selectedMember, presence, user.id);
-  }, [selectedMember, presence, user.id]);
+    return resolveMemberPresence(selectedMember, presence, user.id, {
+      friendIds: socialState.friendIds,
+    });
+  }, [selectedMember, presence, user.id, socialState.friendIds]);
+
+  const activeDmPeerPresence = useMemo(() => {
+    if (!activeDmPeer) return null;
+    return resolveMemberPresence(activeDmPeer, presence, user.id, {
+      friendIds: socialState.friendIds,
+    });
+  }, [activeDmPeer, presence, user.id, socialState.friendIds]);
+
+  function handleOpenDm(peer: UserProfile) {
+    if (!peer || peer.id === user.id) return;
+    const dmId = getDmChannelId(user.id, peer.id);
+    setActiveSpace('dms');
+    setDmView('chat');
+    setActiveDmPeerId(peer.id);
+    setSelectedMemberId(null);
+    setDmPickerOpen(false);
+    setDmSidebarSearch('');
+    setMobilePanel('chat');
+    markChannelSeen(DM_SERVER_ID, dmId, Date.now());
+    void openOrCreateDmThread(user, peer);
+  }
+
+  function buildSocialActionsForTarget(
+    target: UserProfile,
+    options?: { includeMessage?: boolean },
+  ): ProfileSocialActions | undefined {
+    if (!target || target.id === user.id) return undefined;
+    const ctx = buildSocialPermissionContext(
+      user.id,
+      target.id,
+      socialState,
+      globalServers,
+      servers,
+    );
+    const dmPerm = computeDmPermission(user, target, ctx);
+    const friendPerm = computeFriendRequestPermission(user, target, ctx);
+    const mutualServers = getSharedServers(
+      user.id,
+      target.id,
+      globalServers,
+      servers,
+      { excludeDefaultHq: true },
+    );
+
+    const runAction = async (
+      actionKey: string,
+      fn: () => Promise<{ ok: boolean; error?: string }>,
+    ) => {
+      if (socialBusyAction) return;
+      setSocialError('');
+      setSocialBusyAction(actionKey);
+      const res = await fn();
+      setSocialBusyAction(null);
+      if (!res.ok && res.error) {
+        setSocialError(res.error);
+      }
+    };
+
+    return {
+      areFriends: ctx.areFriends,
+      incomingRequest: Boolean(ctx.hasIncomingRequest),
+      outgoingRequest: Boolean(ctx.hasOutgoingRequest),
+      isBlocked: ctx.hasBlockedTarget,
+      isBlockedByTarget: ctx.isBlockedByTarget,
+      dmAllowed: dmPerm.allowed,
+      dmReason: dmPerm.reason,
+      friendAllowed: friendPerm.allowed,
+      friendReason: friendPerm.reason,
+      mutualServerNames: mutualServers.map((s) => s.name),
+      busyAction: socialBusyAction,
+      actionError: socialError,
+      onMessage:
+        options?.includeMessage === false ? undefined : () => handleOpenDm(target),
+      onAddFriend: () =>
+        void runAction('add', () => sendFriendRequest(user, target, ctx)),
+      onAcceptFriend: () =>
+        void runAction('accept', () => acceptFriendRequest(user, target.id)),
+      onDeclineFriend: () =>
+        void runAction('decline', () => declineFriendRequest(user, target.id)),
+      onCancelFriend: () =>
+        void runAction('cancel', () => cancelFriendRequest(user, target.id)),
+      onRemoveFriend: () =>
+        void runAction('remove', () => removeFriend(user, target.id)),
+      onBlock: () =>
+        void runAction('block', () => blockUser(user, target.id)),
+      onUnblock: () =>
+        void runAction('unblock', () => unblockUser(user, target.id)),
+    };
+  }
+
+  const dmQuickResults = useMemo(() => {
+    const q = dmSidebarSearch.trim().replace(/^@+/, '').toLowerCase();
+    return allUsers
+      .filter((u) => u.id !== user.id && !socialState.blockedIds.has(u.id))
+      .filter((u) => {
+        if (!q) return socialState.friendIds.has(u.id);
+        return (
+          u.username.toLowerCase().includes(q) ||
+          (u.displayName || '').toLowerCase().includes(q)
+        );
+      })
+      .slice(0, 10);
+  }, [allUsers, user.id, socialState.blockedIds, socialState.friendIds, dmSidebarSearch]);
 
   const serverNamePresentation = buildServerNameTextPresentation(server.nameStyle);
   const theme = server.theme;
@@ -1418,31 +1681,43 @@ export function AppShellPage({
             className={`absolute left-0 w-1 rounded-r-full bg-white transition-all duration-150 ${
               activeSpace === 'dms'
                 ? 'h-10 opacity-100'
-                : 'h-0 opacity-0 group-hover:h-5 group-hover:opacity-100'
+                : totalDmNotifications > 0
+                  ? 'h-2.5 opacity-100'
+                  : 'h-0 opacity-0 group-hover:h-5 group-hover:opacity-100'
             }`}
           />
-          <button
-            type="button"
-            onClick={() => {
-              setActiveSpace('dms');
-              setSelectedMemberId(null);
-              setServerMenuOpen(false);
-            }}
-            title="Direct Messages"
-            aria-label="Direct Messages"
-            className={`w-12 h-12 flex items-center justify-center transition-all duration-150 cursor-pointer ${
-              activeSpace === 'dms'
-                ? 'rounded-[16px] bg-white/[0.16] border border-white/[0.24] shadow-[inset_0_1px_0_rgba(255,255,255,0.22)]'
-                : 'rounded-[24px] hover:rounded-[16px] bg-white/[0.08] hover:bg-white/[0.14] border border-white/[0.1]'
-            }`}
-          >
-            <img
-              src="/logo.png"
-              alt="Direct Messages"
-              referrerPolicy="no-referrer"
-              className="w-8 h-8 object-contain"
-            />
-          </button>
+          <div className="relative w-12 h-12 shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                setActiveSpace('dms');
+                setSelectedMemberId(null);
+                setServerMenuOpen(false);
+              }}
+              title="Direct Messages"
+              aria-label="Direct Messages"
+              className={`w-12 h-12 flex items-center justify-center transition-all duration-150 cursor-pointer ${
+                activeSpace === 'dms'
+                  ? 'rounded-[16px] bg-white/[0.16] border border-white/[0.24] shadow-[inset_0_1px_0_rgba(255,255,255,0.22)]'
+                  : 'rounded-[24px] hover:rounded-[16px] bg-white/[0.08] hover:bg-white/[0.14] border border-white/[0.1]'
+              }`}
+            >
+              <img
+                src="/logo.png"
+                alt="Direct Messages"
+                referrerPolicy="no-referrer"
+                className="w-8 h-8 object-contain"
+              />
+            </button>
+            {totalDmNotifications > 0 && (
+              <span
+                aria-label={`${totalDmNotifications} direct message or friend notifications`}
+                className="pointer-events-none absolute -right-0.5 -bottom-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 border-2 border-[#080808] text-white text-[10px] font-bold flex items-center justify-center tabular-nums shadow-[0_0_8px_rgba(244,63,94,0.6)]"
+              >
+                {totalDmNotifications > 99 ? '99+' : totalDmNotifications}
+              </span>
+            )}
+          </div>
         </div>
 
         {/* Classic Discord horizontal separator */}
@@ -1634,12 +1909,263 @@ export function AppShellPage({
       >
         {activeSpace === 'dms' ? (
           <>
-            <div className="h-12 shrink-0 px-4 border-b border-black/50 shadow-[0_1px_0_rgba(255,255,255,0.05)] flex items-center">
-              <span className="text-[15px] font-semibold text-white tracking-tight truncate">
-                Direct Messages
-              </span>
+            {/* Classic Discord DM Search Header */}
+            <div
+              ref={dmPickerRef}
+              className="h-12 shrink-0 px-2.5 border-b border-black/50 shadow-[0_1px_0_rgba(255,255,255,0.05)] flex items-center relative"
+            >
+              <button
+                type="button"
+                onClick={() => {
+                  setDmPickerOpen(true);
+                  requestAnimationFrame(() => dmSearchInputRef.current?.focus());
+                }}
+                className="w-full h-7 px-2.5 rounded bg-black/50 hover:bg-black/65 border border-white/[0.08] text-xs text-white/45 hover:text-white/70 flex items-center justify-between gap-2 transition-colors cursor-pointer"
+              >
+                <span className="truncate">Find or start a conversation</span>
+                <Search className="w-3.5 h-3.5 shrink-0" />
+              </button>
+
+              {dmPickerOpen && (
+                <div className="absolute left-2 right-2 top-[52px] z-50 discord-glass-popover rounded-xl p-2 space-y-2 shadow-2xl">
+                  <div className="flex items-center gap-1.5 rounded-lg bg-black/50 border border-white/15 px-2.5 h-8">
+                    <Search className="w-3.5 h-3.5 text-white/45 shrink-0" />
+                    <input
+                      ref={dmSearchInputRef}
+                      type="text"
+                      value={dmSidebarSearch}
+                      onChange={(e) => setDmSidebarSearch(e.target.value)}
+                      placeholder="Type a username..."
+                      className="flex-1 min-w-0 bg-transparent text-xs text-white placeholder:text-white/35 focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setDmPickerOpen(false);
+                        setDmSidebarSearch('');
+                      }}
+                      aria-label="Close quick switcher"
+                      className="text-white/45 hover:text-white cursor-pointer"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+
+                  <div className="max-h-60 overflow-y-auto space-y-0.5">
+                    {dmQuickResults.length === 0 ? (
+                      <p className="py-4 text-center text-[11px] text-white/45">
+                        {dmSidebarSearch.trim()
+                          ? 'No matching users found'
+                          : 'No friends yet — add someone in Friends'}
+                      </p>
+                    ) : (
+                      dmQuickResults.map((candidate) => {
+                        const resolved = resolveMemberPresence(candidate, presence, user.id, {
+                          friendIds: socialState.friendIds,
+                        });
+                        return (
+                          <button
+                            key={candidate.id}
+                            type="button"
+                            onClick={() => handleOpenDm(candidate)}
+                            className="w-full px-2 py-1.5 rounded-lg hover:bg-white/[0.1] flex items-center gap-2 text-left transition-colors cursor-pointer"
+                          >
+                            <div className="relative shrink-0 overflow-visible">
+                              <AvatarMedia
+                                avatarUrl={candidate.avatarUrl}
+                                avatarColor={candidate.avatarColor}
+                                avatarCrop={candidate.avatarCrop}
+                                sizeClass="w-7 h-7"
+                                logoClass="w-4 h-4"
+                              />
+                              <PresenceDot
+                                status={resolved.status}
+                                size="xs"
+                                ringColor="#121212"
+                                className="absolute -bottom-0.5 -right-0.5 z-30"
+                              />
+                            </div>
+                            <div className="min-w-0 flex-1">
+                              <p className="text-xs font-semibold text-white truncate">
+                                {candidate.displayName || candidate.username}
+                              </p>
+                              <p className="text-[10px] text-white/45 truncate">
+                                @{candidate.username}
+                              </p>
+                            </div>
+                          </button>
+                        );
+                      })
+                    )}
+                  </div>
+                </div>
+              )}
             </div>
-            <div className="flex-1" />
+
+            {/* Friends & Direct Messages Sidebar List */}
+            <div className="flex-1 overflow-y-auto px-2 py-2.5 space-y-3">
+              <button
+                type="button"
+                onClick={() => {
+                  setDmView('friends');
+                  setMobilePanel('chat');
+                }}
+                className={`w-full px-2.5 py-2 rounded-lg text-[14px] font-medium flex items-center justify-between gap-2 transition-colors cursor-pointer ${
+                  dmView === 'friends'
+                    ? 'bg-white/[0.14] text-white font-semibold'
+                    : 'text-white/70 hover:text-white hover:bg-white/[0.07]'
+                }`}
+              >
+                <span className="flex items-center gap-2.5 min-w-0">
+                  <Users className="w-4 h-4 shrink-0" />
+                  <span className="truncate">Friends</span>
+                </span>
+                {socialState.incomingRequests.length > 0 && (
+                  <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-bold flex items-center justify-center tabular-nums">
+                    {socialState.incomingRequests.length}
+                  </span>
+                )}
+              </button>
+
+              <div className="space-y-1">
+                <div className="px-2 py-1 flex items-center justify-between">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-white/45">
+                    Direct Messages
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDmPickerOpen(true);
+                      requestAnimationFrame(() => dmSearchInputRef.current?.focus());
+                    }}
+                    title="Create DM"
+                    aria-label="Create DM"
+                    className="w-5 h-5 rounded flex items-center justify-center text-white/55 hover:text-white hover:bg-white/[0.1] cursor-pointer"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+
+                {visibleDmThreads.length === 0 ? (
+                  <div className="px-2.5 py-4 text-center space-y-1">
+                    <p className="text-xs text-white/45">No conversations yet.</p>
+                    <p className="text-[11px] text-white/30">
+                      Open Friends or click a member to start a DM.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="space-y-0.5">
+                    {visibleDmThreads.map((thread) => {
+                      const peer = allUsersMap.get(thread.peerId);
+                      if (!peer) return null;
+                      const isActive =
+                        dmView === 'chat' && activeDmPeerId === peer.id;
+                      const resolved = resolveMemberPresence(peer, presence, user.id, {
+                        friendIds: socialState.friendIds,
+                      });
+                      const deco = getAvatarDecorationById(peer.avatarDecorationId);
+                      const decoAsset = deco?.items?.[0]?.asset ?? null;
+                      const peerNamePres = buildUserNamePresentation(peer.nameStyle, {
+                        compact: true,
+                      });
+                      const isUnread =
+                        Boolean(thread.lastMessageSenderId) &&
+                        thread.lastMessageSenderId !== user.id &&
+                        !isActive &&
+                        thread.lastMessageAt >
+                          (lastSeenMap[`${DM_SERVER_ID}/${thread.dmId}`] ?? 0);
+
+                      return (
+                        <div
+                          key={thread.dmId}
+                          className={`group relative rounded-lg flex items-center gap-1 pr-1 transition-colors ${
+                            isActive
+                              ? 'bg-white/[0.14] text-white'
+                              : 'hover:bg-white/[0.07] text-white/75 hover:text-white'
+                          }`}
+                        >
+                          <button
+                            type="button"
+                            onClick={() => handleOpenDm(peer)}
+                            className="flex-1 min-w-0 px-2 py-1.5 flex items-center gap-2.5 text-left cursor-pointer"
+                          >
+                            <div className="relative shrink-0 overflow-visible">
+                              <AvatarMedia
+                                avatarUrl={peer.avatarUrl}
+                                avatarColor={peer.avatarColor}
+                                avatarCrop={peer.avatarCrop}
+                                sizeClass="w-8 h-8"
+                                logoClass="w-5 h-5"
+                                decorationAsset={decoAsset}
+                              />
+                              <PresenceDot
+                                status={resolved.status}
+                                size="sm"
+                                ringColor="#0b0b0b"
+                                className="absolute -bottom-0.5 -right-0.5 z-30"
+                              />
+                            </div>
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-center gap-1.5 min-w-0">
+                                <span
+                                  className={`text-[13px] truncate ${
+                                    isUnread ? 'font-bold text-white' : 'font-medium'
+                                  } ${peerNamePres.className}`}
+                                  style={peerNamePres.style}
+                                >
+                                  {peer.displayName || peer.username}
+                                </span>
+                                {isUnread && (
+                                  <span
+                                    aria-label="Unread direct message"
+                                    className="w-2 h-2 rounded-full bg-white shrink-0"
+                                  />
+                                )}
+                              </div>
+                              {(resolved.customStatusText ||
+                                resolved.customStatusEmoji ||
+                                thread.lastMessageText) && (
+                                <p className="text-[11px] text-white/45 truncate leading-tight">
+                                  {resolved.customStatusText || resolved.customStatusEmoji ? (
+                                    <span className="inline-flex items-center gap-1">
+                                      {resolved.customStatusEmoji && (
+                                        <TwemojiText text={resolved.customStatusEmoji} />
+                                      )}
+                                      {resolved.customStatusText && (
+                                        <TwemojiText text={resolved.customStatusText} />
+                                      )}
+                                    </span>
+                                  ) : (
+                                    thread.lastMessageText
+                                  )}
+                                </p>
+                              )}
+                            </div>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              void hideDmThread(user.id, thread.dmId);
+                              if (isActive) {
+                                setActiveDmPeerId(null);
+                                setDmView('friends');
+                              }
+                            }}
+                            title="Close DM"
+                            aria-label={`Close DM with ${peer.displayName || peer.username}`}
+                            className="w-6 h-6 rounded flex items-center justify-center text-white/40 hover:text-white opacity-70 md:opacity-0 md:group-hover:opacity-100 transition-opacity shrink-0 cursor-pointer"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            </div>
           </>
         ) : activeSpace === 'discover' ? (
           <>
@@ -1995,7 +2521,7 @@ export function AppShellPage({
               setActiveSpace('dms');
               setSelectedMemberId(null);
             }}
-            className={`h-11 rounded-xl flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold transition-colors cursor-pointer ${
+            className={`relative h-11 rounded-xl flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold transition-colors cursor-pointer ${
               activeSpace === 'dms'
                 ? 'text-white bg-white/[0.14]'
                 : 'text-white/55 hover:text-white'
@@ -2007,6 +2533,11 @@ export function AppShellPage({
               className="w-4 h-4 object-contain opacity-90"
             />
             <span>Messages</span>
+            {totalDmNotifications > 0 && (
+              <span className="absolute top-1 right-3 min-w-[15px] h-[15px] px-1 rounded-full bg-rose-500 text-white text-[9px] font-bold flex items-center justify-center tabular-nums">
+                {totalDmNotifications > 9 ? '9+' : totalDmNotifications}
+              </span>
+            )}
           </button>
 
           <button
@@ -2078,6 +2609,18 @@ export function AppShellPage({
               setMobilePanel('chat');
             }}
             onCreateServer={() => setCreateServerOpen(true)}
+          />
+        ) : activeSpace === 'dms' && (dmView === 'friends' || !activeDmPeer || !activeDmId) ? (
+          <FriendsView
+            user={user}
+            allUsers={allUsers}
+            presence={presence}
+            social={socialState}
+            globalServers={globalServers}
+            ownServers={servers}
+            onOpenMobileNav={() => setMobilePanel('browse')}
+            onOpenDm={handleOpenDm}
+            onInspectProfile={(pid) => setSelectedMemberId(pid)}
           />
         ) : (
           <>
@@ -2317,6 +2860,205 @@ export function AppShellPage({
                     </button>
                   </div>
                 </>
+              ) : activeDmPeer && activeDmPeerPresence ? (
+                <>
+                  <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                    <button
+                      type="button"
+                      onClick={() => setSelectedMemberId(activeDmPeer.id)}
+                      className="flex items-center gap-2 min-w-0 cursor-pointer group"
+                    >
+                      <div className="relative shrink-0 overflow-visible">
+                        <AvatarMedia
+                          avatarUrl={activeDmPeer.avatarUrl}
+                          avatarColor={activeDmPeer.avatarColor}
+                          avatarCrop={activeDmPeer.avatarCrop}
+                          sizeClass="w-7 h-7"
+                          logoClass="w-4 h-4"
+                        />
+                        <PresenceDot
+                          status={activeDmPeerPresence.status}
+                          size="xs"
+                          ringColor="#121212"
+                          className="absolute -bottom-0.5 -right-0.5 z-30"
+                        />
+                      </div>
+                      <span
+                        className={`text-[15px] font-semibold text-white truncate group-hover:underline ${
+                          buildUserNamePresentation(activeDmPeer.nameStyle, { compact: true })
+                            .className
+                        }`}
+                        style={
+                          buildUserNamePresentation(activeDmPeer.nameStyle, { compact: true })
+                            .style
+                        }
+                      >
+                        {activeDmPeer.displayName || activeDmPeer.username}
+                      </span>
+                    </button>
+                    <span className="text-xs text-white/45 truncate hidden sm:inline">
+                      @{activeDmPeer.username}
+                    </span>
+                    {(activeDmPeerPresence.customStatusText ||
+                      activeDmPeerPresence.customStatusEmoji) && (
+                      <>
+                        <span className="w-px h-4 bg-white/15 shrink-0 hidden md:block" />
+                        <span className="text-xs text-white/55 truncate hidden md:inline-flex items-center gap-1">
+                          {activeDmPeerPresence.customStatusEmoji && (
+                            <TwemojiText text={activeDmPeerPresence.customStatusEmoji} />
+                          )}
+                          {activeDmPeerPresence.customStatusText && (
+                            <TwemojiText text={activeDmPeerPresence.customStatusText} />
+                          )}
+                        </span>
+                      </>
+                    )}
+                  </div>
+
+                  <div className="flex items-center gap-0.5 sm:gap-1 shrink-0">
+                    {(() => {
+                      const ctx = buildSocialPermissionContext(
+                        user.id,
+                        activeDmPeer.id,
+                        socialState,
+                        globalServers,
+                        servers,
+                      );
+                      const friendPerm = computeFriendRequestPermission(
+                        user,
+                        activeDmPeer,
+                        ctx,
+                      );
+                      if (ctx.areFriends || ctx.hasBlockedTarget) return null;
+                      if (ctx.hasIncomingRequest) {
+                        return (
+                          <button
+                            type="button"
+                            onClick={() => void acceptFriendRequest(user, activeDmPeer.id)}
+                            className="h-7 px-2.5 mr-1 rounded-md bg-white text-black hover:bg-neutral-200 text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
+                          >
+                            <Check className="w-3.5 h-3.5" />
+                            <span className="hidden sm:inline">Accept Friend</span>
+                          </button>
+                        );
+                      }
+                      if (ctx.hasOutgoingRequest) {
+                        return (
+                          <span className="h-7 px-2.5 mr-1 rounded-md bg-white/[0.08] border border-white/12 text-[11px] font-semibold text-white/70 hidden sm:inline-flex items-center">
+                            Request Sent
+                          </span>
+                        );
+                      }
+                      if (friendPerm.allowed) {
+                        return (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              void sendFriendRequest(user, activeDmPeer, ctx)
+                            }
+                            title="Add Friend"
+                            className="h-7 px-2.5 mr-1 rounded-md bg-white/[0.12] hover:bg-white text-white hover:text-black text-xs font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer"
+                          >
+                            <UserPlus className="w-3.5 h-3.5" />
+                            <span className="hidden sm:inline">Add Friend</span>
+                          </button>
+                        );
+                      }
+                      return null;
+                    })()}
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPinnedDrawerOpen((v) => !v);
+                        setSearchDrawerOpen(false);
+                      }}
+                      aria-label="Pinned Messages"
+                      title={`Pinned Messages (${pinnedMessages.length})`}
+                      className={`relative w-9 h-9 md:w-8 md:h-8 rounded-lg md:rounded-md flex items-center justify-center transition-colors shrink-0 cursor-pointer ${
+                        pinnedDrawerOpen
+                          ? 'text-white bg-white/[0.18]'
+                          : 'text-white/65 hover:text-white hover:bg-white/[0.08]'
+                      }`}
+                    >
+                      <Pin className="w-4 h-4" />
+                      {pinnedMessages.length > 0 && (
+                        <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-white" />
+                      )}
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPinnedDrawerOpen(false);
+                        setSearchDrawerOpen((v) => {
+                          const next = !v;
+                          if (next) {
+                            requestAnimationFrame(() => searchInputRef.current?.focus());
+                          }
+                          return next;
+                        });
+                      }}
+                      aria-label="Search DM"
+                      title="Search Messages (Ctrl+F)"
+                      className={`sm:hidden w-9 h-9 rounded-lg flex items-center justify-center transition-colors shrink-0 cursor-pointer ${
+                        searchDrawerOpen
+                          ? 'text-white bg-white/[0.18]'
+                          : 'text-white/65 hover:text-white hover:bg-white/[0.08]'
+                      }`}
+                    >
+                      <Search className="w-4 h-4" />
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPinnedDrawerOpen(false);
+                        setSearchDrawerOpen((v) => {
+                          const next = !v;
+                          if (next) {
+                            requestAnimationFrame(() => searchInputRef.current?.focus());
+                          }
+                          return next;
+                        });
+                      }}
+                      aria-label="Search DM"
+                      title="Search Messages (Ctrl+F)"
+                      className={`hidden sm:flex items-center justify-between w-36 h-6 px-2 mx-0.5 rounded bg-black/45 hover:bg-black/60 border text-xs transition-colors shrink-0 cursor-pointer ${
+                        searchDrawerOpen
+                          ? 'border-white/50 text-white'
+                          : 'border-white/[0.1] text-white/45 hover:text-white/75'
+                      }`}
+                    >
+                      <span className="truncate">Search</span>
+                      <Search className="w-3.5 h-3.5 shrink-0" />
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (window.innerWidth < 1024) {
+                          setSelectedMemberId(activeDmPeer.id);
+                        } else {
+                          setShowDmProfilePanel((v) => !v);
+                        }
+                      }}
+                      aria-label={
+                        showDmProfilePanel ? 'Hide User Profile' : 'Show User Profile'
+                      }
+                      title={
+                        showDmProfilePanel ? 'Hide User Profile' : 'Show User Profile'
+                      }
+                      className={`w-9 h-9 md:w-8 md:h-8 rounded-lg md:rounded-md flex items-center justify-center transition-colors shrink-0 cursor-pointer ${
+                        showDmProfilePanel
+                          ? 'text-white hover:bg-white/[0.08]'
+                          : 'text-white/50 hover:text-white hover:bg-white/[0.08]'
+                      }`}
+                    >
+                      <PanelRight className="w-4 h-4" />
+                    </button>
+                  </div>
+                </>
               ) : (
                 <span className="text-[15px] font-semibold text-white truncate">
                   Direct Messages
@@ -2327,7 +3069,9 @@ export function AppShellPage({
 
             <div className="flex-1 min-h-0 relative flex flex-col">
               {/* Pinned Messages Popover Drawer */}
-              {activeSpace === 'server' && activeChannel && pinnedDrawerOpen && (
+              {((activeSpace === 'server' && activeChannel) ||
+                (activeSpace === 'dms' && dmView === 'chat' && activeDmPeer && activeDmId)) &&
+                pinnedDrawerOpen && (
                 <div className="absolute top-2 right-2 sm:right-4 z-40 w-[min(420px,calc(100vw-1rem))] max-h-[70dvh] rounded-2xl discord-glass-popover flex flex-col overflow-hidden">
                   <div className="px-4 py-3 border-b border-white/10 flex items-center justify-between">
                     <div className="flex items-center gap-2">
@@ -2350,9 +3094,9 @@ export function AppShellPage({
                       <div className="py-10 text-center space-y-1.5">
                         <Pin className="w-6 h-6 text-white/25 mx-auto" />
                         <p className="text-xs font-medium text-white/65">
-                          No pinned messages in #{activeChannel.name} yet.
+                          No pinned messages yet.
                         </p>
-                        {canPin && (
+                        {(activeSpace === 'dms' || canPin) && (
                           <p className="text-[11px] text-white/40">
                             Hover any message and click the pin icon to pin it here.
                           </p>
@@ -2366,6 +3110,11 @@ export function AppShellPage({
                           author?.username ||
                           pm.authorName ||
                           'User';
+                        const pinServerId =
+                          activeSpace === 'dms' ? DM_SERVER_ID : server.id;
+                        const pinChannelId =
+                          activeSpace === 'dms' ? activeDmId! : activeChannel!.id;
+                        const canUnpinHere = activeSpace === 'dms' || canPin;
                         return (
                           <div
                             key={pm.id}
@@ -2398,13 +3147,13 @@ export function AppShellPage({
                                 >
                                   Jump
                                 </button>
-                                {canPin && (
+                                {canUnpinHere && (
                                   <button
                                     type="button"
                                     onClick={() =>
                                       void togglePinChannelMessage(
-                                        server.id,
-                                        activeChannel.id,
+                                        pinServerId,
+                                        pinChannelId,
                                         pm,
                                         user,
                                         true,
@@ -2444,8 +3193,10 @@ export function AppShellPage({
                 </div>
               )}
 
-              {/* In-Channel Search Popover Drawer */}
-              {activeSpace === 'server' && activeChannel && searchDrawerOpen && (
+              {/* In-Channel / In-DM Search Popover Drawer */}
+              {((activeSpace === 'server' && activeChannel) ||
+                (activeSpace === 'dms' && dmView === 'chat' && activeDmPeer && activeDmId)) &&
+                searchDrawerOpen && (
                 <div className="absolute top-2 right-2 sm:right-4 z-40 w-[min(440px,calc(100vw-1rem))] max-h-[72dvh] rounded-2xl discord-glass-popover flex flex-col overflow-hidden">
                   <div className="p-3 border-b border-white/10 space-y-2">
                     <div className="flex items-center gap-2">
@@ -2456,7 +3207,11 @@ export function AppShellPage({
                           type="text"
                           value={searchQuery}
                           onChange={(e) => setSearchQuery(e.target.value)}
-                          placeholder={`Search #${activeChannel.name}...`}
+                          placeholder={
+                            activeSpace === 'dms' && activeDmPeer
+                              ? `Search @${activeDmPeer.username}...`
+                              : `Search #${activeChannel?.name || 'channel'}...`
+                          }
                           className="flex-1 bg-transparent text-xs text-white placeholder:text-white/35 focus:outline-none"
                         />
                         {searchQuery && (
@@ -2590,6 +3345,92 @@ export function AppShellPage({
                     ) : null}
                   </div>
                 </div>
+              ) : activeSpace === 'dms' &&
+                dmView === 'chat' &&
+                activeDmPeer &&
+                activeDmId &&
+                dmVirtualChannel ? (
+                <div className="flex-1 min-h-0 flex overflow-hidden">
+                  <div className="flex-1 min-w-0 flex flex-col">
+                    {(() => {
+                      const dmCtx = buildSocialPermissionContext(
+                        user.id,
+                        activeDmPeer.id,
+                        socialState,
+                        globalServers,
+                        servers,
+                      );
+                      const dmPerm = computeDmPermission(user, activeDmPeer, dmCtx);
+                      const friendPerm = computeFriendRequestPermission(
+                        user,
+                        activeDmPeer,
+                        dmCtx,
+                      );
+                      const dmChatContext: DmChatContext = {
+                        peer: activeDmPeer,
+                        canSend: dmPerm.allowed,
+                        blockedReason: dmPerm.reason,
+                        isBlockedBySelf: dmCtx.hasBlockedTarget,
+                        onUnblock: dmCtx.hasBlockedTarget
+                          ? () => void unblockUser(user, activeDmPeer.id)
+                          : undefined,
+                        canAddFriend:
+                          !dmCtx.areFriends &&
+                          !dmCtx.hasBlockedTarget &&
+                          !dmCtx.isBlockedByTarget &&
+                          !dmCtx.hasOutgoingRequest &&
+                          friendPerm.allowed,
+                        onAddFriend: () =>
+                          void sendFriendRequest(user, activeDmPeer, dmCtx),
+                        onAfterMessageSent: (preview) => {
+                          void recordDmMessageActivity(
+                            user.id,
+                            activeDmPeer.id,
+                            activeDmId,
+                            preview,
+                          );
+                          markChannelSeen(DM_SERVER_ID, activeDmId, Date.now());
+                        },
+                      };
+                      return (
+                        <ChannelChatView
+                          key={activeDmId}
+                          user={user}
+                          server={dmVirtualServer}
+                          channel={dmVirtualChannel}
+                          members={[user, activeDmPeer]}
+                          globalBadges={globalBadges}
+                          jumpTarget={jumpTarget}
+                          onMessagesChange={setChannelMessages}
+                          onSelectAuthor={(authorId) =>
+                            setSelectedMemberId((curr) =>
+                              curr === authorId ? null : authorId,
+                            )
+                          }
+                          dmContext={dmChatContext}
+                        />
+                      );
+                    })()}
+                  </div>
+
+                  {showDmProfilePanel && (
+                    <aside
+                      aria-label="Direct message user profile"
+                      className="hidden lg:block w-[308px] shrink-0 h-full overflow-y-auto border-l border-white/[0.08] bg-black/25 p-3"
+                    >
+                      <ProfileCard
+                        profile={activeDmPeer}
+                        globalBadges={globalBadges}
+                        effectiveStatus={activeDmPeerPresence?.status}
+                        customStatusText={activeDmPeerPresence?.customStatusText}
+                        customStatusEmoji={activeDmPeerPresence?.customStatusEmoji}
+                        socialActions={buildSocialActionsForTarget(activeDmPeer, {
+                          includeMessage: false,
+                        })}
+                      />
+                    </aside>
+                  )}
+                </div>
               ) : (
                 <div className="flex-1" />
               )}
@@ -2638,9 +3479,16 @@ export function AppShellPage({
                               customStatusText={selectedMemberPresence?.customStatusText}
                               customStatusEmoji={selectedMemberPresence?.customStatusEmoji}
                               onClose={() => setSelectedMemberId(null)}
-                              serverRoles={server.roles}
-                              memberRoleIds={server.memberRoles?.[selectedMember.id] || []}
+                              serverRoles={
+                                activeSpace === 'server' ? server.roles : undefined
+                              }
+                              memberRoleIds={
+                                activeSpace === 'server'
+                                  ? server.memberRoles?.[selectedMember.id] || []
+                                  : []
+                              }
                               canManageRoles={
+                                activeSpace === 'server' &&
                                 canEditMemberRoles &&
                                 canActOnMemberHierarchy(
                                   user,
@@ -2649,12 +3497,18 @@ export function AppShellPage({
                                   selectedMember,
                                 )
                               }
-                              canToggleRole={(role) =>
-                                canAssignSpecificRole(user, server, role)
+                              canToggleRole={
+                                activeSpace === 'server'
+                                  ? (role) => canAssignSpecificRole(user, server, role)
+                                  : undefined
                               }
-                              onToggleRole={(roleId) =>
-                                handleToggleSelectedMemberRole(selectedMember.id, roleId)
+                              onToggleRole={
+                                activeSpace === 'server'
+                                  ? (roleId) =>
+                                      handleToggleSelectedMemberRole(selectedMember.id, roleId)
+                                  : undefined
                               }
+                              socialActions={buildSocialActionsForTarget(selectedMember)}
                             />
                             {(() => {
                               const canModerateHierarchy =

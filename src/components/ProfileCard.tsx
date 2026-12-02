@@ -1,5 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
-import { Camera, Check, ChevronDown, Lock, Plus, X } from 'lucide-react';
+import {
+  Ban,
+  Camera,
+  Check,
+  ChevronDown,
+  Lock,
+  MessageSquare,
+  Plus,
+  UserCheck,
+  UserMinus,
+  UserPlus,
+  X,
+} from 'lucide-react';
 import type { UserProfile } from '../lib/storage';
 import {
   buildRoleNamePresentation,
@@ -17,6 +29,29 @@ import { PresenceDot, RoleIconGlyph, STATUS_LABELS } from './StatusIndicator';
 import { UserBadgesInline } from './BadgeStrip';
 import type { EffectiveStatus } from '../lib/servers';
 import { TwemojiText } from './Twemoji';
+
+export interface ProfileSocialActions {
+  areFriends: boolean;
+  incomingRequest: boolean;
+  outgoingRequest: boolean;
+  isBlocked: boolean;
+  isBlockedByTarget: boolean;
+  dmAllowed: boolean;
+  dmReason?: string;
+  friendAllowed: boolean;
+  friendReason?: string;
+  mutualServerNames?: string[];
+  busyAction?: string | null;
+  actionError?: string;
+  onMessage?: () => void;
+  onAddFriend?: () => void;
+  onAcceptFriend?: () => void;
+  onDeclineFriend?: () => void;
+  onCancelFriend?: () => void;
+  onRemoveFriend?: () => void;
+  onBlock?: () => void;
+  onUnblock?: () => void;
+}
 
 interface ProfileCardProps {
   profile: UserProfile;
@@ -38,6 +73,7 @@ interface ProfileCardProps {
   canManageRoles?: boolean;
   canToggleRole?: (role: ServerRole) => boolean;
   onToggleRole?: (roleId: string) => void;
+  socialActions?: ProfileSocialActions;
 }
 
 export function ProfileCard({
@@ -60,6 +96,7 @@ export function ProfileCard({
   canManageRoles = false,
   canToggleRole,
   onToggleRole,
+  socialActions,
 }: ProfileCardProps) {
   const [roleDropdownOpen, setRoleDropdownOpen] = useState(false);
   const [roleSearch, setRoleSearch] = useState('');
@@ -347,6 +384,165 @@ export function ProfileCard({
                 )}
               </div>
 
+              {socialActions && (
+                <div className="space-y-2 pt-1">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {socialActions.onMessage && (
+                      <button
+                        type="button"
+                        disabled={Boolean(socialActions.busyAction)}
+                        onClick={socialActions.onMessage}
+                        title={
+                          socialActions.dmAllowed
+                            ? 'Send Direct Message'
+                            : socialActions.dmReason || 'Direct messages restricted'
+                        }
+                        className={`flex-1 min-w-[100px] h-8 px-3 rounded-lg text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50 ${
+                          socialActions.dmAllowed
+                            ? 'bg-white text-black hover:bg-neutral-200'
+                            : 'bg-white/[0.08] text-white/75 hover:bg-white/[0.14] border border-white/15'
+                        }`}
+                      >
+                        <MessageSquare className="w-3.5 h-3.5 shrink-0" />
+                        <span>Message</span>
+                        {!socialActions.dmAllowed && (
+                          <Lock className="w-3 h-3 opacity-70 shrink-0" />
+                        )}
+                      </button>
+                    )}
+
+                    {socialActions.isBlocked ? (
+                      socialActions.onUnblock && (
+                        <button
+                          type="button"
+                          disabled={Boolean(socialActions.busyAction)}
+                          onClick={socialActions.onUnblock}
+                          className="h-8 px-3 rounded-lg bg-white/[0.1] hover:bg-white/[0.18] border border-white/20 text-xs font-semibold text-white inline-flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
+                        >
+                          <Check className="w-3.5 h-3.5" />
+                          <span>
+                            {socialActions.busyAction === 'unblock' ? 'Unblocking...' : 'Unblock'}
+                          </span>
+                        </button>
+                      )
+                    ) : socialActions.areFriends ? (
+                      <>
+                        {socialActions.onRemoveFriend && (
+                          <button
+                            type="button"
+                            disabled={Boolean(socialActions.busyAction)}
+                            onClick={socialActions.onRemoveFriend}
+                            title="Remove Friend"
+                            className="h-8 px-2.5 rounded-lg bg-white/[0.08] hover:bg-rose-500/20 border border-white/15 hover:border-rose-400/35 text-xs font-semibold text-white/90 hover:text-rose-200 inline-flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
+                          >
+                            <UserCheck className="w-3.5 h-3.5" />
+                            <span>
+                              {socialActions.busyAction === 'remove' ? 'Removing...' : 'Friends'}
+                            </span>
+                          </button>
+                        )}
+                      </>
+                    ) : socialActions.incomingRequest ? (
+                      <>
+                        {socialActions.onAcceptFriend && (
+                          <button
+                            type="button"
+                            disabled={Boolean(socialActions.busyAction)}
+                            onClick={socialActions.onAcceptFriend}
+                            className="h-8 px-3 rounded-lg bg-white text-black hover:bg-neutral-200 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
+                          >
+                            <Check className="w-3.5 h-3.5" />
+                            <span>
+                              {socialActions.busyAction === 'accept' ? 'Accepting...' : 'Accept'}
+                            </span>
+                          </button>
+                        )}
+                        {socialActions.onDeclineFriend && (
+                          <button
+                            type="button"
+                            disabled={Boolean(socialActions.busyAction)}
+                            onClick={socialActions.onDeclineFriend}
+                            title="Ignore Request"
+                            aria-label="Ignore Friend Request"
+                            className="w-8 h-8 rounded-lg bg-white/[0.08] hover:bg-white/[0.16] border border-white/15 text-white/75 hover:text-white flex items-center justify-center transition-colors cursor-pointer disabled:opacity-50"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </>
+                    ) : socialActions.outgoingRequest ? (
+                      socialActions.onCancelFriend && (
+                        <button
+                          type="button"
+                          disabled={Boolean(socialActions.busyAction)}
+                          onClick={socialActions.onCancelFriend}
+                          title="Click to cancel friend request"
+                          className="h-8 px-2.5 rounded-lg bg-white/[0.08] hover:bg-white/[0.15] border border-white/15 text-xs font-semibold text-white/80 hover:text-white inline-flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
+                        >
+                          <UserMinus className="w-3.5 h-3.5" />
+                          <span>
+                            {socialActions.busyAction === 'cancel' ? 'Canceling...' : 'Pending'}
+                          </span>
+                        </button>
+                      )
+                    ) : (
+                      socialActions.onAddFriend && (
+                        <button
+                          type="button"
+                          disabled={!socialActions.friendAllowed || Boolean(socialActions.busyAction)}
+                          onClick={socialActions.onAddFriend}
+                          title={
+                            socialActions.friendAllowed
+                              ? 'Send Friend Request'
+                              : socialActions.friendReason || 'Not accepting friend requests'
+                          }
+                          className={`h-8 px-2.5 rounded-lg border text-xs font-semibold inline-flex items-center gap-1.5 transition-colors ${
+                            socialActions.friendAllowed
+                              ? 'bg-white/[0.1] hover:bg-white/[0.18] border-white/20 text-white cursor-pointer'
+                              : 'bg-white/[0.04] border-white/10 text-white/40 cursor-not-allowed'
+                          }`}
+                        >
+                          <UserPlus className="w-3.5 h-3.5" />
+                          <span>
+                            {socialActions.busyAction === 'add' ? 'Sending...' : 'Add Friend'}
+                          </span>
+                        </button>
+                      )
+                    )}
+
+                    {!socialActions.isBlocked && socialActions.onBlock && (
+                      <button
+                        type="button"
+                        disabled={Boolean(socialActions.busyAction)}
+                        onClick={socialActions.onBlock}
+                        title="Block User"
+                        aria-label="Block User"
+                        className="w-8 h-8 rounded-lg bg-white/[0.05] hover:bg-rose-500/20 border border-white/12 hover:border-rose-400/35 text-white/60 hover:text-rose-200 flex items-center justify-center transition-colors cursor-pointer disabled:opacity-50"
+                      >
+                        <Ban className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+
+                  {!socialActions.friendAllowed &&
+                    !socialActions.areFriends &&
+                    !socialActions.isBlocked &&
+                    !socialActions.incomingRequest &&
+                    !socialActions.outgoingRequest &&
+                    socialActions.friendReason && (
+                      <p className="text-[11px] text-white/45 leading-snug">
+                        {socialActions.friendReason}
+                      </p>
+                    )}
+
+                  {socialActions.actionError && (
+                    <p className="text-[11px] font-medium text-rose-300 leading-snug">
+                      {socialActions.actionError}
+                    </p>
+                  )}
+                </div>
+              )}
+
               {(assignedRoles.length > 0 || assignableRoles.length > 0) && (
                 <div className="pt-3 border-t border-white/10 space-y-2">
                   <p className="text-[11px] font-bold uppercase tracking-wider text-white/60">
@@ -507,6 +703,21 @@ export function ProfileCard({
                   </p>
                 )}
               </div>
+
+              {socialActions?.mutualServerNames && (
+                <div className="pt-3.5 border-t border-white/10 space-y-1.5">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-white/60 tabular-nums">
+                    Mutual Servers ({socialActions.mutualServerNames.length})
+                  </p>
+                  {socialActions.mutualServerNames.length > 0 ? (
+                    <p className="text-xs text-white/80 leading-relaxed break-words">
+                      {socialActions.mutualServerNames.join(', ')}
+                    </p>
+                  ) : (
+                    <p className="text-xs text-white/40">No mutual servers</p>
+                  )}
+                </div>
+              )}
             </div>
 
             <div className="pt-3.5 border-t border-white/10 space-y-1.5">
