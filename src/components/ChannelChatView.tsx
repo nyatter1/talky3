@@ -115,10 +115,18 @@ import {
 import { ChatMessageRow } from './ChatMessageRow';
 import { PollModal } from './PollModal';
 import { AvatarMedia } from './ProfileMedia';
+import { RankBadgeInline, VerifiedBadgeInline } from './BadgeStrip';
 import { Tooltip } from './Tooltip';
 import { TwemojiText } from './Twemoji';
 import { renderChannelGlyph } from './ServerSidebarItemView';
 import { FESTIVE_EMOJI_REGEX, triggerSnowBurst } from '../lib/snowfall';
+import { isAdminUser } from '../lib/badges';
+import {
+  getCachedGlobalRanks,
+  getUserGlobalRank,
+  getUserGlobalRankPermissions,
+  type GlobalRank,
+} from '../lib/ranks';
 import type { ContextMenuEntry, ContextMenuState } from './ContextMenu';
 
 interface PendingAttachment {
@@ -148,6 +156,7 @@ interface ChannelChatViewProps {
   channel: ServerChannelItem;
   members: UserProfile[];
   globalBadges?: GlobalBadge[];
+  globalRanks?: GlobalRank[];
   jumpTarget?: { messageId: string; nonce: number } | null;
   pendingInsertText?: { text: string; nonce: number } | null;
   dmContext?: DmChatContext;
@@ -445,6 +454,7 @@ export function ChannelChatView({
   channel,
   members,
   globalBadges = [],
+  globalRanks,
   jumpTarget = null,
   pendingInsertText = null,
   dmContext,
@@ -483,7 +493,10 @@ export function ChannelChatView({
   const [commandNotice, setCommandNotice] = useState('');
   const [isScrolledUp, setIsScrolledUp] = useState(false);
 
-  const isDeveloper = user.email.trim().toLowerCase() === 'developer@gmail.com';
+  const resolvedRanks = globalRanks ?? getCachedGlobalRanks();
+  const isDeveloper =
+    isAdminUser(user) ||
+    getUserGlobalRankPermissions(user, resolvedRanks).fullAccessAnyServer;
 
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const streamContentRef = useRef<HTMLDivElement>(null);
@@ -1526,14 +1539,14 @@ export function ChannelChatView({
     clearLocalTyping();
 
     if (!isDeveloper) {
-      setSendError('Only developer@gmail.com can use /ear to clear server chat.');
+      setSendError('Only admins or full-power staff can use /ear to clear server chat.');
       return;
     }
 
     setSending(true);
     setSendError('');
     setCommandNotice('');
-    const wipeRes = await wipeAllServerMessages(server.id, user);
+    const wipeRes = await wipeAllServerMessages(server.id, user, server.name);
     setSending(false);
 
     if (!wipeRes.ok) {
@@ -1987,9 +2000,15 @@ export function ChannelChatView({
                 />
               </button>
               <div className="space-y-1">
-                <h2 className="text-xl sm:text-2xl font-bold text-white break-words">
-                  {dmContext.peer.displayName || dmContext.peer.username}
-                </h2>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <h2 className="text-xl sm:text-2xl font-bold text-white break-words">
+                    {dmContext.peer.displayName || dmContext.peer.username}
+                  </h2>
+                  <VerifiedBadgeInline verified={dmContext.peer.verified} size="md" />
+                  <RankBadgeInline
+                    rank={getUserGlobalRank(dmContext.peer, resolvedRanks)}
+                  />
+                </div>
                 <p className="text-sm font-medium text-white/60">
                   @{dmContext.peer.username}
                 </p>
@@ -2059,6 +2078,7 @@ export function ChannelChatView({
                   server={server}
                   channelId={channel.id}
                   globalBadges={globalBadges}
+                  globalRanks={resolvedRanks}
                   membersByUsername={membersByUsername}
                   channelsByName={channelsByName}
                   canReact={canReact}

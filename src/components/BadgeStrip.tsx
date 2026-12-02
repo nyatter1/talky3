@@ -1,4 +1,8 @@
+import { BadgeCheck } from 'lucide-react';
 import type { GlobalBadge } from '../lib/badges';
+import type { GlobalRank } from '../lib/ranks';
+import { hexToRgba } from '../lib/serverStyles';
+import { RoleIconGlyph } from './StatusIndicator';
 import { Tooltip } from './Tooltip';
 
 interface UserBadgesInlineProps {
@@ -12,6 +16,96 @@ const SIZE_CLASSES: Record<'xs' | 'sm' | 'md', string> = {
   sm: 'w-4 h-4',
   md: 'w-5 h-5',
 };
+
+const VERIFIED_SIZE_CLASSES: Record<'xs' | 'sm' | 'md', string> = {
+  xs: 'w-3.5 h-3.5',
+  sm: 'w-4 h-4',
+  md: 'w-[18px] h-[18px]',
+};
+
+export function VerifiedBadgeInline({
+  verified,
+  size = 'sm',
+  className = '',
+}: {
+  verified?: boolean;
+  size?: 'xs' | 'sm' | 'md';
+  className?: string;
+}) {
+  if (!verified) return null;
+  const iconClass = VERIFIED_SIZE_CLASSES[size];
+  return (
+    <Tooltip content="Verified Account" side="top">
+      <span
+        tabIndex={0}
+        aria-label="Verified"
+        className={`inline-flex items-center justify-center shrink-0 align-middle leading-none cursor-default ${className}`}
+      >
+        <BadgeCheck
+          className={`${iconClass} text-sky-300 fill-sky-400/20 drop-shadow-[0_0_6px_rgba(56,189,248,0.4)]`}
+        />
+      </span>
+    </Tooltip>
+  );
+}
+
+export function RankBadgeInline({
+  rank,
+  compact = false,
+  className = '',
+}: {
+  rank: GlobalRank | null | undefined;
+  compact?: boolean;
+  className?: string;
+}) {
+  if (!rank) return null;
+  const primary = rank.color || '#38bdf8';
+  const secondary = rank.colorEnd || '';
+  const hasGradient = Boolean(secondary && secondary !== primary);
+
+  return (
+    <Tooltip content={`Global Staff Rank: ${rank.name}`} side="top">
+      <span
+        tabIndex={0}
+        aria-label={`Staff Rank: ${rank.name}`}
+        style={{
+          background: hasGradient
+            ? `linear-gradient(135deg, ${hexToRgba(primary, 0.24)} 0%, ${hexToRgba(secondary, 0.24)} 100%)`
+            : hexToRgba(primary, 0.16),
+          borderColor: hexToRgba(primary, 0.45),
+          color: '#ffffff',
+          boxShadow: rank.glowEnabled
+            ? `0 0 10px ${hexToRgba(primary, 0.45)}`
+            : undefined,
+        }}
+        className={`inline-flex items-center gap-1 rounded-[5px] border shrink-0 align-middle leading-none font-bold tracking-wide uppercase cursor-default select-none ${
+          compact ? 'px-1.5 py-[2px] text-[9px]' : 'px-2 py-[3px] text-[10px]'
+        } ${className}`}
+      >
+        {rank.icon && rank.icon !== 'none' && (
+          <RoleIconGlyph
+            icon={rank.icon}
+            color={primary}
+            className={compact ? 'w-2.5 h-2.5' : 'w-3 h-3'}
+          />
+        )}
+        <span
+          style={
+            hasGradient
+              ? {
+                  backgroundImage: `linear-gradient(90deg, ${primary}, ${secondary})`,
+                  WebkitBackgroundClip: 'text',
+                  color: 'transparent',
+                }
+              : { color: primary }
+          }
+        >
+          {rank.name}
+        </span>
+      </span>
+    </Tooltip>
+  );
+}
 
 export function UserBadgesInline({
   badges,

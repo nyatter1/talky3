@@ -69,8 +69,17 @@ import {
   AdminStaffApplicationsTab,
   AdminUsersTab,
 } from './AdminSettingsTabs';
+import {
+  AdminAccessTab,
+  AdminLogsTab,
+  AdminRanksTab,
+  AdminVerificationTab,
+} from './AdminAccessAndLogsTabs';
 import { StaffApplicationTab } from './StaffApplicationTab';
+import { VerificationApplicationTab } from './VerificationApplicationTab';
 import { subscribeToAllStaffApplications } from '../lib/staffApplications';
+import { subscribeToAllVerificationApps } from '../lib/verification';
+import { getCachedGlobalRanks, type GlobalRank } from '../lib/ranks';
 import { ProfileCard } from './ProfileCard';
 import { ProfileEffectOverlay } from './ProfileEffectOverlay';
 import { ProfileFrameOverlay } from './ProfileFrameOverlay';
@@ -96,6 +105,7 @@ interface SettingsPageProps {
   user: UserProfile;
   savedAccounts?: UserProfile[];
   globalBadges?: GlobalBadge[];
+  globalRanks?: GlobalRank[];
   onUserUpdated: (updated: UserProfile) => void;
   onSwitchAccount?: (userId: string) => void;
   onAccountAdded?: (user: UserProfile) => void;
@@ -112,11 +122,16 @@ type SettingsTab =
   | 'profile-effects'
   | 'profile-frames'
   | 'profile-animations'
+  | 'verification'
   | 'staff-applications'
   | 'update-log'
   | 'bot-auth'
+  | 'admin-logs'
+  | 'admin-access'
   | 'admin-users'
+  | 'admin-ranks'
   | 'admin-badges'
+  | 'admin-verification'
   | 'admin-staff-apps';
 
 type UserMediaKind = 'avatar' | 'banner' | 'profile-bg';
@@ -132,6 +147,7 @@ export function SettingsPage({
   user,
   savedAccounts = [user],
   globalBadges = [],
+  globalRanks,
   onUserUpdated,
   onSwitchAccount,
   onAccountAdded,
@@ -139,6 +155,7 @@ export function SettingsPage({
   onClose,
 }: SettingsPageProps) {
   const isAdmin = isAdminUser(user);
+  const resolvedGlobalRanks = globalRanks ?? getCachedGlobalRanks();
   const { isInstalled: isAppInstalled } = usePWAInstall();
   const [activeTab, setActiveTab] = useState<SettingsTab>('profiles');
   const [addAccountOpen, setAddAccountOpen] = useState(false);
@@ -147,6 +164,7 @@ export function SettingsPage({
   const [pendingCrop, setPendingCrop] = useState<PendingCrop | null>(null);
   const [saveError, setSaveError] = useState('');
   const [pendingStaffAppsCount, setPendingStaffAppsCount] = useState(0);
+  const [pendingVerificationCount, setPendingVerificationCount] = useState(0);
   const [privacySocial, setPrivacySocial] = useState<SocialState>(EMPTY_SOCIAL_STATE);
   const [privacyUsers, setPrivacyUsers] = useState<UserProfile[]>([]);
   const [unblockingId, setUnblockingId] = useState<string | null>(null);
@@ -154,11 +172,19 @@ export function SettingsPage({
   useEffect(() => {
     if (!isAdmin) {
       setPendingStaffAppsCount(0);
+      setPendingVerificationCount(0);
       return;
     }
-    return subscribeToAllStaffApplications((apps) => {
+    const unsubStaff = subscribeToAllStaffApplications((apps) => {
       setPendingStaffAppsCount(apps.filter((a) => a.status === 'pending').length);
     });
+    const unsubVerification = subscribeToAllVerificationApps((apps) => {
+      setPendingVerificationCount(apps.filter((a) => a.status === 'pending').length);
+    });
+    return () => {
+      unsubStaff();
+      unsubVerification();
+    };
   }, [isAdmin]);
 
   useEffect(() => {
@@ -657,11 +683,16 @@ export function SettingsPage({
     'profile-effects': 'Profile Effects',
     'profile-frames': 'Profile Frames',
     'profile-animations': 'Profile Animations',
+    verification: 'Verification',
     'staff-applications': 'Staff Applications',
     'update-log': 'Update Log',
     'bot-auth': 'BotAUTH',
+    'admin-logs': 'Admin Logs',
+    'admin-access': 'Admin Access',
     'admin-users': 'User Data',
+    'admin-ranks': 'Staff Ranks',
     'admin-badges': 'Badges',
+    'admin-verification': 'Verification',
     'admin-staff-apps': 'Staff Applications',
   };
 
@@ -860,6 +891,25 @@ export function SettingsPage({
             </p>
             <button
               type="button"
+              onClick={() => selectTab('verification')}
+              className={`w-full text-left px-2.5 py-2 md:py-1.5 rounded-[6px] text-[15px] flex items-center justify-between transition-colors cursor-pointer ${
+                activeTab === 'verification'
+                  ? 'font-semibold text-white bg-white/[0.13] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
+                  : 'font-medium text-white/60 hover:text-white/90 hover:bg-white/[0.06]'
+              }`}
+            >
+              <span>Verification</span>
+              <div className="flex items-center gap-1.5 shrink-0">
+                {user.verified && (
+                  <span className="px-1.5 py-0.5 rounded bg-sky-400/20 border border-sky-400/35 text-[10px] font-bold text-sky-200">
+                    Verified
+                  </span>
+                )}
+                <ChevronRight className="w-4 h-4 text-white/35 md:hidden" />
+              </div>
+            </button>
+            <button
+              type="button"
               onClick={() => selectTab('staff-applications')}
               className={`w-full text-left px-2.5 py-2 md:py-1.5 rounded-[6px] text-[15px] flex items-center justify-between transition-colors cursor-pointer ${
                 activeTab === 'staff-applications'
@@ -903,6 +953,30 @@ export function SettingsPage({
               </p>
               <button
                 type="button"
+                onClick={() => selectTab('admin-logs')}
+                className={`w-full text-left px-2.5 py-2 md:py-1.5 rounded-[6px] text-[15px] flex items-center justify-between transition-colors cursor-pointer ${
+                  activeTab === 'admin-logs'
+                    ? 'font-semibold text-white bg-white/[0.13] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
+                    : 'font-medium text-white/60 hover:text-white/90 hover:bg-white/[0.06]'
+                }`}
+              >
+                <span>Admin Logs</span>
+                <ChevronRight className="w-4 h-4 text-white/35 md:hidden" />
+              </button>
+              <button
+                type="button"
+                onClick={() => selectTab('admin-access')}
+                className={`w-full text-left px-2.5 py-2 md:py-1.5 rounded-[6px] text-[15px] flex items-center justify-between transition-colors cursor-pointer ${
+                  activeTab === 'admin-access'
+                    ? 'font-semibold text-white bg-white/[0.13] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
+                    : 'font-medium text-white/60 hover:text-white/90 hover:bg-white/[0.06]'
+                }`}
+              >
+                <span>Admin Access</span>
+                <ChevronRight className="w-4 h-4 text-white/35 md:hidden" />
+              </button>
+              <button
+                type="button"
                 onClick={() => selectTab('admin-users')}
                 className={`w-full text-left px-2.5 py-2 md:py-1.5 rounded-[6px] text-[15px] flex items-center justify-between transition-colors cursor-pointer ${
                   activeTab === 'admin-users'
@@ -911,6 +985,18 @@ export function SettingsPage({
                 }`}
               >
                 <span>User Data</span>
+                <ChevronRight className="w-4 h-4 text-white/35 md:hidden" />
+              </button>
+              <button
+                type="button"
+                onClick={() => selectTab('admin-ranks')}
+                className={`w-full text-left px-2.5 py-2 md:py-1.5 rounded-[6px] text-[15px] flex items-center justify-between transition-colors cursor-pointer ${
+                  activeTab === 'admin-ranks'
+                    ? 'font-semibold text-white bg-white/[0.13] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
+                    : 'font-medium text-white/60 hover:text-white/90 hover:bg-white/[0.06]'
+                }`}
+              >
+                <span>Staff Ranks</span>
                 <ChevronRight className="w-4 h-4 text-white/35 md:hidden" />
               </button>
               <button
@@ -924,6 +1010,25 @@ export function SettingsPage({
               >
                 <span>Badges</span>
                 <ChevronRight className="w-4 h-4 text-white/35 md:hidden" />
+              </button>
+              <button
+                type="button"
+                onClick={() => selectTab('admin-verification')}
+                className={`w-full text-left px-2.5 py-2 md:py-1.5 rounded-[6px] text-[15px] flex items-center justify-between transition-colors cursor-pointer ${
+                  activeTab === 'admin-verification'
+                    ? 'font-semibold text-white bg-white/[0.13] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
+                    : 'font-medium text-white/60 hover:text-white/90 hover:bg-white/[0.06]'
+                }`}
+              >
+                <span>Verification</span>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  {pendingVerificationCount > 0 && (
+                    <span className="px-1.5 py-0.5 rounded bg-sky-400 text-[11px] font-bold text-black tabular-nums">
+                      {pendingVerificationCount}
+                    </span>
+                  )}
+                  <ChevronRight className="w-4 h-4 text-white/35 md:hidden" />
+                </div>
               </button>
               <button
                 type="button"
@@ -1648,6 +1753,7 @@ export function SettingsPage({
                     <ProfileCard
                       profile={draft}
                       globalBadges={globalBadges}
+                      globalRanks={resolvedGlobalRanks}
                       effectiveStatus={(() => {
                         const normalized = normalizeUserStatus(draft.status);
                         return normalized === 'invisible' ? 'offline' : normalized;
@@ -3105,12 +3211,32 @@ export function SettingsPage({
               </div>
             )}
 
+            {activeTab === 'verification' && (
+              <VerificationApplicationTab user={user} />
+            )}
+
             {activeTab === 'staff-applications' && (
               <StaffApplicationTab user={user} />
             )}
 
+            {activeTab === 'admin-logs' && isAdmin && (
+              <AdminLogsTab actingUser={user} />
+            )}
+
+            {activeTab === 'admin-access' && isAdmin && (
+              <AdminAccessTab actingUser={user} globalRanks={resolvedGlobalRanks} />
+            )}
+
             {activeTab === 'admin-users' && isAdmin && (
-              <AdminUsersTab actingUser={user} globalBadges={globalBadges} />
+              <AdminUsersTab
+                actingUser={user}
+                globalBadges={globalBadges}
+                globalRanks={resolvedGlobalRanks}
+              />
+            )}
+
+            {activeTab === 'admin-ranks' && isAdmin && (
+              <AdminRanksTab actingUser={user} globalRanks={resolvedGlobalRanks} />
             )}
 
             {activeTab === 'admin-badges' && isAdmin && (
@@ -3127,8 +3253,16 @@ export function SettingsPage({
               />
             )}
 
+            {activeTab === 'admin-verification' && isAdmin && (
+              <AdminVerificationTab actingUser={user} />
+            )}
+
             {activeTab === 'admin-staff-apps' && isAdmin && (
-              <AdminStaffApplicationsTab actingUser={user} />
+              <AdminStaffApplicationsTab
+                actingUser={user}
+                globalRanks={resolvedGlobalRanks}
+                onOpenRanksTab={() => selectTab('admin-ranks')}
+              />
             )}
           </div>
 

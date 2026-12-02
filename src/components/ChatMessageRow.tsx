@@ -23,6 +23,11 @@ import type { ChannelMessage } from '../lib/messages';
 import { getAvatarDecorationById } from '../lib/vitroCatalog';
 import { getUserEquippedBadges, type GlobalBadge } from '../lib/badges';
 import {
+  getCachedGlobalRanks,
+  getUserGlobalRank,
+  type GlobalRank,
+} from '../lib/ranks';
+import {
   formatEmojiTokensForCopy,
   isJumboEmojiOnly,
   parseCustomReactionKey,
@@ -34,7 +39,11 @@ import {
   parseMessageSegmentsWithMap,
 } from '../lib/mentions';
 import { AvatarMedia } from './ProfileMedia';
-import { UserBadgesInline } from './BadgeStrip';
+import {
+  RankBadgeInline,
+  UserBadgesInline,
+  VerifiedBadgeInline,
+} from './BadgeStrip';
 import { ChatMediaGallery } from './ChatMediaGallery';
 import { PollMessageCard } from './PollMessageCard';
 import { Tooltip } from './Tooltip';
@@ -183,6 +192,7 @@ export interface ChatMessageRowProps {
   server: ServerProfile;
   channelId: string;
   globalBadges: GlobalBadge[];
+  globalRanks?: GlobalRank[];
   membersByUsername: Map<string, UserProfile>;
   channelsByName?: Map<string, ServerChannelItem>;
   onSelectChannel?: (channelId: string) => void;
@@ -230,6 +240,7 @@ export const ChatMessageRow = memo(function ChatMessageRow({
   server,
   channelId,
   globalBadges,
+  globalRanks,
   membersByUsername,
   channelsByName,
   onSelectChannel,
@@ -286,6 +297,11 @@ export const ChatMessageRow = memo(function ChatMessageRow({
   const authorBadges = useMemo(
     () => (authorProfile ? getUserEquippedBadges(globalBadges, authorProfile) : []),
     [globalBadges, authorProfile],
+  );
+  const resolvedRanks = globalRanks ?? getCachedGlobalRanks();
+  const authorRank = useMemo(
+    () => (authorProfile ? getUserGlobalRank(authorProfile, resolvedRanks) : null),
+    [authorProfile, resolvedRanks],
   );
 
   const isOwn = msg.authorId === currentUser.id;
@@ -598,6 +614,8 @@ export const ChatMessageRow = memo(function ChatMessageRow({
               >
                 {displayName}
               </button>
+              <VerifiedBadgeInline verified={authorProfile?.verified} size="xs" />
+              <RankBadgeInline rank={authorRank} compact />
               <UserBadgesInline badges={authorBadges} size="sm" />
               {isAuthorOwner && (
                 <Tooltip content="Server Owner" side="top">

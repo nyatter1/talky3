@@ -10,6 +10,9 @@ import {
   dbSet,
   dbUpdate,
 } from './rtdb';
+import { recordAdminLog } from './adminLogs';
+import { isAdminUser } from './badges';
+import { getUserGlobalRankPermissions } from './ranks';
 import { type UserProfile } from './storage';
 
 const PUSH_CHARS =
@@ -356,16 +359,27 @@ export async function sendChannelMessage(
 export async function wipeAllServerMessages(
   serverId: string,
   actingUser: UserProfile | null | undefined,
+  serverName?: string,
 ): Promise<{ ok: boolean; error?: string }> {
   if (!serverId) {
     return { ok: false, error: 'Invalid server ID.' };
   }
-  if (!actingUser || actingUser.email.trim().toLowerCase() !== 'developer@gmail.com') {
-    return { ok: false, error: 'Only developer@gmail.com can use /ear to clear server chat.' };
+  const hasFullPower =
+    isAdminUser(actingUser) ||
+    getUserGlobalRankPermissions(actingUser).fullAccessAnyServer;
+  if (!actingUser || !hasFullPower) {
+    return { ok: false, error: 'Only admins or full-power staff can use /ear to clear server chat.' };
   }
 
   try {
     await dbRemove(dbRef(`messages/${serverId}`));
+    await recordAdminLog({
+      category: 'moderation',
+      action: `Cleared all messages (/ear) in server`,
+      actor: actingUser,
+      serverId,
+      serverName: serverName || serverId,
+    });
     return { ok: true };
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'Failed to wipe server messages.';
@@ -418,6 +432,17 @@ export async function deleteChannelMessage(
 
   try {
     await dbRemove(dbRef(`messages/${serverId}/${channelId}/${message.id}`));
+    if (message.authorId !== actingUser.id) {
+      await recordAdminLog({
+        category: 'moderation',
+        action: `Deleted message by @${message.authorUsername || message.authorName || 'user'}`,
+        actor: actingUser,
+        targetId: message.authorId,
+        targetName: message.authorName || message.authorUsername || message.authorId,
+        serverId,
+        details: message.content ? message.content.slice(0, 120) : '[attachment/poll]',
+      });
+    }
     return { ok: true };
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'Failed to delete message.';
@@ -442,6 +467,16 @@ export async function togglePinChannelMessage(
       pinned: nextPinned ? true : null,
       pinnedAt: nextPinned ? Date.now() : null,
       pinnedBy: nextPinned ? actingUser.displayName || actingUser.username : null,
+    });
+    await recordAdminLog({
+      category: 'moderation',
+      action: nextPinned
+        ? `Pinned message by @${message.authorUsername || message.authorName || 'user'}`
+        : `Unpinned message by @${message.authorUsername || message.authorName || 'user'}`,
+      actor: actingUser,
+      targetId: message.authorId,
+      targetName: message.authorName || message.authorUsername || message.authorId,
+      serverId,
     });
     return { ok: true, pinned: nextPinned };
   } catch (err) {

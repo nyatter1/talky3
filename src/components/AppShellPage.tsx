@@ -127,10 +127,19 @@ import {
   getProfileCloseAnimationById,
 } from '../lib/profileAnimations';
 import { getUserEquippedBadges, type GlobalBadge } from '../lib/badges';
+import {
+  getCachedGlobalRanks,
+  getUserGlobalRank,
+  type GlobalRank,
+} from '../lib/ranks';
 import { AvatarMedia } from './ProfileMedia';
 import { ProfileCard, type ProfileSocialActions } from './ProfileCard';
 import { FriendsView } from './FriendsView';
-import { UserBadgesInline } from './BadgeStrip';
+import {
+  RankBadgeInline,
+  UserBadgesInline,
+  VerifiedBadgeInline,
+} from './BadgeStrip';
 import { PresenceDot, RoleIconGlyph, STATUS_LABELS } from './StatusIndicator';
 import {
   ChannelRowView,
@@ -203,6 +212,7 @@ interface AppShellPageProps {
   members: UserProfile[];
   presence: Record<string, PresenceRecord>;
   globalBadges?: GlobalBadge[];
+  globalRanks?: GlobalRank[];
   activeChannelId?: string | null;
   onSelectChannel?: (channelId: string | null) => void;
   onSelectServer: (serverId: string) => void;
@@ -227,6 +237,7 @@ const MemberRow = memo(function MemberRow({
   isOfflineGroup = false,
   taggedRole,
   globalBadges,
+  globalRanks,
   onSelect,
   onOpenContextMenu,
 }: {
@@ -239,6 +250,7 @@ const MemberRow = memo(function MemberRow({
   isOfflineGroup?: boolean;
   taggedRole?: ServerRole | null;
   globalBadges: GlobalBadge[];
+  globalRanks?: GlobalRank[];
   onSelect: (memberId: string) => void;
   onOpenContextMenu?: (
     member: UserProfile,
@@ -251,6 +263,10 @@ const MemberRow = memo(function MemberRow({
   const memberDecoAsset = memberDeco?.items?.[0]?.asset ?? null;
   const memberNamePres = buildUserNamePresentation(member.nameStyle, { compact: true });
   const taggedPres = taggedRole ? buildRoleNamePresentation(taggedRole) : null;
+  const memberRank = getUserGlobalRank(
+    member,
+    globalRanks ?? getCachedGlobalRanks(),
+  );
 
   return (
     <button
@@ -300,6 +316,8 @@ const MemberRow = memo(function MemberRow({
           >
             {member.displayName || member.username}
           </span>
+          <VerifiedBadgeInline verified={member.verified} size="xs" />
+          <RankBadgeInline rank={memberRank} compact />
           <UserBadgesInline
             badges={getUserEquippedBadges(globalBadges, member)}
             size="xs"
@@ -405,12 +423,15 @@ const SelfUserDock = memo(function SelfUserDock({
             />
           </div>
           <div className="min-w-0">
-            <p
-              className={`text-[13px] font-semibold text-white leading-tight truncate ${selfNamePres.className}`}
-              style={selfNamePres.style}
-            >
-              {user.displayName || user.username}
-            </p>
+            <div className="flex items-center gap-1 min-w-0">
+              <p
+                className={`text-[13px] font-semibold text-white leading-tight truncate ${selfNamePres.className}`}
+                style={selfNamePres.style}
+              >
+                {user.displayName || user.username}
+              </p>
+              <VerifiedBadgeInline verified={user.verified} size="xs" />
+            </div>
             <p className="text-[11px] text-white/55 leading-tight truncate flex items-center gap-1">
               {customStatusText || customStatusEmoji ? (
                 <>
@@ -491,6 +512,7 @@ export function AppShellPage({
   members,
   presence,
   globalBadges = [],
+  globalRanks,
   activeChannelId: controlledChannelId,
   onSelectChannel,
   onSelectServer,
@@ -501,6 +523,7 @@ export function AppShellPage({
   onOpenSettings,
   onOpenServerSettings,
 }: AppShellPageProps) {
+  const resolvedGlobalRanks = globalRanks ?? getCachedGlobalRanks();
   const [activeSpace, setActiveSpace] = useState<ActiveSpace>('server');
   const [mobilePanel, setMobilePanel] = useState<MobilePanel>('chat');
   const [directoryFilter, setDirectoryFilter] = useState<DirectoryFilter>('all');
@@ -3538,6 +3561,11 @@ export function AppShellPage({
                                 >
                                   {peer.displayName || peer.username}
                                 </span>
+                                <VerifiedBadgeInline verified={peer.verified} size="xs" />
+                                <RankBadgeInline
+                                  rank={getUserGlobalRank(peer, resolvedGlobalRanks)}
+                                  compact
+                                />
                                 {isUnread && (
                                   <span
                                     aria-label="Unread direct message"
@@ -4367,6 +4395,11 @@ export function AppShellPage({
                       >
                         {activeDmPeer.displayName || activeDmPeer.username}
                       </span>
+                      <VerifiedBadgeInline verified={activeDmPeer.verified} size="xs" />
+                      <RankBadgeInline
+                        rank={getUserGlobalRank(activeDmPeer, resolvedGlobalRanks)}
+                        compact
+                      />
                     </button>
                     <span className="text-xs text-white/45 truncate hidden sm:inline">
                       @{activeDmPeer.username}
@@ -4808,6 +4841,7 @@ export function AppShellPage({
                   channel={activeChannel}
                   members={members}
                   globalBadges={globalBadges}
+                  globalRanks={resolvedGlobalRanks}
                   jumpTarget={jumpTarget}
                   pendingInsertText={pendingInsertText}
                   onMessagesChange={setChannelMessages}
@@ -4898,6 +4932,7 @@ export function AppShellPage({
                           channel={dmVirtualChannel}
                           members={[user, activeDmPeer]}
                           globalBadges={globalBadges}
+                          globalRanks={resolvedGlobalRanks}
                           jumpTarget={jumpTarget}
                           pendingInsertText={pendingInsertText}
                           onMessagesChange={setChannelMessages}
@@ -4925,6 +4960,7 @@ export function AppShellPage({
                       <ProfileCard
                         profile={activeDmPeer}
                         globalBadges={globalBadges}
+                        globalRanks={resolvedGlobalRanks}
                         effectiveStatus={activeDmPeerPresence?.status}
                         customStatusText={activeDmPeerPresence?.customStatusText}
                         customStatusEmoji={activeDmPeerPresence?.customStatusEmoji}
@@ -4980,6 +5016,7 @@ export function AppShellPage({
                             <ProfileCard
                               profile={selectedMember}
                               globalBadges={globalBadges}
+                              globalRanks={resolvedGlobalRanks}
                               effectiveStatus={selectedMemberPresence?.status}
                               customStatusText={selectedMemberPresence?.customStatusText}
                               customStatusEmoji={selectedMemberPresence?.customStatusEmoji}
@@ -5237,6 +5274,7 @@ export function AppShellPage({
                       isSelected={selectedMemberId === entry.member.id}
                       taggedRole={taggedRole}
                       globalBadges={globalBadges}
+                      globalRanks={resolvedGlobalRanks}
                       onSelect={(mid) =>
                         setSelectedMemberId((curr) => (curr === mid ? null : mid))
                       }
@@ -5271,6 +5309,7 @@ export function AppShellPage({
                     isSelected={selectedMemberId === entry.member.id}
                     taggedRole={taggedRole}
                     globalBadges={globalBadges}
+                    globalRanks={resolvedGlobalRanks}
                     onSelect={(mid) =>
                       setSelectedMemberId((curr) => (curr === mid ? null : mid))
                     }
@@ -5301,6 +5340,7 @@ export function AppShellPage({
                     isSelected={selectedMemberId === entry.member.id}
                     isOfflineGroup
                     globalBadges={globalBadges}
+                    globalRanks={resolvedGlobalRanks}
                     onSelect={(mid) =>
                       setSelectedMemberId((curr) => (curr === mid ? null : mid))
                     }
@@ -5389,6 +5429,7 @@ export function AppShellPage({
                   <ProfileCard
                     profile={user}
                     globalBadges={globalBadges}
+                    globalRanks={resolvedGlobalRanks}
                     effectiveStatus={selfPresence.status}
                     customStatusText={selfPresence.customStatusText}
                     customStatusEmoji={selfPresence.customStatusEmoji}

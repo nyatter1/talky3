@@ -47,7 +47,12 @@ import {
   type ServerProfile,
 } from './lib/servers';
 import { canAccessServerSettings } from './lib/roles';
-import { subscribeToGlobalBadges, type GlobalBadge } from './lib/badges';
+import {
+  subscribeToGlobalBadges,
+  subscribeToPlatformAdminIds,
+  type GlobalBadge,
+} from './lib/badges';
+import { subscribeToGlobalRanks, type GlobalRank } from './lib/ranks';
 
 type Route = 'home' | 'login' | 'register' | 'app' | 'settings' | 'server-settings';
 
@@ -71,6 +76,8 @@ export default function App() {
   const [members, setMembers] = useState<UserProfile[]>([]);
   const [presence, setPresence] = useState<Record<string, PresenceRecord>>({});
   const [globalBadges, setGlobalBadges] = useState<GlobalBadge[]>([]);
+  const [globalRanks, setGlobalRanks] = useState<GlobalRank[]>([]);
+  const [, setPlatformAdminIds] = useState<string[]>([]);
   const [betaAccountCount, setBetaAccountCount] = useState<number | null>(null);
   const [serverSettingsInitialTab, setServerSettingsInitialTab] =
     useState<ServerSettingsTab | null>(null);
@@ -172,6 +179,14 @@ export default function App() {
       if (!active) return;
       setGlobalBadges(liveBadges);
     });
+    const unsubRanks = subscribeToGlobalRanks((liveRanks) => {
+      if (!active) return;
+      setGlobalRanks(liveRanks);
+    });
+    const unsubPlatformAdmins = subscribeToPlatformAdminIds((ids) => {
+      if (!active) return;
+      setPlatformAdminIds(ids);
+    });
     const disconnectPresence = connectUserPresence(sessionId, () => presenceMetaRef.current);
 
     return () => {
@@ -180,6 +195,8 @@ export default function App() {
       unsubServers();
       unsubPresence();
       unsubBadges();
+      unsubRanks();
+      unsubPlatformAdmins();
       disconnectPresence();
     };
   }, [currentUser?.id, currentUser?.email]);
@@ -412,6 +429,7 @@ export default function App() {
               members={members}
               presence={presence}
               globalBadges={globalBadges}
+              globalRanks={globalRanks}
               onSelectServer={(serverId) => setActiveServerId(serverId)}
               onServerCreated={(created) => {
                 setServers((prev) =>
@@ -445,6 +463,7 @@ export default function App() {
                       user={currentUser}
                       savedAccounts={savedAccounts}
                       globalBadges={globalBadges}
+                      globalRanks={globalRanks}
                       onUserUpdated={(updated) => {
                         setCurrentUser(updated);
                         setSavedAccounts(getSavedAccounts());

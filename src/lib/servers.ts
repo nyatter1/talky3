@@ -9,6 +9,9 @@ import {
   dbUpdate,
 } from './rtdb';
 import { removeMediaFromRegistryAndCloudinary } from './cloudinary';
+import { recordAdminLog } from './adminLogs';
+import { isAdminUser } from './badges';
+import { getUserGlobalHierarchyLevel } from './ranks';
 import {
   DEFAULT_CROP,
   normalizeUserProfile,
@@ -1973,13 +1976,15 @@ export async function kickServerMember(
   if (targetMember.id === actingUser.id) {
     return { ok: false, error: 'You cannot kick yourself.' };
   }
+  const hasGlobalAuthority =
+    isAdminUser(actingUser) || getUserGlobalHierarchyLevel(actingUser) > 0;
   if (
-    checkIsOwner(targetMember, server) ||
+    (!hasGlobalAuthority && checkIsOwner(targetMember, server)) ||
     !canActOnMemberHierarchy(actingUser, server, targetMember.id, targetMember)
   ) {
     return {
       ok: false,
-      error: 'You cannot kick a member whose highest role is equal to or higher than yours.',
+      error: 'You cannot kick a member whose authority is equal to or higher than yours.',
     };
   }
 
@@ -1988,6 +1993,15 @@ export async function kickServerMember(
       [`members/${targetMember.id}`]: null,
       [`memberRoles/${targetMember.id}`]: null,
       updatedAt: Date.now(),
+    });
+    await recordAdminLog({
+      category: 'moderation',
+      action: `Kicked @${targetMember.username} from "${server.name}"`,
+      actor: actingUser,
+      targetId: targetMember.id,
+      targetName: `${targetMember.displayName || targetMember.username} (@${targetMember.username})`,
+      serverId: server.id,
+      serverName: server.name,
     });
     return { ok: true };
   } catch (err) {
@@ -2030,13 +2044,15 @@ export async function timeoutServerMember(
   if (targetMember.id === actingUser.id) {
     return { ok: false, error: 'You cannot time out yourself.' };
   }
+  const hasGlobalAuthority =
+    isAdminUser(actingUser) || getUserGlobalHierarchyLevel(actingUser) > 0;
   if (
-    checkIsOwner(targetMember, server) ||
+    (!hasGlobalAuthority && checkIsOwner(targetMember, server)) ||
     !canActOnMemberHierarchy(actingUser, server, targetMember.id, targetMember)
   ) {
     return {
       ok: false,
-      error: 'You cannot time out a member whose highest role is equal to or higher than yours.',
+      error: 'You cannot time out a member whose authority is equal to or higher than yours.',
     };
   }
 
@@ -2047,6 +2063,19 @@ export async function timeoutServerMember(
     await dbUpdate(dbRef(`servers/${serverId}`), {
       [`memberTimeouts/${targetMember.id}`]: expiresAt,
       updatedAt: Date.now(),
+    });
+    const mins = durationMs > 0 ? Math.round(durationMs / 60000) : 0;
+    await recordAdminLog({
+      category: 'moderation',
+      action:
+        durationMs > 0
+          ? `Muted/timed out @${targetMember.username} for ${mins >= 60 ? `${Math.round(mins / 60)}h` : `${Math.max(1, mins)}m`}`
+          : `Cleared mute/timeout for @${targetMember.username}`,
+      actor: actingUser,
+      targetId: targetMember.id,
+      targetName: `${targetMember.displayName || targetMember.username} (@${targetMember.username})`,
+      serverId,
+      serverName: server.name,
     });
     return { ok: true, expiresAt };
   } catch (err) {

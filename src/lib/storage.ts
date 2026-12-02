@@ -1,5 +1,6 @@
 import { dbGet, dbOnValue, dbRef, dbServerTimestamp, dbUpdate } from './rtdb';
 import { removeMediaFromRegistryAndCloudinary } from './cloudinary';
+import { isAdminUser } from './badges';
 import {
   normalizeUserNameStyle,
   normalizeUserProfileTheme,
@@ -106,6 +107,10 @@ export interface UserProfile {
   profileCloseAnimationId?: string | null;
   equippedBadgeIds?: string[];
   privacy?: UserPrivacySettings;
+  isPlatformAdmin?: boolean;
+  verified?: boolean;
+  verifiedAt?: number | null;
+  staffRankId?: string | null;
   createdAt?: number;
   updatedAt?: number;
 }
@@ -298,6 +303,16 @@ export function normalizeUserProfile(raw: Partial<UserProfile> & { id: string })
           ).slice(0, 7)
         : [],
     privacy: normalizePrivacySettings(raw.privacy),
+    isPlatformAdmin: Boolean(raw.isPlatformAdmin),
+    verified: Boolean(raw.verified),
+    verifiedAt:
+      typeof raw.verifiedAt === 'number' && Number.isFinite(raw.verifiedAt)
+        ? raw.verifiedAt
+        : null,
+    staffRankId:
+      typeof raw.staffRankId === 'string' && raw.staffRankId.trim()
+        ? raw.staffRankId.trim()
+        : null,
     ...(typeof raw.createdAt === 'number' && Number.isFinite(raw.createdAt)
       ? { createdAt: raw.createdAt }
       : {}),
@@ -784,6 +799,10 @@ export async function updateUserProfile(
       profileCloseAnimationId: updated.profileCloseAnimationId ?? null,
       equippedBadgeIds: cleanBadges,
       privacy: normalizePrivacySettings(updated.privacy ?? previousUser.privacy),
+      isPlatformAdmin: Boolean(previousUser.isPlatformAdmin),
+      verified: Boolean(previousUser.verified),
+      verifiedAt: previousUser.verifiedAt ?? null,
+      staffRankId: previousUser.staffRankId ?? null,
       updatedAt: now,
     };
     if (typeof finalUser.createdAt !== 'number' || !Number.isFinite(finalUser.createdAt)) {
@@ -882,8 +901,8 @@ export interface AdminUserFullRecord {
 export async function fetchAllAdminUserRecords(
   actingUser: UserProfile | null | undefined,
 ): Promise<{ ok: boolean; records?: AdminUserFullRecord[]; error?: string }> {
-  if (!actingUser || actingUser.email.trim().toLowerCase() !== 'developer@gmail.com') {
-    return { ok: false, error: 'Unauthorized: developer@gmail.com access required.' };
+  if (!isAdminUser(actingUser)) {
+    return { ok: false, error: 'Unauthorized: admin access required.' };
   }
 
   try {

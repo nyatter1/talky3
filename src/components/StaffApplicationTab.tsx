@@ -380,6 +380,11 @@ export function StaffApplicationTab({ user }: StaffApplicationTabProps) {
                           <StatusIcon className="w-3 h-3" />
                           <span>{meta.label}</span>
                         </span>
+                        {app.status === 'accepted' && app.assignedRankName && (
+                          <span className="inline-flex items-center px-2 py-0.5 rounded border border-sky-400/35 bg-sky-500/15 text-[10.5px] font-bold uppercase text-sky-200">
+                            Rank: {app.assignedRankName}
+                          </span>
+                        )}
                         <span className="text-xs text-white/60 tabular-nums">
                           Submitted {new Date(app.submittedAt).toLocaleString()}
                         </span>

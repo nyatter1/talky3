@@ -22,11 +22,20 @@ import { buildUserNamePresentation } from '../lib/userStyles';
 import { getProfileEffectById } from '../lib/profileEffects';
 import { getAvatarDecorationById, getProfileFrameById } from '../lib/vitroCatalog';
 import { getUserEquippedBadges, type GlobalBadge } from '../lib/badges';
+import {
+  getCachedGlobalRanks,
+  getUserGlobalRank,
+  type GlobalRank,
+} from '../lib/ranks';
 import { AvatarMedia, BannerMedia } from './ProfileMedia';
 import { ProfileEffectOverlay } from './ProfileEffectOverlay';
 import { ProfileFrameOverlay } from './ProfileFrameOverlay';
 import { PresenceDot, RoleIconGlyph, STATUS_LABELS } from './StatusIndicator';
-import { UserBadgesInline } from './BadgeStrip';
+import {
+  RankBadgeInline,
+  UserBadgesInline,
+  VerifiedBadgeInline,
+} from './BadgeStrip';
 import type { EffectiveStatus } from '../lib/servers';
 import { TwemojiText } from './Twemoji';
 
@@ -56,6 +65,7 @@ export interface ProfileSocialActions {
 interface ProfileCardProps {
   profile: UserProfile;
   globalBadges?: GlobalBadge[];
+  globalRanks?: GlobalRank[];
   effectiveStatus?: EffectiveStatus;
   customStatusText?: string;
   customStatusEmoji?: string | null;
@@ -80,6 +90,7 @@ interface ProfileCardProps {
 export function ProfileCard({
   profile,
   globalBadges = [],
+  globalRanks,
   effectiveStatus,
   customStatusText,
   customStatusEmoji,
@@ -134,6 +145,10 @@ export function ProfileCard({
   }, [roleDropdownOpen]);
 
   const equippedBadges = getUserEquippedBadges(globalBadges, profile);
+  const resolvedRank = getUserGlobalRank(
+    profile,
+    globalRanks ?? getCachedGlobalRanks(),
+  );
   const activeEffectId =
     effectIdOverride !== undefined ? effectIdOverride : profile.profileEffectId;
   const activeEffect = getProfileEffectById(activeEffectId);
@@ -355,6 +370,8 @@ export function ProfileCard({
                   >
                     {profile.displayName.trim() || profile.username.trim() || 'user'}
                   </p>
+                  <VerifiedBadgeInline verified={profile.verified} size="md" />
+                  <RankBadgeInline rank={resolvedRank} />
                   {equippedBadges.length > 0 && (
                     <span className="inline-flex items-center px-2 py-1 rounded-md bg-white/[0.07] border border-white/12 shadow-sm">
                       <UserBadgesInline badges={equippedBadges} size="sm" />

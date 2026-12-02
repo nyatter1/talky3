@@ -1,5 +1,6 @@
 import { dbOnValue, dbPush, dbRef, dbRemove, dbSet, dbUpdate } from './rtdb';
 import { ADMIN_EMAIL, isAdminUser } from './badges';
+import { recordAdminLog } from './adminLogs';
 import { DEFAULT_CROP, safeMediaUrl, type MediaCrop, type UserProfile } from './storage';
 
 export type StaffQuestionType = 'tick' | 'multi-tick' | 'text' | 'textarea';
@@ -36,6 +37,8 @@ export interface StaffApplicationRecord {
   reviewedAt: number | null;
   reviewedBy: string | null;
   recipientEmail: string;
+  assignedRankId?: string | null;
+  assignedRankName?: string | null;
 }
 
 export const STAFF_APPLICATION_SECTIONS = [
@@ -673,6 +676,14 @@ export function normalizeStaffApplication(
     reviewedAt: typeof raw.reviewedAt === 'number' ? raw.reviewedAt : null,
     reviewedBy: typeof raw.reviewedBy === 'string' ? raw.reviewedBy : null,
     recipientEmail: String(raw.recipientEmail || ADMIN_EMAIL),
+    assignedRankId:
+      typeof raw.assignedRankId === 'string' && raw.assignedRankId.trim()
+        ? raw.assignedRankId.trim()
+        : null,
+    assignedRankName:
+      typeof raw.assignedRankName === 'string' && raw.assignedRankName.trim()
+        ? raw.assignedRankName.trim()
+        : null,
   };
 }
 
@@ -764,16 +775,50 @@ export async function updateStaffApplicationReview(
   applicationId: string,
   status: StaffApplicationStatus,
   adminNote: string,
+  options?: {
+    rankId?: string | null;
+    rankName?: string | null;
+    applicantUserId?: string;
+    applicantUsername?: string;
+    applicantDisplayName?: string;
+  },
 ): Promise<{ ok: boolean; error?: string }> {
   if (!isAdminUser(actingUser)) {
-    return { ok: false, error: `Only ${ADMIN_EMAIL} can review staff applications.` };
+    return { ok: false, error: 'Only admins can review staff applications.' };
   }
+  const now = Date.now();
   try {
-    await dbUpdate(dbRef(`staffApplications/${applicationId}`), {
-      status,
-      adminNote: adminNote.trim().slice(0, 600),
-      reviewedAt: Date.now(),
-      reviewedBy: actingUser.email,
+    const updates: Record<string, unknown> = {
+      [`staffApplications/${applicationId}/status`]: status,
+      [`staffApplications/${applicationId}/adminNote`]: adminNote.trim().slice(0, 600),
+      [`staffApplications/${applicationId}/reviewedAt`]: now,
+      [`staffApplications/${applicationId}/reviewedBy`]: actingUser.email || actingUser.username,
+    };
+
+    if (status === 'accepted' && options?.rankId && options?.applicantUserId) {
+      updates[`staffApplications/${applicationId}/assignedRankId`] = options.rankId;
+      updates[`staffApplications/${applicationId}/assignedRankName`] =
+        options.rankName || null;
+      updates[`users/${options.applicantUserId}/staffRankId`] = options.rankId;
+      updates[`users/${options.applicantUserId}/updatedAt`] = now;
+    } else if (status === 'accepted' && options?.rankId === null) {
+      updates[`staffApplications/${applicationId}/assignedRankId`] = null;
+      updates[`staffApplications/${applicationId}/assignedRankName`] = null;
+    }
+
+    await dbUpdate(dbRef(), updates);
+    await recordAdminLog({
+      category: 'applications',
+      action:
+        status === 'accepted' && options?.rankName
+          ? `Accepted @${options.applicantUsername || 'applicant'}'s staff app → Rank: ${options.rankName}`
+          : `Updated @${options?.applicantUsername || 'applicant'}'s staff app to "${status}"`,
+      actor: actingUser,
+      targetId: options?.applicantUserId || applicationId,
+      targetName: options?.applicantUsername
+        ? `${options.applicantDisplayName || options.applicantUsername} (@${options.applicantUsername})`
+        : applicationId,
+      details: adminNote.trim() || null,
     });
     return { ok: true };
   } catch (err) {
@@ -787,10 +832,17 @@ export async function deleteStaffApplication(
   applicationId: string,
 ): Promise<{ ok: boolean; error?: string }> {
   if (!isAdminUser(actingUser)) {
-    return { ok: false, error: `Only ${ADMIN_EMAIL} can delete staff applications.` };
+    return { ok: false, error: 'Only admins can delete staff applications.' };
   }
   try {
     await dbRemove(dbRef(`staffApplications/${applicationId}`));
+    await recordAdminLog({
+      category: 'applications',
+      action: 'Deleted staff application record',
+      actor: actingUser,
+      targetId: applicationId,
+      targetName: applicationId,
+    });
     return { ok: true };
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'Could not delete application.';

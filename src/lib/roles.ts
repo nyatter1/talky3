@@ -1,4 +1,6 @@
 import type { CSSProperties } from 'react';
+import { isAdminUser, isSuperAdmin } from './badges';
+import { getUserGlobalHierarchyLevel, getUserGlobalRankPermissions } from './ranks';
 import {
   buildServerNameTextPresentation,
   type ServerChannelItem,
@@ -524,7 +526,9 @@ export function isRoleBelowActor(
   rolePosition: number,
 ): boolean {
   if (!actingUser || !server) return false;
-  if (checkIsOwner(actingUser, server)) return true;
+  if (checkIsOwner(actingUser, server) || isAdminUser(actingUser)) return true;
+  const rankPerms = getUserGlobalRankPermissions(actingUser);
+  if (rankPerms.fullAccessAnyServer || rankPerms.manageRolesAnyServer) return true;
   const actorPos = getUserHighestRolePosition(actingUser, server);
   if (!Number.isFinite(actorPos)) return false;
   return rolePosition > actorPos;
@@ -536,7 +540,9 @@ export function canAssignSpecificRole(
   role: Pick<ServerRole, 'position'> | null | undefined,
 ): boolean {
   if (!actingUser || !server || !role) return false;
-  if (checkIsOwner(actingUser, server)) return true;
+  if (checkIsOwner(actingUser, server) || isAdminUser(actingUser)) return true;
+  const rankPerms = getUserGlobalRankPermissions(actingUser);
+  if (rankPerms.fullAccessAnyServer || rankPerms.manageRolesAnyServer) return true;
   if (!canAssignRoles(actingUser, server)) return false;
   return isRoleBelowActor(actingUser, server, role.position);
 }
@@ -547,7 +553,9 @@ export function canManageSpecificRoleDefinition(
   role: Pick<ServerRole, 'position'> | null | undefined,
 ): boolean {
   if (!actingUser || !server || !role) return false;
-  if (checkIsOwner(actingUser, server)) return true;
+  if (checkIsOwner(actingUser, server) || isAdminUser(actingUser)) return true;
+  const rankPerms = getUserGlobalRankPermissions(actingUser);
+  if (rankPerms.fullAccessAnyServer || rankPerms.manageRolesAnyServer) return true;
   if (!canManageRoles(actingUser, server)) return false;
   return isRoleBelowActor(actingUser, server, role.position);
 }
@@ -559,10 +567,25 @@ export function canActOnMemberHierarchy(
   targetUser?: UserProfile | null,
 ): boolean {
   if (!actingUser || !server || !targetUserId) return false;
-  if (checkIsOwner(actingUser, server)) return true;
+  if (targetUser && isSuperAdmin(targetUser) && !isSuperAdmin(actingUser)) return false;
+  if (isSuperAdmin(actingUser)) return true;
+  if (actingUser.id === targetUserId) return true;
+
+  if (isAdminUser(actingUser)) {
+    return targetUser ? !isAdminUser(targetUser) : true;
+  }
+
+  const actorGlobal = getUserGlobalHierarchyLevel(actingUser);
+  const targetGlobal = getUserGlobalHierarchyLevel(targetUser);
+  if (actorGlobal > 0) {
+    return actorGlobal > targetGlobal;
+  }
+
+  if (checkIsOwner(actingUser, server)) return targetGlobal === 0;
+  if (targetGlobal > 0 || (targetUser && isAdminUser(targetUser))) return false;
   if (server.ownerId && targetUserId === server.ownerId) return false;
   if (targetUser && checkIsOwner(targetUser, server)) return false;
-  if (actingUser.id === targetUserId) return true;
+
   const actorPos = getUserHighestRolePosition(actingUser, server);
   if (!Number.isFinite(actorPos)) return false;
   const targetPos = getMemberHighestRolePosition(server, targetUserId, targetUser);
@@ -598,14 +621,18 @@ export function getUserServerPermissions(
   if (!user || !server) {
     return { ...ALL_FALSE_PERMISSIONS };
   }
-  if (checkIsOwner(user, server)) {
+  if (checkIsOwner(user, server) || isAdminUser(user)) {
     return { ...ALL_TRUE_PERMISSIONS };
   }
-  const roles = getMemberRoles(server, user.id);
-  if (roles.length === 0) {
-    return { ...DEFAULT_ROLE_PERMISSIONS };
+  const rankPerms = getUserGlobalRankPermissions(user);
+  if (rankPerms.fullAccessAnyServer) {
+    return { ...ALL_TRUE_PERMISSIONS };
   }
-  const merged: ServerRolePermissions = { ...ALL_FALSE_PERMISSIONS };
+
+  const roles = getMemberRoles(server, user.id);
+  const merged: ServerRolePermissions =
+    roles.length === 0 ? { ...DEFAULT_ROLE_PERMISSIONS } : { ...ALL_FALSE_PERMISSIONS };
+
   for (const role of roles) {
     if (role.permissions.administrator) {
       return { ...ALL_TRUE_PERMISSIONS };
@@ -635,6 +662,23 @@ export function getUserServerPermissions(
     if (role.permissions.bypassSlowmode) merged.bypassSlowmode = true;
     if (role.permissions.bypassAutoMod) merged.bypassAutoMod = true;
   }
+
+  if (rankPerms.muteAnyServer) merged.timeoutMembers = true;
+  if (rankPerms.deleteAnyMessage) merged.manageMessages = true;
+  if (rankPerms.pinAnyMessage) merged.pinMessages = true;
+  if (rankPerms.kickAnyServer) merged.kickMembers = true;
+  if (rankPerms.manageChannelsAnyServer) merged.manageChannels = true;
+  if (rankPerms.manageServerAnyServer) merged.manageServer = true;
+  if (rankPerms.manageRolesAnyServer) {
+    merged.manageRoles = true;
+    merged.assignRoles = true;
+  }
+  if (rankPerms.manageAutoModAnyServer) merged.manageAutoMod = true;
+  if (rankPerms.speakInLockedAnyServer) merged.sendInLocked = true;
+  if (rankPerms.bypassSlowmodeAnyServer) merged.bypassSlowmode = true;
+  if (rankPerms.bypassAutoModAnyServer) merged.bypassAutoMod = true;
+  if (rankPerms.viewPrivateChannelsAnyServer) merged.viewChannels = true;
+
   return merged;
 }
 
@@ -735,7 +779,12 @@ export function canUserViewChannel(
   > | null | undefined,
 ): boolean {
   if (!user || !server || !channel) return false;
-  if (checkIsOwner(user, server)) return true;
+  if (checkIsOwner(user, server) || isAdminUser(user)) return true;
+
+  const rankPerms = getUserGlobalRankPermissions(user);
+  if (rankPerms.fullAccessAnyServer || rankPerms.viewPrivateChannelsAnyServer) {
+    return true;
+  }
 
   const perms = getUserServerPermissions(user, server);
   if (perms.administrator) return true;

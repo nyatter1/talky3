@@ -31,10 +31,16 @@ import {
   createGlobalBadge,
   deleteGlobalBadge,
   isAdminUser,
+  isSuperAdmin,
   MAX_EQUIPPED_BADGES,
   updateBadgeAssignments,
   type GlobalBadge,
 } from '../lib/badges';
+import {
+  getCachedGlobalRanks,
+  GLOBAL_RANK_PERMISSION_ITEMS,
+  type GlobalRank,
+} from '../lib/ranks';
 import {
   deleteStaffApplication,
   STAFF_APPLICATION_QUESTIONS,
@@ -46,14 +52,20 @@ import {
 } from '../lib/staffApplications';
 import { compressBadgeImage, compressGifFromUrl } from '../lib/mediaCompression';
 import { uploadMediaToCloudinary } from '../lib/cloudinary';
+import { RankBadgeInline, VerifiedBadgeInline } from './BadgeStrip';
 import { AvatarMedia } from './ProfileMedia';
 
 interface AdminUsersTabProps {
   actingUser: UserProfile;
   globalBadges: GlobalBadge[];
+  globalRanks?: GlobalRank[];
 }
 
-export function AdminUsersTab({ actingUser, globalBadges }: AdminUsersTabProps) {
+export function AdminUsersTab({
+  actingUser,
+  globalBadges,
+  globalRanks,
+}: AdminUsersTabProps) {
   const [records, setRecords] = useState<AdminUserFullRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -192,12 +204,23 @@ export function AdminUsersTab({ actingUser, globalBadges }: AdminUsersTabProps) 
                         <h2 className="text-sm font-bold text-white truncate">
                           {user.displayName || user.username}
                         </h2>
+                        <VerifiedBadgeInline verified={user.verified} size="xs" />
+                        <RankBadgeInline
+                          rank={(globalRanks ?? getCachedGlobalRanks()).find(
+                            (r) => r.id === user.staffRankId,
+                          )}
+                          compact
+                        />
                         <span className="text-xs text-white/55">@{user.username}</span>
-                        {user.email.trim().toLowerCase() === 'developer@gmail.com' && (
-                          <span className="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-white/[0.15] text-white border border-white/30">
-                            Admin
+                        {isSuperAdmin(user) ? (
+                          <span className="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-200 border border-amber-400/35">
+                            Super Admin
                           </span>
-                        )}
+                        ) : isAdminUser(user) ? (
+                          <span className="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-white/[0.15] text-white border border-white/30">
+                            Full Admin
+                          </span>
+                        ) : null}
                       </div>
                       <p className="text-xs text-white/75 truncate">{user.email || '—'}</p>
                     </div>
@@ -474,7 +497,7 @@ export function AdminBadgesTab({
   const [badgeName, setBadgeName] = useState('');
   const [badgeImageUrl, setBadgeImageUrl] = useState('');
   const [uploadingImage, setUploadingImage] = useState(false);
-  const [selectedUserIds, setSelectedUserIds] = useState<string[]>([actingUser.id]);
+  const [selectedUserIds, setSelectedUserIds] = useState<string[]>([]);
   const [recipientSearch, setRecipientSearch] = useState('');
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState('');
@@ -486,12 +509,6 @@ export function AdminBadgesTab({
   const [togglingEquipId, setTogglingEquipId] = useState<string | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    setSelectedUserIds((prev) =>
-      prev.includes(actingUser.id) ? prev : [actingUser.id, ...prev],
-    );
-  }, [actingUser.id]);
 
   useEffect(() => {
     let active = true;
@@ -571,7 +588,6 @@ export function AdminBadgesTab({
   }
 
   function toggleRecipient(userId: string) {
-    if (userId === actingUser.id) return; // WIP: always assigned to admin
     setSelectedUserIds((prev) =>
       prev.includes(userId)
         ? prev.filter((id) => id !== userId)
@@ -600,8 +616,10 @@ export function AdminBadgesTab({
 
     setBadgeName('');
     setBadgeImageUrl('');
-    setSelectedUserIds([actingUser.id]);
-    setStatusMsg(`Created badge "${res.badge.name}" and assigned it to you.`);
+    setSelectedUserIds([]);
+    setStatusMsg(
+      `Created badge "${res.badge.name}" (${res.badge.assignedUserIds.length} recipient${res.badge.assignedUserIds.length === 1 ? '' : 's'}).`,
+    );
   }
 
   async function handleToggleEquip(badge: GlobalBadge) {
@@ -634,18 +652,23 @@ export function AdminBadgesTab({
     onSyncDraftEquipped?.(res.user.equippedBadgeIds ?? []);
   }
 
-  async function handleSaveAssignments(badgeId: string) {
+  async function handleSaveAssignments(badge: GlobalBadge) {
     if (savingAssign) return;
     setSavingAssign(true);
     setError('');
-    const res = await updateBadgeAssignments(actingUser, badgeId, editingUserIds);
+    const res = await updateBadgeAssignments(
+      actingUser,
+      badge.id,
+      editingUserIds,
+      badge.name,
+    );
     setSavingAssign(false);
     if (!res.ok) {
       setError(res.error || 'Could not update recipients.');
       return;
     }
     setEditingBadgeId(null);
-    setStatusMsg('Updated badge recipients.');
+    setStatusMsg(`Updated recipients for "${badge.name}".`);
   }
 
   async function handleDeleteBadge(badge: GlobalBadge) {
@@ -685,7 +708,7 @@ export function AdminBadgesTab({
             </h1>
           </div>
           <p className="mt-1 text-xs text-white/55">
-            Upload badge images, give them a name, and choose people to assign them to. WIP mode automatically assigns every badge to you.
+            Upload badge images, give them a name, and grant them freely to any members on Talky. Recipients can equip up to {MAX_EQUIPPED_BADGES} badges on their profile.
           </p>
         </div>
 
@@ -712,8 +735,8 @@ export function AdminBadgesTab({
       >
         <div className="flex items-center justify-between gap-2">
           <h2 className="text-sm font-bold text-white">Create New Badge</h2>
-          <span className="text-[11px] text-white/70 font-medium">
-            WIP: Assigned to you automatically
+          <span className="text-[11px] text-emerald-300 font-semibold">
+            Released • Full Recipient Control
           </span>
         </div>
 
@@ -798,13 +821,7 @@ export function AdminBadgesTab({
             <div className="flex items-center gap-2">
               <button
                 type="button"
-                onClick={() =>
-                  setSelectedUserIds(
-                    Array.from(
-                      new Set([actingUser.id, ...allUsers.map((u) => u.id)]),
-                    ),
-                  )
-                }
+                onClick={() => setSelectedUserIds(allUsers.map((u) => u.id))}
                 className="text-[11px] text-white/65 hover:text-white cursor-pointer"
               >
                 Select All
@@ -816,6 +833,14 @@ export function AdminBadgesTab({
                 className="text-[11px] text-white/65 hover:text-white cursor-pointer"
               >
                 Only Me
+              </button>
+              <span className="text-white/25">•</span>
+              <button
+                type="button"
+                onClick={() => setSelectedUserIds([])}
+                className="text-[11px] text-white/65 hover:text-white cursor-pointer"
+              >
+                Clear
               </button>
             </div>
           </div>
@@ -839,21 +864,18 @@ export function AdminBadgesTab({
             ) : (
               filteredUsers.map((u) => {
                 const isSelf = u.id === actingUser.id;
-                const checked = isSelf || selectedUserIds.includes(u.id);
+                const checked = selectedUserIds.includes(u.id);
                 return (
                   <label
                     key={u.id}
-                    className={`flex items-center justify-between gap-3 px-3 py-2 text-xs ${
-                      isSelf
-                        ? 'bg-white/[0.08] cursor-default'
-                        : 'hover:bg-white/[0.05] cursor-pointer'
+                    className={`flex items-center justify-between gap-3 px-3 py-2 text-xs hover:bg-white/[0.05] cursor-pointer ${
+                      checked ? 'bg-white/[0.06]' : ''
                     }`}
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
                       <input
                         type="checkbox"
                         checked={checked}
-                        disabled={isSelf}
                         onChange={() => toggleRecipient(u.id)}
                         className="rounded border-white/30 bg-black/50 accent-white"
                       />
@@ -866,8 +888,8 @@ export function AdminBadgesTab({
                       </span>
                     </div>
                     {isSelf && (
-                      <span className="text-[10px] font-bold uppercase tracking-wider text-white/75 shrink-0">
-                        You (WIP)
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-white/60 shrink-0">
+                        You
                       </span>
                     )}
                   </label>
@@ -977,11 +999,7 @@ export function AdminBadgesTab({
                             setEditingBadgeId(null);
                           } else {
                             setEditingBadgeId(badge.id);
-                            setEditingUserIds(
-                              Array.from(
-                                new Set([actingUser.id, ...badge.assignedUserIds]),
-                              ),
-                            );
+                            setEditingUserIds([...badge.assignedUserIds]);
                           }
                         }}
                         className="px-3 py-1.5 rounded-lg text-xs font-medium text-white/80 hover:text-white bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 inline-flex items-center gap-1.5 cursor-pointer"
@@ -1010,23 +1028,19 @@ export function AdminBadgesTab({
                       <div className="max-h-40 overflow-y-auto rounded-lg bg-black/35 border border-white/[0.08] divide-y divide-white/[0.06]">
                         {allUsers.map((u) => {
                           const isSelf = u.id === actingUser.id;
-                          const checked = isSelf || editingUserIds.includes(u.id);
+                          const checked = editingUserIds.includes(u.id);
                           return (
                             <label
                               key={u.id}
-                              className={`flex items-center justify-between gap-3 px-3 py-1.5 text-xs ${
-                                isSelf
-                                  ? 'bg-white/[0.08] cursor-default'
-                                  : 'hover:bg-white/[0.05] cursor-pointer'
+                              className={`flex items-center justify-between gap-3 px-3 py-1.5 text-xs hover:bg-white/[0.05] cursor-pointer ${
+                                checked ? 'bg-white/[0.06]' : ''
                               }`}
                             >
                               <div className="flex items-center gap-2 min-w-0">
                                 <input
                                   type="checkbox"
                                   checked={checked}
-                                  disabled={isSelf}
                                   onChange={() => {
-                                    if (isSelf) return;
                                     setEditingUserIds((prev) =>
                                       prev.includes(u.id)
                                         ? prev.filter((id) => id !== u.id)
@@ -1043,7 +1057,7 @@ export function AdminBadgesTab({
                                 </span>
                               </div>
                               {isSelf && (
-                                <span className="text-[10px] font-bold uppercase text-white/75 shrink-0">
+                                <span className="text-[10px] font-bold uppercase text-white/60 shrink-0">
                                   You
                                 </span>
                               )}
@@ -1062,7 +1076,7 @@ export function AdminBadgesTab({
                         <button
                           type="button"
                           disabled={savingAssign}
-                          onClick={() => handleSaveAssignments(badge.id)}
+                          onClick={() => handleSaveAssignments(badge)}
                           className="mac-glass-button px-3.5 py-1.5 rounded-lg text-xs font-semibold text-white cursor-pointer disabled:opacity-50"
                         >
                           {savingAssign ? 'Saving...' : 'Save Recipients'}
@@ -1082,6 +1096,8 @@ export function AdminBadgesTab({
 
 interface AdminStaffApplicationsTabProps {
   actingUser: UserProfile;
+  globalRanks?: GlobalRank[];
+  onOpenRanksTab?: () => void;
 }
 
 const APP_STATUS_OPTIONS: Array<{
@@ -1111,7 +1127,12 @@ const APP_STATUS_OPTIONS: Array<{
   },
 ];
 
-export function AdminStaffApplicationsTab({ actingUser }: AdminStaffApplicationsTabProps) {
+export function AdminStaffApplicationsTab({
+  actingUser,
+  globalRanks,
+  onOpenRanksTab,
+}: AdminStaffApplicationsTabProps) {
+  const resolvedRanks = globalRanks ?? getCachedGlobalRanks();
   const [applications, setApplications] = useState<StaffApplicationRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
@@ -1122,6 +1143,8 @@ export function AdminStaffApplicationsTab({ actingUser }: AdminStaffApplications
   const [draftNotes, setDraftNotes] = useState<Record<string, string>>({});
   const [savingId, setSavingId] = useState<string | null>(null);
   const [actionMsg, setActionMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+  const [rankPromptApp, setRankPromptApp] = useState<StaffApplicationRecord | null>(null);
+  const [selectedPromptRankId, setSelectedPromptRankId] = useState<string>('');
 
   useEffect(() => {
     if (!isAdminUser(actingUser)) {
@@ -1175,21 +1198,50 @@ export function AdminStaffApplicationsTab({ actingUser }: AdminStaffApplications
     setDraftNotes((prev) => ({ ...prev, [app.id]: app.adminNote || '' }));
   }
 
-  async function handleSaveReview(app: StaffApplicationRecord) {
+  function openAcceptRankPrompt(app: StaffApplicationRecord) {
+    setRankPromptApp(app);
+    setSelectedPromptRankId(
+      app.assignedRankId || resolvedRanks[0]?.id || '',
+    );
+  }
+
+  async function commitReview(
+    app: StaffApplicationRecord,
+    nextStatus: StaffApplicationStatus,
+    rankObj?: GlobalRank | null,
+  ) {
     setActionMsg(null);
     setSavingId(app.id);
-    const nextStatus = draftStatuses[app.id] ?? app.status;
     const nextNote = draftNotes[app.id] ?? app.adminNote ?? '';
-    const res = await updateStaffApplicationReview(actingUser, app.id, nextStatus, nextNote);
+    const res = await updateStaffApplicationReview(actingUser, app.id, nextStatus, nextNote, {
+      rankId: rankObj ? rankObj.id : undefined,
+      rankName: rankObj ? rankObj.name : undefined,
+      applicantUserId: app.userId,
+      applicantUsername: app.username,
+      applicantDisplayName: app.displayName,
+    });
     setSavingId(null);
     if (!res.ok) {
       setActionMsg({ type: 'err', text: res.error || 'Failed to update review.' });
       return;
     }
+    setDraftStatuses((prev) => ({ ...prev, [app.id]: nextStatus }));
     setActionMsg({
       type: 'ok',
-      text: `Updated @${app.username}'s application to "${nextStatus}".`,
+      text:
+        nextStatus === 'accepted' && rankObj
+          ? `Accepted @${app.username} and granted global rank "${rankObj.name}" across all servers!`
+          : `Updated @${app.username}'s application to "${nextStatus}".`,
     });
+  }
+
+  async function handleSaveReview(app: StaffApplicationRecord) {
+    const nextStatus = draftStatuses[app.id] ?? app.status;
+    if (nextStatus === 'accepted') {
+      openAcceptRankPrompt(app);
+      return;
+    }
+    await commitReview(app, nextStatus);
   }
 
   async function handleDelete(app: StaffApplicationRecord) {
@@ -1209,7 +1261,7 @@ export function AdminStaffApplicationsTab({ actingUser }: AdminStaffApplications
   if (!isAdminUser(actingUser)) {
     return (
       <div className="mac-glass-subtle rounded-xl p-6 border border-rose-400/20 text-xs text-rose-200">
-        Access denied. Staff Applications inbox is restricted to {ADMIN_EMAIL}.
+        Access denied. Staff Applications inbox is restricted to admins.
       </div>
     );
   }
@@ -1350,6 +1402,18 @@ export function AdminStaffApplicationsTab({ actingUser }: AdminStaffApplications
                           <StatusIcon className="w-3 h-3" />
                           <span>{statusCfg.label}</span>
                         </span>
+                        {app.status === 'accepted' && (() => {
+                          const liveRank = resolvedRanks.find((r) => r.id === app.assignedRankId);
+                          if (liveRank) return <RankBadgeInline rank={liveRank} compact />;
+                          if (app.assignedRankName) {
+                            return (
+                              <span className="px-2 py-0.5 rounded border border-sky-400/35 bg-sky-500/15 text-[10px] font-bold uppercase text-sky-200">
+                                {app.assignedRankName}
+                              </span>
+                            );
+                          }
+                          return null;
+                        })()}
                       </div>
                       <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-white/50">
                         <span>{app.email || 'No email'}</span>
@@ -1440,14 +1504,27 @@ export function AdminStaffApplicationsTab({ actingUser }: AdminStaffApplications
                         />
                       </div>
 
-                      <div className="flex justify-end">
+                      <div className="flex flex-wrap items-center justify-end gap-2">
+                        <button
+                          type="button"
+                          disabled={savingId === app.id}
+                          onClick={() => openAcceptRankPrompt(app)}
+                          className="h-9 px-3.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-xs font-semibold text-emerald-200 inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                        >
+                          <CheckCircle2 className="w-3.5 h-3.5" />
+                          <span>Accept &amp; Assign Rank</span>
+                        </button>
                         <button
                           type="button"
                           disabled={savingId === app.id}
                           onClick={() => handleSaveReview(app)}
                           className="mac-glass-button h-9 px-4 rounded-lg text-xs font-semibold text-white cursor-pointer disabled:opacity-50"
                         >
-                          {savingId === app.id ? 'Saving...' : 'Save Review'}
+                          {savingId === app.id
+                            ? 'Saving...'
+                            : currentDraftStatus === 'accepted'
+                              ? 'Choose Rank & Accept'
+                              : 'Save Review'}
                         </button>
                       </div>
                     </div>
@@ -1537,6 +1614,125 @@ export function AdminStaffApplicationsTab({ actingUser }: AdminStaffApplications
               </div>
             );
           })}
+        </div>
+      )}
+
+      {/* Accept Staff Application -> Select Global Rank Modal */}
+      {rankPromptApp && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Assign staff rank to ${rankPromptApp.username}`}
+          onClick={() => setRankPromptApp(null)}
+          className="fixed inset-0 z-[90] bg-black/75 flex items-center justify-center p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="discord-glass-popover w-full max-w-lg rounded-2xl p-5 space-y-4 shadow-2xl"
+          >
+            <div className="space-y-1 border-b border-white/10 pb-3">
+              <h2 className="text-base font-bold text-white">
+                Assign Global Staff Rank to @{rankPromptApp.username}
+              </h2>
+              <p className="text-xs text-white/60">
+                Choose the platform-wide rank {rankPromptApp.displayName} will receive across every server immediately upon acceptance.
+              </p>
+            </div>
+
+            {resolvedRanks.length === 0 ? (
+              <div className="rounded-xl bg-black/35 border border-white/10 p-4 space-y-2.5 text-center">
+                <p className="text-xs font-semibold text-white">
+                  No Global Staff Ranks created yet
+                </p>
+                <p className="text-[11px] text-white/55">
+                  Create a custom rank with permissions in the Staff Ranks tab first, or accept without assigning a rank yet.
+                </p>
+                {onOpenRanksTab && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setRankPromptApp(null);
+                      onOpenRanksTab();
+                    }}
+                    className="mac-glass-button px-3.5 py-1.5 rounded-lg text-xs font-semibold text-white cursor-pointer"
+                  >
+                    Go Create a Staff Rank
+                  </button>
+                )}
+              </div>
+            ) : (
+              <div className="max-h-72 overflow-y-auto space-y-2 pr-1">
+                {resolvedRanks.map((rank) => {
+                  const isSelected = selectedPromptRankId === rank.id;
+                  const permLabels = GLOBAL_RANK_PERMISSION_ITEMS.filter(
+                    (i) => rank.permissions[i.key],
+                  ).map((i) => i.label);
+                  return (
+                    <button
+                      key={rank.id}
+                      type="button"
+                      onClick={() => setSelectedPromptRankId(rank.id)}
+                      className={`w-full text-left rounded-xl p-3 border transition-colors cursor-pointer space-y-1.5 ${
+                        isSelected
+                          ? 'bg-white/[0.12] border-white/45'
+                          : 'bg-black/35 border-white/10 hover:bg-white/[0.05]'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <RankBadgeInline rank={rank} />
+                          <span className="text-[11px] text-white/55 tabular-nums">
+                            Power {rank.hierarchyLevel}
+                          </span>
+                        </div>
+                        <span
+                          className={`w-4 h-4 rounded-full border flex items-center justify-center ${
+                            isSelected
+                              ? 'bg-white border-white text-black'
+                              : 'border-white/30'
+                          }`}
+                        >
+                          {isSelected && <Check className="w-2.5 h-2.5 stroke-[3]" />}
+                        </span>
+                      </div>
+                      {permLabels.length > 0 && (
+                        <p className="text-[11px] text-white/60 leading-snug">
+                          {permLabels.slice(0, 4).join(' • ')}
+                          {permLabels.length > 4 ? ` +${permLabels.length - 4} more` : ''}
+                        </p>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            <div className="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-white/10">
+              <button
+                type="button"
+                onClick={() => setRankPromptApp(null)}
+                className="px-3.5 py-2 rounded-lg text-xs text-white/65 hover:text-white cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={savingId === rankPromptApp.id || (resolvedRanks.length > 0 && !selectedPromptRankId)}
+                onClick={async () => {
+                  const targetApp = rankPromptApp;
+                  const chosenRank =
+                    resolvedRanks.find((r) => r.id === selectedPromptRankId) ?? null;
+                  setRankPromptApp(null);
+                  await commitReview(targetApp, 'accepted', chosenRank);
+                }}
+                className="px-4 py-2 rounded-lg bg-emerald-500/25 hover:bg-emerald-500/35 border border-emerald-400/45 text-xs font-semibold text-emerald-100 cursor-pointer disabled:opacity-50"
+              >
+                {resolvedRanks.length > 0
+                  ? 'Accept & Grant Rank'
+                  : 'Accept Without Rank'}
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </div>
