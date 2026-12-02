@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'motion/react';
-import { Camera, ChevronDown, ChevronLeft, ChevronRight, Plus, Sparkles, X } from 'lucide-react';
+import { Camera, ChevronDown, ChevronLeft, ChevronRight, Globe, Plus, Sparkles, X } from 'lucide-react';
 import { DEFAULT_CROP, type UserProfile } from '../lib/storage';
 import {
   removeMediaFromRegistryAndCloudinary,
@@ -49,6 +49,7 @@ import {
   type CropApplyResult,
   type CropKind,
 } from './MediaCropModal';
+import { ImageSearchModal } from './ImageSearchModal';
 import {
   ChannelRowView,
   DividerRowView,
@@ -205,15 +206,19 @@ export function ServerSettingsPage({
     }
   }, [server]);
 
+  const [serverImageSearchKind, setServerImageSearchKind] = useState<
+    'server-icon' | 'banner' | 'badge' | null
+  >(null);
+
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
-      if (e.key === 'Escape' && !pendingCrop && !itemModal) {
+      if (e.key === 'Escape' && !pendingCrop && !itemModal && !serverImageSearchKind) {
         onClose();
       }
     }
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [onClose, pendingCrop, itemModal]);
+  }, [onClose, pendingCrop, itemModal, serverImageSearchKind]);
 
   const hasUnsavedChanges = useMemo(() => {
     return (
@@ -1036,9 +1041,17 @@ export function ServerSettingsPage({
                       <button
                         type="button"
                         onClick={() => iconInputRef.current?.click()}
-                        className="mac-glass-button glass-sheen-layer px-4 py-1.5 rounded-lg text-xs font-semibold text-white cursor-pointer"
+                        className="mac-glass-button glass-sheen-layer px-4 py-1.5 rounded-lg text-xs font-semibold text-white cursor-pointer whitespace-nowrap"
                       >
                         Upload Icon
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setServerImageSearchKind('server-icon')}
+                        className="px-3 py-1.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/12 text-xs font-medium text-white/85 hover:text-white inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+                      >
+                        <Globe className="w-3.5 h-3.5 text-sky-300" />
+                        <span>Search Google</span>
                       </button>
                       {draft.iconUrl && (
                         <button
@@ -1117,9 +1130,17 @@ export function ServerSettingsPage({
                       <button
                         type="button"
                         onClick={() => bannerInputRef.current?.click()}
-                        className="mac-glass-button glass-sheen-layer px-4 py-2 rounded-lg text-xs font-semibold text-white cursor-pointer"
+                        className="mac-glass-button glass-sheen-layer px-4 py-2 rounded-lg text-xs font-semibold text-white cursor-pointer whitespace-nowrap"
                       >
                         Upload Banner
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setServerImageSearchKind('banner')}
+                        className="px-3.5 py-2 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/12 text-xs font-semibold text-white/85 hover:text-white inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+                      >
+                        <Globe className="w-3.5 h-3.5 text-sky-300" />
+                        <span>Search Google</span>
                       </button>
                       {draft.bannerUrl && (
                         <button
@@ -1425,9 +1446,17 @@ export function ServerSettingsPage({
                             <button
                               type="button"
                               onClick={() => guildIconInputRef.current?.click()}
-                              className="mac-glass-button glass-sheen-layer px-3.5 py-2 rounded-lg text-xs font-semibold text-white cursor-pointer"
+                              className="mac-glass-button glass-sheen-layer px-3.5 py-2 rounded-lg text-xs font-semibold text-white cursor-pointer whitespace-nowrap"
                             >
                               Upload Custom Icon
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setServerImageSearchKind('badge')}
+                              className="px-3 py-2 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/12 text-xs font-semibold text-white/85 hover:text-white inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+                            >
+                              <Globe className="w-3.5 h-3.5 text-sky-300" />
+                              <span>Search Google</span>
                             </button>
                             {currentGuildTag.iconUrl && (
                               <button
@@ -2870,6 +2899,22 @@ export function ServerSettingsPage({
           />
         )}
       </AnimatePresence>
+
+      <ImageSearchModal
+        open={Boolean(serverImageSearchKind)}
+        title={
+          serverImageSearchKind === 'banner'
+            ? 'Search Server Banner'
+            : serverImageSearchKind === 'badge'
+              ? 'Search Guild Tag Icon'
+              : 'Search Server Icon'
+        }
+        onSelectFile={(file) => {
+          if (!serverImageSearchKind) return;
+          handleFilePicked(serverImageSearchKind, file);
+        }}
+        onClose={() => setServerImageSearchKind(null)}
+      />
     </div>
   );
 }

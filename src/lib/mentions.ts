@@ -351,12 +351,14 @@ export type MarkdownInlineToken =
   | { type: 'text'; value: string }
   | { type: 'code'; value: string }
   | { type: 'spoiler'; value: string }
+  | { type: 'bolditalic'; value: string }
   | { type: 'bold'; value: string }
+  | { type: 'underline'; value: string }
   | { type: 'italic'; value: string }
   | { type: 'strike'; value: string };
 
 const MARKDOWN_INLINE_REGEX =
-  /(`[^`\n]+`|\|\|[^|\n]+\|\||\*\*[^*\n]+\*\*|~~[^~\n]+~~|\*[^*\n]+\*)/g;
+  /(`[^`\n]+`|\|\|[^|\n]+\|\||\*\*\*[^*\n]+\*\*\*|\*\*[^*\n]+\*\*|__[^_\n]+__|~~[^~\n]+~~|\*[^*\n]+\*|(?:(?<=^)|(?<=[\s(\["']))_[^_\n]+_(?=$|[\s).,!?\]:"']))/g;
 
 export function parseMarkdownInline(text: string): MarkdownInlineToken[] {
   if (!text) return [];
@@ -376,11 +378,19 @@ export function parseMarkdownInline(text: string): MarkdownInlineToken[] {
       tokens.push({ type: 'code', value: raw.slice(1, -1) });
     } else if (raw.startsWith('||') && raw.endsWith('||') && raw.length >= 5) {
       tokens.push({ type: 'spoiler', value: raw.slice(2, -2) });
+    } else if (raw.startsWith('***') && raw.endsWith('***') && raw.length >= 7) {
+      tokens.push({ type: 'bolditalic', value: raw.slice(3, -3) });
     } else if (raw.startsWith('**') && raw.endsWith('**') && raw.length >= 5) {
       tokens.push({ type: 'bold', value: raw.slice(2, -2) });
+    } else if (raw.startsWith('__') && raw.endsWith('__') && raw.length >= 5) {
+      tokens.push({ type: 'underline', value: raw.slice(2, -2) });
     } else if (raw.startsWith('~~') && raw.endsWith('~~') && raw.length >= 5) {
       tokens.push({ type: 'strike', value: raw.slice(2, -2) });
-    } else if (raw.startsWith('*') && raw.endsWith('*') && raw.length >= 3) {
+    } else if (
+      ((raw.startsWith('*') && raw.endsWith('*')) ||
+        (raw.startsWith('_') && raw.endsWith('_'))) &&
+      raw.length >= 3
+    ) {
       tokens.push({ type: 'italic', value: raw.slice(1, -1) });
     } else {
       tokens.push({ type: 'text', value: raw });
@@ -394,6 +404,35 @@ export function parseMarkdownInline(text: string): MarkdownInlineToken[] {
   }
 
   return tokens;
+}
+
+export type MarkdownBlockSegment =
+  | { type: 'codeblock'; language: string; code: string }
+  | { type: 'text'; content: string };
+
+export function splitMarkdownCodeBlocks(content: string): MarkdownBlockSegment[] {
+  if (!content || !content.includes('```')) {
+    return [{ type: 'text', content }];
+  }
+  const out: MarkdownBlockSegment[] = [];
+  const regex = /```([a-zA-Z0-9_-]*)\n?([\s\S]*?)```/g;
+  let lastIdx = 0;
+  let match: RegExpExecArray | null;
+  while ((match = regex.exec(content)) !== null) {
+    if (match.index > lastIdx) {
+      out.push({ type: 'text', content: content.slice(lastIdx, match.index) });
+    }
+    out.push({
+      type: 'codeblock',
+      language: (match[1] || '').trim(),
+      code: match[2].replace(/\n$/, ''),
+    });
+    lastIdx = regex.lastIndex;
+  }
+  if (lastIdx < content.length) {
+    out.push({ type: 'text', content: content.slice(lastIdx) });
+  }
+  return out;
 }
 
 export type NotificationKind = 'mention' | 'reply' | 'dm';

@@ -177,6 +177,15 @@ export function resolveMemberPresence(
   customStatusText: string;
   customStatusEmoji: string | null;
 } {
+  if (member.isBot) {
+    return {
+      status: 'online',
+      isActive: true,
+      customStatusText: (member.customStatusText ?? '').trim() || 'Online 24/7',
+      customStatusEmoji: (member.customStatusEmoji ?? null) || null,
+    };
+  }
+
   const isSelf = currentUserId === member.id;
   const statusVis = member.privacy?.whoCanSeeStatus ?? 'everyone';
   if (!isSelf) {

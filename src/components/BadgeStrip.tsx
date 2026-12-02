@@ -1,4 +1,4 @@
-import { BadgeCheck, Shield } from 'lucide-react';
+import { BadgeCheck, Bot, Shield } from 'lucide-react';
 import type { GlobalBadge } from '../lib/badges';
 import type { ResolvedGuildTag } from '../lib/guildTags';
 import type { GlobalRank } from '../lib/ranks';
@@ -23,6 +23,32 @@ const VERIFIED_SIZE_CLASSES: Record<'xs' | 'sm' | 'md', string> = {
   sm: 'w-4 h-4',
   md: 'w-[18px] h-[18px]',
 };
+
+export function BotBadgeInline({
+  isBot,
+  compact = false,
+  className = '',
+}: {
+  isBot?: boolean;
+  compact?: boolean;
+  className?: string;
+}) {
+  if (!isBot) return null;
+  return (
+    <Tooltip content="Talky Bot (Online 24/7)" side="top">
+      <span
+        tabIndex={0}
+        aria-label="BOT"
+        className={`inline-flex items-center gap-1 rounded-[5px] border border-indigo-400/50 bg-indigo-500/25 text-indigo-100 shrink-0 align-middle leading-none font-extrabold tracking-wider uppercase cursor-default select-none shadow-[inset_0_1px_0_rgba(255,255,255,0.14)] ${
+          compact ? 'px-1.5 py-[2px] text-[9px]' : 'px-1.5 py-[2.5px] text-[9.5px]'
+        } ${className}`}
+      >
+        <Bot className={compact ? 'w-2.5 h-2.5 shrink-0' : 'w-3 h-3 shrink-0'} />
+        <span className="leading-none">BOT</span>
+      </span>
+    </Tooltip>
+  );
+}
 
 export function VerifiedBadgeInline({
   verified,

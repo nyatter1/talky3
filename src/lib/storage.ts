@@ -121,6 +121,8 @@ export interface UserProfile {
   verified?: boolean;
   verifiedAt?: number | null;
   staffRankId?: string | null;
+  isBot?: boolean;
+  botOwnerId?: string | null;
   createdAt?: number;
   updatedAt?: number;
 }
@@ -330,6 +332,11 @@ export function normalizeUserProfile(raw: Partial<UserProfile> & { id: string })
       typeof raw.staffRankId === 'string' && raw.staffRankId.trim()
         ? raw.staffRankId.trim()
         : null,
+    isBot: Boolean(raw.isBot),
+    botOwnerId:
+      typeof raw.botOwnerId === 'string' && raw.botOwnerId.trim()
+        ? raw.botOwnerId.trim()
+        : null,
     ...(typeof raw.createdAt === 'number' && Number.isFinite(raw.createdAt)
       ? { createdAt: raw.createdAt }
       : {}),
@@ -525,13 +532,17 @@ export function subscribeToUser(
 
 export const BETA_MAX_ACCOUNTS = 30;
 
+export function countHumanAccountsFromVal(val: unknown): number {
+  if (!val || typeof val !== 'object') return 0;
+  return Object.values(val as Record<string, Partial<UserProfile> | undefined>).filter(
+    (entry) => entry && !entry.isBot,
+  ).length;
+}
+
 export async function getBetaAccountCount(): Promise<number> {
   const snap = await dbGet(dbRef('users'));
   if (!snap.exists()) return 0;
-  const val = snap.val();
-  return val && typeof val === 'object'
-    ? Object.keys(val as Record<string, unknown>).length
-    : 0;
+  return countHumanAccountsFromVal(snap.val());
 }
 
 export function subscribeToBetaAccountCount(
@@ -542,12 +553,7 @@ export function subscribeToBetaAccountCount(
       onChange(0);
       return;
     }
-    const val = snap.val();
-    const count =
-      val && typeof val === 'object'
-        ? Object.keys(val as Record<string, unknown>).length
-        : 0;
-    onChange(count);
+    onChange(countHumanAccountsFromVal(snap.val()));
   });
 }
 
@@ -582,10 +588,9 @@ export async function createAccount(params: {
       dbGet(dbRef('servers/talky_hq/roles')),
     ]);
 
-    const currentAccounts =
-      usersSnap.exists() && typeof usersSnap.val() === 'object'
-        ? Object.keys(usersSnap.val() as Record<string, unknown>).length
-        : 0;
+    const currentAccounts = usersSnap.exists()
+      ? countHumanAccountsFromVal(usersSnap.val())
+      : 0;
 
     if (currentAccounts >= BETA_MAX_ACCOUNTS) {
       return {

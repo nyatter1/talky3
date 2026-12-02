@@ -145,6 +145,7 @@ import { AvatarMedia, BannerMedia } from './ProfileMedia';
 import { ProfileCard, type ProfileSocialActions } from './ProfileCard';
 import { FriendsView } from './FriendsView';
 import {
+  BotBadgeInline,
   GuildTagInline,
   RankBadgeInline,
   UserBadgesInline,
@@ -162,12 +163,19 @@ import {
 import { ChannelDividerModal } from './ChannelDividerModal';
 import { ChannelChatView, type DmChatContext } from './ChannelChatView';
 import { VoiceChannelView } from './VoiceChannelView';
+import { FloatingVoiceOverlay } from './FloatingVoiceOverlay';
 import { CreateServerModal } from './CreateServerModal';
 import {
   subscribeToServerVoiceParticipants,
   useVoiceSession,
   type VoiceParticipantState,
 } from '../lib/voice';
+import {
+  KEYBINDS_UPDATED_EVENT,
+  loadUserKeybinds,
+  matchesKeybindEvent,
+  type KeybindConfigItem,
+} from '../lib/keybinds';
 import { AccountSwitcherModal } from './AccountSwitcherModal';
 import { InstallAppModal } from './PWAInstallModal';
 import { ServerOnboardingModal } from './ServerOnboardingModal';
@@ -334,6 +342,7 @@ const MemberRow = memo(function MemberRow({
           >
             {member.displayName || member.username}
           </span>
+          <BotBadgeInline isBot={member.isBot} compact />
           <VerifiedBadgeInline verified={member.verified} size="xs" />
           <GuildTagInline guildTag={guildTag} compact />
           {isOwner && (
@@ -686,6 +695,24 @@ export function AppShellPage({
   } | null>(null);
 
   const [snowMode, , cycleSnowMode] = useSnowMode();
+  const [userKeybinds, setUserKeybinds] = useState<KeybindConfigItem[]>(() =>
+    loadUserKeybinds(user.id),
+  );
+  const keybindsRef = useRef(userKeybinds);
+  keybindsRef.current = userKeybinds;
+  const voiceRef = useRef(voice);
+  voiceRef.current = voice;
+
+  useEffect(() => {
+    setUserKeybinds(loadUserKeybinds(user.id));
+    function onKeybindsUpdated() {
+      setUserKeybinds(loadUserKeybinds(user.id));
+    }
+    window.addEventListener(KEYBINDS_UPDATED_EVENT, onKeybindsUpdated);
+    return () => {
+      window.removeEventListener(KEYBINDS_UPDATED_EVENT, onKeybindsUpdated);
+    };
+  }, [user.id]);
 
   const owner = isServerOwner(user, server);
   const canEditServer = canAccessServerSettings(user, server);
@@ -1437,14 +1464,70 @@ export function AppShellPage({
         setPinnedDrawerOpen(false);
         setSearchDrawerOpen(false);
       }
-      const hasSearchableChat =
-        (activeSpace === 'server' && Boolean(activeChannel)) ||
-        (activeSpace === 'dms' && dmView === 'chat' && Boolean(activeDmPeer));
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f' && hasSearchableChat) {
-        e.preventDefault();
-        setPinnedDrawerOpen(false);
-        setSearchDrawerOpen(true);
-        requestAnimationFrame(() => searchInputRef.current?.focus());
+
+      const targetEl = e.target as HTMLElement | null;
+      const isEditable =
+        Boolean(targetEl) &&
+        (targetEl!.tagName === 'INPUT' ||
+          targetEl!.tagName === 'TEXTAREA' ||
+          targetEl!.isContentEditable);
+      const hasModifier = e.ctrlKey || e.metaKey || e.altKey;
+
+      if (!isEditable || hasModifier) {
+        const binds = keybindsRef.current;
+        const activeVoice = voiceRef.current;
+        for (const kb of binds) {
+          if (!matchesKeybindEvent(e, kb)) continue;
+
+          if (kb.action === 'toggleMute') {
+            if (activeVoice.connectedRoom) {
+              e.preventDefault();
+              void activeVoice.toggleMute();
+            }
+            return;
+          }
+          if (kb.action === 'toggleDeafen') {
+            if (activeVoice.connectedRoom) {
+              e.preventDefault();
+              void activeVoice.toggleDeafen();
+            }
+            return;
+          }
+          if (kb.action === 'jumpToVoice') {
+            if (activeVoice.connectedRoom) {
+              e.preventDefault();
+              const rm = activeVoice.connectedRoom;
+              pendingJumpChannelIdRef.current = rm.channelId;
+              setActiveSpace('server');
+              onSelectServerRef.current(rm.serverId);
+              setActiveChannelId(rm.channelId);
+              setMobilePanel('chat');
+            }
+            return;
+          }
+          if (kb.action === 'toggleMemberList') {
+            e.preventDefault();
+            setShowMembers((v) => !v);
+            return;
+          }
+          if (kb.action === 'openSettings') {
+            e.preventDefault();
+            onOpenSettings();
+            return;
+          }
+          if (kb.action === 'searchMessages') {
+            const hasSearchableChat =
+              (activeSpace === 'server' && Boolean(activeChannel)) ||
+              (activeSpace === 'dms' && dmView === 'chat' && Boolean(activeDmPeer));
+            if (hasSearchableChat) {
+              e.preventDefault();
+              setPinnedDrawerOpen(false);
+              setSearchDrawerOpen(true);
+              requestAnimationFrame(() => searchInputRef.current?.focus());
+            }
+            return;
+          }
+        }
       }
     }
     document.addEventListener('mousedown', handlePointerDown);
@@ -1453,7 +1536,7 @@ export function AppShellPage({
       document.removeEventListener('mousedown', handlePointerDown);
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [serverMenuOpen, dmPickerOpen, userPopupOpen, activeSpace, activeChannel, dmView, activeDmPeer]);
+  }, [serverMenuOpen, dmPickerOpen, userPopupOpen, activeSpace, activeChannel, dmView, activeDmPeer, onOpenSettings]);
 
   const pinnedMessages = useMemo(
     () =>
@@ -6174,6 +6257,22 @@ export function AppShellPage({
           </div>,
           document.body,
         )}
+
+      <FloatingVoiceOverlay
+        voice={voice}
+        currentUserId={user.id}
+        activeSpace={activeSpace}
+        activeServerId={server.id}
+        activeChannelId={activeChannel?.id ?? null}
+        allUsersMap={allUsersMap}
+        onJumpToRoom={(targetServerId, targetChannelId) => {
+          pendingJumpChannelIdRef.current = targetChannelId;
+          setActiveSpace('server');
+          onSelectServerRef.current(targetServerId);
+          setActiveChannelId(targetChannelId);
+          setMobilePanel('chat');
+        }}
+      />
 
       <ContextMenu
         menu={activeContextMenu}

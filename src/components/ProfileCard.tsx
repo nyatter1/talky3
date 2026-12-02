@@ -56,6 +56,7 @@ import { ProfileEffectOverlay } from './ProfileEffectOverlay';
 import { ProfileFrameOverlay } from './ProfileFrameOverlay';
 import { PresenceDot, RoleIconGlyph, STATUS_LABELS } from './StatusIndicator';
 import {
+  BotBadgeInline,
   GuildTagInline,
   RankBadgeInline,
   UserBadgesInline,
@@ -775,6 +776,7 @@ export function ProfileCard({
                         >
                           {profile.displayName.trim() || profile.username.trim() || 'user'}
                         </p>
+                        <BotBadgeInline isBot={profile.isBot} />
                         <VerifiedBadgeInline verified={profile.verified} size="sm" />
                         <GuildTagInline guildTag={guildTag} />
                         <RankBadgeInline rank={resolvedRank} />

@@ -406,11 +406,12 @@ export async function uploadMediaToCloudinary(
 }
 
 const VIDEO_EXT_REGEX = /\.(mp4|webm|mov|m4v|ogv)$/i;
-const AUDIO_EXT_REGEX = /\.(mp3|wav|ogg|m4a|aac|flac)$/i;
+const AUDIO_EXT_REGEX = /\.(mp3|wav|ogg|m4a|aac|flac|opus|weba)$/i;
 
 export function isSupportedChatAudio(file: File): boolean {
   const lower = file.name.toLowerCase();
   if (file.type.startsWith('audio/')) return true;
+  if (lower.startsWith('voice-note-') && lower.endsWith('.webm')) return true;
   if (file.type.startsWith('video/')) return false;
   return AUDIO_EXT_REGEX.test(lower);
 }

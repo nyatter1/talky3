@@ -37,9 +37,12 @@ import {
   doesMessageMentionUser,
   parseMarkdownInline,
   parseMessageSegmentsWithMap,
+  splitMarkdownCodeBlocks,
+  type MessageSegment,
 } from '../lib/mentions';
 import { AvatarMedia } from './ProfileMedia';
 import {
+  BotBadgeInline,
   GuildTagInline,
   RankBadgeInline,
   UserBadgesInline,
@@ -94,12 +97,17 @@ function RichFormattedText({
   text,
   emojiSize,
   customEmojis,
+  depth = 0,
 }: {
   text: string;
   emojiSize: string;
   customEmojis?: ServerCustomEmoji[];
+  depth?: number;
 }) {
-  const tokens = useMemo(() => parseMarkdownInline(text), [text]);
+  const tokens = useMemo(
+    () => (depth >= 4 ? [{ type: 'text' as const, value: text }] : parseMarkdownInline(text)),
+    [text, depth],
+  );
   const [revealedSpoilers, setRevealedSpoilers] = useState<Record<number, boolean>>({});
 
   return (
@@ -129,35 +137,62 @@ function RichFormattedText({
               className={`px-1 rounded transition-colors cursor-pointer ${
                 isOpen
                   ? 'bg-white/10 text-white/90'
-                  : 'bg-white/[0.12] border border-white/[0.06] text-transparent hover:bg-white/[0.18] select-none'
+                  : 'bg-white/[0.12] border border-white/[0.06] text-transparent hover:bg-white/[0.18] select-none [&_*]:opacity-0'
               }`}
             >
-              <TwemojiText
+              <RichFormattedText
                 text={tok.value}
-                emojiClassName={emojiSize}
+                emojiSize={emojiSize}
                 customEmojis={customEmojis}
+                depth={depth + 1}
               />
             </button>
+          );
+        }
+        if (tok.type === 'bolditalic') {
+          return (
+            <strong key={idx} className="font-bold italic text-white">
+              <RichFormattedText
+                text={tok.value}
+                emojiSize={emojiSize}
+                customEmojis={customEmojis}
+                depth={depth + 1}
+              />
+            </strong>
           );
         }
         if (tok.type === 'bold') {
           return (
             <strong key={idx} className="font-bold text-white">
-              <TwemojiText
+              <RichFormattedText
                 text={tok.value}
-                emojiClassName={emojiSize}
+                emojiSize={emojiSize}
                 customEmojis={customEmojis}
+                depth={depth + 1}
               />
             </strong>
+          );
+        }
+        if (tok.type === 'underline') {
+          return (
+            <span key={idx} className="underline underline-offset-2 decoration-white/80">
+              <RichFormattedText
+                text={tok.value}
+                emojiSize={emojiSize}
+                customEmojis={customEmojis}
+                depth={depth + 1}
+              />
+            </span>
           );
         }
         if (tok.type === 'italic') {
           return (
             <em key={idx} className="italic text-white/95">
-              <TwemojiText
+              <RichFormattedText
                 text={tok.value}
-                emojiClassName={emojiSize}
+                emojiSize={emojiSize}
                 customEmojis={customEmojis}
+                depth={depth + 1}
               />
             </em>
           );
@@ -165,10 +200,11 @@ function RichFormattedText({
         if (tok.type === 'strike') {
           return (
             <del key={idx} className="line-through text-white/55">
-              <TwemojiText
+              <RichFormattedText
                 text={tok.value}
-                emojiClassName={emojiSize}
+                emojiSize={emojiSize}
                 customEmojis={customEmojis}
+                depth={depth + 1}
               />
             </del>
           );
@@ -183,6 +219,56 @@ function RichFormattedText({
         );
       })}
     </>
+  );
+}
+
+function FencedCodeBlock({
+  language,
+  code,
+}: {
+  language: string;
+  code: string;
+}) {
+  const [copiedCode, setCopiedCode] = useState(false);
+
+  async function handleCopyCode() {
+    try {
+      await navigator.clipboard.writeText(code);
+      setCopiedCode(true);
+      window.setTimeout(() => setCopiedCode(false), 1400);
+    } catch {
+      // Ignore clipboard failure
+    }
+  }
+
+  return (
+    <div className="my-1.5 rounded-xl bg-black/70 border border-white/15 overflow-hidden max-w-2xl">
+      <div className="px-3 py-1.5 bg-white/[0.04] border-b border-white/[0.08] flex items-center justify-between gap-2">
+        <span className="text-[10px] font-mono font-semibold uppercase tracking-wider text-white/55">
+          {language || 'code'}
+        </span>
+        <button
+          type="button"
+          onClick={handleCopyCode}
+          className="inline-flex items-center gap-1 text-[10px] font-medium text-white/60 hover:text-white transition-colors cursor-pointer"
+        >
+          {copiedCode ? (
+            <>
+              <Check className="w-3 h-3 text-emerald-300" />
+              <span className="text-emerald-300">Copied</span>
+            </>
+          ) : (
+            <>
+              <Copy className="w-3 h-3" />
+              <span>Copy</span>
+            </>
+          )}
+        </button>
+      </div>
+      <pre className="px-3 py-2.5 text-[12.5px] leading-[1.45] font-mono text-white/90 overflow-x-auto select-text">
+        <code>{code}</code>
+      </pre>
+    </div>
   );
 }
 
@@ -356,17 +442,9 @@ export const ChatMessageRow = memo(function ChatMessageRow({
     ? 'w-9 h-9 mx-0.5 align-middle'
     : 'w-[1.22em] h-[1.22em] align-[-0.22em] mx-[0.04em]';
 
-  const segments = useMemo(
-    () =>
-      msg.content
-        ? parseMessageSegmentsWithMap(
-            msg.content,
-            membersByUsername,
-            allowEveryoneRender,
-            channelsByName,
-          )
-        : [],
-    [msg.content, membersByUsername, allowEveryoneRender, channelsByName],
+  const blockSegments = useMemo(
+    () => (msg.content ? splitMarkdownCodeBlocks(msg.content) : []),
+    [msg.content],
   );
 
   async function handleCopy() {
@@ -618,6 +696,7 @@ export const ChatMessageRow = memo(function ChatMessageRow({
               >
                 {displayName}
               </button>
+              <BotBadgeInline isBot={authorProfile?.isBot} compact />
               <VerifiedBadgeInline verified={authorProfile?.verified} size="xs" />
               <GuildTagInline guildTag={authorGuildTag} compact />
               <RankBadgeInline rank={authorRank} compact />
@@ -681,111 +760,188 @@ export const ChatMessageRow = memo(function ChatMessageRow({
           ) : (
             <>
               {msg.content && (
-                <p
+                <div
                   className={`${
                     jumbo ? 'py-0.5 leading-normal' : 'text-[14.5px] leading-[1.4]'
                   } text-white/90 whitespace-pre-wrap break-words max-md:select-none md:select-text context-menu-target`}
                 >
-                  {segments.map((seg, sIdx) => {
-                    if (seg.type === 'mention-special') {
+                  {(() => {
+                    const renderInlineText = (rawText: string) => {
+                      const lineSegs: MessageSegment[] = parseMessageSegmentsWithMap(
+                        rawText,
+                        membersByUsername,
+                        allowEveryoneRender,
+                        channelsByName,
+                      );
+                      return lineSegs.map((seg, sIdx) => {
+                        if (seg.type === 'mention-special') {
+                          return (
+                            <span
+                              key={sIdx}
+                              className="inline-flex items-center px-1 rounded bg-amber-500/25 text-amber-200 font-semibold border border-amber-400/25"
+                            >
+                              {seg.raw}
+                            </span>
+                          );
+                        }
+                        if (seg.type === 'mention-user') {
+                          const isMe = seg.user.id === currentUser.id;
+                          const hoisted = getMemberHoistedRole(server, seg.user.id);
+                          return (
+                            <button
+                              key={sIdx}
+                              type="button"
+                              data-member-row="true"
+                              {...(onOpenUserContextMenu
+                                ? bindContextMenu(
+                                    (coords) =>
+                                      onOpenUserContextMenu(seg.user.id, coords),
+                                    { stopPropagation: true },
+                                  )
+                                : {})}
+                              onClick={() => {
+                                if (consumeLongPressClick()) return;
+                                onSelectAuthor(seg.user.id);
+                              }}
+                              style={
+                                !isMe &&
+                                hoisted?.colorStart &&
+                                hoisted.colorStart.toLowerCase() !== '#ffffff'
+                                  ? {
+                                      color: hoisted.colorStart,
+                                      backgroundColor: hexToRgba(hoisted.colorStart, 0.16),
+                                    }
+                                  : undefined
+                              }
+                              className={`context-menu-target inline px-1 rounded font-semibold transition-colors cursor-pointer ${
+                                isMe
+                                  ? 'bg-amber-500/30 text-amber-100 hover:bg-amber-500/40'
+                                  : 'bg-white/[0.14] text-white hover:bg-white/[0.22]'
+                              }`}
+                            >
+                              @{seg.user.displayName || seg.user.username}
+                            </button>
+                          );
+                        }
+                        if (seg.type === 'mention-channel') {
+                          const canJump = Boolean(onSelectChannel);
+                          return (
+                            <button
+                              key={sIdx}
+                              type="button"
+                              disabled={!canJump}
+                              onClick={() => onSelectChannel?.(seg.channel.id)}
+                              className={`inline-flex items-center gap-0.5 px-1.5 py-0.2 rounded bg-white/[0.13] border border-white/15 text-white font-semibold transition-colors ${
+                                canJump
+                                  ? 'hover:bg-white/[0.22] hover:border-white/30 cursor-pointer'
+                                  : 'cursor-default'
+                              }`}
+                            >
+                              <span className="text-white/60">#</span>
+                              <span>{seg.channel.name}</span>
+                            </button>
+                          );
+                        }
+                        if (seg.type === 'url') {
+                          if (!authorCanEmbedLinks) {
+                            return <span key={sIdx}>{seg.raw}</span>;
+                          }
+                          return (
+                            <a
+                              key={sIdx}
+                              href={seg.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-white/90 hover:text-white underline underline-offset-2 break-all"
+                            >
+                              {seg.raw}
+                            </a>
+                          );
+                        }
+                        return (
+                          <RichFormattedText
+                            key={sIdx}
+                            text={seg.value}
+                            emojiSize={emojiSize}
+                            customEmojis={serverCustomEmojis}
+                          />
+                        );
+                      });
+                    };
+
+                    return blockSegments.map((blk, bIdx) => {
+                      const isLastBlock = bIdx === blockSegments.length - 1;
+                      if (blk.type === 'codeblock') {
+                        return (
+                          <div key={bIdx}>
+                            <FencedCodeBlock
+                              language={blk.language}
+                              code={blk.code}
+                            />
+                            {isLastBlock && msg.editedAt ? (
+                              <span className="text-[10px] text-white/40 select-none">
+                                (edited)
+                              </span>
+                            ) : null}
+                          </div>
+                        );
+                      }
+
+                      // Split block into contiguous blockquote groups vs regular text lines
+                      const rawLines = blk.content.split('\n');
+                      const groups: { quote: boolean; lines: string[] }[] = [];
+                      for (const line of rawLines) {
+                        const isQuote = line.startsWith('> ') || line === '>';
+                        const cleanLine = isQuote
+                          ? line.startsWith('> ')
+                            ? line.slice(2)
+                            : ''
+                          : line;
+                        const last = groups[groups.length - 1];
+                        if (last && last.quote === isQuote) {
+                          last.lines.push(cleanLine);
+                        } else {
+                          groups.push({ quote: isQuote, lines: [cleanLine] });
+                        }
+                      }
+
                       return (
-                        <span
-                          key={sIdx}
-                          className="inline-flex items-center px-1 rounded bg-amber-500/25 text-amber-200 font-semibold border border-amber-400/25"
-                        >
-                          {seg.raw}
+                        <span key={bIdx}>
+                          {groups.map((grp, gIdx) => {
+                            const isLastGroup = isLastBlock && gIdx === groups.length - 1;
+                            const joined = grp.lines.join('\n');
+                            if (grp.quote) {
+                              return (
+                                <blockquote
+                                  key={gIdx}
+                                  className="my-1 pl-3 border-l-[3px] border-white/35 text-white/85"
+                                >
+                                  {renderInlineText(joined)}
+                                  {isLastGroup && msg.editedAt ? (
+                                    <span className="ml-1.5 text-[10px] text-white/40 select-none">
+                                      (edited)
+                                    </span>
+                                  ) : null}
+                                </blockquote>
+                              );
+                            }
+                            return (
+                              <span key={gIdx}>
+                                {renderInlineText(joined)}
+                                {gIdx < groups.length - 1 && !groups[gIdx + 1]?.quote ? '\n' : null}
+                                {isLastGroup && msg.editedAt ? (
+                                  <span className="ml-1.5 text-[10px] text-white/40 select-none">
+                                    (edited)
+                                  </span>
+                                ) : null}
+                              </span>
+                            );
+                          })}
                         </span>
                       );
-                    }
-                    if (seg.type === 'mention-user') {
-                      const isMe = seg.user.id === currentUser.id;
-                      const hoisted = getMemberHoistedRole(server, seg.user.id);
-                      return (
-                        <button
-                          key={sIdx}
-                          type="button"
-                          data-member-row="true"
-                          {...(onOpenUserContextMenu
-                            ? bindContextMenu(
-                                (coords) =>
-                                  onOpenUserContextMenu(seg.user.id, coords),
-                                { stopPropagation: true },
-                              )
-                            : {})}
-                          onClick={() => {
-                            if (consumeLongPressClick()) return;
-                            onSelectAuthor(seg.user.id);
-                          }}
-                          style={
-                            !isMe &&
-                            hoisted?.colorStart &&
-                            hoisted.colorStart.toLowerCase() !== '#ffffff'
-                              ? {
-                                  color: hoisted.colorStart,
-                                  backgroundColor: hexToRgba(hoisted.colorStart, 0.16),
-                                }
-                              : undefined
-                          }
-                          className={`context-menu-target inline px-1 rounded font-semibold transition-colors cursor-pointer ${
-                            isMe
-                              ? 'bg-amber-500/30 text-amber-100 hover:bg-amber-500/40'
-                              : 'bg-white/[0.14] text-white hover:bg-white/[0.22]'
-                          }`}
-                        >
-                          @{seg.user.displayName || seg.user.username}
-                        </button>
-                      );
-                    }
-                    if (seg.type === 'mention-channel') {
-                      const canJump = Boolean(onSelectChannel);
-                      return (
-                        <button
-                          key={sIdx}
-                          type="button"
-                          disabled={!canJump}
-                          onClick={() => onSelectChannel?.(seg.channel.id)}
-                          className={`inline-flex items-center gap-0.5 px-1.5 py-0.2 rounded bg-white/[0.13] border border-white/15 text-white font-semibold transition-colors ${
-                            canJump
-                              ? 'hover:bg-white/[0.22] hover:border-white/30 cursor-pointer'
-                              : 'cursor-default'
-                          }`}
-                        >
-                          <span className="text-white/60">#</span>
-                          <span>{seg.channel.name}</span>
-                        </button>
-                      );
-                    }
-                    if (seg.type === 'url') {
-                      if (!authorCanEmbedLinks) {
-                        return <span key={sIdx}>{seg.raw}</span>;
-                      }
-                      return (
-                        <a
-                          key={sIdx}
-                          href={seg.url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="text-white/90 hover:text-white underline underline-offset-2 break-all"
-                        >
-                          {seg.raw}
-                        </a>
-                      );
-                    }
-                    return (
-                      <RichFormattedText
-                        key={sIdx}
-                        text={seg.value}
-                        emojiSize={emojiSize}
-                        customEmojis={serverCustomEmojis}
-                      />
-                    );
-                  })}
-                  {msg.editedAt ? (
-                    <span className="ml-1.5 text-[10px] text-white/40 select-none">
-                      (edited)
-                    </span>
-                  ) : null}
-                </p>
+                    });
+                  })()}
+                </div>
               )}
 
               {!msg.content && msg.editedAt ? (

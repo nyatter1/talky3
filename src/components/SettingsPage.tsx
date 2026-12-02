@@ -9,16 +9,23 @@ import {
   Check,
   ChevronLeft,
   ChevronRight,
+  Globe,
   Lightbulb,
   LogOut,
+  Palette,
   RotateCcw,
+  Search,
   Shield,
   Snowflake,
-  Sparkles,
   UserPlus,
   X,
 } from 'lucide-react';
 import { ProfileLinksAndWidgetsEditor } from './ProfileLinksAndWidgetsEditor';
+import { MyAccountSettingsTab } from './MyAccountSettingsTab';
+import { NameStyleSettingsTab } from './NameStyleSettingsTab';
+import { BotAuthSettingsTab } from './BotAuthSettingsTab';
+import { KeybindsSettingsTab } from './KeybindsSettingsTab';
+import { ImageSearchModal } from './ImageSearchModal';
 import {
   AVATAR_COLORS,
   DEFAULT_CROP,
@@ -113,13 +120,7 @@ import {
 } from './MediaCropModal';
 import { CustomColorPicker, CustomSlider } from './CustomControls';
 import {
-  DEFAULT_USER_NAME_STYLE,
-  USER_NAME_EFFECTS,
-  USER_NAME_FONTS,
-  USER_NAME_STYLE_PRESETS,
   USER_PROFILE_THEME_PRESETS,
-  buildUserNamePresentation,
-  type UserNameStyle,
   type UserProfileTheme,
 } from '../lib/userStyles';
 
@@ -140,7 +141,10 @@ interface SettingsPageProps {
 }
 
 type SettingsTab =
+  | 'my-account'
   | 'profiles'
+  | 'name-styles'
+  | 'keybinds'
   | 'privacy'
   | 'switch-accounts'
   | 'install-app'
@@ -193,14 +197,18 @@ export function SettingsPage({
     [globalBadges],
   );
   const { isInstalled: isAppInstalled } = usePWAInstall();
-  const [activeTab, setActiveTab] = useState<SettingsTab>('profiles');
+  const [activeTab, setActiveTab] = useState<SettingsTab>('my-account');
   const [profileSectionTab, setProfileSectionTab] = useState<
     'identity' | 'appearance' | 'links-widgets' | 'status-badges'
   >('identity');
+  const [sidebarQuery, setSidebarQuery] = useState('');
+  const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
   const [addAccountOpen, setAddAccountOpen] = useState(false);
   const [mobileShowNav, setMobileShowNav] = useState(true);
   const [draft, setDraft] = useState<UserProfile>(user);
   const [pendingCrop, setPendingCrop] = useState<PendingCrop | null>(null);
+  const [profileImageSearchKind, setProfileImageSearchKind] =
+    useState<UserMediaKind | null>(null);
   const [saveError, setSaveError] = useState('');
   const [pendingStaffAppsCount, setPendingStaffAppsCount] = useState(0);
   const [pendingVerificationCount, setPendingVerificationCount] = useState(0);
@@ -324,6 +332,7 @@ export function SettingsPage({
   const avatarInputRef = useRef<HTMLInputElement>(null);
   const bannerInputRef = useRef<HTMLInputElement>(null);
   const profileBgInputRef = useRef<HTMLInputElement>(null);
+  const mainScrollRef = useRef<HTMLElement>(null);
   const draftRef = useRef<UserProfile>(draft);
   draftRef.current = draft;
 
@@ -378,13 +387,16 @@ export function SettingsPage({
 
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
-      if (e.key === 'Escape' && !pendingCrop) {
-        onClose();
+      if (e.key !== 'Escape' || pendingCrop || profileImageSearchKind) return;
+      if (logoutConfirmOpen) {
+        setLogoutConfirmOpen(false);
+        return;
       }
+      onClose();
     }
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [onClose, pendingCrop]);
+  }, [onClose, pendingCrop, profileImageSearchKind, logoutConfirmOpen]);
 
   const hasUnsavedChanges = useMemo(() => {
     return (
@@ -801,7 +813,10 @@ export function SettingsPage({
   }
 
   const activeTabLabel: Record<SettingsTab, string> = {
+    'my-account': 'My Account',
     profiles: 'Profiles',
+    'name-styles': 'Name Styles',
+    keybinds: 'Keybinds',
     privacy: 'Privacy & Safety',
     'switch-accounts': 'Switch Accounts',
     'install-app': 'Install App',
@@ -835,7 +850,243 @@ export function SettingsPage({
     if (next === 'profile-animations') {
       setAnimationReplayNonce((n) => n + 1);
     }
+    mainScrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
   }
+
+  type NavItem = {
+    id: SettingsTab;
+    label: string;
+    keywords?: string;
+    badge?: string | number | null;
+    badgeTone?: 'neutral' | 'sky' | 'amber' | 'emerald' | 'rose';
+    icon?: 'lightbulb' | 'bug';
+  };
+
+  type NavSection = {
+    title: string;
+    items: NavItem[];
+  };
+
+  const navSections = useMemo<NavSection[]>(() => {
+    const sections: NavSection[] = [
+      {
+        title: 'User Settings',
+        items: [
+          {
+            id: 'my-account',
+            label: 'My Account',
+            keywords: 'account email password status profile',
+          },
+          {
+            id: 'profiles',
+            label: 'Profiles',
+            keywords: 'avatar banner bio pronouns theme links widgets badges guild tag',
+          },
+          {
+            id: 'name-styles',
+            label: 'Name Styles',
+            keywords: 'display name font gradient neon toon pop shimmer color',
+          },
+          {
+            id: 'keybinds',
+            label: 'Keybinds',
+            keywords: 'shortcuts hotkeys keyboard mute deafen search',
+          },
+          {
+            id: 'privacy',
+            label: 'Privacy & Safety',
+            keywords: 'dm direct message friend block online status',
+          },
+          {
+            id: 'switch-accounts',
+            label: 'Switch Accounts',
+            keywords: 'accounts multi login',
+            badge: savedAccounts.length > 1 ? savedAccounts.length : null,
+            badgeTone: 'neutral',
+          },
+          {
+            id: 'install-app',
+            label: 'Install App',
+            keywords: 'pwa mobile desktop download',
+            badge: isAppInstalled ? 'On' : null,
+            badgeTone: 'neutral',
+          },
+        ],
+      },
+      {
+        title: 'Vitro Collectibles',
+        items: [
+          {
+            id: 'avatar-decorations',
+            label: 'Avatar Decorations',
+            keywords: 'collectibles vitro rings',
+          },
+          {
+            id: 'profile-effects',
+            label: 'Profile Effects',
+            keywords: 'collectibles overlay particles',
+          },
+          {
+            id: 'profile-frames',
+            label: 'Profile Frames',
+            keywords: 'collectibles borders',
+          },
+          {
+            id: 'profile-animations',
+            label: 'Profile Animations',
+            keywords: 'open close motion transitions',
+          },
+        ],
+      },
+      {
+        title: 'Community & App',
+        items: [
+          {
+            id: 'verification',
+            label: 'Verification',
+            keywords: 'verified checkmark badge',
+            badge: user.verified ? 'Verified' : null,
+            badgeTone: 'sky',
+          },
+          {
+            id: 'badge-applications',
+            label: 'Badge Applications',
+            keywords: 'apply badges',
+            badge: openBadgesCount > 0 ? openBadgesCount : null,
+            badgeTone: 'amber',
+          },
+          {
+            id: 'staff-applications',
+            label: 'Staff Applications',
+            keywords: 'mod helper staff apply',
+          },
+          {
+            id: 'suggestions',
+            label: 'Suggestions',
+            keywords: 'ideas feedback',
+            icon: 'lightbulb',
+            badge: acceptedSuggestionsCount > 0 ? acceptedSuggestionsCount : null,
+            badgeTone: 'emerald',
+          },
+          {
+            id: 'bug-reports',
+            label: 'Bug Reports',
+            keywords: 'issues report',
+            icon: 'bug',
+          },
+          {
+            id: 'update-log',
+            label: 'Update Log',
+            keywords: 'changelog patch notes',
+          },
+          {
+            id: 'bot-auth',
+            label: 'BotAUTH',
+            keywords: 'bots tokens api',
+          },
+        ],
+      },
+    ];
+
+    if (!isAdmin && (canReviewSuggestions || canReviewBugs)) {
+      const reviewItems: NavItem[] = [];
+      if (canReviewSuggestions) {
+        reviewItems.push({
+          id: 'review-suggestions',
+          label: 'Suggestions Inbox',
+          badge: pendingSuggestionsCount > 0 ? pendingSuggestionsCount : null,
+          badgeTone: 'amber',
+        });
+      }
+      if (canReviewBugs) {
+        reviewItems.push({
+          id: 'review-bugs',
+          label: 'Bug Reports Inbox',
+          badge: pendingBugReportsCount > 0 ? pendingBugReportsCount : null,
+          badgeTone: 'rose',
+        });
+      }
+      sections.push({ title: 'Staff Review', items: reviewItems });
+    }
+
+    if (isAdmin) {
+      sections.push({
+        title: 'Admin',
+        items: [
+          { id: 'admin-logs', label: 'Admin Logs' },
+          { id: 'admin-access', label: 'Admin Access' },
+          { id: 'admin-users', label: 'User Data' },
+          { id: 'admin-ranks', label: 'Staff Ranks' },
+          {
+            id: 'admin-badges',
+            label: 'Badges',
+            badge: pendingBadgeAppsCount > 0 ? pendingBadgeAppsCount : null,
+            badgeTone: 'amber',
+          },
+          {
+            id: 'admin-verification',
+            label: 'Verification',
+            badge: pendingVerificationCount > 0 ? pendingVerificationCount : null,
+            badgeTone: 'sky',
+          },
+          {
+            id: 'admin-staff-apps',
+            label: 'Staff Applications',
+            badge: pendingStaffAppsCount > 0 ? pendingStaffAppsCount : null,
+            badgeTone: 'neutral',
+          },
+          {
+            id: 'review-suggestions',
+            label: 'Suggestions Inbox',
+            badge: pendingSuggestionsCount > 0 ? pendingSuggestionsCount : null,
+            badgeTone: 'amber',
+          },
+          {
+            id: 'review-bugs',
+            label: 'Bug Reports Inbox',
+            badge: pendingBugReportsCount > 0 ? pendingBugReportsCount : null,
+            badgeTone: 'rose',
+          },
+        ],
+      });
+    }
+
+    return sections;
+  }, [
+    savedAccounts.length,
+    isAppInstalled,
+    user.verified,
+    openBadgesCount,
+    acceptedSuggestionsCount,
+    isAdmin,
+    canReviewSuggestions,
+    canReviewBugs,
+    pendingSuggestionsCount,
+    pendingBugReportsCount,
+    pendingBadgeAppsCount,
+    pendingVerificationCount,
+    pendingStaffAppsCount,
+  ]);
+
+  const filteredNavSections = useMemo(() => {
+    const q = sidebarQuery.trim().toLowerCase();
+    if (!q) return navSections;
+    return navSections
+      .map((sec) => ({
+        ...sec,
+        items: sec.items.filter(
+          (item) =>
+            item.label.toLowerCase().includes(q) ||
+            sec.title.toLowerCase().includes(q) ||
+            (item.keywords?.toLowerCase().includes(q) ?? false),
+        ),
+      }))
+      .filter((sec) => sec.items.length > 0);
+  }, [navSections, sidebarQuery]);
+
+  const normalizedDraftStatus = normalizeUserStatus(draft.status);
+  const previewEffectiveStatus: 'online' | 'idle' | 'dnd' | 'offline' =
+    normalizedDraftStatus === 'invisible' ? 'offline' : normalizedDraftStatus;
 
   return (
     <div className="h-dvh w-full overflow-hidden flex flex-col md:flex-row discord-glass-backdrop select-none">
@@ -875,7 +1126,7 @@ export function SettingsPage({
       <aside
         className={`${
           mobileShowNav ? 'flex flex-1 min-h-0' : 'hidden md:flex'
-        } md:flex-none md:w-[232px] lg:w-[260px] shrink-0 h-full discord-glass-sidebar flex-col md:flex-row md:justify-end overflow-y-auto`}
+        } md:flex-none md:w-[244px] lg:w-[272px] shrink-0 h-full discord-glass-sidebar flex-col md:flex-row md:justify-end overflow-y-auto`}
       >
         {/* Mobile Top Bar for Settings Menu */}
         <div className="md:hidden h-12 shrink-0 px-4 pt-[env(safe-area-inset-top)] flex items-center justify-between discord-glass-header sticky top-0 z-10">
@@ -895,441 +1146,117 @@ export function SettingsPage({
           </button>
         </div>
 
-        <div className="w-full md:max-w-[208px] py-5 md:py-12 px-3 space-y-0.5">
-          <p className="px-2.5 pb-1.5 text-[11px] font-bold uppercase tracking-wider text-white/45">
-            User Settings
-          </p>
-          <button
-            type="button"
-            onClick={() => selectTab('profiles')}
-            className={`w-full text-left px-2.5 py-2 md:py-1.5 rounded-[6px] text-[15px] flex items-center justify-between transition-colors cursor-pointer ${
-              activeTab === 'profiles'
-                ? 'font-semibold text-white bg-white/[0.13] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
-                : 'font-medium text-white/60 hover:text-white/90 hover:bg-white/[0.06]'
-            }`}
-          >
-            <span>Profiles</span>
-            <ChevronRight className="w-4 h-4 text-white/35 md:hidden" />
-          </button>
-          <button
-            type="button"
-            onClick={() => selectTab('privacy')}
-            className={`w-full text-left px-2.5 py-2 md:py-1.5 rounded-[6px] text-[15px] flex items-center justify-between transition-colors cursor-pointer ${
-              activeTab === 'privacy'
-                ? 'font-semibold text-white bg-white/[0.13] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
-                : 'font-medium text-white/60 hover:text-white/90 hover:bg-white/[0.06]'
-            }`}
-          >
-            <span>Privacy &amp; Safety</span>
-            <ChevronRight className="w-4 h-4 text-white/35 md:hidden" />
-          </button>
-          <button
-            type="button"
-            onClick={() => selectTab('switch-accounts')}
-            className={`w-full text-left px-2.5 py-2 md:py-1.5 rounded-[6px] text-[15px] flex items-center justify-between transition-colors cursor-pointer ${
-              activeTab === 'switch-accounts'
-                ? 'font-semibold text-white bg-white/[0.13] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
-                : 'font-medium text-white/60 hover:text-white/90 hover:bg-white/[0.06]'
-            }`}
-          >
-            <span>Switch Accounts</span>
-            <div className="flex items-center gap-1.5 shrink-0">
-              {savedAccounts.length > 1 && (
-                <span className="px-1.5 py-0.5 rounded bg-white text-[10px] font-bold text-black tabular-nums">
-                  {savedAccounts.length}
-                </span>
-              )}
-              <ChevronRight className="w-4 h-4 text-white/35 md:hidden" />
-            </div>
-          </button>
-          <button
-            type="button"
-            onClick={() => selectTab('install-app')}
-            className={`w-full text-left px-2.5 py-2 md:py-1.5 rounded-[6px] text-[15px] flex items-center justify-between transition-colors cursor-pointer ${
-              activeTab === 'install-app'
-                ? 'font-semibold text-white bg-white/[0.13] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
-                : 'font-medium text-white/60 hover:text-white/90 hover:bg-white/[0.06]'
-            }`}
-          >
-            <span>Install App</span>
-            <div className="flex items-center gap-1.5 shrink-0">
-              {isAppInstalled && (
-                <span className="px-1.5 py-0.5 rounded bg-white/15 border border-white/30 text-[10px] font-bold text-white">
-                  On
-                </span>
-              )}
-              <ChevronRight className="w-4 h-4 text-white/35 md:hidden" />
-            </div>
-          </button>
-
-          <div className="border-t border-white/[0.08] pt-3 mt-3 space-y-0.5">
-            <p className="px-2.5 pb-1.5 text-[11px] font-bold uppercase tracking-wider text-white/45">
-              Vitro Collectibles
-            </p>
-            <button
-              type="button"
-              onClick={() => selectTab('avatar-decorations')}
-              className={`w-full text-left px-2.5 py-2 md:py-1.5 rounded-[6px] text-[15px] flex items-center justify-between transition-colors cursor-pointer ${
-                activeTab === 'avatar-decorations'
-                  ? 'font-semibold text-white bg-white/[0.13] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
-                  : 'font-medium text-white/60 hover:text-white/90 hover:bg-white/[0.06]'
-              }`}
-            >
-              <span>Avatar Decorations</span>
-              <ChevronRight className="w-4 h-4 text-white/35 md:hidden" />
-            </button>
-            <button
-              type="button"
-              onClick={() => selectTab('profile-effects')}
-              className={`w-full text-left px-2.5 py-2 md:py-1.5 rounded-[6px] text-[15px] flex items-center justify-between transition-colors cursor-pointer ${
-                activeTab === 'profile-effects'
-                  ? 'font-semibold text-white bg-white/[0.13] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
-                  : 'font-medium text-white/60 hover:text-white/90 hover:bg-white/[0.06]'
-              }`}
-            >
-              <span>Profile Effects</span>
-              <ChevronRight className="w-4 h-4 text-white/35 md:hidden" />
-            </button>
-            <button
-              type="button"
-              onClick={() => selectTab('profile-frames')}
-              className={`w-full text-left px-2.5 py-2 md:py-1.5 rounded-[6px] text-[15px] flex items-center justify-between transition-colors cursor-pointer ${
-                activeTab === 'profile-frames'
-                  ? 'font-semibold text-white bg-white/[0.13] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
-                  : 'font-medium text-white/60 hover:text-white/90 hover:bg-white/[0.06]'
-              }`}
-            >
-              <span>Profile Frames</span>
-              <ChevronRight className="w-4 h-4 text-white/35 md:hidden" />
-            </button>
-            <button
-              type="button"
-              onClick={() => selectTab('profile-animations')}
-              className={`w-full text-left px-2.5 py-2 md:py-1.5 rounded-[6px] text-[15px] flex items-center justify-between transition-colors cursor-pointer ${
-                activeTab === 'profile-animations'
-                  ? 'font-semibold text-white bg-white/[0.13] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
-                  : 'font-medium text-white/60 hover:text-white/90 hover:bg-white/[0.06]'
-              }`}
-            >
-              <span>Profile Animations</span>
-              <ChevronRight className="w-4 h-4 text-white/35 md:hidden" />
-            </button>
+        <div className="w-full md:max-w-[218px] py-4 md:py-10 px-3 flex flex-col">
+          {/* Quick Settings Search */}
+          <div className="relative mb-4">
+            <Search className="w-3.5 h-3.5 text-white/40 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="text"
+              value={sidebarQuery}
+              onChange={(e) => setSidebarQuery(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  const first = filteredNavSections[0]?.items[0];
+                  if (first) selectTab(first.id);
+                } else if (e.key === 'Escape' && sidebarQuery) {
+                  e.stopPropagation();
+                  setSidebarQuery('');
+                }
+              }}
+              placeholder="Search settings"
+              aria-label="Search settings"
+              className="w-full h-8 pl-8 pr-7 rounded-md discord-glass-input text-xs text-white placeholder:text-white/40 focus:outline-none focus:border-white/40 transition-colors"
+            />
+            {sidebarQuery && (
+              <button
+                type="button"
+                onClick={() => setSidebarQuery('')}
+                aria-label="Clear search"
+                className="absolute right-1.5 top-1/2 -translate-y-1/2 w-5 h-5 rounded flex items-center justify-center text-white/45 hover:text-white cursor-pointer"
+              >
+                <X className="w-3 h-3" />
+              </button>
+            )}
           </div>
 
-          <div className="border-t border-white/[0.08] pt-3 mt-3 space-y-0.5">
-            <p className="px-2.5 pb-1.5 text-[11px] font-bold uppercase tracking-wider text-white/45">
-              Community &amp; App
-            </p>
-            <button
-              type="button"
-              onClick={() => selectTab('verification')}
-              className={`w-full text-left px-2.5 py-2 md:py-1.5 rounded-[6px] text-[15px] flex items-center justify-between transition-colors cursor-pointer ${
-                activeTab === 'verification'
-                  ? 'font-semibold text-white bg-white/[0.13] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
-                  : 'font-medium text-white/60 hover:text-white/90 hover:bg-white/[0.06]'
-              }`}
-            >
-              <span>Verification</span>
-              <div className="flex items-center gap-1.5 shrink-0">
-                {user.verified && (
-                  <span className="px-1.5 py-0.5 rounded bg-sky-400/20 border border-sky-400/35 text-[10px] font-bold text-sky-200">
-                    Verified
-                  </span>
-                )}
-                <ChevronRight className="w-4 h-4 text-white/35 md:hidden" />
-              </div>
-            </button>
-            <button
-              type="button"
-              onClick={() => selectTab('badge-applications')}
-              className={`w-full text-left px-2.5 py-2 md:py-1.5 rounded-[6px] text-[15px] flex items-center justify-between transition-colors cursor-pointer ${
-                activeTab === 'badge-applications'
-                  ? 'font-semibold text-white bg-white/[0.13] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
-                  : 'font-medium text-white/60 hover:text-white/90 hover:bg-white/[0.06]'
-              }`}
-            >
-              <span>Badge Applications</span>
-              <div className="flex items-center gap-1.5 shrink-0">
-                {openBadgesCount > 0 && (
-                  <span className="px-1.5 py-0.5 rounded bg-amber-400/20 border border-amber-400/35 text-[10px] font-bold text-amber-200 tabular-nums">
-                    {openBadgesCount}
-                  </span>
-                )}
-                <ChevronRight className="w-4 h-4 text-white/35 md:hidden" />
-              </div>
-            </button>
-            <button
-              type="button"
-              onClick={() => selectTab('staff-applications')}
-              className={`w-full text-left px-2.5 py-2 md:py-1.5 rounded-[6px] text-[15px] flex items-center justify-between transition-colors cursor-pointer ${
-                activeTab === 'staff-applications'
-                  ? 'font-semibold text-white bg-white/[0.13] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
-                  : 'font-medium text-white/60 hover:text-white/90 hover:bg-white/[0.06]'
-              }`}
-            >
-              <span>Staff Applications</span>
-              <ChevronRight className="w-4 h-4 text-white/35 md:hidden" />
-            </button>
-            <button
-              type="button"
-              onClick={() => selectTab('suggestions')}
-              className={`w-full text-left px-2.5 py-2 md:py-1.5 rounded-[6px] text-[15px] flex items-center justify-between transition-colors cursor-pointer ${
-                activeTab === 'suggestions'
-                  ? 'font-semibold text-white bg-white/[0.13] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
-                  : 'font-medium text-white/60 hover:text-white/90 hover:bg-white/[0.06]'
-              }`}
-            >
-              <span className="inline-flex items-center gap-2 min-w-0">
-                <Lightbulb className="w-3.5 h-3.5 text-amber-300/85 shrink-0" />
-                <span className="truncate">Suggestions</span>
-              </span>
-              <div className="flex items-center gap-1.5 shrink-0">
-                {acceptedSuggestionsCount > 0 && (
-                  <span className="px-1.5 py-0.5 rounded bg-emerald-400/20 border border-emerald-400/35 text-[10px] font-bold text-emerald-200 tabular-nums">
-                    {acceptedSuggestionsCount}
-                  </span>
-                )}
-                <ChevronRight className="w-4 h-4 text-white/35 md:hidden" />
-              </div>
-            </button>
-            <button
-              type="button"
-              onClick={() => selectTab('bug-reports')}
-              className={`w-full text-left px-2.5 py-2 md:py-1.5 rounded-[6px] text-[15px] flex items-center justify-between transition-colors cursor-pointer ${
-                activeTab === 'bug-reports'
-                  ? 'font-semibold text-white bg-white/[0.13] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
-                  : 'font-medium text-white/60 hover:text-white/90 hover:bg-white/[0.06]'
-              }`}
-            >
-              <span className="inline-flex items-center gap-2 min-w-0">
-                <Bug className="w-3.5 h-3.5 text-rose-300/85 shrink-0" />
-                <span className="truncate">Bug Reports</span>
-              </span>
-              <ChevronRight className="w-4 h-4 text-white/35 md:hidden" />
-            </button>
-            <button
-              type="button"
-              onClick={() => selectTab('update-log')}
-              className={`w-full text-left px-2.5 py-2 md:py-1.5 rounded-[6px] text-[15px] flex items-center justify-between transition-colors cursor-pointer ${
-                activeTab === 'update-log'
-                  ? 'font-semibold text-white bg-white/[0.13] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
-                  : 'font-medium text-white/60 hover:text-white/90 hover:bg-white/[0.06]'
-              }`}
-            >
-              <span>Update Log</span>
-              <ChevronRight className="w-4 h-4 text-white/35 md:hidden" />
-            </button>
-            <button
-              type="button"
-              onClick={() => selectTab('bot-auth')}
-              className={`w-full text-left px-2.5 py-2 md:py-1.5 rounded-[6px] text-[15px] flex items-center justify-between transition-colors cursor-pointer ${
-                activeTab === 'bot-auth'
-                  ? 'font-semibold text-white bg-white/[0.13] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
-                  : 'font-medium text-white/60 hover:text-white/90 hover:bg-white/[0.06]'
-              }`}
-            >
-              <span>BotAUTH</span>
-              <ChevronRight className="w-4 h-4 text-white/35 md:hidden" />
-            </button>
+          <div className="space-y-0.5">
+            {filteredNavSections.length === 0 ? (
+              <p className="px-2.5 py-4 text-xs text-white/45">
+                No matching settings found.
+              </p>
+            ) : (
+              filteredNavSections.map((section, sectionIdx) => (
+                <div
+                  key={section.title}
+                  className={
+                    sectionIdx > 0
+                      ? 'border-t border-white/[0.08] pt-3 mt-3 space-y-0.5'
+                      : 'space-y-0.5'
+                  }
+                >
+                  <p className="px-2.5 pb-1.5 text-[11px] font-bold uppercase tracking-wider text-white/45">
+                    {section.title}
+                  </p>
+                  {section.items.map((item) => {
+                    const isActive = activeTab === item.id;
+                    const badgeClasses =
+                      item.badgeTone === 'amber'
+                        ? 'bg-amber-400 text-black'
+                        : item.badgeTone === 'rose'
+                          ? 'bg-rose-400 text-black'
+                          : item.badgeTone === 'emerald'
+                            ? 'bg-emerald-400/20 border border-emerald-400/35 text-emerald-200'
+                            : item.badgeTone === 'sky'
+                              ? 'bg-sky-400/20 border border-sky-400/35 text-sky-200'
+                              : 'bg-white text-black';
+
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => selectTab(item.id)}
+                        className={`w-full text-left px-2.5 py-2 md:py-1.5 rounded-[6px] text-[14px] flex items-center justify-between gap-2 transition-colors cursor-pointer ${
+                          isActive
+                            ? 'font-semibold text-white bg-white/[0.13] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
+                            : 'font-medium text-white/60 hover:text-white/95 hover:bg-white/[0.06]'
+                        }`}
+                      >
+                        <span className="inline-flex items-center gap-2 min-w-0">
+                          {item.icon === 'lightbulb' && (
+                            <Lightbulb className="w-3.5 h-3.5 text-amber-300/85 shrink-0" />
+                          )}
+                          {item.icon === 'bug' && (
+                            <Bug className="w-3.5 h-3.5 text-rose-300/85 shrink-0" />
+                          )}
+                          <span className="truncate">{item.label}</span>
+                        </span>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          {item.badge !== undefined && item.badge !== null && (
+                            <span
+                              className={`px-1.5 py-0.5 rounded text-[10px] font-bold tabular-nums leading-none ${badgeClasses}`}
+                            >
+                              {item.badge}
+                            </span>
+                          )}
+                          <ChevronRight className="w-4 h-4 text-white/35 md:hidden" />
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              ))
+            )}
           </div>
 
-          {!isAdmin && (canReviewSuggestions || canReviewBugs) && (
-            <div className="border-t border-white/[0.08] pt-3 mt-3 space-y-0.5 pb-8 md:pb-0">
-              <p className="px-2.5 pb-1.5 text-[11px] font-bold uppercase tracking-wider text-white/65">
-                Staff Review
-              </p>
-              {canReviewSuggestions && (
-                <button
-                  type="button"
-                  onClick={() => selectTab('review-suggestions')}
-                  className={`w-full text-left px-2.5 py-2 md:py-1.5 rounded-[6px] text-[15px] flex items-center justify-between transition-colors cursor-pointer ${
-                    activeTab === 'review-suggestions'
-                      ? 'font-semibold text-white bg-white/[0.13] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
-                      : 'font-medium text-white/60 hover:text-white/90 hover:bg-white/[0.06]'
-                  }`}
-                >
-                  <span>Suggestions Inbox</span>
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    {pendingSuggestionsCount > 0 && (
-                      <span className="px-1.5 py-0.5 rounded bg-amber-400 text-[11px] font-bold text-black tabular-nums">
-                        {pendingSuggestionsCount}
-                      </span>
-                    )}
-                    <ChevronRight className="w-4 h-4 text-white/35 md:hidden" />
-                  </div>
-                </button>
-              )}
-              {canReviewBugs && (
-                <button
-                  type="button"
-                  onClick={() => selectTab('review-bugs')}
-                  className={`w-full text-left px-2.5 py-2 md:py-1.5 rounded-[6px] text-[15px] flex items-center justify-between transition-colors cursor-pointer ${
-                    activeTab === 'review-bugs'
-                      ? 'font-semibold text-white bg-white/[0.13] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
-                      : 'font-medium text-white/60 hover:text-white/90 hover:bg-white/[0.06]'
-                  }`}
-                >
-                  <span>Bug Reports Inbox</span>
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    {pendingBugReportsCount > 0 && (
-                      <span className="px-1.5 py-0.5 rounded bg-rose-400 text-[11px] font-bold text-black tabular-nums">
-                        {pendingBugReportsCount}
-                      </span>
-                    )}
-                    <ChevronRight className="w-4 h-4 text-white/35 md:hidden" />
-                  </div>
-                </button>
-              )}
-            </div>
-          )}
-
-          {isAdmin && (
-            <div className="border-t border-white/[0.08] pt-3 mt-3 space-y-0.5 pb-8 md:pb-0">
-              <p className="px-2.5 pb-1.5 text-[11px] font-bold uppercase tracking-wider text-white/65">
-                Admin
-              </p>
+          {onRemoveAccount && (
+            <div className="border-t border-white/[0.08] pt-3 mt-4 pb-8 md:pb-2">
               <button
                 type="button"
-                onClick={() => selectTab('admin-logs')}
-                className={`w-full text-left px-2.5 py-2 md:py-1.5 rounded-[6px] text-[15px] flex items-center justify-between transition-colors cursor-pointer ${
-                  activeTab === 'admin-logs'
-                    ? 'font-semibold text-white bg-white/[0.13] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
-                    : 'font-medium text-white/60 hover:text-white/90 hover:bg-white/[0.06]'
-                }`}
+                onClick={() => setLogoutConfirmOpen(true)}
+                className="w-full text-left px-2.5 py-2 md:py-1.5 rounded-[6px] text-[14px] font-medium text-rose-300/90 hover:text-rose-200 hover:bg-rose-500/12 flex items-center justify-between gap-2 transition-colors cursor-pointer"
               >
-                <span>Admin Logs</span>
-                <ChevronRight className="w-4 h-4 text-white/35 md:hidden" />
-              </button>
-              <button
-                type="button"
-                onClick={() => selectTab('admin-access')}
-                className={`w-full text-left px-2.5 py-2 md:py-1.5 rounded-[6px] text-[15px] flex items-center justify-between transition-colors cursor-pointer ${
-                  activeTab === 'admin-access'
-                    ? 'font-semibold text-white bg-white/[0.13] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
-                    : 'font-medium text-white/60 hover:text-white/90 hover:bg-white/[0.06]'
-                }`}
-              >
-                <span>Admin Access</span>
-                <ChevronRight className="w-4 h-4 text-white/35 md:hidden" />
-              </button>
-              <button
-                type="button"
-                onClick={() => selectTab('admin-users')}
-                className={`w-full text-left px-2.5 py-2 md:py-1.5 rounded-[6px] text-[15px] flex items-center justify-between transition-colors cursor-pointer ${
-                  activeTab === 'admin-users'
-                    ? 'font-semibold text-white bg-white/[0.13] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
-                    : 'font-medium text-white/60 hover:text-white/90 hover:bg-white/[0.06]'
-                }`}
-              >
-                <span>User Data</span>
-                <ChevronRight className="w-4 h-4 text-white/35 md:hidden" />
-              </button>
-              <button
-                type="button"
-                onClick={() => selectTab('admin-ranks')}
-                className={`w-full text-left px-2.5 py-2 md:py-1.5 rounded-[6px] text-[15px] flex items-center justify-between transition-colors cursor-pointer ${
-                  activeTab === 'admin-ranks'
-                    ? 'font-semibold text-white bg-white/[0.13] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
-                    : 'font-medium text-white/60 hover:text-white/90 hover:bg-white/[0.06]'
-                }`}
-              >
-                <span>Staff Ranks</span>
-                <ChevronRight className="w-4 h-4 text-white/35 md:hidden" />
-              </button>
-              <button
-                type="button"
-                onClick={() => selectTab('admin-badges')}
-                className={`w-full text-left px-2.5 py-2 md:py-1.5 rounded-[6px] text-[15px] flex items-center justify-between transition-colors cursor-pointer ${
-                  activeTab === 'admin-badges'
-                    ? 'font-semibold text-white bg-white/[0.13] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
-                    : 'font-medium text-white/60 hover:text-white/90 hover:bg-white/[0.06]'
-                }`}
-              >
-                <span>Badges</span>
-                <div className="flex items-center gap-1.5 shrink-0">
-                  {pendingBadgeAppsCount > 0 && (
-                    <span className="px-1.5 py-0.5 rounded bg-amber-400 text-[11px] font-bold text-black tabular-nums">
-                      {pendingBadgeAppsCount}
-                    </span>
-                  )}
-                  <ChevronRight className="w-4 h-4 text-white/35 md:hidden" />
-                </div>
-              </button>
-              <button
-                type="button"
-                onClick={() => selectTab('admin-verification')}
-                className={`w-full text-left px-2.5 py-2 md:py-1.5 rounded-[6px] text-[15px] flex items-center justify-between transition-colors cursor-pointer ${
-                  activeTab === 'admin-verification'
-                    ? 'font-semibold text-white bg-white/[0.13] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
-                    : 'font-medium text-white/60 hover:text-white/90 hover:bg-white/[0.06]'
-                }`}
-              >
-                <span>Verification</span>
-                <div className="flex items-center gap-1.5 shrink-0">
-                  {pendingVerificationCount > 0 && (
-                    <span className="px-1.5 py-0.5 rounded bg-sky-400 text-[11px] font-bold text-black tabular-nums">
-                      {pendingVerificationCount}
-                    </span>
-                  )}
-                  <ChevronRight className="w-4 h-4 text-white/35 md:hidden" />
-                </div>
-              </button>
-              <button
-                type="button"
-                onClick={() => selectTab('admin-staff-apps')}
-                className={`w-full text-left px-2.5 py-2 md:py-1.5 rounded-[6px] text-[15px] flex items-center justify-between transition-colors cursor-pointer ${
-                  activeTab === 'admin-staff-apps'
-                    ? 'font-semibold text-white bg-white/[0.13] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
-                    : 'font-medium text-white/60 hover:text-white/90 hover:bg-white/[0.06]'
-                }`}
-              >
-                <span>Staff Applications</span>
-                <div className="flex items-center gap-1.5 shrink-0">
-                  {pendingStaffAppsCount > 0 && (
-                    <span className="px-1.5 py-0.5 rounded bg-white text-[11px] font-bold text-black tabular-nums">
-                      {pendingStaffAppsCount}
-                    </span>
-                  )}
-                  <ChevronRight className="w-4 h-4 text-white/35 md:hidden" />
-                </div>
-              </button>
-              <button
-                type="button"
-                onClick={() => selectTab('review-suggestions')}
-                className={`w-full text-left px-2.5 py-2 md:py-1.5 rounded-[6px] text-[15px] flex items-center justify-between transition-colors cursor-pointer ${
-                  activeTab === 'review-suggestions'
-                    ? 'font-semibold text-white bg-white/[0.13] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
-                    : 'font-medium text-white/60 hover:text-white/90 hover:bg-white/[0.06]'
-                }`}
-              >
-                <span>Suggestions Inbox</span>
-                <div className="flex items-center gap-1.5 shrink-0">
-                  {pendingSuggestionsCount > 0 && (
-                    <span className="px-1.5 py-0.5 rounded bg-amber-400 text-[11px] font-bold text-black tabular-nums">
-                      {pendingSuggestionsCount}
-                    </span>
-                  )}
-                  <ChevronRight className="w-4 h-4 text-white/35 md:hidden" />
-                </div>
-              </button>
-              <button
-                type="button"
-                onClick={() => selectTab('review-bugs')}
-                className={`w-full text-left px-2.5 py-2 md:py-1.5 rounded-[6px] text-[15px] flex items-center justify-between transition-colors cursor-pointer ${
-                  activeTab === 'review-bugs'
-                    ? 'font-semibold text-white bg-white/[0.13] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
-                    : 'font-medium text-white/60 hover:text-white/90 hover:bg-white/[0.06]'
-                }`}
-              >
-                <span>Bug Reports Inbox</span>
-                <div className="flex items-center gap-1.5 shrink-0">
-                  {pendingBugReportsCount > 0 && (
-                    <span className="px-1.5 py-0.5 rounded bg-rose-400 text-[11px] font-bold text-black tabular-nums">
-                      {pendingBugReportsCount}
-                    </span>
-                  )}
-                  <ChevronRight className="w-4 h-4 text-white/35 md:hidden" />
-                </div>
+                <span>Log Out</span>
+                <LogOut className="w-3.5 h-3.5 shrink-0" />
               </button>
             </div>
           )}
@@ -1338,9 +1265,10 @@ export function SettingsPage({
 
       {/* Main Settings Content Pane */}
       <main
+        ref={mainScrollRef}
         className={`${
           mobileShowNav ? 'hidden md:block' : 'flex-1 min-h-0 flex flex-col md:block'
-        } md:flex-1 h-full overflow-y-auto discord-glass-chat relative`}
+        } md:flex-1 h-full overflow-y-auto discord-glass-chat relative scroll-smooth`}
       >
         {/* Mobile Active Section Header */}
         <div className="md:hidden sticky top-0 z-20 min-h-12 px-3 pt-[env(safe-area-inset-top)] discord-glass-header flex items-center justify-between gap-2 shrink-0">
@@ -1365,28 +1293,83 @@ export function SettingsPage({
           </button>
         </div>
 
-        <div className="max-w-[900px] mx-auto flex items-start justify-between px-4 sm:px-10 py-6 md:py-10 pb-32 gap-8">
-          <div className="flex-1 min-w-0 max-w-[780px]">
+        <div className="max-w-[960px] mx-auto flex items-start justify-between px-4 sm:px-10 py-6 md:py-10 pb-32 gap-8">
+          <div className="flex-1 min-w-0 max-w-[820px]">
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.div
+                key={activeTab}
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -4 }}
+                transition={{ duration: 0.14, ease: [0.16, 1, 0.3, 1] }}
+                style={{ willChange: 'transform, opacity' }}
+              >
+            {activeTab === 'my-account' && (
+              <MyAccountSettingsTab
+                user={user}
+                draft={draft}
+                savedAccountsCount={savedAccounts.length}
+                globalBadges={globalBadges}
+                globalRanks={resolvedGlobalRanks}
+                guildTag={previewGuildTag}
+                onEditProfile={(subTab = 'identity') => {
+                  setProfileSectionTab(subTab);
+                  selectTab('profiles');
+                }}
+                onOpenNameStyles={() => selectTab('name-styles')}
+                onOpenDecorations={() => selectTab('avatar-decorations')}
+                onOpenSwitchAccounts={() => selectTab('switch-accounts')}
+                onRequestLogout={() => setLogoutConfirmOpen(true)}
+              />
+            )}
+
+            {activeTab === 'name-styles' && (
+              <NameStyleSettingsTab
+                draft={draft}
+                globalBadges={globalBadges}
+                globalRanks={resolvedGlobalRanks}
+                guildTag={previewGuildTag}
+                effectiveStatus={previewEffectiveStatus}
+                onChangeNameStyle={(nextStyle) =>
+                  setDraft((prev) => ({
+                    ...prev,
+                    nameStyle: nextStyle,
+                  }))
+                }
+              />
+            )}
+
             {activeTab === 'profiles' && (
               <>
-                <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-3.5">
-                  <div>
-                    <h1
-                      className="text-[18px] font-bold uppercase tracking-wide text-white"
-                      style={{ fontFamily: 'var(--font-display)' }}
+                <div className="mb-6 space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <h1
+                        className="text-[20px] font-bold tracking-tight text-white"
+                        style={{ fontFamily: 'var(--font-display)' }}
+                      >
+                        Profiles
+                      </h1>
+                      <p className="text-xs text-white/55 mt-0.5">
+                        Customize how your identity, card theme, links, and status appear across Talky.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => selectTab('name-styles')}
+                      className="h-8 px-3 rounded-lg bg-white/[0.07] hover:bg-white/[0.13] border border-white/12 text-xs font-semibold text-white inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                     >
-                      Profiles
-                    </h1>
-                    <p className="text-xs text-white/50 mt-0.5">
-                      Customize your identity, card style, status, and equipped badges.
-                    </p>
+                      <Palette className="w-3.5 h-3.5" />
+                      <span>Name Styles</span>
+                    </button>
                   </div>
 
-                  <div className="mac-glass-subtle p-1 rounded-xl inline-flex flex-wrap gap-1 border border-white/10">
+                  {/* Classic Discord Horizontal Underline Sub-Tabs */}
+                  <div className="flex items-center gap-6 border-b border-white/10 overflow-x-auto no-scrollbar">
                     {(
                       [
-                        { id: 'identity', label: 'Identity' },
-                        { id: 'appearance', label: 'Style & Media' },
+                        { id: 'identity', label: 'User Profile' },
+                        { id: 'appearance', label: 'Theme & Media' },
                         { id: 'links-widgets', label: 'Links & Widgets' },
                         { id: 'status-badges', label: 'Status & Badges' },
                       ] as const
@@ -1397,10 +1380,10 @@ export function SettingsPage({
                           key={tab.id}
                           type="button"
                           onClick={() => setProfileSectionTab(tab.id)}
-                          className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                          className={`pb-2.5 -mb-px border-b-2 text-sm font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                             active
-                              ? 'bg-white text-black shadow-sm'
-                              : 'text-white/65 hover:text-white hover:bg-white/[0.06]'
+                              ? 'border-white text-white'
+                              : 'border-transparent text-white/55 hover:text-white/90'
                           }`}
                         >
                           {tab.label}
@@ -1426,7 +1409,16 @@ export function SettingsPage({
 
                 {/* Two-column Discord Profile Editor + Compact Discord-Sized Preview */}
                 <div className="grid grid-cols-1 lg:grid-cols-[1fr_300px] gap-6 items-start">
-                  <div className="space-y-4">
+                  <AnimatePresence mode="wait" initial={false}>
+                    <motion.div
+                      key={profileSectionTab}
+                      initial={{ opacity: 0, y: 5 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -3 }}
+                      transition={{ duration: 0.12, ease: [0.16, 1, 0.3, 1] }}
+                      style={{ willChange: 'transform, opacity' }}
+                      className="space-y-4"
+                    >
                     {profileSectionTab === 'identity' && (
                       <div className="mac-glass-subtle rounded-xl border border-white/10 p-4 space-y-4">
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
@@ -1639,9 +1631,17 @@ export function SettingsPage({
                                 <button
                                   type="button"
                                   onClick={() => avatarInputRef.current?.click()}
-                                  className="mac-glass-button glass-sheen-layer px-3 py-1.5 rounded-lg text-xs font-semibold text-white cursor-pointer"
+                                  className="mac-glass-button glass-sheen-layer px-3 py-1.5 rounded-lg text-xs font-semibold text-white cursor-pointer whitespace-nowrap"
                                 >
                                   Change Avatar
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setProfileImageSearchKind('avatar')}
+                                  className="px-2.5 py-1.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/12 text-xs font-medium text-white/85 hover:text-white inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+                                >
+                                  <Globe className="w-3.5 h-3.5 text-sky-300" />
+                                  <span>Search Google</span>
                                 </button>
                                 {draft.avatarUrl && (
                                   <button
@@ -1663,9 +1663,17 @@ export function SettingsPage({
                                 <button
                                   type="button"
                                   onClick={() => profileBgInputRef.current?.click()}
-                                  className="mac-glass-button glass-sheen-layer px-3 py-1.5 rounded-lg text-xs font-semibold text-white cursor-pointer"
+                                  className="mac-glass-button glass-sheen-layer px-3 py-1.5 rounded-lg text-xs font-semibold text-white cursor-pointer whitespace-nowrap"
                                 >
                                   {draft.profileBgUrl ? 'Change Backdrop' : 'Upload Backdrop'}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setProfileImageSearchKind('profile-bg')}
+                                  className="px-2.5 py-1.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/12 text-xs font-medium text-white/85 hover:text-white inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+                                >
+                                  <Globe className="w-3.5 h-3.5 text-sky-300" />
+                                  <span>Search Google</span>
                                 </button>
                                 {draft.profileBgUrl && (
                                   <button
@@ -1706,13 +1714,21 @@ export function SettingsPage({
                               <span className="text-[11px] font-bold uppercase tracking-wider text-white/70">
                                 Profile Banner
                               </span>
-                              <div className="flex items-center gap-2">
+                              <div className="flex flex-wrap items-center gap-2">
                                 <button
                                   type="button"
                                   onClick={() => bannerInputRef.current?.click()}
-                                  className="mac-glass-button glass-sheen-layer px-3 py-1.5 rounded-lg text-xs font-semibold text-white cursor-pointer"
+                                  className="mac-glass-button glass-sheen-layer px-3 py-1.5 rounded-lg text-xs font-semibold text-white cursor-pointer whitespace-nowrap"
                                 >
                                   Change Banner
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setProfileImageSearchKind('banner')}
+                                  className="px-2.5 py-1.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/12 text-xs font-medium text-white/85 hover:text-white inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+                                >
+                                  <Globe className="w-3.5 h-3.5 text-sky-300" />
+                                  <span>Search Google</span>
                                 </button>
                                 {draft.bannerUrl && (
                                   <button
@@ -1858,194 +1874,6 @@ export function SettingsPage({
                               }}
                             />
                           </div>
-                        </div>
-
-                        {/* Display Name Style Card */}
-                        <div className="mac-glass-subtle rounded-xl border border-white/10 p-4 space-y-3">
-                          {(() => {
-                            const activeNameStyle: UserNameStyle =
-                              draft.nameStyle ?? DEFAULT_USER_NAME_STYLE;
-                            const namePreview = buildUserNamePresentation(draft.nameStyle);
-                            const updateNameStyle = (patch: Partial<UserNameStyle>) =>
-                              setDraft((prev) => ({
-                                ...prev,
-                                nameStyle: {
-                                  ...(prev.nameStyle ?? DEFAULT_USER_NAME_STYLE),
-                                  ...patch,
-                                },
-                              }));
-
-                            return (
-                              <>
-                                <div className="flex items-center justify-between gap-2">
-                                  <div>
-                                    <span className="block text-xs font-bold uppercase tracking-wider text-white/85">
-                                      Display Name Style
-                                    </span>
-                                    <p className="text-[11px] text-white/45 mt-0.5">
-                                      Customize font, effect, and colors across Talky.
-                                    </p>
-                                  </div>
-                                  {draft.nameStyle && (
-                                    <button
-                                      type="button"
-                                      onClick={() =>
-                                        setDraft({ ...draft, nameStyle: null })
-                                      }
-                                      className="px-2.5 py-1 rounded-md text-[11px] font-medium text-white/65 hover:text-white bg-white/[0.06] hover:bg-white/[0.12] border border-white/12 cursor-pointer"
-                                    >
-                                      Reset
-                                    </button>
-                                  )}
-                                </div>
-
-                                <div className="rounded-lg bg-black/40 border border-white/10 px-3.5 py-2.5 flex items-center justify-between gap-3">
-                                  <span className="text-[11px] font-semibold uppercase tracking-wider text-white/45">
-                                    Live Name
-                                  </span>
-                                  <span
-                                    className={`text-base font-bold text-white truncate ${namePreview.className}`}
-                                    style={namePreview.style}
-                                  >
-                                    {draft.displayName.trim() ||
-                                      draft.username.trim() ||
-                                      'Display Name'}
-                                  </span>
-                                </div>
-
-                                <div className="flex flex-wrap gap-1.5">
-                                  {USER_NAME_STYLE_PRESETS.map((preset) => {
-                                    const pres = buildUserNamePresentation(preset.style, {
-                                      compact: true,
-                                    });
-                                    return (
-                                      <button
-                                        key={preset.id}
-                                        type="button"
-                                        onClick={() =>
-                                          setDraft({
-                                            ...draft,
-                                            nameStyle: { ...preset.style },
-                                          })
-                                        }
-                                        className="px-2.5 py-1 rounded-lg bg-black/35 hover:bg-white/[0.08] border border-white/12 hover:border-white/25 text-xs font-bold transition-colors cursor-pointer"
-                                      >
-                                        <span className={pres.className} style={pres.style}>
-                                          {preset.name}
-                                        </span>
-                                      </button>
-                                    );
-                                  })}
-                                </div>
-
-                                <div className="space-y-1.5">
-                                  <span className="block text-[10px] font-bold uppercase tracking-wider text-white/55">
-                                    Font
-                                  </span>
-                                  <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5">
-                                    {USER_NAME_FONTS.map((f) => {
-                                      const selected = activeNameStyle.font === f.id;
-                                      return (
-                                        <button
-                                          key={f.id}
-                                          type="button"
-                                          onClick={() => updateNameStyle({ font: f.id })}
-                                          style={{ fontFamily: f.fontFamily }}
-                                          className={`px-2 py-1.5 rounded-lg border text-xs font-semibold truncate transition-colors cursor-pointer ${
-                                            selected
-                                              ? 'bg-white/[0.14] border-white/55 text-white'
-                                              : 'bg-black/35 border-white/10 text-white/70 hover:text-white hover:border-white/25'
-                                          }`}
-                                        >
-                                          {f.label}
-                                        </button>
-                                      );
-                                    })}
-                                  </div>
-                                </div>
-
-                                <div className="space-y-1.5">
-                                  <span className="block text-[10px] font-bold uppercase tracking-wider text-white/55">
-                                    Effect
-                                  </span>
-                                  <div className="grid grid-cols-5 gap-1.5">
-                                    {USER_NAME_EFFECTS.map((eff) => {
-                                      const selected = activeNameStyle.effect === eff.id;
-                                      return (
-                                        <button
-                                          key={eff.id}
-                                          type="button"
-                                          title={eff.description}
-                                          onClick={() =>
-                                            updateNameStyle({
-                                              effect: eff.id,
-                                              animated:
-                                                eff.id === 'gradient'
-                                                  ? activeNameStyle.animated
-                                                  : false,
-                                            })
-                                          }
-                                          className={`px-2 py-1.5 rounded-lg border text-xs font-semibold transition-colors cursor-pointer ${
-                                            selected
-                                              ? 'bg-white/[0.14] border-white/55 text-white'
-                                              : 'bg-black/35 border-white/10 text-white/65 hover:text-white hover:border-white/25'
-                                          }`}
-                                        >
-                                          {eff.label}
-                                        </button>
-                                      );
-                                    })}
-                                  </div>
-                                </div>
-
-                                <div className="grid grid-cols-2 gap-3 pt-1">
-                                  <CustomColorPicker
-                                    label={
-                                      activeNameStyle.effect === 'solid'
-                                        ? 'Name Color'
-                                        : activeNameStyle.effect === 'gradient'
-                                          ? 'Gradient Start'
-                                          : 'Primary Color'
-                                    }
-                                    value={activeNameStyle.colorStart}
-                                    onChange={(hex) =>
-                                      updateNameStyle({ colorStart: hex })
-                                    }
-                                  />
-                                  {activeNameStyle.effect !== 'solid' && (
-                                    <CustomColorPicker
-                                      label={
-                                        activeNameStyle.effect === 'gradient'
-                                          ? 'Gradient End'
-                                          : activeNameStyle.effect === 'neon'
-                                            ? 'Glow Color'
-                                            : 'Shadow Color'
-                                      }
-                                      align="right"
-                                      value={activeNameStyle.colorEnd}
-                                      onChange={(hex) =>
-                                        updateNameStyle({ colorEnd: hex })
-                                      }
-                                    />
-                                  )}
-                                </div>
-
-                                {activeNameStyle.effect === 'gradient' && (
-                                  <label className="inline-flex items-center gap-2 text-xs text-white/75 cursor-pointer select-none pt-0.5">
-                                    <input
-                                      type="checkbox"
-                                      checked={Boolean(activeNameStyle.animated)}
-                                      onChange={(e) =>
-                                        updateNameStyle({ animated: e.target.checked })
-                                      }
-                                      className="rounded border-white/25 bg-black/40 accent-white cursor-pointer"
-                                    />
-                                    <span>Animated shimmer</span>
-                                  </label>
-                                )}
-                              </>
-                            );
-                          })()}
                         </div>
                       </>
                     )}
@@ -2235,7 +2063,8 @@ export function SettingsPage({
                         </div>
                       </>
                     )}
-                  </div>
+                    </motion.div>
+                  </AnimatePresence>
 
                   {/* Live Compact Discord Profile Card Preview */}
                   <div className="space-y-2 lg:sticky lg:top-8 w-full max-w-[300px]">
@@ -3670,32 +3499,12 @@ export function SettingsPage({
               </div>
             )}
 
-            {activeTab === 'bot-auth' && (
-              <div className="space-y-6">
-                <div className="border-b border-white/10 pb-4">
-                  <h1
-                    className="text-[18px] font-bold tracking-tight text-white"
-                    style={{ fontFamily: 'var(--font-display)' }}
-                  >
-                    BotAUTH
-                  </h1>
-                  <p className="mt-1 text-xs text-white/55">
-                    Bot accounts, application tokens, and automated integrations for your servers.
-                  </p>
-                </div>
+            {activeTab === 'keybinds' && (
+              <KeybindsSettingsTab userId={user.id} />
+            )}
 
-                <div className="mac-glass-subtle rounded-xl p-8 border border-white/10 flex flex-col items-center text-center space-y-3">
-                  <div className="w-12 h-12 rounded-2xl bg-white/[0.07] border border-white/12 flex items-center justify-center text-white/85">
-                    <Bot className="w-6 h-6" />
-                  </div>
-                  <div className="space-y-1 max-w-sm">
-                    <h2 className="text-base font-semibold text-white">Coming Soon</h2>
-                    <p className="text-xs text-white/55 leading-relaxed">
-                      BotAUTH is currently in development. Soon you will be able to create bot credentials and authorize apps for your servers here.
-                    </p>
-                  </div>
-                </div>
-              </div>
+            {activeTab === 'bot-auth' && (
+              <BotAuthSettingsTab user={user} servers={servers} />
             )}
 
             {activeTab === 'install-app' && (
@@ -3810,6 +3619,8 @@ export function SettingsPage({
                 onOpenRanksTab={() => selectTab('admin-ranks')}
               />
             )}
+              </motion.div>
+            </AnimatePresence>
           </div>
 
           {/* Classic Discord sticky ESC close circle anchored right beside the content (Desktop) */}
@@ -3904,6 +3715,76 @@ export function SettingsPage({
         )}
       </AnimatePresence>
 
+      {/* Classic Discord Log Out Confirmation Modal */}
+      <AnimatePresence>
+        {logoutConfirmOpen && onRemoveAccount && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.14 }}
+            className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4"
+            onClick={() => setLogoutConfirmOpen(false)}
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.96, y: 6 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.96, y: 4 }}
+              transition={{ duration: 0.15, ease: [0.16, 1, 0.3, 1] }}
+              onClick={(e) => e.stopPropagation()}
+              className="mac-glass w-full max-w-[420px] rounded-xl p-5 space-y-4"
+            >
+              <div className="space-y-1.5">
+                <h2
+                  className="text-lg font-bold text-white"
+                  style={{ fontFamily: 'var(--font-display)' }}
+                >
+                  Log Out
+                </h2>
+                <p className="text-sm text-white/65 leading-relaxed">
+                  Are you sure you want to log out of{' '}
+                  <span className="font-semibold text-white">@{user.username}</span>?
+                </p>
+              </div>
+
+              <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-white/10">
+                <button
+                  type="button"
+                  onClick={() => setLogoutConfirmOpen(false)}
+                  className="h-9 px-4 rounded-lg text-xs font-semibold text-white/75 hover:text-white hover:underline cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLogoutConfirmOpen(false);
+                    onRemoveAccount(user.id);
+                  }}
+                  className="h-9 px-4 rounded-lg bg-rose-500 hover:bg-rose-400 text-xs font-semibold text-white transition-colors cursor-pointer"
+                >
+                  Log Out
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+      <ImageSearchModal
+        open={Boolean(profileImageSearchKind)}
+        title={
+          profileImageSearchKind === 'banner'
+            ? 'Search Profile Banner'
+            : profileImageSearchKind === 'profile-bg'
+              ? 'Search Profile Backdrop'
+              : 'Search Avatar Image'
+        }
+        onSelectFile={(file) => {
+          if (!profileImageSearchKind) return;
+          handleFilePicked(profileImageSearchKind, file);
+        }}
+        onClose={() => setProfileImageSearchKind(null)}
+      />
     </div>
   );
 }

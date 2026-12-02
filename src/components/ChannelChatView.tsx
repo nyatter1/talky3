@@ -3,24 +3,35 @@ import { AnimatePresence } from 'motion/react';
 import {
   ArrowDown,
   BarChart2,
+  Bold,
   CheckCircle2,
   Clock,
+  Code,
   Copy,
   CornerUpLeft,
+  EyeOff,
   Film,
+  Globe,
   Hash,
   ImagePlus,
+  Italic,
   Lock,
+  Mic,
   Music,
   Pencil,
   Pin,
   PinOff,
   Play,
+  Quote,
   RotateCcw,
   SendHorizontal,
   ShieldAlert,
   Smile,
+  Square,
+  Strikethrough,
   Trash2,
+  Type,
+  Underline,
   Upload,
   User,
   X,
@@ -118,7 +129,9 @@ import {
 import { ChatMessageRow } from './ChatMessageRow';
 import { PollModal } from './PollModal';
 import { AvatarMedia } from './ProfileMedia';
-import { RankBadgeInline, VerifiedBadgeInline } from './BadgeStrip';
+import { BotBadgeInline, RankBadgeInline, VerifiedBadgeInline } from './BadgeStrip';
+import { GifPicker, type GiphyGifResult } from './GifPicker';
+import { ImageSearchModal } from './ImageSearchModal';
 import type { ResolvedGuildTag } from '../lib/guildTags';
 import { Tooltip } from './Tooltip';
 import { TwemojiText } from './Twemoji';
@@ -491,6 +504,15 @@ export function ChannelChatView({
   const [reactionPickerMsgId, setReactionPickerMsgId] = useState<string | null>(null);
   const [composerEmojiOpen, setComposerEmojiOpen] = useState(false);
   const [pollModalOpen, setPollModalOpen] = useState(false);
+  const [composerGifOpen, setComposerGifOpen] = useState(false);
+  const [chatImageSearchOpen, setChatImageSearchOpen] = useState(false);
+  const [formattingBarOpen, setFormattingBarOpen] = useState(false);
+  const [voiceRecording, setVoiceRecording] = useState(false);
+  const [voiceRecordMs, setVoiceRecordMs] = useState(0);
+  const [voiceSending, setVoiceSending] = useState(false);
+  const [voiceLevels, setVoiceLevels] = useState<number[]>(() =>
+    Array.from({ length: 18 }, () => 0.16),
+  );
   const [composerCursor, setComposerCursor] = useState(0);
   const [autocompleteIndex, setAutocompleteIndex] = useState(0);
   const [dismissedTriggerAt, setDismissedTriggerAt] = useState<number | null>(null);
@@ -531,6 +553,15 @@ export function ChannelChatView({
   const lastClientHeightRef = useRef(0);
   const pendingAttachmentsRef = useRef<PendingAttachment[]>([]);
   pendingAttachmentsRef.current = pendingAttachments;
+
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const mediaStreamRef = useRef<MediaStream | null>(null);
+  const audioChunksRef = useRef<Blob[]>([]);
+  const voiceTimerRef = useRef<number | null>(null);
+  const voiceStartedAtRef = useRef<number>(0);
+  const voiceAnalyserRafRef = useRef<number | null>(null);
+  const voiceAudioCtxRef = useRef<AudioContext | null>(null);
+  const discardVoiceNoteRef = useRef(false);
 
   const lastTypingPingAtRef = useRef(0);
   const typingStopTimerRef = useRef<number | null>(null);
@@ -642,15 +673,48 @@ export function ChannelChatView({
     [isDm, visibleServerChannels],
   );
 
+  const cleanupVoiceRecorderResources = useCallback(() => {
+    if (voiceTimerRef.current !== null) {
+      window.clearInterval(voiceTimerRef.current);
+      voiceTimerRef.current = null;
+    }
+    if (voiceAnalyserRafRef.current !== null) {
+      cancelAnimationFrame(voiceAnalyserRafRef.current);
+      voiceAnalyserRafRef.current = null;
+    }
+    if (voiceAudioCtxRef.current) {
+      voiceAudioCtxRef.current.close().catch(() => {});
+      voiceAudioCtxRef.current = null;
+    }
+    if (mediaStreamRef.current) {
+      mediaStreamRef.current.getTracks().forEach((t) => t.stop());
+      mediaStreamRef.current = null;
+    }
+    mediaRecorderRef.current = null;
+    audioChunksRef.current = [];
+    setVoiceRecording(false);
+    setVoiceRecordMs(0);
+    setVoiceLevels(Array.from({ length: 18 }, () => 0.16));
+  }, []);
+
   useEffect(() => {
     return () => {
+      discardVoiceNoteRef.current = true;
+      if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+        try {
+          mediaRecorderRef.current.stop();
+        } catch {
+          // Ignore recorder stop error on unmount
+        }
+      }
+      cleanupVoiceRecorderResources();
       for (const att of pendingAttachmentsRef.current) {
         if (att.previewUrl.startsWith('blob:')) {
           URL.revokeObjectURL(att.previewUrl);
         }
       }
     };
-  }, []);
+  }, [cleanupVoiceRecorderResources]);
 
   function clearLocalTyping(srvId = server.id, chId = channel.id) {
     if (typingStopTimerRef.current !== null) {
@@ -724,7 +788,18 @@ export function ChannelChatView({
     setReplyingTo(null);
     setReactionPickerMsgId(null);
     setComposerEmojiOpen(false);
+    setComposerGifOpen(false);
+    setChatImageSearchOpen(false);
     setPollModalOpen(false);
+    discardVoiceNoteRef.current = true;
+    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+      try {
+        mediaRecorderRef.current.stop();
+      } catch {
+        // Ignore recorder stop on channel change
+      }
+    }
+    cleanupVoiceRecorderResources();
     setTappedMsgId(null);
     setSendError('');
     setCommandNotice('');
@@ -898,7 +973,9 @@ export function ChannelChatView({
   }, [composerText, serverCustomEmojis]);
 
   useEffect(() => {
-    if (!reactionPickerMsgId && !composerEmojiOpen && !tappedMsgId) return;
+    if (!reactionPickerMsgId && !composerEmojiOpen && !composerGifOpen && !tappedMsgId) {
+      return;
+    }
     function closePicker(e: MouseEvent) {
       const target = e.target as HTMLElement | null;
       if (reactionPickerMsgId && !target?.closest('[data-reaction-picker="true"]')) {
@@ -911,6 +988,13 @@ export function ChannelChatView({
       ) {
         setComposerEmojiOpen(false);
       }
+      if (
+        composerGifOpen &&
+        !target?.closest('[data-composer-gif="true"]') &&
+        !target?.closest('[data-gif-picker="true"]')
+      ) {
+        setComposerGifOpen(false);
+      }
       if (tappedMsgId && !target?.closest(`[data-msg-id="${tappedMsgId}"]`)) {
         setTappedMsgId(null);
       }
@@ -919,6 +1003,7 @@ export function ChannelChatView({
       if (e.key === 'Escape') {
         setReactionPickerMsgId(null);
         setComposerEmojiOpen(false);
+        setComposerGifOpen(false);
       }
     }
     document.addEventListener('mousedown', closePicker);
@@ -927,7 +1012,7 @@ export function ChannelChatView({
       document.removeEventListener('mousedown', closePicker);
       window.removeEventListener('keydown', handleEsc);
     };
-  }, [reactionPickerMsgId, composerEmojiOpen, tappedMsgId]);
+  }, [reactionPickerMsgId, composerEmojiOpen, composerGifOpen, tappedMsgId]);
 
   const activeEmojiMatch = useMemo(() => {
     if (!canSpeak) return null;
@@ -1064,6 +1149,325 @@ export function ChannelChatView({
     setComposerText(nextText);
     setComposerCursor(nextCursor);
     if (sendError) setSendError('');
+  }
+
+  function wrapComposerSelection(prefix: string, suffix = prefix) {
+    const el = composerRef.current;
+    const liveRaw = el ? serializeComposerDom(el) : composerText;
+    const offsets = el
+      ? getComposerSelectionOffsets(el)
+      : { start: composerCursor, end: composerCursor };
+    const start = Math.max(0, Math.min(offsets.start, liveRaw.length));
+    const end = Math.max(start, Math.min(offsets.end, liveRaw.length));
+    const selected = liveRaw.slice(start, end);
+    const nextText =
+      liveRaw.slice(0, start) + prefix + selected + suffix + liveRaw.slice(end);
+    const nextCursor =
+      selected.length > 0
+        ? start + prefix.length + selected.length + suffix.length
+        : start + prefix.length;
+    applyRawComposerText(nextText, nextCursor, true);
+  }
+
+  function insertLinePrefixInComposer(prefix: string) {
+    const el = composerRef.current;
+    const liveRaw = el ? serializeComposerDom(el) : composerText;
+    const offsets = el
+      ? getComposerSelectionOffsets(el)
+      : { start: composerCursor, end: composerCursor };
+    const start = Math.max(0, Math.min(offsets.start, liveRaw.length));
+    const lineStart = liveRaw.lastIndexOf('\n', Math.max(0, start - 1)) + 1;
+    if (liveRaw.slice(lineStart).startsWith(prefix)) {
+      const nextText =
+        liveRaw.slice(0, lineStart) + liveRaw.slice(lineStart + prefix.length);
+      applyRawComposerText(
+        nextText,
+        Math.max(lineStart, start - prefix.length),
+        true,
+      );
+      return;
+    }
+    const nextText =
+      liveRaw.slice(0, lineStart) + prefix + liveRaw.slice(lineStart);
+    applyRawComposerText(nextText, start + prefix.length, true);
+  }
+
+  async function startVoiceNoteRecording() {
+    if (voiceRecording || voiceSending) return;
+    if (!canSpeak || !canUploadMedia) {
+      setSendError('You do not have permission to send voice notes here.');
+      return;
+    }
+    if (
+      typeof navigator === 'undefined' ||
+      !navigator.mediaDevices?.getUserMedia ||
+      typeof MediaRecorder === 'undefined'
+    ) {
+      setSendError('Voice recording is not supported in this browser.');
+      return;
+    }
+
+    setSendError('');
+    setComposerEmojiOpen(false);
+    setComposerGifOpen(false);
+    discardVoiceNoteRef.current = false;
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      mediaStreamRef.current = stream;
+
+      const preferredTypes = [
+        'audio/webm;codecs=opus',
+        'audio/webm',
+        'audio/ogg;codecs=opus',
+        'audio/mp4',
+      ];
+      const chosenMime = preferredTypes.find((t) =>
+        MediaRecorder.isTypeSupported(t),
+      );
+      const recorder = chosenMime
+        ? new MediaRecorder(stream, { mimeType: chosenMime })
+        : new MediaRecorder(stream);
+
+      audioChunksRef.current = [];
+      recorder.ondataavailable = (ev) => {
+        if (ev.data && ev.data.size > 0) {
+          audioChunksRef.current.push(ev.data);
+        }
+      };
+
+      const targetServerId = server.id;
+      const targetChannelId = channel.id;
+      const targetDm = isDm ? dmContext : undefined;
+      const prevReply = replyingTo;
+
+      recorder.onstop = async () => {
+        const shouldDiscard = discardVoiceNoteRef.current;
+        const mimeType = recorder.mimeType || chosenMime || 'audio/webm';
+        const chunks = [...audioChunksRef.current];
+        cleanupVoiceRecorderResources();
+
+        if (shouldDiscard || chunks.length === 0) return;
+
+        const ext = mimeType.includes('mp4')
+          ? 'm4a'
+          : mimeType.includes('ogg')
+            ? 'ogg'
+            : 'webm';
+        const blob = new Blob(chunks, { type: mimeType });
+        if (blob.size < 400) {
+          setSendError('Voice note was too short.');
+          return;
+        }
+
+        const voiceFile = new File(
+          [blob],
+          `voice-note-${Date.now()}.${ext}`,
+          { type: mimeType },
+        );
+
+        setVoiceSending(true);
+        try {
+          const uploaded = await uploadChatAttachmentToCloudinary(voiceFile);
+          const clientMessageId = createChannelMessageKey(
+            targetServerId,
+            targetChannelId,
+          );
+          const now = Date.now();
+          setLastLocalSentAt(now);
+          setReplyingTo(null);
+          shouldStickBottomRef.current = true;
+
+          const optimisticMsg: ChannelMessage = {
+            id: clientMessageId,
+            serverId: targetServerId,
+            channelId: targetChannelId,
+            authorId: user.id,
+            authorName: user.displayName || user.username,
+            authorUsername: user.username,
+            content: '',
+            createdAt: now,
+            editedAt: null,
+            replyTo: prevReply,
+            attachments: [uploaded],
+          };
+
+          setPendingOutgoing((prev) => [
+            ...prev,
+            {
+              msg: optimisticMsg,
+              status: 'sending',
+              serverId: targetServerId,
+              channelId: targetChannelId,
+              replyTo: prevReply,
+            },
+          ]);
+
+          await dispatchOutgoingMessage({
+            targetServerId,
+            targetChannelId,
+            messageId: clientMessageId,
+            content: '',
+            replyTo: prevReply,
+            attachments: [uploaded],
+            rawForAutoMod: 'voice note',
+            targetDmContext: targetDm,
+          });
+        } catch (err) {
+          setSendError(
+            err instanceof Error ? err.message : 'Could not send voice note.',
+          );
+        } finally {
+          setVoiceSending(false);
+        }
+      };
+
+      mediaRecorderRef.current = recorder;
+      voiceStartedAtRef.current = Date.now();
+      setVoiceRecordMs(0);
+      setVoiceRecording(true);
+      recorder.start(120);
+
+      voiceTimerRef.current = window.setInterval(() => {
+        const elapsed = Date.now() - voiceStartedAtRef.current;
+        setVoiceRecordMs(elapsed);
+        if (elapsed >= 120_000 && mediaRecorderRef.current?.state === 'recording') {
+          discardVoiceNoteRef.current = false;
+          mediaRecorderRef.current.stop();
+        }
+      }, 100);
+
+      // Live frequency meter for visual feedback
+      const AudioCtx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext: typeof AudioContext })
+          .webkitAudioContext;
+      if (AudioCtx) {
+        const ctx = new AudioCtx();
+        voiceAudioCtxRef.current = ctx;
+        const source = ctx.createMediaStreamSource(stream);
+        const analyser = ctx.createAnalyser();
+        analyser.fftSize = 64;
+        analyser.smoothingTimeConstant = 0.65;
+        source.connect(analyser);
+        const freq = new Uint8Array(analyser.frequencyBinCount);
+        const sampleLevels = () => {
+          analyser.getByteFrequencyData(freq);
+          const bars: number[] = [];
+          const count = 18;
+          for (let i = 0; i < count; i += 1) {
+            const idx = Math.min(freq.length - 1, Math.floor((i * freq.length) / count));
+            bars.push(Math.max(0.14, Math.min(1, freq[idx] / 210)));
+          }
+          setVoiceLevels(bars);
+          voiceAnalyserRafRef.current = requestAnimationFrame(sampleLevels);
+        };
+        voiceAnalyserRafRef.current = requestAnimationFrame(sampleLevels);
+      }
+    } catch (err) {
+      cleanupVoiceRecorderResources();
+      setSendError(
+        err instanceof DOMException && err.name === 'NotAllowedError'
+          ? 'Microphone permission denied.'
+          : 'Could not start voice recording.',
+      );
+    }
+  }
+
+  function cancelVoiceNoteRecording() {
+    discardVoiceNoteRef.current = true;
+    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+      try {
+        mediaRecorderRef.current.stop();
+      } catch {
+        cleanupVoiceRecorderResources();
+      }
+    } else {
+      cleanupVoiceRecorderResources();
+    }
+  }
+
+  function stopAndSendVoiceNote() {
+    discardVoiceNoteRef.current = false;
+    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+      try {
+        mediaRecorderRef.current.stop();
+      } catch {
+        cleanupVoiceRecorderResources();
+      }
+    }
+  }
+
+  async function handleSendGif(gif: GiphyGifResult) {
+    if (!canSpeak || !canUploadMedia) {
+      setSendError('You do not have permission to send GIFs in this channel.');
+      return;
+    }
+    if (modTimeoutSecLeft > 0) {
+      setSendError(`You are timed out by a moderator for ${modTimeoutSecLeft}s.`);
+      return;
+    }
+    setComposerGifOpen(false);
+    clearLocalTyping();
+    setSendError('');
+    shouldStickBottomRef.current = true;
+    setIsScrolledUp(false);
+
+    const targetServerId = server.id;
+    const targetChannelId = channel.id;
+    const prevReply = replyingTo;
+    const clientMessageId = createChannelMessageKey(targetServerId, targetChannelId);
+    const now = Date.now();
+    setLastLocalSentAt(now);
+
+    const gifAttachment: MessageAttachment = {
+      id: `gif_${gif.id}_${now}`,
+      kind: 'image',
+      url: gif.url,
+      fileName: `${(gif.title || 'giphy').replace(/[^a-zA-Z0-9_-]+/g, '_').slice(0, 40) || 'giphy'}.gif`,
+      mimeType: 'image/gif',
+      size: 0,
+      ...(gif.width ? { width: gif.width } : {}),
+      ...(gif.height ? { height: gif.height } : {}),
+    };
+
+    const optimisticMsg: ChannelMessage = {
+      id: clientMessageId,
+      serverId: targetServerId,
+      channelId: targetChannelId,
+      authorId: user.id,
+      authorName: user.displayName || user.username,
+      authorUsername: user.username,
+      content: '',
+      createdAt: now,
+      editedAt: null,
+      replyTo: prevReply,
+      attachments: [gifAttachment],
+    };
+
+    setPendingOutgoing((prev) => [
+      ...prev,
+      {
+        msg: optimisticMsg,
+        status: 'sending',
+        serverId: targetServerId,
+        channelId: targetChannelId,
+        replyTo: prevReply,
+      },
+    ]);
+    setReplyingTo(null);
+    scrollToBottom('auto');
+
+    await dispatchOutgoingMessage({
+      targetServerId,
+      targetChannelId,
+      messageId: clientMessageId,
+      content: '',
+      replyTo: prevReply,
+      attachments: [gifAttachment],
+      rawForAutoMod: gif.title || 'gif',
+      targetDmContext: isDm ? dmContext : undefined,
+    });
   }
 
   function applyAutocompleteEmoji(entry: EmojiEntry) {
@@ -2076,9 +2480,10 @@ export function ChannelChatView({
       }
     }
 
-    if (e.key === 'Escape' && composerEmojiOpen) {
+    if (e.key === 'Escape' && (composerEmojiOpen || composerGifOpen)) {
       e.preventDefault();
       setComposerEmojiOpen(false);
+      setComposerGifOpen(false);
       return;
     }
 
@@ -2086,6 +2491,35 @@ export function ChannelChatView({
       e.preventDefault();
       setReplyingTo(null);
       return;
+    }
+
+    if ((e.ctrlKey || e.metaKey) && !e.altKey) {
+      const lowerKey = e.key.toLowerCase();
+      if (lowerKey === 'b' && !e.shiftKey) {
+        e.preventDefault();
+        wrapComposerSelection('**');
+        return;
+      }
+      if (lowerKey === 'i' && !e.shiftKey) {
+        e.preventDefault();
+        wrapComposerSelection('*');
+        return;
+      }
+      if (lowerKey === 'u' && !e.shiftKey) {
+        e.preventDefault();
+        wrapComposerSelection('__');
+        return;
+      }
+      if (lowerKey === 'x' && e.shiftKey) {
+        e.preventDefault();
+        wrapComposerSelection('~~');
+        return;
+      }
+      if (lowerKey === 'e' && !e.shiftKey) {
+        e.preventDefault();
+        wrapComposerSelection('`');
+        return;
+      }
     }
 
     if (e.key === 'Enter' && e.shiftKey) {
@@ -2211,6 +2645,7 @@ export function ChannelChatView({
                   <h2 className="text-xl sm:text-2xl font-bold text-white break-words">
                     {dmContext.peer.displayName || dmContext.peer.username}
                   </h2>
+                  <BotBadgeInline isBot={dmContext.peer.isBot} />
                   <VerifiedBadgeInline verified={dmContext.peer.verified} size="md" />
                   <RankBadgeInline
                     rank={getUserGlobalRank(dmContext.peer, resolvedRanks)}
@@ -2409,6 +2844,15 @@ export function ChannelChatView({
             </div>
           );
         })()}
+
+        {composerGifOpen && (
+          <div className="absolute right-2 sm:right-6 bottom-full mb-2 z-40 max-w-[calc(100vw-1rem)]">
+            <GifPicker
+              onSelectGif={(gif) => void handleSendGif(gif)}
+              onClose={() => setComposerGifOpen(false)}
+            />
+          </div>
+        )}
 
         {sendError && (
           <p className="text-xs font-medium text-rose-300 mb-1.5 px-1">{sendError}</p>
@@ -2704,169 +3148,366 @@ export function ChannelChatView({
                 </div>
               )}
 
-              <div className="px-2 sm:px-3 py-1.5 flex items-end gap-1">
-                {canUploadMedia && (
-                  <Tooltip content="Upload images, video, or audio" side="top">
+              {formattingBarOpen && !voiceRecording && (
+                <div className="px-2.5 py-1.5 bg-white/[0.03] border-b border-white/[0.08] flex items-center gap-1 overflow-x-auto no-scrollbar">
+                  <Tooltip content="Bold (**text**) · Ctrl+B" side="top">
                     <button
                       type="button"
-                      disabled={sending}
-                      onClick={() => fileInputRef.current?.click()}
-                      aria-label="Upload images, videos, or audio"
-                      className="w-9 h-9 md:w-8 md:h-8 rounded-lg flex items-center justify-center text-white/65 hover:text-white hover:bg-white/[0.1] disabled:opacity-35 transition-colors shrink-0 cursor-pointer"
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => wrapComposerSelection('**')}
+                      className="h-7 px-2 rounded-md text-white/70 hover:text-white hover:bg-white/[0.1] flex items-center justify-center transition-colors cursor-pointer shrink-0"
                     >
-                      <ImagePlus className="w-5 h-5 md:w-[18px] md:h-[18px]" />
+                      <Bold className="w-3.5 h-3.5" />
                     </button>
                   </Tooltip>
-                )}
-                {canStartPoll && (
-                  <Tooltip content="Create Poll (/poll)" side="top">
+                  <Tooltip content="Italic (*text*) · Ctrl+I" side="top">
                     <button
                       type="button"
-                      disabled={sending}
-                      onClick={() => {
-                        setComposerEmojiOpen(false);
-                        setPollModalOpen(true);
-                      }}
-                      aria-label="Create poll"
-                      className="w-9 h-9 md:w-8 md:h-8 rounded-lg flex items-center justify-center text-white/65 hover:text-white hover:bg-white/[0.1] disabled:opacity-35 transition-colors shrink-0 cursor-pointer"
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => wrapComposerSelection('*')}
+                      className="h-7 px-2 rounded-md text-white/70 hover:text-white hover:bg-white/[0.1] flex items-center justify-center transition-colors cursor-pointer shrink-0"
                     >
-                      <BarChart2 className="w-5 h-5 md:w-[18px] md:h-[18px]" />
+                      <Italic className="w-3.5 h-3.5" />
                     </button>
                   </Tooltip>
-                )}
-                <div className="relative flex-1 min-w-0">
-                  {composerText.length === 0 && (
-                    <span
-                      aria-hidden="true"
-                      className="pointer-events-none absolute inset-0 py-2 md:py-1.5 px-1 text-[16px] md:text-[14.5px] leading-[1.35] text-white/40 truncate select-none"
+                  <Tooltip content="Underline (__text__) · Ctrl+U" side="top">
+                    <button
+                      type="button"
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => wrapComposerSelection('__')}
+                      className="h-7 px-2 rounded-md text-white/70 hover:text-white hover:bg-white/[0.1] flex items-center justify-center transition-colors cursor-pointer shrink-0"
                     >
-                      {dmContext
-                        ? `Message @${dmContext.peer.username}`
-                        : channel.locked
-                          ? `Message #${channel.name} (staff only)`
-                          : `Message #${channel.name}`}
-                    </span>
-                  )}
-                  <div
-                    ref={composerRef}
-                    role="textbox"
-                    aria-multiline="true"
-                    aria-label={
-                      dmContext
-                        ? `Message @${dmContext.peer.username}`
-                        : channel.locked
-                          ? `Message #${channel.name} (staff only)`
-                          : `Message #${channel.name}`
-                    }
-                    contentEditable
-                    suppressContentEditableWarning
-                    onInput={handleComposerDomInput}
-                    onCompositionStart={() => {
-                      isComposingRef.current = true;
-                    }}
-                    onCompositionEnd={() => {
-                      isComposingRef.current = false;
-                      handleComposerDomInput();
-                    }}
-                    onBlur={() => {
-                      if (isComposingRef.current) {
-                        isComposingRef.current = false;
-                        const el = composerRef.current;
-                        if (el) {
-                          setComposerText(serializeComposerDom(el));
-                        }
-                      }
-                    }}
-                    onPaste={(e) => {
-                      const files = e.clipboardData?.files;
-                      if (files && files.length > 0) {
-                        const hasMedia = Array.from(files).some(
-                          (f) =>
-                            isSupportedChatImage(f) ||
-                            isSupportedChatVideo(f) ||
-                            isSupportedChatAudio(f),
-                        );
-                        if (hasMedia) {
-                          e.preventDefault();
-                          queueAttachmentFiles(files);
-                          return;
-                        }
-                      }
-                      const pastedText = e.clipboardData?.getData('text/plain');
-                      if (typeof pastedText === 'string' && pastedText.length > 0) {
-                        e.preventDefault();
-                        const el = composerRef.current;
-                        const offsets = el
-                          ? getComposerSelectionOffsets(el)
-                          : { start: composerText.length, end: composerText.length };
-                        const start = Math.max(0, Math.min(offsets.start, composerText.length));
-                        const end = Math.max(start, Math.min(offsets.end, composerText.length));
-                        const nextText =
-                          composerText.slice(0, start) +
-                          pastedText +
-                          composerText.slice(end);
-                        applyRawComposerText(nextText, start + pastedText.length, true);
-                      }
-                    }}
-                    onClick={syncComposerCursorFromDom}
-                    onKeyUp={syncComposerCursorFromDom}
-                    onKeyDown={handleComposerKeyDown}
-                    className="w-full min-h-[36px] md:min-h-[32px] py-2 md:py-1.5 px-1 text-[16px] md:text-[14.5px] leading-[1.35] text-white focus:outline-none max-h-[160px] overflow-y-auto no-scrollbar whitespace-pre-wrap break-words select-text"
-                  />
+                      <Underline className="w-3.5 h-3.5" />
+                    </button>
+                  </Tooltip>
+                  <Tooltip content="Strikethrough (~~text~~)" side="top">
+                    <button
+                      type="button"
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => wrapComposerSelection('~~')}
+                      className="h-7 px-2 rounded-md text-white/70 hover:text-white hover:bg-white/[0.1] flex items-center justify-center transition-colors cursor-pointer shrink-0"
+                    >
+                      <Strikethrough className="w-3.5 h-3.5" />
+                    </button>
+                  </Tooltip>
+                  <Tooltip content="Inline Code (`code`) · Ctrl+E" side="top">
+                    <button
+                      type="button"
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => wrapComposerSelection('`')}
+                      className="h-7 px-2 rounded-md text-white/70 hover:text-white hover:bg-white/[0.1] flex items-center justify-center transition-colors cursor-pointer shrink-0"
+                    >
+                      <Code className="w-3.5 h-3.5" />
+                    </button>
+                  </Tooltip>
+                  <Tooltip content="Code Block (```)" side="top">
+                    <button
+                      type="button"
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => wrapComposerSelection('```\n', '\n```')}
+                      className="h-7 px-2 rounded-md text-[10px] font-mono font-bold text-white/70 hover:text-white hover:bg-white/[0.1] flex items-center justify-center transition-colors cursor-pointer shrink-0"
+                    >
+                      {'{ }'}
+                    </button>
+                  </Tooltip>
+                  <Tooltip content="Spoiler (||text||)" side="top">
+                    <button
+                      type="button"
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => wrapComposerSelection('||')}
+                      className="h-7 px-2 rounded-md text-white/70 hover:text-white hover:bg-white/[0.1] flex items-center justify-center transition-colors cursor-pointer shrink-0"
+                    >
+                      <EyeOff className="w-3.5 h-3.5" />
+                    </button>
+                  </Tooltip>
+                  <Tooltip content="Blockquote (> )" side="top">
+                    <button
+                      type="button"
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => insertLinePrefixInComposer('> ')}
+                      className="h-7 px-2 rounded-md text-white/70 hover:text-white hover:bg-white/[0.1] flex items-center justify-center transition-colors cursor-pointer shrink-0"
+                    >
+                      <Quote className="w-3.5 h-3.5" />
+                    </button>
+                  </Tooltip>
                 </div>
-                <Tooltip content="Emoji Board (::)" side="top">
+              )}
+
+              {voiceRecording ? (
+                <div className="px-3 py-2 flex items-center gap-3">
+                  <span className="w-2.5 h-2.5 rounded-full bg-rose-400 animate-pulse shrink-0" />
+                  <span className="text-xs font-semibold text-white tabular-nums shrink-0 w-10">
+                    {`${Math.floor(voiceRecordMs / 60000)}:${String(
+                      Math.floor((voiceRecordMs % 60000) / 1000),
+                    ).padStart(2, '0')}`}
+                  </span>
+                  <div
+                    className="flex-1 h-7 flex items-center gap-1 overflow-hidden"
+                    aria-hidden="true"
+                  >
+                    {voiceLevels.map((lvl, idx) => (
+                      <span
+                        key={idx}
+                        className="flex-1 rounded-full bg-white/80 transition-all duration-75"
+                        style={{
+                          height: `${Math.round(lvl * 24)}px`,
+                        }}
+                      />
+                    ))}
+                  </div>
                   <button
                     type="button"
-                    data-composer-emoji="true"
-                    onClick={() => {
-                      setComposerEmojiOpen((v) => !v);
-                      setReactionPickerMsgId(null);
-                    }}
-                    aria-label="Open emoji board"
-                    className={`w-9 h-9 md:w-8 md:h-8 rounded-lg flex items-center justify-center transition-colors shrink-0 cursor-pointer ${
-                      composerEmojiOpen
-                        ? 'text-white bg-white/[0.15]'
-                        : 'text-white/65 hover:text-white hover:bg-white/[0.1]'
-                    }`}
+                    onClick={cancelVoiceNoteRecording}
+                    className="px-2.5 py-1.5 rounded-lg text-xs font-medium text-white/70 hover:text-white hover:bg-white/[0.1] transition-colors shrink-0 cursor-pointer"
                   >
-                    <Smile className="w-5 h-5 md:w-[18px] md:h-[18px]" />
+                    Cancel
                   </button>
-                </Tooltip>
-                <Tooltip
-                  content={
-                    sending && pendingAttachments.length > 0
-                      ? 'Uploading media...'
-                      : 'Send Message'
-                  }
-                  side="top"
-                >
                   <button
                     type="button"
-                    onMouseDown={(e) => e.preventDefault()}
-                    onClick={handleSend}
-                    disabled={
-                      (sending && pendingAttachments.length > 0) ||
-                      (!composerText.trim() && pendingAttachments.length === 0) ||
-                      cooldownSecLeft > 0 ||
-                      spamMuteSecLeft > 0 ||
-                      modTimeoutSecLeft > 0
-                    }
-                    aria-label="Send message"
-                    style={
-                      (composerText.trim() || pendingAttachments.length > 0) &&
-                      cooldownSecLeft === 0 &&
-                      spamMuteSecLeft === 0 &&
-                      modTimeoutSecLeft === 0 &&
-                      server.theme?.accentColor
-                        ? { color: server.theme.accentColor }
-                        : undefined
-                    }
-                    className="w-9 h-9 md:w-8 md:h-8 rounded-lg flex items-center justify-center text-white/80 hover:text-white hover:bg-white/[0.1] disabled:opacity-30 disabled:hover:bg-transparent transition-colors shrink-0 cursor-pointer"
+                    onClick={stopAndSendVoiceNote}
+                    className="px-3 py-1.5 rounded-lg bg-white text-black hover:bg-neutral-200 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors shrink-0 cursor-pointer"
                   >
-                    <SendHorizontal className="w-5 h-5 md:w-4 md:h-4" />
+                    <Square className="w-3 h-3 fill-current" />
+                    <span>Send</span>
                   </button>
-                </Tooltip>
-              </div>
+                </div>
+              ) : (
+                <div className="px-2 sm:px-3 py-1.5 flex items-end gap-0.5 sm:gap-1">
+                  {canUploadMedia && (
+                    <>
+                      <Tooltip content="Upload images, video, or audio" side="top">
+                        <button
+                          type="button"
+                          disabled={sending || voiceSending}
+                          onClick={() => fileInputRef.current?.click()}
+                          aria-label="Upload images, videos, or audio"
+                          className="w-8 h-9 md:w-8 md:h-8 rounded-lg flex items-center justify-center text-white/65 hover:text-white hover:bg-white/[0.1] disabled:opacity-35 transition-colors shrink-0 cursor-pointer"
+                        >
+                          <ImagePlus className="w-[18px] h-[18px]" />
+                        </button>
+                      </Tooltip>
+                      <Tooltip content="Search Google Images" side="top">
+                        <button
+                          type="button"
+                          disabled={sending || voiceSending}
+                          onClick={() => {
+                            setComposerEmojiOpen(false);
+                            setComposerGifOpen(false);
+                            setChatImageSearchOpen(true);
+                          }}
+                          aria-label="Search Google Images"
+                          className="w-8 h-9 md:w-8 md:h-8 rounded-lg flex items-center justify-center text-white/65 hover:text-white hover:bg-white/[0.1] disabled:opacity-35 transition-colors shrink-0 cursor-pointer"
+                        >
+                          <Globe className="w-[17px] h-[17px]" />
+                        </button>
+                      </Tooltip>
+                    </>
+                  )}
+                  {canStartPoll && (
+                    <Tooltip content="Create Poll (/poll)" side="top">
+                      <button
+                        type="button"
+                        disabled={sending || voiceSending}
+                        onClick={() => {
+                          setComposerEmojiOpen(false);
+                          setComposerGifOpen(false);
+                          setPollModalOpen(true);
+                        }}
+                        aria-label="Create poll"
+                        className="hidden sm:flex w-8 h-9 md:w-8 md:h-8 rounded-lg items-center justify-center text-white/65 hover:text-white hover:bg-white/[0.1] disabled:opacity-35 transition-colors shrink-0 cursor-pointer"
+                      >
+                        <BarChart2 className="w-[18px] h-[18px]" />
+                      </button>
+                    </Tooltip>
+                  )}
+                  <Tooltip content="Text Formatting" side="top">
+                    <button
+                      type="button"
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => setFormattingBarOpen((v) => !v)}
+                      aria-label="Toggle text formatting toolbar"
+                      className={`hidden sm:flex w-8 h-9 md:w-8 md:h-8 rounded-lg items-center justify-center transition-colors shrink-0 cursor-pointer ${
+                        formattingBarOpen
+                          ? 'text-white bg-white/[0.15]'
+                          : 'text-white/65 hover:text-white hover:bg-white/[0.1]'
+                      }`}
+                    >
+                      <Type className="w-[17px] h-[17px]" />
+                    </button>
+                  </Tooltip>
+                  <div className="relative flex-1 min-w-0">
+                    {composerText.length === 0 && (
+                      <span
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-0 py-2 md:py-1.5 px-1 text-[16px] md:text-[14.5px] leading-[1.35] text-white/40 truncate select-none"
+                      >
+                        {voiceSending
+                          ? 'Sending voice note...'
+                          : dmContext
+                            ? `Message @${dmContext.peer.username}`
+                            : channel.locked
+                              ? `Message #${channel.name} (staff only)`
+                              : `Message #${channel.name}`}
+                      </span>
+                    )}
+                    <div
+                      ref={composerRef}
+                      role="textbox"
+                      aria-multiline="true"
+                      aria-label={
+                        dmContext
+                          ? `Message @${dmContext.peer.username}`
+                          : channel.locked
+                            ? `Message #${channel.name} (staff only)`
+                            : `Message #${channel.name}`
+                      }
+                      contentEditable
+                      suppressContentEditableWarning
+                      onInput={handleComposerDomInput}
+                      onCompositionStart={() => {
+                        isComposingRef.current = true;
+                      }}
+                      onCompositionEnd={() => {
+                        isComposingRef.current = false;
+                        handleComposerDomInput();
+                      }}
+                      onBlur={() => {
+                        if (isComposingRef.current) {
+                          isComposingRef.current = false;
+                          const el = composerRef.current;
+                          if (el) {
+                            setComposerText(serializeComposerDom(el));
+                          }
+                        }
+                      }}
+                      onPaste={(e) => {
+                        const files = e.clipboardData?.files;
+                        if (files && files.length > 0) {
+                          const hasMedia = Array.from(files).some(
+                            (f) =>
+                              isSupportedChatImage(f) ||
+                              isSupportedChatVideo(f) ||
+                              isSupportedChatAudio(f),
+                          );
+                          if (hasMedia) {
+                            e.preventDefault();
+                            queueAttachmentFiles(files);
+                            return;
+                          }
+                        }
+                        const pastedText = e.clipboardData?.getData('text/plain');
+                        if (typeof pastedText === 'string' && pastedText.length > 0) {
+                          e.preventDefault();
+                          const el = composerRef.current;
+                          const offsets = el
+                            ? getComposerSelectionOffsets(el)
+                            : { start: composerText.length, end: composerText.length };
+                          const start = Math.max(0, Math.min(offsets.start, composerText.length));
+                          const end = Math.max(start, Math.min(offsets.end, composerText.length));
+                          const nextText =
+                            composerText.slice(0, start) +
+                            pastedText +
+                            composerText.slice(end);
+                          applyRawComposerText(nextText, start + pastedText.length, true);
+                        }
+                      }}
+                      onClick={syncComposerCursorFromDom}
+                      onKeyUp={syncComposerCursorFromDom}
+                      onKeyDown={handleComposerKeyDown}
+                      className="w-full min-h-[36px] md:min-h-[32px] py-2 md:py-1.5 px-1 text-[16px] md:text-[14.5px] leading-[1.35] text-white focus:outline-none max-h-[160px] overflow-y-auto no-scrollbar whitespace-pre-wrap break-words select-text"
+                    />
+                  </div>
+                  {canUploadMedia && (
+                    <>
+                      <Tooltip content="Record Voice Note" side="top">
+                        <button
+                          type="button"
+                          disabled={sending || voiceSending}
+                          onClick={() => void startVoiceNoteRecording()}
+                          aria-label="Record voice note"
+                          className="w-8 h-9 md:w-8 md:h-8 rounded-lg flex items-center justify-center text-white/65 hover:text-white hover:bg-white/[0.1] disabled:opacity-35 transition-colors shrink-0 cursor-pointer"
+                        >
+                          <Mic className="w-[18px] h-[18px]" />
+                        </button>
+                      </Tooltip>
+                      <Tooltip content="Send a GIF (GIPHY)" side="top">
+                        <button
+                          type="button"
+                          data-composer-gif="true"
+                          disabled={sending || voiceSending}
+                          onClick={() => {
+                            setComposerEmojiOpen(false);
+                            setReactionPickerMsgId(null);
+                            setComposerGifOpen((v) => !v);
+                          }}
+                          aria-label="Open GIPHY GIF picker"
+                          className={`h-9 md:h-8 px-1.5 rounded-lg flex items-center justify-center text-[11px] font-extrabold tracking-tight transition-colors shrink-0 cursor-pointer disabled:opacity-35 ${
+                            composerGifOpen
+                              ? 'text-white bg-white/[0.15]'
+                              : 'text-white/65 hover:text-white hover:bg-white/[0.1]'
+                          }`}
+                        >
+                          GIF
+                        </button>
+                      </Tooltip>
+                    </>
+                  )}
+                  <Tooltip content="Emoji Board (::)" side="top">
+                    <button
+                      type="button"
+                      data-composer-emoji="true"
+                      onClick={() => {
+                        setComposerGifOpen(false);
+                        setComposerEmojiOpen((v) => !v);
+                        setReactionPickerMsgId(null);
+                      }}
+                      aria-label="Open emoji board"
+                      className={`w-8 h-9 md:w-8 md:h-8 rounded-lg flex items-center justify-center transition-colors shrink-0 cursor-pointer ${
+                        composerEmojiOpen
+                          ? 'text-white bg-white/[0.15]'
+                          : 'text-white/65 hover:text-white hover:bg-white/[0.1]'
+                      }`}
+                    >
+                      <Smile className="w-[18px] h-[18px]" />
+                    </button>
+                  </Tooltip>
+                  <Tooltip
+                    content={
+                      sending && pendingAttachments.length > 0
+                        ? 'Uploading media...'
+                        : 'Send Message'
+                    }
+                    side="top"
+                  >
+                    <button
+                      type="button"
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={handleSend}
+                      disabled={
+                        (sending && pendingAttachments.length > 0) ||
+                        voiceSending ||
+                        (!composerText.trim() && pendingAttachments.length === 0) ||
+                        cooldownSecLeft > 0 ||
+                        spamMuteSecLeft > 0 ||
+                        modTimeoutSecLeft > 0
+                      }
+                      aria-label="Send message"
+                      style={
+                        (composerText.trim() || pendingAttachments.length > 0) &&
+                        cooldownSecLeft === 0 &&
+                        spamMuteSecLeft === 0 &&
+                        modTimeoutSecLeft === 0 &&
+                        server.theme?.accentColor
+                          ? { color: server.theme.accentColor }
+                          : undefined
+                      }
+                      className="w-8 h-9 md:w-8 md:h-8 rounded-lg flex items-center justify-center text-white/80 hover:text-white hover:bg-white/[0.1] disabled:opacity-30 disabled:hover:bg-transparent transition-colors shrink-0 cursor-pointer"
+                    >
+                      <SendHorizontal className="w-4 h-4" />
+                    </button>
+                  </Tooltip>
+                </div>
+              )}
             </div>
 
             {/* Fixed-height Typing Indicator + Slowmode Status Strip (never shifts composer vertically) */}
@@ -2925,6 +3566,17 @@ export function ChannelChatView({
           />
         )}
       </AnimatePresence>
+
+      {/* Google Image Search Attachment Picker */}
+      <ImageSearchModal
+        open={chatImageSearchOpen}
+        title="Search Google Images"
+        onSelectFile={(file) => {
+          queueAttachmentFiles([file]);
+          setChatImageSearchOpen(false);
+        }}
+        onClose={() => setChatImageSearchOpen(false)}
+      />
     </div>
   );
 }
