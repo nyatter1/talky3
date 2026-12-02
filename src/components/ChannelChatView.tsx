@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence } from 'motion/react';
 import {
   ArrowDown,
@@ -16,6 +16,7 @@ import {
   Pin,
   PinOff,
   Play,
+  RotateCcw,
   SendHorizontal,
   ShieldAlert,
   Smile,
@@ -57,6 +58,8 @@ import {
   type ServerChannelItem,
 } from '../lib/serverStyles';
 import {
+  compareMessageChronology,
+  createChannelMessageKey,
   deleteChannelMessage,
   editChannelMessage,
   sendChannelMessage,
@@ -137,6 +140,15 @@ interface PendingAttachment {
   progress: number;
   status: 'queued' | 'uploading' | 'done' | 'error';
   error?: string;
+}
+
+interface PendingOutgoingMessage {
+  msg: ChannelMessage;
+  status: 'sending' | 'failed';
+  error?: string;
+  serverId: string;
+  channelId: string;
+  replyTo?: MessageReplyRef | null;
 }
 
 export interface DmChatContext {
@@ -465,6 +477,8 @@ export function ChannelChatView({
   onOpenUserContextMenu,
 }: ChannelChatViewProps) {
   const [messages, setMessages] = useState<ChannelMessage[]>([]);
+  const [pendingOutgoing, setPendingOutgoing] = useState<PendingOutgoingMessage[]>([]);
+  const [lastLocalSentAt, setLastLocalSentAt] = useState(0);
   const [typingUsers, setTypingUsers] = useState<TypingUserEntry[]>([]);
   const [composerText, setComposerText] = useState('');
   const [sending, setSending] = useState(false);
@@ -508,6 +522,10 @@ export function ChannelChatView({
   const editTextareaRef = useRef<HTMLTextAreaElement>(null);
   const messageRefs = useRef<Record<string, HTMLDivElement | null>>({});
   const shouldStickBottomRef = useRef(true);
+  const isProgrammaticScrollRef = useRef(false);
+  const lastScrollTopRef = useRef(0);
+  const lastScrollHeightRef = useRef(0);
+  const lastClientHeightRef = useRef(0);
   const pendingAttachmentsRef = useRef<PendingAttachment[]>([]);
   pendingAttachmentsRef.current = pendingAttachments;
 
@@ -544,7 +562,7 @@ export function ChannelChatView({
   const effectiveCooldownSec = isDm ? 0 : getEffectiveCooldownSeconds(server, channel);
 
   const lastOwnChannelMessageAt = useMemo(() => {
-    let latest = 0;
+    let latest = lastLocalSentAt;
     for (let i = messages.length - 1; i >= 0; i -= 1) {
       if (messages[i].authorId === user.id && messages[i].createdAt > latest) {
         latest = messages[i].createdAt;
@@ -552,7 +570,7 @@ export function ChannelChatView({
       }
     }
     return latest;
-  }, [messages, user.id]);
+  }, [messages, user.id, lastLocalSentAt]);
 
   const cooldownMsLeft = useMemo(() => {
     void nowTick;
@@ -663,23 +681,39 @@ export function ChannelChatView({
     }, 4000);
   }
 
-  function scrollToBottom(behavior: ScrollBehavior = 'auto') {
+  const scrollToBottom = useCallback((behavior: ScrollBehavior = 'auto') => {
     const el = scrollContainerRef.current;
     if (!el) return;
     shouldStickBottomRef.current = true;
+    isProgrammaticScrollRef.current = true;
     setIsScrolledUp(false);
     if (behavior === 'smooth') {
       el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
     } else {
       el.scrollTop = el.scrollHeight;
     }
-  }
+    lastScrollTopRef.current = el.scrollTop;
+    lastScrollHeightRef.current = el.scrollHeight;
+    lastClientHeightRef.current = el.clientHeight;
+    requestAnimationFrame(() => {
+      isProgrammaticScrollRef.current = false;
+      if (scrollContainerRef.current) {
+        lastScrollTopRef.current = scrollContainerRef.current.scrollTop;
+        lastScrollHeightRef.current = scrollContainerRef.current.scrollHeight;
+        lastClientHeightRef.current = scrollContainerRef.current.clientHeight;
+      }
+    });
+  }, []);
 
   useEffect(() => {
     const srvId = server.id;
     const chId = channel.id;
 
     setMessages([]);
+    setPendingOutgoing([]);
+    setLastLocalSentAt(0);
+    setSending(false);
+    isComposingRef.current = false;
     setTypingUsers([]);
     onMessagesChangeRef.current?.([]);
     setEditingId(null);
@@ -703,10 +737,24 @@ export function ChannelChatView({
       return [];
     });
     shouldStickBottomRef.current = true;
+    lastScrollTopRef.current = 0;
+    lastScrollHeightRef.current = 0;
+    lastClientHeightRef.current = 0;
 
     const unsubMsgs = subscribeToChannelMessages(srvId, chId, (nextMsgs) => {
       setMessages(nextMsgs);
       onMessagesChangeRef.current?.(nextMsgs);
+      if (nextMsgs.length > 0) {
+        const syncedIds = new Set(nextMsgs.map((m) => m.id));
+        setPendingOutgoing((prev) =>
+          prev.filter(
+            (item) =>
+              item.serverId === srvId &&
+              item.channelId === chId &&
+              !syncedIds.has(item.msg.id),
+          ),
+        );
+      }
     });
     const unsubTyping = subscribeToChannelTyping(srvId, chId, user.id, (typers) => {
       setTypingUsers(typers);
@@ -729,20 +777,48 @@ export function ChannelChatView({
     return () => window.clearInterval(id);
   }, [typingUsers.length]);
 
-  const lastMessageId = messages[messages.length - 1]?.id ?? null;
+  const { visibleMessages, pendingStatusMap } = useMemo(() => {
+    const syncedIds = new Set(messages.map((m) => m.id));
+    const statusMap = new Map<string, PendingOutgoingMessage>();
+    const activePending = pendingOutgoing.filter(
+      (p) =>
+        p.serverId === server.id &&
+        p.channelId === channel.id &&
+        !syncedIds.has(p.msg.id),
+    );
+    for (const p of activePending) {
+      statusMap.set(p.msg.id, p);
+    }
+    if (activePending.length === 0) {
+      return { visibleMessages: messages, pendingStatusMap: statusMap };
+    }
+    const merged = [...messages, ...activePending.map((p) => p.msg)].sort(
+      compareMessageChronology,
+    );
+    return { visibleMessages: merged, pendingStatusMap: statusMap };
+  }, [messages, pendingOutgoing, server.id, channel.id]);
 
-  useEffect(() => {
+  const lastMessageId = visibleMessages[visibleMessages.length - 1]?.id ?? null;
+
+  useLayoutEffect(() => {
     if (!shouldStickBottomRef.current) return;
+    scrollToBottom('auto');
+    let raf2 = 0;
     const raf1 = requestAnimationFrame(() => {
-      scrollToBottom('auto');
-      requestAnimationFrame(() => {
+      if (shouldStickBottomRef.current) {
+        scrollToBottom('auto');
+      }
+      raf2 = requestAnimationFrame(() => {
         if (shouldStickBottomRef.current) {
           scrollToBottom('auto');
         }
       });
     });
-    return () => cancelAnimationFrame(raf1);
-  }, [messages.length, lastMessageId, channel.id]);
+    return () => {
+      cancelAnimationFrame(raf1);
+      if (raf2) cancelAnimationFrame(raf2);
+    };
+  }, [visibleMessages.length, lastMessageId, server.id, channel.id, scrollToBottom]);
 
   useEffect(() => {
     const contentEl = streamContentRef.current;
@@ -750,12 +826,13 @@ export function ChannelChatView({
     if (!contentEl || !scrollEl || typeof ResizeObserver === 'undefined') return;
     const ro = new ResizeObserver(() => {
       if (shouldStickBottomRef.current) {
-        scrollEl.scrollTop = scrollEl.scrollHeight;
+        scrollToBottom('auto');
       }
     });
     ro.observe(contentEl);
+    ro.observe(scrollEl);
     return () => ro.disconnect();
-  }, []);
+  }, [scrollToBottom]);
 
   const handledJumpNonceRef = useRef<number | null>(null);
 
@@ -1174,10 +1251,15 @@ export function ChannelChatView({
   }
 
   function handleComposerDomInput() {
-    if (isComposingRef.current) return;
     const el = composerRef.current;
     if (!el) return;
     const rawValue = serializeComposerDom(el);
+    if (isComposingRef.current) {
+      // Keep React composer state in sync during mobile IME composition so Send enables & Enter never drops the active word
+      setComposerText(rawValue);
+      if (sendError) setSendError('');
+      return;
+    }
     const { start } = getComposerSelectionOffsets(el);
     applyRawComposerText(rawValue, start, false);
   }
@@ -1186,6 +1268,25 @@ export function ChannelChatView({
     const el = scrollContainerRef.current;
     if (!el) return;
     const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
+    if (isProgrammaticScrollRef.current) {
+      lastScrollTopRef.current = el.scrollTop;
+      lastScrollHeightRef.current = el.scrollHeight;
+      lastClientHeightRef.current = el.clientHeight;
+      return;
+    }
+
+    const contentGrew = el.scrollHeight > lastScrollHeightRef.current + 2;
+    const viewportShrank = el.clientHeight < lastClientHeightRef.current - 2;
+    const movedUp = el.scrollTop < lastScrollTopRef.current - 4;
+    lastScrollTopRef.current = el.scrollTop;
+    lastScrollHeightRef.current = el.scrollHeight;
+    lastClientHeightRef.current = el.clientHeight;
+
+    if (shouldStickBottomRef.current && !movedUp && (contentGrew || viewportShrank)) {
+      scrollToBottom('auto');
+      return;
+    }
+
     shouldStickBottomRef.current = distanceFromBottom < 80;
     setIsScrolledUp(distanceFromBottom > 140);
   }
@@ -1610,9 +1711,95 @@ export function ChannelChatView({
     setNowTick(Date.now());
   }
 
+  async function dispatchOutgoingMessage(params: {
+    targetServerId: string;
+    targetChannelId: string;
+    messageId: string;
+    content: string;
+    replyTo: MessageReplyRef | null;
+    attachments: MessageAttachment[];
+    mentions?: ReturnType<typeof extractMessageMentions>;
+    rawForAutoMod: string;
+    targetDmContext?: DmChatContext;
+  }) {
+    const res = await sendChannelMessage(
+      params.targetServerId,
+      params.targetChannelId,
+      user,
+      params.content,
+      params.replyTo,
+      {
+        clientMessageId: params.messageId,
+        attachments: params.attachments,
+        mentions: params.mentions,
+      },
+    );
+
+    if (!res.ok) {
+      const errMsg = res.error || 'Could not send message.';
+      setPendingOutgoing((prev) =>
+        prev.map((item) =>
+          item.msg.id === params.messageId
+            ? { ...item, status: 'failed', error: errMsg }
+            : item,
+        ),
+      );
+      setSendError(errMsg);
+      return;
+    }
+
+    setPendingOutgoing((prev) =>
+      prev.filter((item) => item.msg.id !== params.messageId),
+    );
+
+    if (!params.targetDmContext) {
+      recordMessageSentForAutoMod(params.rawForAutoMod, user, server);
+    } else {
+      const preview =
+        params.content ||
+        (params.attachments.length > 0
+          ? `Sent ${params.attachments.length} attachment${params.attachments.length > 1 ? 's' : ''}`
+          : 'Message');
+      params.targetDmContext.onAfterMessageSent?.(preview);
+    }
+    if (FESTIVE_EMOJI_REGEX.test(params.content)) {
+      triggerSnowBurst();
+    }
+    setNowTick(Date.now());
+  }
+
+  async function handleRetryOutgoing(pending: PendingOutgoingMessage) {
+    setSendError('');
+    setPendingOutgoing((prev) =>
+      prev.map((item) =>
+        item.msg.id === pending.msg.id
+          ? { ...item, status: 'sending', error: undefined }
+          : item,
+      ),
+    );
+    await dispatchOutgoingMessage({
+      targetServerId: pending.serverId,
+      targetChannelId: pending.channelId,
+      messageId: pending.msg.id,
+      content: pending.msg.content,
+      replyTo: pending.replyTo ?? null,
+      attachments: pending.msg.attachments ?? [],
+      mentions: pending.msg.mentions,
+      rawForAutoMod: pending.msg.content || 'media',
+      targetDmContext: isDm ? dmContext : undefined,
+    });
+  }
+
+  function handleDismissFailedOutgoing(messageId: string) {
+    setPendingOutgoing((prev) => prev.filter((item) => item.msg.id !== messageId));
+  }
+
   async function handleSend() {
-    if (sending) return;
-    const rawTrimmed = composerText.trim();
+    isComposingRef.current = false;
+    const liveRaw = composerRef.current
+      ? serializeComposerDom(composerRef.current)
+      : composerText;
+    const rawTrimmed = liveRaw.trim();
     const lowerCmd = rawTrimmed.toLowerCase();
 
     if (lowerCmd === '/ear') {
@@ -1634,6 +1821,7 @@ export function ChannelChatView({
       }
       setComposerText('');
       setComposerCursor(0);
+      if (composerRef.current) composerRef.current.innerHTML = '';
       clearLocalTyping();
       setPollModalOpen(true);
       return;
@@ -1660,6 +1848,10 @@ export function ChannelChatView({
     const queuedAttachments = [...pendingAttachments];
     if (!trimmed && queuedAttachments.length === 0) return;
 
+    if (queuedAttachments.length > 0 && sending) {
+      return;
+    }
+
     const autoModRes = isDm
       ? { ok: true, content: trimmed }
       : evaluateOutgoingMessageAutoMod(
@@ -1676,7 +1868,6 @@ export function ChannelChatView({
     }
 
     clearLocalTyping();
-    setSending(true);
     setSendError('');
     setCommandNotice('');
     setComposerEmojiOpen(false);
@@ -1685,6 +1876,7 @@ export function ChannelChatView({
 
     let uploadedAttachments: MessageAttachment[] = [];
     if (queuedAttachments.length > 0) {
+      setSending(true);
       try {
         uploadedAttachments = await Promise.all(
           queuedAttachments.map(async (item) => {
@@ -1718,62 +1910,74 @@ export function ChannelChatView({
         setSending(false);
         return;
       }
+      setSending(false);
     }
 
-    const prevDraft = composerText;
+    const targetServerId = server.id;
+    const targetChannelId = channel.id;
     const prevReply = replyingTo;
     const prevAttachments = queuedAttachments;
-    setComposerText('');
-    setReplyingTo(null);
-    setPendingAttachments([]);
-
     const resolvedMentions = extractMessageMentions(
       autoModRes.content,
       allMembersList,
       canPingEveryone,
     );
+    const clientMessageId = createChannelMessageKey(targetServerId, targetChannelId);
+    const now = Date.now();
+    setLastLocalSentAt(now);
 
-    const res = await sendChannelMessage(
-      server.id,
-      channel.id,
-      user,
-      autoModRes.content,
-      prevReply,
+    const optimisticMsg: ChannelMessage = {
+      id: clientMessageId,
+      serverId: targetServerId,
+      channelId: targetChannelId,
+      authorId: user.id,
+      authorName: user.displayName || user.username,
+      authorUsername: user.username,
+      content: autoModRes.content,
+      createdAt: now,
+      editedAt: null,
+      replyTo: prevReply,
+      attachments: uploadedAttachments.length > 0 ? uploadedAttachments : undefined,
+      mentions: resolvedMentions,
+    };
+
+    setPendingOutgoing((prev) => [
+      ...prev,
       {
-        attachments: uploadedAttachments,
-        mentions: resolvedMentions,
+        msg: optimisticMsg,
+        status: 'sending',
+        serverId: targetServerId,
+        channelId: targetChannelId,
+        replyTo: prevReply,
       },
-    );
-    setSending(false);
+    ]);
 
-    if (!res.ok) {
-      setComposerText(prevDraft);
-      setReplyingTo(prevReply);
-      setPendingAttachments(prevAttachments);
-      setSendError(res.error || 'Could not send message.');
-      return;
+    setComposerText('');
+    setComposerCursor(0);
+    if (composerRef.current) {
+      composerRef.current.innerHTML = '';
     }
-
+    setReplyingTo(null);
+    setPendingAttachments([]);
     for (const att of prevAttachments) {
       if (att.previewUrl.startsWith('blob:')) {
         URL.revokeObjectURL(att.previewUrl);
       }
     }
 
-    if (!isDm) {
-      recordMessageSentForAutoMod(trimmed || 'media', user, server);
-    } else {
-      const preview =
-        autoModRes.content ||
-        (uploadedAttachments.length > 0
-          ? `Sent ${uploadedAttachments.length} attachment${uploadedAttachments.length > 1 ? 's' : ''}`
-          : 'Message');
-      dmContext?.onAfterMessageSent?.(preview);
-    }
-    if (FESTIVE_EMOJI_REGEX.test(autoModRes.content)) {
-      triggerSnowBurst();
-    }
-    setNowTick(Date.now());
+    scrollToBottom('auto');
+
+    await dispatchOutgoingMessage({
+      targetServerId,
+      targetChannelId,
+      messageId: clientMessageId,
+      content: autoModRes.content,
+      replyTo: prevReply,
+      attachments: uploadedAttachments,
+      mentions: resolvedMentions,
+      rawForAutoMod: trimmed || 'media',
+      targetDmContext: isDm ? dmContext : undefined,
+    });
   }
 
   function handleComposerKeyDown(e: React.KeyboardEvent<HTMLDivElement>) {
@@ -1976,11 +2180,11 @@ export function ChannelChatView({
       <div
         ref={scrollContainerRef}
         onScroll={handleScroll}
-        className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden px-3 sm:px-5 pt-4 sm:pt-6 pb-3 sm:pb-4"
+        className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden flex flex-col [overflow-anchor:none] px-3 sm:px-5 pt-4 sm:pt-6 pb-3 sm:pb-4"
       >
         <div
           ref={streamContentRef}
-          className="min-h-full flex flex-col justify-end space-y-4"
+          className="mt-auto w-full flex flex-col space-y-4"
         >
           {/* Classic Discord Welcome Banner */}
           {dmContext ? (
@@ -2056,8 +2260,9 @@ export function ChannelChatView({
 
           {/* Memoized Messages */}
           <div className="space-y-0.5">
-            {messages.map((msg, index) => {
-              const prev = index > 0 ? messages[index - 1] : null;
+            {visibleMessages.map((msg, index) => {
+              const prev = index > 0 ? visibleMessages[index - 1] : null;
+              const pendingEntry = pendingStatusMap.get(msg.id);
               const isGrouped =
                 Boolean(prev) &&
                 !msg.replyTo &&
@@ -2069,50 +2274,80 @@ export function ChannelChatView({
               const isEditingThis = editingId === msg.id;
 
               return (
-                <ChatMessageRow
+                <div
                   key={msg.id}
-                  msg={msg}
-                  isGrouped={isGrouped}
-                  authorProfile={memberMap.get(msg.authorId)}
-                  currentUser={user}
-                  server={server}
-                  channelId={channel.id}
-                  globalBadges={globalBadges}
-                  globalRanks={resolvedRanks}
-                  membersByUsername={membersByUsername}
-                  channelsByName={channelsByName}
-                  canReact={canReact}
-                  canReply={canReply}
-                  canEditOwn={canEditOwn}
-                  canDeleteOwn={canDeleteOwn}
-                  canModerate={canModerate}
-                  canPin={canPin}
-                  isEditing={isEditingThis}
-                  editingText={isEditingThis ? editingText : ''}
-                  savingEdit={isEditingThis ? savingEdit : false}
-                  isTapped={tappedMsgId === msg.id}
-                  pickerOpen={reactionPickerMsgId === msg.id}
-                  isHighlighted={highlightedMsgId === msg.id}
-                  editTextareaRef={editTextareaRef}
-                  registerMessageRef={registerMessageRef}
-                  onTapMessage={handleTapMessage}
-                  onSelectAuthor={onSelectAuthor}
-                  onSelectChannel={onSelectChannel}
-                  onJumpToMessage={jumpToMessage}
-                  onToggleReaction={handleToggleReaction}
-                  onOpenReactionBoard={openReactionBoardForMessage}
-                  onStartReply={startReplying}
-                  onStartEdit={startEditing}
-                  onChangeEditText={setEditingText}
-                  onCancelEdit={cancelEditing}
-                  onCommitEdit={commitEdit}
-                  onDelete={handleDelete}
-                  onTogglePin={handleTogglePin}
-                  onOpenContextMenu={
-                    onOpenContextMenu ? handleOpenMessageContextMenu : undefined
+                  className={
+                    pendingEntry?.status === 'sending'
+                      ? 'opacity-70 transition-opacity'
+                      : undefined
                   }
-                  onOpenUserContextMenu={onOpenUserContextMenu}
-                />
+                >
+                  <ChatMessageRow
+                    msg={msg}
+                    isGrouped={isGrouped}
+                    authorProfile={memberMap.get(msg.authorId)}
+                    currentUser={user}
+                    server={server}
+                    channelId={channel.id}
+                    globalBadges={globalBadges}
+                    globalRanks={resolvedRanks}
+                    membersByUsername={membersByUsername}
+                    channelsByName={channelsByName}
+                    canReact={canReact && !pendingEntry}
+                    canReply={canReply && !pendingEntry}
+                    canEditOwn={canEditOwn && !pendingEntry}
+                    canDeleteOwn={canDeleteOwn && !pendingEntry}
+                    canModerate={canModerate && !pendingEntry}
+                    canPin={canPin && !pendingEntry}
+                    isEditing={isEditingThis}
+                    editingText={isEditingThis ? editingText : ''}
+                    savingEdit={isEditingThis ? savingEdit : false}
+                    isTapped={tappedMsgId === msg.id}
+                    pickerOpen={reactionPickerMsgId === msg.id}
+                    isHighlighted={highlightedMsgId === msg.id}
+                    editTextareaRef={editTextareaRef}
+                    registerMessageRef={registerMessageRef}
+                    onTapMessage={handleTapMessage}
+                    onSelectAuthor={onSelectAuthor}
+                    onSelectChannel={onSelectChannel}
+                    onJumpToMessage={jumpToMessage}
+                    onToggleReaction={handleToggleReaction}
+                    onOpenReactionBoard={openReactionBoardForMessage}
+                    onStartReply={startReplying}
+                    onStartEdit={startEditing}
+                    onChangeEditText={setEditingText}
+                    onCancelEdit={cancelEditing}
+                    onCommitEdit={commitEdit}
+                    onDelete={handleDelete}
+                    onTogglePin={handleTogglePin}
+                    onOpenContextMenu={
+                      onOpenContextMenu && !pendingEntry
+                        ? handleOpenMessageContextMenu
+                        : undefined
+                    }
+                    onOpenUserContextMenu={onOpenUserContextMenu}
+                  />
+                  {pendingEntry?.status === 'failed' && (
+                    <div className="pl-[52px] sm:pl-[56px] pr-3 pb-1 flex flex-wrap items-center gap-2 text-[11px] text-rose-300">
+                      <span>{pendingEntry.error || 'Failed to send.'}</span>
+                      <button
+                        type="button"
+                        onClick={() => void handleRetryOutgoing(pendingEntry)}
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/35 text-rose-100 font-semibold cursor-pointer"
+                      >
+                        <RotateCcw className="w-3 h-3" />
+                        <span>Retry</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDismissFailedOutgoing(pendingEntry.msg.id)}
+                        className="text-white/50 hover:text-white cursor-pointer"
+                      >
+                        Dismiss
+                      </button>
+                    </div>
+                  )}
+                </div>
               );
             })}
           </div>
@@ -2122,7 +2357,7 @@ export function ChannelChatView({
 
       {/* Bottom Message Composer */}
       <div className="shrink-0 relative px-3 sm:px-4 pt-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] md:pb-1">
-        {isScrolledUp && messages.length > 0 && (
+        {isScrolledUp && visibleMessages.length > 0 && (
           <div className="absolute left-1/2 -translate-x-1/2 bottom-full mb-2.5 z-30">
             <button
               type="button"
@@ -2526,6 +2761,15 @@ export function ChannelChatView({
                       isComposingRef.current = false;
                       handleComposerDomInput();
                     }}
+                    onBlur={() => {
+                      if (isComposingRef.current) {
+                        isComposingRef.current = false;
+                        const el = composerRef.current;
+                        if (el) {
+                          setComposerText(serializeComposerDom(el));
+                        }
+                      }
+                    }}
                     onPaste={(e) => {
                       const files = e.clipboardData?.files;
                       if (files && files.length > 0) {
@@ -2591,9 +2835,10 @@ export function ChannelChatView({
                 >
                   <button
                     type="button"
+                    onMouseDown={(e) => e.preventDefault()}
                     onClick={handleSend}
                     disabled={
-                      sending ||
+                      (sending && pendingAttachments.length > 0) ||
                       (!composerText.trim() && pendingAttachments.length === 0) ||
                       cooldownSecLeft > 0 ||
                       spamMuteSecLeft > 0 ||

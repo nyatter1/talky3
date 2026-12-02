@@ -56,6 +56,7 @@ export function DiscordAuthPage({
 
   const [internalBetaCount, setInternalBetaCount] = useState<number | null>(null);
   const [error, setError] = useState('');
+  const [forgotNotice, setForgotNotice] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
@@ -181,14 +182,19 @@ export function DiscordAuthPage({
                 autoComplete="current-password"
                 className="w-full h-11 sm:h-10 px-3 rounded-lg discord-glass-input border text-[16px] sm:text-sm text-white placeholder:text-white/35 transition-colors"
               />
-              <div>
+              <div className="space-y-1.5">
                 <button
                   type="button"
-                  onClick={(e) => e.preventDefault()}
+                  onClick={() => setForgotNotice((v) => !v)}
                   className="text-xs font-medium text-white/80 hover:text-white hover:underline cursor-pointer"
                 >
                   Forgot your password?
                 </button>
+                {forgotNotice && (
+                  <p className="text-[11px] text-white/65 leading-relaxed rounded-lg bg-white/[0.06] border border-white/10 px-2.5 py-2">
+                    Contact <span className="font-semibold text-white">developer@gmail.com</span> with your username or email so your password can be reset.
+                  </p>
+                )}
               </div>
             </div>
 

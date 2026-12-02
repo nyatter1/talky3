@@ -4846,6 +4846,7 @@ export function AppShellPage({
 
               {activeSpace === 'server' && activeChannel ? (
                 <ChannelChatView
+                  key={`${server.id}_${activeChannel.id}`}
                   user={user}
                   server={server}
                   channel={activeChannel}
@@ -4893,7 +4894,7 @@ export function AppShellPage({
                 activeDmId &&
                 dmVirtualChannel ? (
                 <div className="flex-1 min-h-0 flex overflow-hidden">
-                  <div className="flex-1 min-w-0 flex flex-col">
+                  <div className="flex-1 min-w-0 min-h-0 flex flex-col">
                     {(() => {
                       const dmCtx = buildSocialPermissionContext(
                         user.id,

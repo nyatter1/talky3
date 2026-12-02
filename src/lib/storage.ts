@@ -1,6 +1,7 @@
 import { dbGet, dbOnValue, dbRef, dbServerTimestamp, dbUpdate } from './rtdb';
 import { removeMediaFromRegistryAndCloudinary } from './cloudinary';
-import { isAdminUser } from './badges';
+import { isAdminUser, isSuperAdmin } from './badges';
+import { recordAdminLog } from './adminLogs';
 import {
   normalizeUserNameStyle,
   normalizeUserProfileTheme,
@@ -951,6 +952,84 @@ export async function fetchAllAdminUserRecords(
     return { ok: true, records };
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'Could not load user records.';
+    return { ok: false, error: msg };
+  }
+}
+
+export async function adminUpdateUserPassword(
+  actingUser: UserProfile | null | undefined,
+  targetUser: Pick<UserProfile, 'id' | 'email' | 'username' | 'displayName' | 'createdAt'>,
+  newPassword: string,
+): Promise<{
+  ok: boolean;
+  passwordHash?: string;
+  passwordSalt?: string;
+  error?: string;
+}> {
+  if (!isSuperAdmin(actingUser)) {
+    return {
+      ok: false,
+      error: 'Unauthorized: only developer@gmail.com can update account passwords.',
+    };
+  }
+  if (!targetUser?.id) {
+    return { ok: false, error: 'Invalid target user.' };
+  }
+  if (!newPassword || newPassword.length < 4) {
+    return { ok: false, error: 'New password must be at least 4 characters.' };
+  }
+
+  try {
+    const existingAuthSnap = await dbGet(dbRef(`auth/${targetUser.id}`));
+    const existingAuth = existingAuthSnap.exists()
+      ? (existingAuthSnap.val() as Partial<AuthRecord>)
+      : null;
+
+    const cleanEmail = (targetUser.email || existingAuth?.email || '').trim().toLowerCase();
+    const cleanUsername = (targetUser.username || existingAuth?.username || 'user')
+      .trim()
+      .replace(/^@+/, '');
+
+    const passwordSalt = generateSaltHex();
+    const passwordHash = await hashPassword(newPassword, passwordSalt);
+    const createdAt =
+      Number(existingAuth?.createdAt) || Number(targetUser.createdAt) || Date.now();
+
+    const authRecord: AuthRecord = {
+      userId: targetUser.id,
+      email: cleanEmail,
+      username: cleanUsername,
+      passwordSalt,
+      passwordHash,
+      createdAt,
+    };
+
+    const updates: Record<string, unknown> = {
+      [`auth/${targetUser.id}`]: authRecord,
+    };
+    if (cleanEmail) {
+      updates[`index/byEmail/${toSafeRtdbKey(cleanEmail)}`] = targetUser.id;
+    }
+    if (cleanUsername) {
+      updates[`index/byUsername/${toSafeRtdbKey(cleanUsername)}`] = targetUser.id;
+    }
+
+    await dbUpdate(dbRef(), updates);
+
+    if (actingUser) {
+      await recordAdminLog({
+        category: 'admin',
+        action: `Updated password for @${cleanUsername}`,
+        actor: actingUser,
+        targetId: targetUser.id,
+        targetName: `${targetUser.displayName || cleanUsername} (@${cleanUsername})`,
+        details: cleanEmail || null,
+      });
+    }
+
+    return { ok: true, passwordHash, passwordSalt };
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : 'Could not update user password.';
     return { ok: false, error: msg };
   }
 }

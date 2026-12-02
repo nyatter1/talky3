@@ -282,6 +282,37 @@ export function subscribeToChannelMessages(
   });
 }
 
+export function createChannelMessageKey(
+  serverId: string,
+  channelId: string,
+): string {
+  const channelRef = dbRef(`messages/${serverId}/${channelId}`);
+  const newRef = dbPush(channelRef);
+  return (
+    newRef.key || `msg_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`
+  );
+}
+
+async function writeWithTimeout(
+  targetRef: ReturnType<typeof dbRef>,
+  payload: Record<string, unknown>,
+  timeoutMs = 15000,
+): Promise<void> {
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  try {
+    await Promise.race([
+      dbSet(targetRef, payload),
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => {
+          reject(new Error('Message send timed out. Please check your connection and retry.'));
+        }, timeoutMs);
+      }),
+    ]);
+  } finally {
+    if (timer !== null) clearTimeout(timer);
+  }
+}
+
 export async function sendChannelMessage(
   serverId: string,
   channelId: string,
@@ -289,6 +320,7 @@ export async function sendChannelMessage(
   rawContent: string,
   replyTo?: MessageReplyRef | null,
   options?: {
+    clientMessageId?: string;
     attachments?: MessageAttachment[];
     mentions?: MessageMentions;
     poll?: MessagePoll;
@@ -302,9 +334,9 @@ export async function sendChannelMessage(
   }
 
   try {
-    const channelRef = dbRef(`messages/${serverId}/${channelId}`);
-    const newRef = dbPush(channelRef);
-    const id = newRef.key || `msg_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+    const id =
+      options?.clientMessageId || createChannelMessageKey(serverId, channelId);
+    const targetRef = dbRef(`messages/${serverId}/${channelId}/${id}`);
     const payload: Record<string, unknown> = {
       id,
       serverId,
@@ -348,7 +380,17 @@ export async function sendChannelMessage(
           : {}),
       };
     }
-    await dbSet(newRef, payload);
+
+    try {
+      await writeWithTimeout(targetRef, payload);
+    } catch (firstErr) {
+      const firstMsg =
+        firstErr instanceof Error ? firstErr.message.toLowerCase() : '';
+      if (firstMsg.includes('permission')) {
+        throw firstErr;
+      }
+      await writeWithTimeout(targetRef, payload);
+    }
     return { ok: true, messageId: id };
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'Failed to send message.';

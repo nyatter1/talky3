@@ -12,6 +12,7 @@ import {
   Eye,
   EyeOff,
   ImagePlus,
+  KeyRound,
   RefreshCw,
   Search,
   Shield,
@@ -23,6 +24,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import {
+  adminUpdateUserPassword,
   fetchAllAdminUserRecords,
   updateEquippedBadges,
   type AdminUserFullRecord,
@@ -81,6 +83,65 @@ export function AdminUsersTab({
   const [revealedIds, setRevealedIds] = useState<Record<string, boolean>>({});
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [togglingBadgeKey, setTogglingBadgeKey] = useState<string | null>(null);
+
+  const canManagePasswords = isSuperAdmin(actingUser);
+  const [passwordDrafts, setPasswordDrafts] = useState<Record<string, string>>({});
+  const [passwordVisible, setPasswordVisible] = useState<Record<string, boolean>>({});
+  const [updatingPasswordId, setUpdatingPasswordId] = useState<string | null>(null);
+  const [passwordFeedback, setPasswordFeedback] = useState<
+    Record<string, { ok: boolean; msg: string }>
+  >({});
+
+  async function handleUpdatePassword(targetUser: UserProfile) {
+    if (!canManagePasswords || updatingPasswordId) return;
+    const nextPassword = passwordDrafts[targetUser.id] ?? '';
+    setUpdatingPasswordId(targetUser.id);
+    setPasswordFeedback((prev) => {
+      const copy = { ...prev };
+      delete copy[targetUser.id];
+      return copy;
+    });
+
+    const res = await adminUpdateUserPassword(actingUser, targetUser, nextPassword);
+    setUpdatingPasswordId(null);
+
+    if (!res.ok) {
+      setPasswordFeedback((prev) => ({
+        ...prev,
+        [targetUser.id]: {
+          ok: false,
+          msg: res.error || 'Could not update password.',
+        },
+      }));
+      return;
+    }
+
+    setPasswordDrafts((prev) => ({ ...prev, [targetUser.id]: '' }));
+    setPasswordFeedback((prev) => ({
+      ...prev,
+      [targetUser.id]: {
+        ok: true,
+        msg: `Password updated for @${targetUser.username}.`,
+      },
+    }));
+    setRecords((prev) =>
+      prev.map((rec) =>
+        rec.user.id === targetUser.id
+          ? {
+              ...rec,
+              auth: {
+                userId: targetUser.id,
+                email: rec.auth?.email || targetUser.email,
+                username: rec.auth?.username || targetUser.username,
+                passwordHash: res.passwordHash || rec.auth?.passwordHash || '',
+                passwordSalt: res.passwordSalt || rec.auth?.passwordSalt || '',
+                createdAt: rec.auth?.createdAt || targetUser.createdAt,
+              },
+            }
+          : rec,
+      ),
+    );
+  }
 
   async function handleToggleUserBadge(targetUser: UserProfile, badge: GlobalBadge) {
     const key = `${targetUser.id}:${badge.id}`;
@@ -365,6 +426,83 @@ export function AdminUsersTab({
                         }
                       />
                     </div>
+
+                    {canManagePasswords && (
+                      <div className="pt-2.5 mt-2.5 border-t border-white/[0.08] space-y-1.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-amber-200/90 inline-flex items-center gap-1">
+                            <KeyRound className="w-3 h-3" />
+                            Set New Password (Developer Only)
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                          <div className="relative flex-1 min-w-0">
+                            <input
+                              type={passwordVisible[user.id] ? 'text' : 'password'}
+                              value={passwordDrafts[user.id] ?? ''}
+                              onChange={(e) => {
+                                const val = e.target.value;
+                                setPasswordDrafts((prev) => ({
+                                  ...prev,
+                                  [user.id]: val,
+                                }));
+                              }}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter') {
+                                  e.preventDefault();
+                                  void handleUpdatePassword(user);
+                                }
+                              }}
+                              placeholder="Enter new password (min 4 chars)"
+                              className="w-full h-8 pl-2.5 pr-7 rounded-lg discord-glass-input text-xs text-white placeholder:text-white/35 focus:outline-none focus:border-white/45"
+                            />
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setPasswordVisible((prev) => ({
+                                  ...prev,
+                                  [user.id]: !prev[user.id],
+                                }))
+                              }
+                              aria-label={
+                                passwordVisible[user.id]
+                                  ? 'Hide new password'
+                                  : 'Show new password'
+                              }
+                              className="absolute right-2 top-1/2 -translate-y-1/2 text-white/45 hover:text-white cursor-pointer"
+                            >
+                              {passwordVisible[user.id] ? (
+                                <EyeOff className="w-3.5 h-3.5" />
+                              ) : (
+                                <Eye className="w-3.5 h-3.5" />
+                              )}
+                            </button>
+                          </div>
+                          <button
+                            type="button"
+                            disabled={
+                              updatingPasswordId === user.id ||
+                              (passwordDrafts[user.id] ?? '').length < 4
+                            }
+                            onClick={() => void handleUpdatePassword(user)}
+                            className="h-8 px-2.5 rounded-lg bg-white text-black hover:bg-neutral-200 text-[11px] font-semibold shrink-0 cursor-pointer disabled:opacity-40"
+                          >
+                            {updatingPasswordId === user.id ? 'Saving...' : 'Update'}
+                          </button>
+                        </div>
+                        {passwordFeedback[user.id] && (
+                          <p
+                            className={`text-[11px] font-medium ${
+                              passwordFeedback[user.id].ok
+                                ? 'text-emerald-300'
+                                : 'text-rose-300'
+                            }`}
+                          >
+                            {passwordFeedback[user.id].msg}
+                          </p>
+                        )}
+                      </div>
+                    )}
                   </div>
 
                   <div className="rounded-lg bg-black/35 border border-white/[0.08] p-3 space-y-2">
