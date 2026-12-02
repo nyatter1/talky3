@@ -4,15 +4,24 @@ import { AnimatePresence, motion } from 'motion/react';
 import {
   ArrowLeftRight,
   AtSign,
+  Ban,
   BarChart2,
   Bell,
   Check,
+  CheckCheck,
   ChevronDown,
   ChevronLeft,
+  ChevronsUpDown,
   Clock,
   Compass,
+  Copy,
+  CornerUpLeft,
   Crown,
   Download,
+  Folder,
+  FolderOpen,
+  FolderPlus,
+  Hash,
   Lock,
   LogOut,
   MessageCircle,
@@ -24,8 +33,13 @@ import {
   Plus,
   Search,
   Settings,
+  Smile,
   Snowflake,
   Sparkles,
+  Trash2,
+  User,
+  UserCheck,
+  UserMinus,
   UserPlus,
   UserX,
   Users,
@@ -102,6 +116,7 @@ import {
   buildServerNameTextPresentation,
   hexToRgba,
   type ServerChannelItem,
+  type ServerDividerItem,
   type ServerSidebarItem,
 } from '../lib/serverStyles';
 import { getAvatarDecorationById } from '../lib/vitroCatalog';
@@ -131,6 +146,7 @@ import { CreateServerModal } from './CreateServerModal';
 import { AccountSwitcherModal } from './AccountSwitcherModal';
 import { InstallAppModal } from './PWAInstallModal';
 import { ServerOnboardingModal } from './ServerOnboardingModal';
+import { ServerFolderModal } from './ServerFolderModal';
 import { usePWAInstall } from '../lib/usePWAInstall';
 import {
   GlobalServerDirectory,
@@ -144,13 +160,40 @@ import {
   type ChannelMessage,
 } from '../lib/messages';
 import {
+  classifyMessageNotification,
   doesMessageMentionUser,
   loadChannelLastSeenMap,
   saveChannelLastSeenMap,
   type SilentMentionToast,
 } from '../lib/mentions';
+import {
+  addServerToFolder,
+  buildRailSections,
+  createServerFolder,
+  dissolveServerFolder,
+  loadLocalServerOrg,
+  removeServerFromFolder,
+  reorderRailEntries,
+  saveUserServerOrg,
+  subscribeToUserServerOrg,
+  toggleFolderCollapsed,
+  toggleFolderPinned,
+  toggleServerPinned,
+  updateServerFolder,
+  type RailEntry,
+  type ServerFolder,
+  type UserServerOrganization,
+} from '../lib/serverFolders';
 import { Tooltip } from './Tooltip';
 import { TwemojiText } from './Twemoji';
+import {
+  ContextMenu,
+  hasRecentLongPress,
+  useContextMenuBinder,
+  type ContextMenuEntry,
+  type ContextMenuState,
+} from './ContextMenu';
+import type { ServerSettingsTab } from './ServerSettingsPage';
 
 interface AppShellPageProps {
   user: UserProfile;
@@ -168,7 +211,7 @@ interface AppShellPageProps {
   onAccountAdded: (user: UserProfile) => void;
   onRemoveAccount: (userId: string) => void;
   onOpenSettings: () => void;
-  onOpenServerSettings: () => void;
+  onOpenServerSettings: (initialTab?: ServerSettingsTab) => void;
 }
 
 type ActiveSpace = 'server' | 'dms' | 'discover';
@@ -185,6 +228,7 @@ const MemberRow = memo(function MemberRow({
   taggedRole,
   globalBadges,
   onSelect,
+  onOpenContextMenu,
 }: {
   member: UserProfile;
   status: EffectiveStatus;
@@ -196,8 +240,13 @@ const MemberRow = memo(function MemberRow({
   taggedRole?: ServerRole | null;
   globalBadges: GlobalBadge[];
   onSelect: (memberId: string) => void;
+  onOpenContextMenu?: (
+    member: UserProfile,
+    coords: { x: number; y: number },
+  ) => void;
 }) {
   const [hovered, setHovered] = useState(false);
+  const { bind: bindContextMenu, consumeLongPressClick } = useContextMenuBinder();
   const memberDeco = getAvatarDecorationById(member.avatarDecorationId);
   const memberDecoAsset = memberDeco?.items?.[0]?.asset ?? null;
   const memberNamePres = buildUserNamePresentation(member.nameStyle, { compact: true });
@@ -207,10 +256,16 @@ const MemberRow = memo(function MemberRow({
     <button
       type="button"
       data-member-row="true"
+      {...(onOpenContextMenu
+        ? bindContextMenu((coords) => onOpenContextMenu(member, coords))
+        : {})}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
-      onClick={() => onSelect(member.id)}
-      className={`perf-row w-full px-2 py-1.5 rounded-md flex items-center gap-2.5 text-left transition-colors duration-100 cursor-pointer ${
+      onClick={() => {
+        if (consumeLongPressClick()) return;
+        onSelect(member.id);
+      }}
+      className={`context-menu-target perf-row w-full px-2 py-1.5 rounded-md flex items-center gap-2.5 text-left transition-colors duration-100 cursor-pointer ${
         isSelected
           ? 'bg-white/[0.14] opacity-100'
           : isOfflineGroup
@@ -517,6 +572,13 @@ export function AppShellPage({
   const [showDmProfilePanel, setShowDmProfilePanel] = useState(true);
   const [socialBusyAction, setSocialBusyAction] = useState<string | null>(null);
   const [socialError, setSocialError] = useState('');
+  const [activeContextMenu, setActiveContextMenu] =
+    useState<ContextMenuState | null>(null);
+  const [pendingInsertText, setPendingInsertText] = useState<{
+    text: string;
+    nonce: number;
+  } | null>(null);
+  const { bind: bindContextMenu, consumeLongPressClick } = useContextMenuBinder();
 
   const serverMenuRef = useRef<HTMLDivElement>(null);
   const dmPickerRef = useRef<HTMLDivElement>(null);
@@ -530,6 +592,16 @@ export function AppShellPage({
 
   const sessionStartRef = useRef<number>(Date.now());
   const notifiedMsgIdsRef = useRef<Set<string>>(new Set());
+  const notifiedDmKeysRef = useRef<Set<string>>(new Set());
+  const initializedChannelKeysRef = useRef<Set<string>>(new Set());
+  const toastTimersRef = useRef<Map<string, number>>(new Map());
+  const serversRef = useRef(servers);
+  serversRef.current = servers;
+  const userRef = useRef(user);
+  userRef.current = user;
+  const onSelectServerRef = useRef(onSelectServer);
+  onSelectServerRef.current = onSelectServer;
+
   const [lastSeenMap, setLastSeenMap] = useState<Record<string, number>>(() =>
     loadChannelLastSeenMap(user.id),
   );
@@ -541,6 +613,20 @@ export function AppShellPage({
   const [notifPermission, setNotifPermission] = useState<NotificationPermission>(() =>
     typeof Notification !== 'undefined' ? Notification.permission : 'denied',
   );
+
+  const [serverOrg, setServerOrg] = useState<UserServerOrganization>(() =>
+    loadLocalServerOrg(user.id),
+  );
+  const [folderModal, setFolderModal] = useState<{
+    mode: 'create' | 'edit';
+    folder?: ServerFolder | null;
+    initialServerIds?: string[];
+  } | null>(null);
+  const [railDraggingToken, setRailDraggingToken] = useState<string | null>(null);
+  const [railDragOver, setRailDragOver] = useState<{
+    token: string;
+    mode: 'before' | 'after' | 'into-folder';
+  } | null>(null);
 
   const [snowMode, , cycleSnowMode] = useSnowMode();
 
@@ -564,11 +650,33 @@ export function AppShellPage({
   );
 
   useEffect(() => {
+    sessionStartRef.current = Date.now();
     setLastSeenMap(loadChannelLastSeenMap(user.id));
     notifiedMsgIdsRef.current.clear();
+    notifiedDmKeysRef.current.clear();
+    initializedChannelKeysRef.current.clear();
+    for (const timer of toastTimersRef.current.values()) {
+      window.clearTimeout(timer);
+    }
+    toastTimersRef.current.clear();
+    setSilentToasts([]);
     setActiveDmPeerId(null);
     setDmView('friends');
     setSocialError('');
+  }, [user.id]);
+
+  useEffect(() => {
+    return () => {
+      for (const timer of toastTimersRef.current.values()) {
+        window.clearTimeout(timer);
+      }
+      toastTimersRef.current.clear();
+    };
+  }, []);
+
+  useEffect(() => {
+    setServerOrg(loadLocalServerOrg(user.id));
+    return subscribeToUserServerOrg(user.id, setServerOrg);
   }, [user.id]);
 
   useEffect(() => {
@@ -810,41 +918,123 @@ export function AppShellPage({
     };
   }, [activeSpace, dmView, activeDmId, activeDmThreadMeta?.lastMessageAt, user.id]);
 
+  function scheduleToastDismiss(toastId: string, delayMs = 5500) {
+    const existing = toastTimersRef.current.get(toastId);
+    if (existing !== undefined) {
+      window.clearTimeout(existing);
+    }
+    const timer = window.setTimeout(() => {
+      toastTimersRef.current.delete(toastId);
+      setSilentToasts((prev) => prev.filter((t) => t.id !== toastId));
+    }, delayMs);
+    toastTimersRef.current.set(toastId, timer);
+  }
+
+  function pauseToastTimer(toastId: string) {
+    const existing = toastTimersRef.current.get(toastId);
+    if (existing !== undefined) {
+      window.clearTimeout(existing);
+      toastTimersRef.current.delete(toastId);
+    }
+  }
+
+  function dismissToast(toastId: string) {
+    pauseToastTimer(toastId);
+    setSilentToasts((prev) => prev.filter((t) => t.id !== toastId));
+  }
+
+  function enqueueToast(newToast: SilentMentionToast) {
+    setSilentToasts((prev) => {
+      const next = [newToast, ...prev.filter((t) => t.id !== newToast.id)];
+      if (next.length > 4) {
+        for (const dropped of next.slice(4)) {
+          pauseToastTimer(dropped.id);
+        }
+        return next.slice(0, 4);
+      }
+      return next;
+    });
+    scheduleToastDismiss(newToast.id, 5500);
+  }
+
+  const enqueueToastRef = useRef(enqueueToast);
+  enqueueToastRef.current = enqueueToast;
+
+  const jumpToToastRef = useRef<(toast: SilentMentionToast) => void>(() => {});
+  jumpToToastRef.current = (toast: SilentMentionToast) => {
+    if (toast.kind === 'dm' && toast.peerId) {
+      const peer = memberLookupRef.current.get(toast.peerId);
+      if (peer) {
+        setActiveSpace('dms');
+        setDmView('chat');
+        setActiveDmPeerId(peer.id);
+        setSelectedMemberId(null);
+        setDmPickerOpen(false);
+        setDmSidebarSearch('');
+        setMobilePanel('chat');
+        if (toast.dmId) {
+          markChannelSeen(DM_SERVER_ID, toast.dmId, Date.now());
+        }
+      }
+      dismissToast(toast.id);
+      return;
+    }
+    pendingJumpChannelIdRef.current = toast.channelId;
+    setActiveSpace('server');
+    onSelectServerRef.current(toast.serverId);
+    setActiveChannelId(toast.channelId);
+    setMobilePanel('chat');
+    if (toast.messageId) {
+      setJumpTarget({ messageId: toast.messageId, nonce: Date.now() });
+    }
+    markChannelSeen(toast.serverId, toast.channelId, Date.now());
+    dismissToast(toast.id);
+  };
+
   const watchTargetsKey = useMemo(() => {
+    const prioritized = [...servers].sort((a, b) =>
+      a.id === server.id ? -1 : b.id === server.id ? 1 : 0,
+    );
     const keys: string[] = [];
-    for (const srv of servers) {
+    for (const srv of prioritized) {
       for (const item of srv.items || []) {
         if (item.type === 'channel' && canUserViewChannel(user, srv, item)) {
           keys.push(`${srv.id}/${item.id}`);
-          if (keys.length >= 24) return keys.join('|');
+          if (keys.length >= 60) return keys.join('|');
         }
       }
     }
     return keys.join('|');
-  }, [servers, user]);
+  }, [servers, server.id, user]);
 
   useEffect(() => {
     if (!user?.id) return;
     const unsubs: (() => void)[] = [];
-    const seenKeys = new Set<string>();
 
+    const prioritized = [...serversRef.current].sort((a, b) =>
+      a.id === activeChannelRef.current.serverId
+        ? -1
+        : b.id === activeChannelRef.current.serverId
+          ? 1
+          : 0,
+    );
     const targets: { srv: ServerProfile; ch: ServerChannelItem }[] = [];
-    for (const srv of servers) {
+    for (const srv of prioritized) {
       for (const item of srv.items || []) {
-        if (item.type === 'channel' && canUserViewChannel(user, srv, item)) {
+        if (item.type === 'channel' && canUserViewChannel(userRef.current, srv, item)) {
           targets.push({ srv, ch: item });
-          if (targets.length >= 24) break;
+          if (targets.length >= 60) break;
         }
       }
-      if (targets.length >= 24) break;
+      if (targets.length >= 60) break;
     }
 
     for (const { srv, ch } of targets) {
       const key = `${srv.id}/${ch.id}`;
-      seenKeys.add(key);
       const q = dbQuery(dbRef(`messages/${srv.id}/${ch.id}`), dbLimitToLast(15));
       const unsub = dbOnValue(q, (snap) => {
         if (!snap.exists()) {
+          initializedChannelKeysRef.current.add(key);
           setChannelHeads((prev) => (prev[key] ? { ...prev, [key]: [] } : prev));
           return;
         }
@@ -889,6 +1079,9 @@ export function AppShellPage({
           return { ...prev, [key]: list };
         });
 
+        const liveUser = userRef.current;
+        const liveSrv = serversRef.current.find((s) => s.id === srv.id) ?? srv;
+
         const focused =
           activeChannelRef.current.space === 'server' &&
           activeChannelRef.current.serverId === srv.id &&
@@ -900,11 +1093,24 @@ export function AppShellPage({
           markChannelSeen(srv.id, ch.id, Math.max(Date.now(), lastMsg.createdAt));
         }
 
+        const isFirstSnap = !initializedChannelKeysRef.current.has(key);
+        initializedChannelKeysRef.current.add(key);
+
         for (const msg of list) {
-          if (msg.authorId === user.id) continue;
-          if (msg.createdAt <= sessionStartRef.current) continue;
+          if (msg.authorId === liveUser.id) continue;
           if (notifiedMsgIdsRef.current.has(msg.id)) continue;
-          if (!doesMessageMentionUser(msg, user)) continue;
+
+          if (isFirstSnap && msg.createdAt <= sessionStartRef.current) {
+            notifiedMsgIdsRef.current.add(msg.id);
+            continue;
+          }
+          if (!isFirstSnap && msg.createdAt <= sessionStartRef.current - 15_000) {
+            notifiedMsgIdsRef.current.add(msg.id);
+            continue;
+          }
+
+          const notifKind = classifyMessageNotification(msg, liveUser);
+          if (!notifKind) continue;
 
           notifiedMsgIdsRef.current.add(msg.id);
           if (focused) continue;
@@ -920,27 +1126,29 @@ export function AppShellPage({
             msg.content ||
             (msg.attachments && msg.attachments.length > 0
               ? `Sent ${msg.attachments.length} attachment${msg.attachments.length > 1 ? 's' : ''}`
-              : 'Mentioned you');
+              : notifKind === 'reply'
+                ? 'Replied to your message'
+                : 'Mentioned you');
 
           const toastId = `toast_${msg.id}`;
           const newToast: SilentMentionToast = {
             id: toastId,
-            serverId: srv.id,
-            serverName: srv.name,
+            kind: notifKind,
+            serverId: liveSrv.id,
+            serverName: liveSrv.name,
             channelId: ch.id,
             channelName: ch.name,
+            messageId: msg.id,
             authorId: msg.authorId,
             authorName,
             authorAvatarUrl: authorProfile?.avatarUrl ?? null,
             authorAvatarColor: authorProfile?.avatarColor ?? '#262626',
+            customEmojis: liveSrv.customEmojis,
             preview: previewText.slice(0, 140),
             createdAt: msg.createdAt,
           };
 
-          setSilentToasts((prev) => [newToast, ...prev.filter((t) => t.id !== toastId)].slice(0, 4));
-          window.setTimeout(() => {
-            setSilentToasts((prev) => prev.filter((t) => t.id !== toastId));
-          }, 5500);
+          enqueueToastRef.current(newToast);
 
           if (
             typeof document !== 'undefined' &&
@@ -949,7 +1157,9 @@ export function AppShellPage({
             Notification.permission === 'granted'
           ) {
             try {
-              const notif = new Notification(`${authorName} mentioned you in #${ch.name}`, {
+              const titleAction =
+                notifKind === 'reply' ? 'replied to you' : 'mentioned you';
+              const notif = new Notification(`${authorName} ${titleAction} in #${ch.name}`, {
                 body: previewText.slice(0, 140),
                 silent: true,
                 icon: '/pwa-192x192.png',
@@ -957,11 +1167,7 @@ export function AppShellPage({
               });
               notif.onclick = () => {
                 window.focus();
-                pendingJumpChannelIdRef.current = ch.id;
-                setActiveSpace('server');
-                onSelectServer(srv.id);
-                setActiveChannelId(ch.id);
-                setMobilePanel('chat');
+                jumpToToastRef.current(newToast);
                 notif.close();
               };
             } catch {
@@ -977,6 +1183,88 @@ export function AppShellPage({
       for (const unsub of unsubs) unsub();
     };
   }, [watchTargetsKey, user.id]);
+
+  // Live Direct Message toast & desktop notifications
+  useEffect(() => {
+    if (!user?.id) return;
+    for (const thread of visibleDmThreads) {
+      if (!thread.lastMessageSenderId || thread.lastMessageSenderId === user.id) continue;
+      if (!thread.lastMessageAt) continue;
+
+      const dmKey = `${thread.dmId}_${thread.lastMessageAt}`;
+      if (notifiedDmKeysRef.current.has(dmKey)) continue;
+
+      if (thread.lastMessageAt <= sessionStartRef.current - 2000) {
+        notifiedDmKeysRef.current.add(dmKey);
+        continue;
+      }
+
+      const focused =
+        activeChannelRef.current.space === 'dms' &&
+        activeChannelRef.current.dmView === 'chat' &&
+        activeChannelRef.current.dmId === thread.dmId &&
+        (typeof document === 'undefined' || !document.hidden);
+
+      notifiedDmKeysRef.current.add(dmKey);
+
+      if (focused) {
+        markChannelSeen(
+          DM_SERVER_ID,
+          thread.dmId,
+          Math.max(Date.now(), thread.lastMessageAt),
+        );
+        continue;
+      }
+
+      const peer = allUsersMap.get(thread.peerId);
+      if (!peer) continue;
+
+      const authorName = peer.displayName || peer.username;
+      const previewText = (thread.lastMessageText || 'Sent you a message').slice(0, 140);
+      const toastId = `toast_dm_${dmKey}`;
+      const dmToast: SilentMentionToast = {
+        id: toastId,
+        kind: 'dm',
+        serverId: DM_SERVER_ID,
+        serverName: 'Direct Message',
+        channelId: thread.dmId,
+        channelName: `@${peer.username}`,
+        dmId: thread.dmId,
+        peerId: peer.id,
+        authorId: peer.id,
+        authorName,
+        authorAvatarUrl: peer.avatarUrl ?? null,
+        authorAvatarColor: peer.avatarColor ?? '#262626',
+        preview: previewText,
+        createdAt: thread.lastMessageAt,
+      };
+
+      enqueueToastRef.current(dmToast);
+
+      if (
+        typeof document !== 'undefined' &&
+        document.hidden &&
+        typeof Notification !== 'undefined' &&
+        Notification.permission === 'granted'
+      ) {
+        try {
+          const notif = new Notification(`${authorName} sent you a Direct Message`, {
+            body: previewText,
+            silent: true,
+            icon: '/pwa-192x192.png',
+            tag: toastId,
+          });
+          notif.onclick = () => {
+            window.focus();
+            jumpToToastRef.current(dmToast);
+            notif.close();
+          };
+        } catch {
+          // Ignore restricted notification contexts
+        }
+      }
+    }
+  }, [visibleDmThreads, user.id, allUsersMap]);
 
   const { unreadMentionsByChannel, unreadMentionsByServer, totalUnreadMentions } = useMemo(() => {
     const byChannel: Record<string, number> = {};
@@ -1557,14 +1845,696 @@ export function AppShellPage({
     setDragOver(null);
   }
 
+  function copyTextToClipboard(value: string) {
+    if (!value) return;
+    void navigator.clipboard?.writeText(value).catch(() => {});
+  }
+
+  const canInsertIntoActiveChat =
+    (activeSpace === 'server' && Boolean(activeChannel)) ||
+    (activeSpace === 'dms' && dmView === 'chat' && Boolean(activeDmPeer));
+
+  function queueComposerInsert(text: string) {
+    setPendingInsertText({ text, nonce: Date.now() });
+    setMobilePanel('chat');
+  }
+
+  function markServerAllSeen(targetSrv: ServerProfile) {
+    const now = Date.now();
+    setLastSeenMap((prev) => {
+      const next = { ...prev };
+      let changed = false;
+      for (const it of targetSrv.items || []) {
+        if (it.type === 'channel' && canUserViewChannel(user, targetSrv, it)) {
+          const key = `${targetSrv.id}/${it.id}`;
+          if ((next[key] ?? 0) < now) {
+            next[key] = now;
+            changed = true;
+          }
+        }
+      }
+      if (!changed) return prev;
+      saveChannelLastSeenMap(user.id, next);
+      return next;
+    });
+  }
+
+  function persistServerOrg(
+    updater: (curr: UserServerOrganization) => UserServerOrganization,
+  ) {
+    setServerOrg((curr) => {
+      const next = updater(curr);
+      void saveUserServerOrg(user.id, next);
+      return next;
+    });
+  }
+
+  const railSections = useMemo(
+    () => buildRailSections(servers, serverOrg),
+    [servers, serverOrg],
+  );
+
+  function openUserContextMenu(
+    targetUser: UserProfile,
+    coords: { x: number; y: number },
+    options?: { dmThreadId?: string },
+  ) {
+    const displayName = targetUser.displayName || targetUser.username;
+    const isSelf = targetUser.id === user.id;
+    const items: ContextMenuEntry[] = [
+      {
+        type: 'item',
+        id: 'view-profile',
+        label: 'View Profile',
+        icon: <User className="w-4 h-4" />,
+        onSelect: () => setSelectedMemberId(targetUser.id),
+      },
+    ];
+
+    if (!isSelf) {
+      const ctx = buildSocialPermissionContext(
+        user.id,
+        targetUser.id,
+        socialState,
+        globalServers,
+        servers,
+      );
+      const dmPerm = computeDmPermission(user, targetUser, ctx);
+      const friendPerm = computeFriendRequestPermission(user, targetUser, ctx);
+
+      if (dmPerm.allowed) {
+        items.push({
+          type: 'item',
+          id: 'message-user',
+          label: 'Message',
+          icon: <MessageCircle className="w-4 h-4" />,
+          onSelect: () => handleOpenDm(targetUser),
+        });
+      }
+
+      if (canInsertIntoActiveChat) {
+        items.push({
+          type: 'item',
+          id: 'mention-user',
+          label: `Mention @${targetUser.username}`,
+          icon: <AtSign className="w-4 h-4" />,
+          onSelect: () => queueComposerInsert(`@${targetUser.username} `),
+        });
+      }
+
+      items.push({ type: 'separator', id: 'sep-social' });
+
+      if (ctx.areFriends) {
+        items.push({
+          type: 'item',
+          id: 'remove-friend',
+          label: 'Remove Friend',
+          icon: <UserMinus className="w-4 h-4" />,
+          onSelect: () => void removeFriend(user, targetUser.id),
+        });
+      } else if (ctx.hasIncomingRequest) {
+        items.push({
+          type: 'item',
+          id: 'accept-friend',
+          label: 'Accept Friend Request',
+          icon: <UserCheck className="w-4 h-4" />,
+          onSelect: () => void acceptFriendRequest(user, targetUser.id),
+        });
+      } else if (ctx.hasOutgoingRequest) {
+        items.push({
+          type: 'item',
+          id: 'cancel-friend',
+          label: 'Cancel Friend Request',
+          icon: <UserMinus className="w-4 h-4" />,
+          onSelect: () => void cancelFriendRequest(user, targetUser.id),
+        });
+      } else if (friendPerm.allowed) {
+        items.push({
+          type: 'item',
+          id: 'add-friend',
+          label: 'Add Friend',
+          icon: <UserPlus className="w-4 h-4" />,
+          onSelect: () => void sendFriendRequest(user, targetUser, ctx),
+        });
+      }
+
+      if (ctx.hasBlockedTarget) {
+        items.push({
+          type: 'item',
+          id: 'unblock-user',
+          label: 'Unblock',
+          icon: <Ban className="w-4 h-4" />,
+          onSelect: () => void unblockUser(user, targetUser.id),
+        });
+      } else {
+        items.push({
+          type: 'item',
+          id: 'block-user',
+          label: 'Block',
+          icon: <Ban className="w-4 h-4" />,
+          danger: true,
+          onSelect: () => void blockUser(user, targetUser.id),
+        });
+      }
+
+      if (options?.dmThreadId) {
+        const dmThreadId = options.dmThreadId;
+        items.push({
+          type: 'item',
+          id: 'close-dm',
+          label: 'Close DM',
+          icon: <X className="w-4 h-4" />,
+          onSelect: () => {
+            void hideDmThread(user.id, dmThreadId);
+            if (dmView === 'chat' && activeDmPeerId === targetUser.id) {
+              setActiveDmPeerId(null);
+              setDmView('friends');
+            }
+          },
+        });
+      }
+    } else if (canInsertIntoActiveChat) {
+      items.push({
+        type: 'item',
+        id: 'mention-self',
+        label: `Mention @${targetUser.username}`,
+        icon: <AtSign className="w-4 h-4" />,
+        onSelect: () => queueComposerInsert(`@${targetUser.username} `),
+      });
+    }
+
+    items.push({ type: 'separator', id: 'sep-copy' });
+    items.push({
+      type: 'item',
+      id: 'copy-username',
+      label: 'Copy Username',
+      icon: <Copy className="w-4 h-4" />,
+      onSelect: () => copyTextToClipboard(targetUser.username),
+    });
+    items.push({
+      type: 'item',
+      id: 'copy-user-id',
+      label: 'Copy User ID',
+      icon: <Hash className="w-4 h-4" />,
+      hint: 'ID',
+      onSelect: () => copyTextToClipboard(targetUser.id),
+    });
+
+    if (
+      !isSelf &&
+      activeSpace === 'server' &&
+      canActOnMemberHierarchy(user, server, targetUser.id, targetUser)
+    ) {
+      const canTimeoutTarget = canTimeoutMembers(user, server);
+      const canKickTarget =
+        server.id !== DEFAULT_SERVER_ID && canKickMembers(user, server);
+      if (canTimeoutTarget || canKickTarget) {
+        items.push({ type: 'separator', id: 'sep-mod' });
+      }
+      if (canTimeoutTarget) {
+        const targetTimedOut =
+          (server.memberTimeouts?.[targetUser.id] ?? 0) > Date.now();
+        const timeoutActions: {
+          id: string;
+          label: string;
+          danger?: boolean;
+          onSelect: () => void;
+        }[] = [
+          {
+            id: 'to-1m',
+            label: '1m',
+            onSelect: () => void handleTimeoutSelectedMember(targetUser, 60_000),
+          },
+          {
+            id: 'to-5m',
+            label: '5m',
+            onSelect: () =>
+              void handleTimeoutSelectedMember(targetUser, 5 * 60_000),
+          },
+          {
+            id: 'to-10m',
+            label: '10m',
+            onSelect: () =>
+              void handleTimeoutSelectedMember(targetUser, 10 * 60_000),
+          },
+        ];
+        if (targetTimedOut) {
+          timeoutActions.push({
+            id: 'to-clear',
+            label: 'Clear',
+            onSelect: () => void handleTimeoutSelectedMember(targetUser, 0),
+          });
+        }
+        items.push({
+          type: 'actions-row',
+          id: 'timeout-row',
+          label: 'Timeout',
+          icon: <Clock className="w-3.5 h-3.5 text-amber-300" />,
+          actions: timeoutActions,
+        });
+      }
+      if (canKickTarget) {
+        items.push({
+          type: 'item',
+          id: 'kick-member',
+          label: `Kick ${displayName}`,
+          icon: <UserX className="w-4 h-4" />,
+          danger: true,
+          onSelect: () => {
+            setSelectedMemberId(targetUser.id);
+            setConfirmKickMemberId(targetUser.id);
+          },
+        });
+      }
+    }
+
+    setActiveContextMenu({
+      x: coords.x,
+      y: coords.y,
+      title: displayName,
+      subtitle: `@${targetUser.username}`,
+      items,
+    });
+  }
+
+  function openChannelContextMenu(
+    item: ServerChannelItem,
+    coords: { x: number; y: number },
+  ) {
+    const items: ContextMenuEntry[] = [
+      {
+        type: 'item',
+        id: 'mark-channel-read',
+        label: 'Mark Channel as Read',
+        icon: <CheckCheck className="w-4 h-4" />,
+        onSelect: () => markChannelSeen(server.id, item.id, Date.now()),
+      },
+    ];
+
+    if (activeSpace === 'server' && activeChannel) {
+      items.push({
+        type: 'item',
+        id: 'mention-channel',
+        label: 'Mention Channel',
+        icon: <Hash className="w-4 h-4" />,
+        onSelect: () => queueComposerInsert(`#${item.name} `),
+      });
+    }
+
+    items.push({
+      type: 'item',
+      id: 'copy-channel-name',
+      label: 'Copy Channel Name',
+      icon: <Copy className="w-4 h-4" />,
+      onSelect: () => copyTextToClipboard(`#${item.name}`),
+    });
+
+    items.push({
+      type: 'item',
+      id: 'copy-channel-id',
+      label: 'Copy Channel ID',
+      icon: <Hash className="w-4 h-4" />,
+      hint: 'ID',
+      onSelect: () => copyTextToClipboard(item.id),
+    });
+
+    if (canEditChannels) {
+      items.push({ type: 'separator', id: 'sep-ch-edit' });
+      items.push({
+        type: 'item',
+        id: 'edit-channel',
+        label: 'Edit Channel',
+        icon: <Pencil className="w-4 h-4" />,
+        onSelect: () => setItemModal({ mode: 'channel', item }),
+      });
+      items.push({
+        type: 'item',
+        id: 'dup-channel',
+        label: 'Duplicate Channel',
+        icon: <Copy className="w-4 h-4" />,
+        onSelect: () => void handleDuplicateItem(item.id),
+      });
+      items.push({
+        type: 'item',
+        id: 'del-channel',
+        label: 'Delete Channel',
+        icon: <Trash2 className="w-4 h-4" />,
+        danger: true,
+        onSelect: () => void handleDeleteItem(item.id),
+      });
+    }
+
+    setActiveContextMenu({
+      x: coords.x,
+      y: coords.y,
+      title: `#${item.name}`,
+      items,
+    });
+  }
+
+  function openDividerContextMenu(
+    item: ServerDividerItem,
+    coords: { x: number; y: number },
+  ) {
+    const isCollapsed = Boolean(collapsedDividerIds[item.id]);
+    const items: ContextMenuEntry[] = [
+      {
+        type: 'item',
+        id: 'toggle-divider',
+        label: isCollapsed ? 'Expand Section' : 'Collapse Section',
+        icon: <ChevronsUpDown className="w-4 h-4" />,
+        onSelect: () =>
+          setCollapsedDividerIds((prev) => ({
+            ...prev,
+            [item.id]: !prev[item.id],
+          })),
+      },
+    ];
+
+    if (item.label.trim()) {
+      items.push({
+        type: 'item',
+        id: 'copy-divider-label',
+        label: 'Copy Category Name',
+        icon: <Copy className="w-4 h-4" />,
+        onSelect: () => copyTextToClipboard(item.label.trim()),
+      });
+    }
+
+    items.push({
+      type: 'item',
+      id: 'copy-divider-id',
+      label: 'Copy Divider ID',
+      icon: <Hash className="w-4 h-4" />,
+      hint: 'ID',
+      onSelect: () => copyTextToClipboard(item.id),
+    });
+
+    if (canEditChannels) {
+      items.push({ type: 'separator', id: 'sep-div-edit' });
+      items.push({
+        type: 'item',
+        id: 'edit-divider',
+        label: 'Edit Divider',
+        icon: <Pencil className="w-4 h-4" />,
+        onSelect: () => setItemModal({ mode: 'divider', item }),
+      });
+      items.push({
+        type: 'item',
+        id: 'dup-divider',
+        label: 'Duplicate Divider',
+        icon: <Copy className="w-4 h-4" />,
+        onSelect: () => void handleDuplicateItem(item.id),
+      });
+      items.push({
+        type: 'item',
+        id: 'del-divider',
+        label: 'Delete Divider',
+        icon: <Trash2 className="w-4 h-4" />,
+        danger: true,
+        onSelect: () => void handleDeleteItem(item.id),
+      });
+    }
+
+    setActiveContextMenu({
+      x: coords.x,
+      y: coords.y,
+      title: item.label.trim() || 'Section Divider',
+      items,
+    });
+  }
+
+  function openServerContextMenu(
+    targetSrv: ServerProfile,
+    coords: { x: number; y: number },
+  ) {
+    const isTargetOwner = isServerOwner(user, targetSrv);
+    const canOpenSettings = canAccessServerSettings(user, targetSrv);
+    const canCreateCh = canManageChannels(user, targetSrv);
+    const isPinned = railSections.pinnedServerSet.has(targetSrv.id);
+    const currentFolder = railSections.serverFolderMap.get(targetSrv.id) ?? null;
+    const otherFolders = serverOrg.folders.filter((f) => f.id !== currentFolder?.id);
+
+    const ensureSelected = () => {
+      setActiveSpace('server');
+      if (targetSrv.id !== server.id) {
+        onSelectServer(targetSrv.id);
+      }
+    };
+
+    const items: ContextMenuEntry[] = [
+      {
+        type: 'item',
+        id: 'mark-srv-read',
+        label: 'Mark Server as Read',
+        icon: <CheckCheck className="w-4 h-4" />,
+        onSelect: () => markServerAllSeen(targetSrv),
+      },
+      {
+        type: 'item',
+        id: 'pin-srv-toggle',
+        label: isPinned
+          ? 'Unpin from Top'
+          : currentFolder
+            ? 'Remove from Folder & Pin'
+            : 'Pin to Top',
+        icon: isPinned ? <PinOff className="w-4 h-4" /> : <Pin className="w-4 h-4" />,
+        onSelect: () =>
+          persistServerOrg((curr) => toggleServerPinned(curr, targetSrv.id)),
+      },
+    ];
+
+    items.push({ type: 'separator', id: 'sep-srv-folder' });
+    if (currentFolder) {
+      items.push({
+        type: 'item',
+        id: 'remove-from-folder',
+        label: `Remove from "${currentFolder.name}"`,
+        icon: <FolderOpen className="w-4 h-4" />,
+        onSelect: () =>
+          persistServerOrg((curr) => removeServerFromFolder(curr, targetSrv.id)),
+      });
+    }
+    for (const folder of otherFolders.slice(0, 4)) {
+      items.push({
+        type: 'item',
+        id: `move-to-folder-${folder.id}`,
+        label: currentFolder ? `Move to "${folder.name}"` : `Add to "${folder.name}"`,
+        icon: <Folder className="w-4 h-4" />,
+        onSelect: () =>
+          persistServerOrg((curr) =>
+            addServerToFolder(curr, targetSrv.id, folder.id),
+          ),
+      });
+    }
+    items.push({
+      type: 'item',
+      id: 'new-folder-with-srv',
+      label: 'Create Folder with Server',
+      icon: <FolderPlus className="w-4 h-4" />,
+      onSelect: () =>
+        setFolderModal({
+          mode: 'create',
+          initialServerIds: [targetSrv.id],
+        }),
+    });
+
+    if (canOpenSettings || isTargetOwner || canCreateCh) {
+      items.push({ type: 'separator', id: 'sep-srv-manage' });
+    }
+
+    if (canOpenSettings) {
+      items.push({
+        type: 'item',
+        id: 'srv-settings',
+        label: 'Server Settings',
+        icon: <Settings className="w-4 h-4" />,
+        onSelect: () => {
+          ensureSelected();
+          onOpenServerSettings();
+        },
+      });
+    }
+
+    if (isTargetOwner) {
+      items.push({
+        type: 'item',
+        id: 'srv-emojis',
+        label: 'Manage Emojis',
+        icon: <Smile className="w-4 h-4" />,
+        hint: `${targetSrv.customEmojis?.length ?? 0}/5`,
+        onSelect: () => {
+          ensureSelected();
+          onOpenServerSettings('emojis');
+        },
+      });
+    }
+
+    if (canCreateCh) {
+      items.push({
+        type: 'item',
+        id: 'srv-create-channel',
+        label: 'Create Channel',
+        icon: <Plus className="w-4 h-4" />,
+        onSelect: () => {
+          ensureSelected();
+          setItemModal({ mode: 'channel', item: null });
+        },
+      });
+    }
+
+    items.push({ type: 'separator', id: 'sep-srv-copy' });
+    items.push({
+      type: 'item',
+      id: 'copy-srv-id',
+      label: 'Copy Server ID',
+      icon: <Hash className="w-4 h-4" />,
+      hint: 'ID',
+      onSelect: () => copyTextToClipboard(targetSrv.id),
+    });
+
+    if (!isTargetOwner && targetSrv.id !== DEFAULT_SERVER_ID) {
+      items.push({ type: 'separator', id: 'sep-srv-leave' });
+      items.push({
+        type: 'item',
+        id: 'leave-srv',
+        label: 'Leave Server',
+        icon: <LogOut className="w-4 h-4" />,
+        danger: true,
+        onSelect: () => {
+          void leaveServer(user, targetSrv).then((res) => {
+            if (res.ok && targetSrv.id === server.id) {
+              onSelectServer(DEFAULT_SERVER_ID);
+            }
+          });
+        },
+      });
+    }
+
+    setActiveContextMenu({
+      x: coords.x,
+      y: coords.y,
+      title: targetSrv.name,
+      subtitle: currentFolder ? `Folder: ${currentFolder.name}` : undefined,
+      items,
+    });
+  }
+
+  function openFolderContextMenu(
+    folder: ServerFolder,
+    memberServers: ServerProfile[],
+    coords: { x: number; y: number },
+  ) {
+    const items: ContextMenuEntry[] = [
+      {
+        type: 'item',
+        id: 'toggle-folder-collapse',
+        label: folder.collapsed ? 'Expand Folder' : 'Collapse Folder',
+        icon: folder.collapsed ? (
+          <FolderOpen className="w-4 h-4" />
+        ) : (
+          <Folder className="w-4 h-4" />
+        ),
+        onSelect: () =>
+          persistServerOrg((curr) => toggleFolderCollapsed(curr, folder.id)),
+      },
+      {
+        type: 'item',
+        id: 'pin-folder-toggle',
+        label: folder.pinned ? 'Unpin Folder from Top' : 'Pin Folder to Top',
+        icon: folder.pinned ? (
+          <PinOff className="w-4 h-4" />
+        ) : (
+          <Pin className="w-4 h-4" />
+        ),
+        onSelect: () =>
+          persistServerOrg((curr) => toggleFolderPinned(curr, folder.id)),
+      },
+      {
+        type: 'item',
+        id: 'edit-folder',
+        label: 'Edit Folder',
+        icon: <Pencil className="w-4 h-4" />,
+        onSelect: () => setFolderModal({ mode: 'edit', folder }),
+      },
+      {
+        type: 'item',
+        id: 'mark-folder-read',
+        label: 'Mark Folder as Read',
+        icon: <CheckCheck className="w-4 h-4" />,
+        onSelect: () => {
+          for (const srv of memberServers) {
+            markServerAllSeen(srv);
+          }
+        },
+      },
+      { type: 'separator', id: 'sep-fld-dissolve' },
+      {
+        type: 'item',
+        id: 'dissolve-folder',
+        label: 'Dissolve Folder',
+        icon: <Trash2 className="w-4 h-4" />,
+        danger: true,
+        onSelect: () =>
+          persistServerOrg((curr) => dissolveServerFolder(curr, folder.id)),
+      },
+    ];
+
+    setActiveContextMenu({
+      x: coords.x,
+      y: coords.y,
+      title: folder.name,
+      subtitle: `${memberServers.length} server${memberServers.length === 1 ? '' : 's'}`,
+      items,
+    });
+  }
+
+  function openRailEmptyContextMenu(coords: { x: number; y: number }) {
+    setActiveContextMenu({
+      x: coords.x,
+      y: coords.y,
+      title: 'Server Rail',
+      items: [
+        {
+          type: 'item',
+          id: 'rail-new-folder',
+          label: 'Create Server Folder',
+          icon: <FolderPlus className="w-4 h-4" />,
+          onSelect: () =>
+            setFolderModal({
+              mode: 'create',
+              initialServerIds: server ? [server.id] : [],
+            }),
+        },
+        {
+          type: 'item',
+          id: 'rail-add-server',
+          label: 'Add a Server',
+          icon: <Plus className="w-4 h-4" />,
+          onSelect: () => setCreateServerOpen(true),
+        },
+      ],
+    });
+  }
+
   function handleTouchStart(e: React.TouchEvent<HTMLDivElement>) {
     if (e.touches.length !== 1 || window.innerWidth >= 768) return;
-    if (selectedMemberId || itemModal || createServerOpen || serverMenuOpen) {
+    if (
+      activeContextMenu ||
+      selectedMemberId ||
+      itemModal ||
+      createServerOpen ||
+      serverMenuOpen
+    ) {
       touchStartRef.current = null;
       return;
     }
     const targetEl = e.target as HTMLElement | null;
-    if (targetEl?.closest('input, textarea, select, [data-reaction-picker="true"]')) {
+    if (
+      targetEl?.closest(
+        'input, textarea, select, [data-reaction-picker="true"], [data-context-menu="true"]',
+      )
+    ) {
       touchStartRef.current = null;
       return;
     }
@@ -1575,7 +2545,15 @@ export function AppShellPage({
   function handleTouchEnd(e: React.TouchEvent<HTMLDivElement>) {
     const start = touchStartRef.current;
     touchStartRef.current = null;
-    if (!start || e.changedTouches.length !== 1 || window.innerWidth >= 768) return;
+    if (
+      !start ||
+      activeContextMenu ||
+      hasRecentLongPress() ||
+      e.changedTouches.length !== 1 ||
+      window.innerWidth >= 768
+    ) {
+      return;
+    }
 
     const t = e.changedTouches[0];
     const dx = t.clientX - start.x;
@@ -1736,107 +2714,507 @@ export function AppShellPage({
         {/* Classic Discord horizontal separator */}
         <div className="w-8 h-[2px] rounded-full bg-white/[0.12] shrink-0" />
 
-        {/* Joined & Personal Servers */}
-        <div className="w-full flex-1 min-h-0 overflow-y-auto no-scrollbar flex flex-col items-center gap-2 pb-2">
-          {servers.map((srv) => {
-            const isActiveSrv = activeSpace === 'server' && srv.id === server.id;
-            const srvMentions = unreadMentionsByServer[srv.id] ?? 0;
-            const initials = srv.name
-              .trim()
-              .split(/\s+/)
-              .slice(0, 2)
-              .map((w) => w[0]?.toUpperCase() || '')
-              .join('');
-
-            return (
-              <div
-                key={srv.id}
-                className="relative w-full flex items-center justify-center group shrink-0"
-              >
-                <span
-                  aria-hidden="true"
-                  className={`absolute left-0 w-1 rounded-r-full bg-white transition-all duration-150 ${
-                    isActiveSrv
-                      ? 'h-10 opacity-100'
-                      : srvMentions > 0
-                        ? 'h-2.5 opacity-100'
-                        : 'h-0 opacity-0 group-hover:h-5 group-hover:opacity-100'
-                  }`}
-                />
-                <div className="relative w-12 h-12 shrink-0">
-                  <Tooltip content={srv.name} side="right">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setActiveSpace('server');
-                        onSelectServer(srv.id);
-                      }}
-                      aria-label={srv.name}
-                    style={
-                      isActiveSrv
-                        ? {
-                            borderColor:
-                              theme.railStyle === 'ring' || theme.railStyle === 'glow'
-                                ? theme.accentColor
-                                : undefined,
-                            boxShadow:
-                              theme.railStyle === 'glow'
-                                ? `0 0 16px ${hexToRgba(theme.accentColor, 0.55)}`
-                                : undefined,
-                          }
-                        : undefined
+        {/* Pinned + Organized Server Folders & Servers */}
+        <div
+          onContextMenu={(e) => {
+            if (e.target === e.currentTarget) {
+              e.preventDefault();
+              openRailEmptyContextMenu({ x: e.clientX, y: e.clientY });
+            }
+          }}
+          className="w-full flex-1 min-h-0 overflow-y-auto no-scrollbar flex flex-col items-center gap-2 pb-2"
+        >
+          {(() => {
+            const renderServerGlyph = (
+              srv: ServerProfile,
+              size: 'md' | 'mini' = 'md',
+            ) => {
+              const initials = srv.name
+                .trim()
+                .split(/\s+/)
+                .slice(0, 2)
+                .map((w) => w[0]?.toUpperCase() || '')
+                .join('');
+              if (srv.iconUrl) {
+                return (
+                  <img
+                    src={srv.iconUrl}
+                    alt={srv.name}
+                    referrerPolicy="no-referrer"
+                    draggable={false}
+                    className="w-full h-full object-cover pointer-events-none"
+                    style={{
+                      transform: `translate(${srv.iconCrop.x}%, ${srv.iconCrop.y}%) scale(${srv.iconCrop.scale})`,
+                      transformOrigin: 'center center',
+                    }}
+                  />
+                );
+              }
+              if (srv.id === 'talky_hq') {
+                return (
+                  <img
+                    src="/logo.png"
+                    alt={srv.name}
+                    referrerPolicy="no-referrer"
+                    draggable={false}
+                    className={
+                      size === 'mini'
+                        ? 'w-3.5 h-3.5 object-contain pointer-events-none'
+                        : 'w-8 h-8 object-contain pointer-events-none'
                     }
-                    className={`w-12 h-12 overflow-hidden flex items-center justify-center transition-all duration-150 cursor-pointer ${
-                      theme.railStyle === 'square'
-                        ? 'rounded-xl'
-                        : isActiveSrv
-                          ? 'rounded-[16px]'
-                          : 'rounded-[24px] hover:rounded-[16px]'
-                    } ${
-                      isActiveSrv
-                        ? 'bg-white/[0.16] border border-white/[0.24] shadow-[inset_0_1px_0_rgba(255,255,255,0.22)]'
-                        : 'bg-white/[0.08] hover:bg-white/[0.14] border border-white/[0.1]'
-                    }`}
+                  />
+                );
+              }
+              return (
+                <span
+                  className={
+                    size === 'mini'
+                      ? 'text-[9px] font-bold text-white/90 tracking-tight pointer-events-none'
+                      : 'text-sm font-bold text-white/90 tracking-tight pointer-events-none'
+                  }
+                >
+                  {initials || 'S'}
+                </span>
+              );
+            };
+
+            const renderServerButton = (
+              srv: ServerProfile,
+              options: {
+                token?: string;
+                pinned?: boolean;
+                inFolder?: boolean;
+              } = {},
+            ) => {
+              const isActiveSrv = activeSpace === 'server' && srv.id === server.id;
+              const srvMentions = unreadMentionsByServer[srv.id] ?? 0;
+              const isDropBefore =
+                options.token &&
+                railDragOver?.token === options.token &&
+                railDragOver.mode === 'before';
+              const isDropAfter =
+                options.token &&
+                railDragOver?.token === options.token &&
+                railDragOver.mode === 'after';
+
+              return (
+                <div
+                  key={srv.id}
+                  draggable
+                  onDragStart={(e) => {
+                    e.stopPropagation();
+                    const tok = `srv:${srv.id}`;
+                    setRailDraggingToken(tok);
+                    e.dataTransfer.effectAllowed = 'move';
+                    e.dataTransfer.setData('text/plain', tok);
+                  }}
+                  onDragOver={(e) => {
+                    if (!options.token || !railDraggingToken) return;
+                    if (railDraggingToken === options.token) return;
+                    e.preventDefault();
+                    e.stopPropagation();
+                    const rect = e.currentTarget.getBoundingClientRect();
+                    const mode =
+                      e.clientY - rect.top < rect.height / 2 ? 'before' : 'after';
+                    setRailDragOver({ token: options.token, mode });
+                  }}
+                  onDragLeave={() => {
+                    if (options.token && railDragOver?.token === options.token) {
+                      setRailDragOver(null);
+                    }
+                  }}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    const srcToken =
+                      railDraggingToken || e.dataTransfer.getData('text/plain');
+                    const mode =
+                      railDragOver?.mode === 'after' ? 'after' : 'before';
+                    setRailDraggingToken(null);
+                    setRailDragOver(null);
+                    if (!srcToken || !options.token || srcToken === options.token) {
+                      return;
+                    }
+                    persistServerOrg((curr) => {
+                      let next = curr;
+                      if (srcToken.startsWith('srv:')) {
+                        const srcSrvId = srcToken.slice(4);
+                        if (railSections.serverFolderMap.has(srcSrvId)) {
+                          next = removeServerFromFolder(next, srcSrvId);
+                        }
+                      }
+                      return reorderRailEntries(
+                        next,
+                        railSections.allTopTokens,
+                        srcToken,
+                        options.token!,
+                        mode,
+                      );
+                    });
+                  }}
+                  onDragEnd={() => {
+                    setRailDraggingToken(null);
+                    setRailDragOver(null);
+                  }}
+                  className="relative w-full flex items-center justify-center group shrink-0"
+                >
+                  {isDropBefore && (
+                    <span className="pointer-events-none absolute -top-1 left-3 right-3 h-0.5 rounded-full bg-white shadow-[0_0_6px_rgba(255,255,255,0.85)] z-20" />
+                  )}
+                  {!options.inFolder && (
+                    <span
+                      aria-hidden="true"
+                      className={`absolute left-0 w-1 rounded-r-full bg-white transition-all duration-150 ${
+                        isActiveSrv
+                          ? 'h-10 opacity-100'
+                          : srvMentions > 0
+                            ? 'h-2.5 opacity-100'
+                            : 'h-0 opacity-0 group-hover:h-5 group-hover:opacity-100'
+                      }`}
+                    />
+                  )}
+                  <div
+                    className={`relative ${
+                      options.inFolder ? 'w-11 h-11' : 'w-12 h-12'
+                    } shrink-0`}
                   >
-                    {srv.iconUrl ? (
-                      <img
-                        src={srv.iconUrl}
-                        alt={srv.name}
-                        referrerPolicy="no-referrer"
-                        draggable={false}
-                        className="w-full h-full object-cover pointer-events-none"
-                        style={{
-                          transform: `translate(${srv.iconCrop.x}%, ${srv.iconCrop.y}%) scale(${srv.iconCrop.scale})`,
-                          transformOrigin: 'center center',
+                    <Tooltip content={srv.name} side="right">
+                      <button
+                        type="button"
+                        {...bindContextMenu((coords) =>
+                          openServerContextMenu(srv, coords),
+                        )}
+                        onClick={() => {
+                          if (consumeLongPressClick()) return;
+                          setActiveSpace('server');
+                          onSelectServer(srv.id);
                         }}
-                      />
-                    ) : srv.id === 'talky_hq' ? (
-                      <img
-                        src="/logo.png"
-                        alt={srv.name}
-                        referrerPolicy="no-referrer"
-                        draggable={false}
-                        className="w-8 h-8 object-contain pointer-events-none"
-                      />
-                    ) : (
-                      <span className="text-sm font-bold text-white/90 tracking-tight pointer-events-none">
-                        {initials || 'S'}
+                        aria-label={srv.name}
+                        style={
+                          isActiveSrv
+                            ? {
+                                borderColor:
+                                  theme.railStyle === 'ring' || theme.railStyle === 'glow'
+                                    ? theme.accentColor
+                                    : undefined,
+                                boxShadow:
+                                  theme.railStyle === 'glow'
+                                    ? `0 0 16px ${hexToRgba(theme.accentColor, 0.55)}`
+                                    : undefined,
+                              }
+                            : undefined
+                        }
+                        className={`context-menu-target ${
+                          options.inFolder ? 'w-11 h-11' : 'w-12 h-12'
+                        } overflow-hidden flex items-center justify-center transition-all duration-150 cursor-pointer ${
+                          theme.railStyle === 'square'
+                            ? 'rounded-xl'
+                            : isActiveSrv
+                              ? 'rounded-[16px]'
+                              : 'rounded-[24px] hover:rounded-[16px]'
+                        } ${
+                          isActiveSrv
+                            ? 'bg-white/[0.16] border border-white/[0.24] shadow-[inset_0_1px_0_rgba(255,255,255,0.22)]'
+                            : 'bg-white/[0.08] hover:bg-white/[0.14] border border-white/[0.1]'
+                        }`}
+                      >
+                        {renderServerGlyph(srv, 'md')}
+                      </button>
+                    </Tooltip>
+                    {options.pinned && (
+                      <span
+                        title="Pinned to top"
+                        className="pointer-events-none absolute -top-0.5 -right-0.5 w-4 h-4 rounded-full bg-[#101216] border border-white/25 text-white flex items-center justify-center shadow-sm"
+                      >
+                        <Pin className="w-2.5 h-2.5" />
                       </span>
                     )}
-                    </button>
-                  </Tooltip>
-                  {srvMentions > 0 && (
-                    <span
-                      aria-label={`${srvMentions} unread mention${srvMentions === 1 ? '' : 's'} in ${srv.name}`}
-                      className="pointer-events-none absolute -right-0.5 -bottom-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 border-2 border-[#080808] text-white text-[10px] font-bold flex items-center justify-center tabular-nums shadow-[0_0_8px_rgba(244,63,94,0.6)]"
-                    >
-                      {srvMentions > 99 ? '99+' : srvMentions}
-                    </span>
+                    {srvMentions > 0 && (
+                      <span
+                        aria-label={`${srvMentions} unread mention${srvMentions === 1 ? '' : 's'} in ${srv.name}`}
+                        className="pointer-events-none absolute -right-0.5 -bottom-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 border-2 border-[#080808] text-white text-[10px] font-bold flex items-center justify-center tabular-nums shadow-[0_0_8px_rgba(244,63,94,0.6)]"
+                      >
+                        {srvMentions > 99 ? '99+' : srvMentions}
+                      </span>
+                    )}
+                  </div>
+                  {isDropAfter && (
+                    <span className="pointer-events-none absolute -bottom-1 left-3 right-3 h-0.5 rounded-full bg-white shadow-[0_0_6px_rgba(255,255,255,0.85)] z-20" />
                   )}
                 </div>
-              </div>
+              );
+            };
+
+            const renderEntry = (entry: RailEntry) => {
+              if (entry.kind === 'server') {
+                return renderServerButton(entry.server, {
+                  token: entry.token,
+                  pinned: entry.pinned,
+                });
+              }
+
+              const { folder, servers: memberServers, pinned, token } = entry;
+              const folderMentions = memberServers.reduce(
+                (sum, srv) => sum + (unreadMentionsByServer[srv.id] ?? 0),
+                0,
+              );
+              const containsActive =
+                activeSpace === 'server' &&
+                memberServers.some((srv) => srv.id === server.id);
+
+              const isDropBefore =
+                railDragOver?.token === token && railDragOver.mode === 'before';
+              const isDropAfter =
+                railDragOver?.token === token && railDragOver.mode === 'after';
+              const isDropInto =
+                railDragOver?.token === token && railDragOver.mode === 'into-folder';
+
+              const handleFolderDragOver = (e: React.DragEvent<HTMLDivElement>) => {
+                if (!railDraggingToken || railDraggingToken === token) return;
+                e.preventDefault();
+                e.stopPropagation();
+                const rect = e.currentTarget.getBoundingClientRect();
+                const relY = (e.clientY - rect.top) / Math.max(1, rect.height);
+                const draggingServer = railDraggingToken.startsWith('srv:');
+                if (draggingServer && relY >= 0.22 && relY <= 0.78) {
+                  setRailDragOver({ token, mode: 'into-folder' });
+                } else {
+                  setRailDragOver({
+                    token,
+                    mode: relY < 0.5 ? 'before' : 'after',
+                  });
+                }
+              };
+
+              const handleFolderDrop = (e: React.DragEvent<HTMLDivElement>) => {
+                e.preventDefault();
+                e.stopPropagation();
+                const srcToken =
+                  railDraggingToken || e.dataTransfer.getData('text/plain');
+                const dropMode = railDragOver?.mode ?? 'into-folder';
+                setRailDraggingToken(null);
+                setRailDragOver(null);
+                if (!srcToken || srcToken === token) return;
+
+                if (dropMode === 'into-folder' && srcToken.startsWith('srv:')) {
+                  const srcSrvId = srcToken.slice(4);
+                  persistServerOrg((curr) =>
+                    addServerToFolder(curr, srcSrvId, folder.id),
+                  );
+                  return;
+                }
+
+                persistServerOrg((curr) => {
+                  let next = curr;
+                  if (srcToken.startsWith('srv:')) {
+                    const srcSrvId = srcToken.slice(4);
+                    if (railSections.serverFolderMap.has(srcSrvId)) {
+                      next = removeServerFromFolder(next, srcSrvId);
+                    }
+                  }
+                  return reorderRailEntries(
+                    next,
+                    railSections.allTopTokens,
+                    srcToken,
+                    token,
+                    dropMode === 'after' ? 'after' : 'before',
+                  );
+                });
+              };
+
+              if (folder.collapsed) {
+                return (
+                  <div
+                    key={folder.id}
+                    draggable
+                    onDragStart={(e) => {
+                      e.stopPropagation();
+                      setRailDraggingToken(token);
+                      e.dataTransfer.effectAllowed = 'move';
+                      e.dataTransfer.setData('text/plain', token);
+                    }}
+                    onDragOver={handleFolderDragOver}
+                    onDragLeave={() => {
+                      if (railDragOver?.token === token) setRailDragOver(null);
+                    }}
+                    onDrop={handleFolderDrop}
+                    onDragEnd={() => {
+                      setRailDraggingToken(null);
+                      setRailDragOver(null);
+                    }}
+                    className="relative w-full flex items-center justify-center group shrink-0"
+                  >
+                    {isDropBefore && (
+                      <span className="pointer-events-none absolute -top-1 left-3 right-3 h-0.5 rounded-full bg-white shadow-[0_0_6px_rgba(255,255,255,0.85)] z-20" />
+                    )}
+                    <span
+                      aria-hidden="true"
+                      className={`absolute left-0 w-1 rounded-r-full bg-white transition-all duration-150 ${
+                        containsActive
+                          ? 'h-8 opacity-100'
+                          : folderMentions > 0
+                            ? 'h-2.5 opacity-100'
+                            : 'h-0 opacity-0 group-hover:h-5 group-hover:opacity-100'
+                      }`}
+                    />
+                    <div className="relative w-12 h-12 shrink-0">
+                      <Tooltip
+                        content={`${folder.name} (${memberServers.length})`}
+                        side="right"
+                      >
+                        <button
+                          type="button"
+                          {...bindContextMenu((coords) =>
+                            openFolderContextMenu(folder, memberServers, coords),
+                          )}
+                          onClick={() => {
+                            if (consumeLongPressClick()) return;
+                            persistServerOrg((curr) =>
+                              toggleFolderCollapsed(curr, folder.id),
+                            );
+                          }}
+                          aria-label={`${folder.name} folder`}
+                          style={{
+                            backgroundColor: hexToRgba(folder.color, 0.2),
+                            borderColor: isDropInto
+                              ? '#ffffff'
+                              : hexToRgba(folder.color, containsActive ? 0.65 : 0.42),
+                          }}
+                          className={`context-menu-target w-12 h-12 rounded-[16px] border p-1.5 grid grid-cols-2 grid-rows-2 gap-0.5 place-items-center transition-all duration-150 cursor-pointer hover:brightness-110 ${
+                            isDropInto ? 'ring-2 ring-white/70 scale-105' : ''
+                          }`}
+                        >
+                          {memberServers.slice(0, 4).map((srv) => (
+                            <span
+                              key={srv.id}
+                              className="w-4 h-4 rounded-[5px] bg-black/45 overflow-hidden flex items-center justify-center"
+                            >
+                              {renderServerGlyph(srv, 'mini')}
+                            </span>
+                          ))}
+                        </button>
+                      </Tooltip>
+                      {pinned && (
+                        <span
+                          title="Pinned folder"
+                          className="pointer-events-none absolute -top-0.5 -right-0.5 w-4 h-4 rounded-full bg-[#101216] border border-white/25 text-white flex items-center justify-center shadow-sm"
+                        >
+                          <Pin className="w-2.5 h-2.5" />
+                        </span>
+                      )}
+                      {folderMentions > 0 && (
+                        <span
+                          aria-label={`${folderMentions} unread mention${folderMentions === 1 ? '' : 's'} in ${folder.name}`}
+                          className="pointer-events-none absolute -right-0.5 -bottom-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 border-2 border-[#080808] text-white text-[10px] font-bold flex items-center justify-center tabular-nums shadow-[0_0_8px_rgba(244,63,94,0.6)]"
+                        >
+                          {folderMentions > 99 ? '99+' : folderMentions}
+                        </span>
+                      )}
+                    </div>
+                    {isDropAfter && (
+                      <span className="pointer-events-none absolute -bottom-1 left-3 right-3 h-0.5 rounded-full bg-white shadow-[0_0_6px_rgba(255,255,255,0.85)] z-20" />
+                    )}
+                  </div>
+                );
+              }
+
+              return (
+                <div
+                  key={folder.id}
+                  draggable
+                  onDragStart={(e) => {
+                    e.stopPropagation();
+                    setRailDraggingToken(token);
+                    e.dataTransfer.effectAllowed = 'move';
+                    e.dataTransfer.setData('text/plain', token);
+                  }}
+                  onDragOver={handleFolderDragOver}
+                  onDragLeave={() => {
+                    if (railDragOver?.token === token) setRailDragOver(null);
+                  }}
+                  onDrop={handleFolderDrop}
+                  onDragEnd={() => {
+                    setRailDraggingToken(null);
+                    setRailDragOver(null);
+                  }}
+                  className="relative w-full flex flex-col items-center shrink-0"
+                >
+                  {isDropBefore && (
+                    <span className="pointer-events-none absolute -top-1 left-3 right-3 h-0.5 rounded-full bg-white shadow-[0_0_6px_rgba(255,255,255,0.85)] z-20" />
+                  )}
+                  <div
+                    style={{
+                      backgroundColor: hexToRgba(folder.color, 0.13),
+                      borderColor: isDropInto
+                        ? '#ffffff'
+                        : hexToRgba(folder.color, 0.34),
+                    }}
+                    className={`w-[56px] rounded-[20px] border py-1.5 flex flex-col items-center gap-1.5 transition-all duration-150 ${
+                      isDropInto ? 'ring-2 ring-white/70' : ''
+                    }`}
+                  >
+                    <div className="relative w-11 h-11 shrink-0">
+                      <Tooltip
+                        content={`${folder.name} — Click to collapse`}
+                        side="right"
+                      >
+                        <button
+                          type="button"
+                          {...bindContextMenu((coords) =>
+                            openFolderContextMenu(folder, memberServers, coords),
+                          )}
+                          onClick={() => {
+                            if (consumeLongPressClick()) return;
+                            persistServerOrg((curr) =>
+                              toggleFolderCollapsed(curr, folder.id),
+                            );
+                          }}
+                          aria-label={`Collapse ${folder.name}`}
+                          style={{
+                            backgroundColor: hexToRgba(folder.color, 0.22),
+                            color: folder.color,
+                          }}
+                          className="context-menu-target w-11 h-11 rounded-[14px] flex items-center justify-center hover:brightness-110 transition-all cursor-pointer"
+                        >
+                          <FolderOpen className="w-5 h-5" />
+                        </button>
+                      </Tooltip>
+                      {pinned && (
+                        <span
+                          title="Pinned folder"
+                          className="pointer-events-none absolute -top-0.5 -right-0.5 w-4 h-4 rounded-full bg-[#101216] border border-white/25 text-white flex items-center justify-center shadow-sm"
+                        >
+                          <Pin className="w-2.5 h-2.5" />
+                        </span>
+                      )}
+                    </div>
+                    {memberServers.map((srv) =>
+                      renderServerButton(srv, { inFolder: true }),
+                    )}
+                  </div>
+                  {isDropAfter && (
+                    <span className="pointer-events-none absolute -bottom-1 left-3 right-3 h-0.5 rounded-full bg-white shadow-[0_0_6px_rgba(255,255,255,0.85)] z-20" />
+                  )}
+                </div>
+              );
+            };
+
+            return (
+              <>
+                {railSections.pinnedEntries.length > 0 && (
+                  <>
+                    <div className="w-full flex flex-col items-center gap-2 pt-0.5">
+                      {railSections.pinnedEntries.map((entry) => renderEntry(entry))}
+                    </div>
+                    {railSections.unpinnedEntries.length > 0 && (
+                      <div className="w-6 h-[1.5px] rounded-full bg-white/[0.16] my-0.5 shrink-0" />
+                    )}
+                  </>
+                )}
+                {railSections.unpinnedEntries.map((entry) => renderEntry(entry))}
+              </>
             );
-          })}
+          })()}
 
           {/* Create Personal Server (+) Button */}
           <div className="relative w-full flex items-center justify-center group shrink-0">
@@ -1848,6 +3226,25 @@ export function AppShellPage({
                 className="w-12 h-12 rounded-[24px] hover:rounded-[16px] bg-white/[0.06] hover:bg-white/[0.16] border border-white/[0.1] hover:border-white/40 text-white/75 hover:text-white flex items-center justify-center transition-all duration-100 cursor-pointer"
               >
                 <Plus className="w-5 h-5" />
+              </button>
+            </Tooltip>
+          </div>
+
+          {/* Create Server Folder Button */}
+          <div className="relative w-full flex items-center justify-center group shrink-0">
+            <Tooltip content="Create Server Folder" side="right">
+              <button
+                type="button"
+                onClick={() =>
+                  setFolderModal({
+                    mode: 'create',
+                    initialServerIds: server ? [server.id] : [],
+                  })
+                }
+                aria-label="Create Server Folder"
+                className="w-12 h-12 rounded-[24px] hover:rounded-[16px] bg-white/[0.05] hover:bg-white/[0.15] border border-white/[0.09] hover:border-white/35 text-white/70 hover:text-white flex items-center justify-center transition-all duration-100 cursor-pointer"
+              >
+                <FolderPlus className="w-5 h-5" />
               </button>
             </Tooltip>
           </div>
@@ -2106,8 +3503,14 @@ export function AppShellPage({
                         >
                           <button
                             type="button"
-                            onClick={() => handleOpenDm(peer)}
-                            className="flex-1 min-w-0 px-2 py-1.5 flex items-center gap-2.5 text-left cursor-pointer"
+                            {...bindContextMenu((coords) =>
+                              openUserContextMenu(peer, coords, { dmThreadId: thread.dmId }),
+                            )}
+                            onClick={() => {
+                              if (consumeLongPressClick()) return;
+                              handleOpenDm(peer);
+                            }}
+                            className="context-menu-target flex-1 min-w-0 px-2 py-1.5 flex items-center gap-2.5 text-left cursor-pointer"
                           >
                             <div className="relative shrink-0 overflow-visible">
                               <AvatarMedia
@@ -2261,10 +3664,16 @@ export function AppShellPage({
                   <div className="pointer-events-none absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-[#0b0b0b]/95 via-[#0b0b0b]/45 to-transparent" />
                   <button
                     type="button"
-                    onClick={() => setServerMenuOpen((prev) => !prev)}
+                    {...bindContextMenu((coords) =>
+                      openServerContextMenu(server, coords),
+                    )}
+                    onClick={() => {
+                      if (consumeLongPressClick()) return;
+                      setServerMenuOpen((prev) => !prev);
+                    }}
                     aria-expanded={serverMenuOpen}
                     aria-label="Server options"
-                    className="absolute inset-x-0 top-0 h-12 px-4 flex items-center justify-between gap-2 text-left hover:bg-black/25 transition-colors cursor-pointer"
+                    className="context-menu-target absolute inset-x-0 top-0 h-12 px-4 flex items-center justify-between gap-2 text-left hover:bg-black/25 transition-colors cursor-pointer"
                   >
                     <span
                       className={`text-[15px] font-bold tracking-tight truncate ${serverNamePresentation.className}`}
@@ -2282,10 +3691,16 @@ export function AppShellPage({
               ) : (
                 <button
                   type="button"
-                  onClick={() => setServerMenuOpen((prev) => !prev)}
+                  {...bindContextMenu((coords) =>
+                    openServerContextMenu(server, coords),
+                  )}
+                  onClick={() => {
+                    if (consumeLongPressClick()) return;
+                    setServerMenuOpen((prev) => !prev);
+                  }}
                   aria-expanded={serverMenuOpen}
                   aria-label="Server options"
-                  className="w-full h-12 px-4 border-b border-black/50 shadow-[0_1px_0_rgba(255,255,255,0.05)] flex items-center justify-between gap-2 text-left hover:bg-white/[0.04] transition-colors cursor-pointer"
+                  className="context-menu-target w-full h-12 px-4 border-b border-black/50 shadow-[0_1px_0_rgba(255,255,255,0.05)] flex items-center justify-between gap-2 text-left hover:bg-white/[0.04] transition-colors cursor-pointer"
                 >
                   <span
                     className={`text-[15px] font-bold tracking-tight truncate ${serverNamePresentation.className}`}
@@ -2456,12 +3871,16 @@ export function AppShellPage({
                     item={item}
                     collapsed={Boolean(collapsedDividerIds[item.id])}
                     hiddenCount={dividerHiddenCounts[item.id] ?? 0}
-                    onToggleCollapse={() =>
+                    contextMenuProps={bindContextMenu((coords) =>
+                      openDividerContextMenu(item, coords),
+                    )}
+                    onToggleCollapse={() => {
+                      if (consumeLongPressClick() || hasRecentLongPress()) return;
                       setCollapsedDividerIds((prev) => ({
                         ...prev,
                         [item.id]: !prev[item.id],
-                      }))
-                    }
+                      }));
+                    }}
                     editable={canEditChannels}
                     showMobileActions={mobileEditChannels}
                     isDragging={draggingId === item.id}
@@ -2484,7 +3903,11 @@ export function AppShellPage({
                     rowStyle={theme.channelRowStyle}
                     accentColor={theme.accentColor}
                     compact={theme.compactMode}
+                    contextMenuProps={bindContextMenu((coords) =>
+                      openChannelContextMenu(item, coords),
+                    )}
                     onSelect={() => {
+                      if (consumeLongPressClick() || hasRecentLongPress()) return;
                       setActiveChannelId(item.id);
                       setMobilePanel('chat');
                     }}
@@ -2908,8 +4331,14 @@ export function AppShellPage({
                   <div className="flex items-center gap-2.5 min-w-0 flex-1">
                     <button
                       type="button"
-                      onClick={() => setSelectedMemberId(activeDmPeer.id)}
-                      className="flex items-center gap-2 min-w-0 cursor-pointer group"
+                      {...bindContextMenu((coords) =>
+                        openUserContextMenu(activeDmPeer, coords),
+                      )}
+                      onClick={() => {
+                        if (consumeLongPressClick()) return;
+                        setSelectedMemberId(activeDmPeer.id);
+                      }}
+                      className="context-menu-target flex items-center gap-2 min-w-0 cursor-pointer group"
                     >
                       <div className="relative shrink-0 overflow-visible">
                         <AvatarMedia
@@ -3221,7 +4650,12 @@ export function AppShellPage({
                             </div>
                             {pm.content && (
                               <p className="text-xs text-white/85 whitespace-pre-wrap break-words line-clamp-4">
-                                <TwemojiText text={pm.content} />
+                                <TwemojiText
+                                  text={pm.content}
+                                  customEmojis={
+                                    activeSpace === 'dms' ? [] : server.customEmojis
+                                  }
+                                />
                               </p>
                             )}
                             {pm.poll && (
@@ -3348,6 +4782,9 @@ export function AppShellPage({
                             </div>
                             <p className="text-xs text-white/80 line-clamp-2 break-words">
                               <TwemojiText
+                                customEmojis={
+                                  activeSpace === 'dms' ? [] : server.customEmojis
+                                }
                                 text={
                                   resMsg.content ||
                                   (resMsg.poll
@@ -3372,6 +4809,7 @@ export function AppShellPage({
                   members={members}
                   globalBadges={globalBadges}
                   jumpTarget={jumpTarget}
+                  pendingInsertText={pendingInsertText}
                   onMessagesChange={setChannelMessages}
                   onSelectAuthor={(authorId) =>
                     setSelectedMemberId((curr) => (curr === authorId ? null : authorId))
@@ -3379,6 +4817,11 @@ export function AppShellPage({
                   onSelectChannel={(cid) => {
                     setActiveChannelId(cid);
                     setMobilePanel('chat');
+                  }}
+                  onOpenContextMenu={setActiveContextMenu}
+                  onOpenUserContextMenu={(uid, coords) => {
+                    const target = allUsersMap.get(uid);
+                    if (target) openUserContextMenu(target, coords);
                   }}
                 />
               ) : activeSpace === 'server' ? (
@@ -3456,12 +4899,18 @@ export function AppShellPage({
                           members={[user, activeDmPeer]}
                           globalBadges={globalBadges}
                           jumpTarget={jumpTarget}
+                          pendingInsertText={pendingInsertText}
                           onMessagesChange={setChannelMessages}
                           onSelectAuthor={(authorId) =>
                             setSelectedMemberId((curr) =>
                               curr === authorId ? null : authorId,
                             )
                           }
+                          onOpenContextMenu={setActiveContextMenu}
+                          onOpenUserContextMenu={(uid, coords) => {
+                            const target = allUsersMap.get(uid);
+                            if (target) openUserContextMenu(target, coords);
+                          }}
                           dmContext={dmChatContext}
                         />
                       );
@@ -3791,6 +5240,7 @@ export function AppShellPage({
                       onSelect={(mid) =>
                         setSelectedMemberId((curr) => (curr === mid ? null : mid))
                       }
+                      onOpenContextMenu={openUserContextMenu}
                     />
                   );
                 })}
@@ -3824,6 +5274,7 @@ export function AppShellPage({
                     onSelect={(mid) =>
                       setSelectedMemberId((curr) => (curr === mid ? null : mid))
                     }
+                    onOpenContextMenu={openUserContextMenu}
                   />
                 );
               })}
@@ -3853,6 +5304,7 @@ export function AppShellPage({
                     onSelect={(mid) =>
                       setSelectedMemberId((curr) => (curr === mid ? null : mid))
                     }
+                    onOpenContextMenu={openUserContextMenu}
                   />
                 );
               })}
@@ -4121,78 +5573,139 @@ export function AppShellPage({
         )}
       </AnimatePresence>
 
-      {/* Silent Mention Notification Toasts (strictly NO sound) */}
+      {/* Server Folder Create / Edit Modal */}
+      <AnimatePresence>
+        {folderModal && (
+          <ServerFolderModal
+            mode={folderModal.mode}
+            folder={folderModal.folder}
+            initialServerIds={folderModal.initialServerIds}
+            servers={servers}
+            allFolders={serverOrg.folders}
+            onSave={(data) => {
+              if (folderModal.mode === 'edit' && folderModal.folder) {
+                const fId = folderModal.folder.id;
+                persistServerOrg((curr) => updateServerFolder(curr, fId, data));
+              } else {
+                persistServerOrg((curr) => createServerFolder(curr, data).nextOrg);
+              }
+              setFolderModal(null);
+            }}
+            onDissolve={(folderId) => {
+              persistServerOrg((curr) => dissolveServerFolder(curr, folderId));
+              setFolderModal(null);
+            }}
+            onClose={() => setFolderModal(null)}
+          />
+        )}
+      </AnimatePresence>
+
+      {/* Smooth Silent DM, Reply & @Mention Notification Toasts */}
       {typeof document !== 'undefined' &&
-        silentToasts.length > 0 &&
         createPortal(
           <div
             aria-live="polite"
-            className="fixed top-[max(0.75rem,env(safe-area-inset-top))] right-3 sm:right-4 z-[85] flex flex-col gap-2 w-[min(340px,calc(100vw-1.5rem))] pointer-events-none"
+            className="fixed top-[max(0.75rem,env(safe-area-inset-top))] right-3 sm:right-4 z-[85] flex flex-col gap-2 w-[min(350px,calc(100vw-1.5rem))] pointer-events-none"
           >
-            <AnimatePresence>
-              {silentToasts.map((toast) => (
-                <motion.div
-                  key={toast.id}
-                  initial={{ opacity: 0, y: -12, scale: 0.96 }}
-                  animate={{ opacity: 1, y: 0, scale: 1 }}
-                  exit={{ opacity: 0, y: -8, scale: 0.96 }}
-                  transition={{ duration: 0.12, ease: [0.2, 0, 0, 1] }}
-                  className="pointer-events-auto discord-glass-popover rounded-xl p-3 border border-white/25 flex items-start gap-2.5"
-                >
-                  <button
-                    type="button"
-                    onClick={() => {
-                      pendingJumpChannelIdRef.current = toast.channelId;
-                      setActiveSpace('server');
-                      onSelectServer(toast.serverId);
-                      setActiveChannelId(toast.channelId);
-                      setMobilePanel('chat');
-                      markChannelSeen(toast.serverId, toast.channelId, Date.now());
-                      setSilentToasts((prev) => prev.filter((t) => t.id !== toast.id));
+            <AnimatePresence mode="popLayout" initial={false}>
+              {silentToasts.map((toast) => {
+                const isDm = toast.kind === 'dm';
+                const isReply = toast.kind === 'reply';
+                const kindLabel = isDm
+                  ? 'Direct Message'
+                  : isReply
+                    ? `${toast.serverName} • Reply`
+                    : `${toast.serverName} • Mention`;
+
+                return (
+                  <motion.div
+                    key={toast.id}
+                    layout
+                    initial={{ opacity: 0, y: -14, scale: 0.94 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, x: 24, scale: 0.94 }}
+                    transition={{
+                      type: 'spring',
+                      stiffness: 480,
+                      damping: 34,
+                      mass: 0.78,
                     }}
-                    className="flex items-start gap-2.5 min-w-0 flex-1 text-left cursor-pointer"
+                    onMouseEnter={() => pauseToastTimer(toast.id)}
+                    onMouseLeave={() => scheduleToastDismiss(toast.id, 3500)}
+                    onTouchStart={() => pauseToastTimer(toast.id)}
+                    className="pointer-events-auto discord-glass-popover rounded-2xl p-3 border border-white/25 shadow-[0_14px_38px_rgba(0,0,0,0.55)] flex items-start gap-2.5"
                   >
-                    <AvatarMedia
-                      avatarUrl={toast.authorAvatarUrl}
-                      avatarColor={toast.authorAvatarColor}
-                      avatarCrop={DEFAULT_CROP}
-                      sizeClass="w-8 h-8 shrink-0 mt-0.5"
-                      logoClass="w-5 h-5"
-                    />
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-1.5 min-w-0">
-                        <AtSign className="w-3 h-3 text-white/85 shrink-0" />
-                        <span className="text-xs font-semibold text-white truncate">
-                          {toast.authorName}
-                        </span>
-                        <span className="text-[10px] text-white/45 truncate">
-                          in #{toast.channelName}
+                    <button
+                      type="button"
+                      onClick={() => jumpToToastRef.current(toast)}
+                      className="flex items-start gap-2.5 min-w-0 flex-1 text-left cursor-pointer"
+                    >
+                      <div className="relative shrink-0 mt-0.5">
+                        <AvatarMedia
+                          avatarUrl={toast.authorAvatarUrl}
+                          avatarColor={toast.authorAvatarColor}
+                          avatarCrop={DEFAULT_CROP}
+                          sizeClass="w-9 h-9"
+                          logoClass="w-5 h-5"
+                        />
+                        <span
+                          className={`absolute -bottom-1 -right-1 w-4 h-4 rounded-full border border-[#0b0d10] flex items-center justify-center ${
+                            isDm
+                              ? 'bg-emerald-400 text-black'
+                              : isReply
+                                ? 'bg-sky-400 text-black'
+                                : 'bg-white text-black'
+                          }`}
+                        >
+                          {isDm ? (
+                            <MessageCircle className="w-2.5 h-2.5" />
+                          ) : isReply ? (
+                            <CornerUpLeft className="w-2.5 h-2.5" />
+                          ) : (
+                            <AtSign className="w-2.5 h-2.5" />
+                          )}
                         </span>
                       </div>
-                      <p className="text-xs text-white/80 line-clamp-2 mt-0.5 break-words">
-                        <TwemojiText text={toast.preview} />
-                      </p>
-                      <p className="text-[10px] text-white/40 truncate mt-0.5">
-                        {toast.serverName} • Silent mention
-                      </p>
-                    </div>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setSilentToasts((prev) => prev.filter((t) => t.id !== toast.id))
-                    }
-                    aria-label="Dismiss notification"
-                    className="w-6 h-6 rounded-md text-white/45 hover:text-white hover:bg-white/[0.1] flex items-center justify-center shrink-0 cursor-pointer"
-                  >
-                    <X className="w-3.5 h-3.5" />
-                  </button>
-                </motion.div>
-              ))}
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <span className="text-xs font-semibold text-white truncate">
+                            {toast.authorName}
+                          </span>
+                          <span className="text-[10px] text-white/50 truncate">
+                            {isDm ? toast.channelName : `in #${toast.channelName}`}
+                          </span>
+                        </div>
+                        <p className="text-xs text-white/85 line-clamp-2 mt-0.5 break-words">
+                          <TwemojiText
+                            text={toast.preview}
+                            customEmojis={toast.customEmojis}
+                          />
+                        </p>
+                        <p className="text-[10px] text-white/45 truncate mt-1">
+                          {kindLabel}
+                        </p>
+                      </div>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => dismissToast(toast.id)}
+                      aria-label="Dismiss notification"
+                      className="w-6 h-6 rounded-md text-white/45 hover:text-white hover:bg-white/[0.1] flex items-center justify-center shrink-0 cursor-pointer"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </motion.div>
+                );
+              })}
             </AnimatePresence>
           </div>,
           document.body,
         )}
+
+      <ContextMenu
+        menu={activeContextMenu}
+        onClose={() => setActiveContextMenu(null)}
+      />
     </div>
   );
 }

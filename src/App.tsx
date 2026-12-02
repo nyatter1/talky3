@@ -12,6 +12,8 @@ import { AppShellPage } from './components/AppShellPage';
 import { SnowfallOverlay } from './components/SnowfallOverlay';
 import { OfflineIndicator } from './components/PWAInstallModal';
 
+import type { ServerSettingsTab } from './components/ServerSettingsPage';
+
 const SettingsPage = lazy(() =>
   import('./components/SettingsPage').then((m) => ({ default: m.SettingsPage })),
 );
@@ -70,6 +72,8 @@ export default function App() {
   const [presence, setPresence] = useState<Record<string, PresenceRecord>>({});
   const [globalBadges, setGlobalBadges] = useState<GlobalBadge[]>([]);
   const [betaAccountCount, setBetaAccountCount] = useState<number | null>(null);
+  const [serverSettingsInitialTab, setServerSettingsInitialTab] =
+    useState<ServerSettingsTab | null>(null);
 
   const userServersCacheRef = useRef<Map<string, ServerProfile[]>>(new Map());
   const userActiveServerRef = useRef<Map<string, string>>(new Map());
@@ -210,6 +214,50 @@ export default function App() {
     }
     window.addEventListener('hashchange', handleHashChange);
     return () => window.removeEventListener('hashchange', handleHashChange);
+  }, []);
+
+  useEffect(() => {
+    function handleGlobalContextMenu(e: MouseEvent) {
+      e.preventDefault();
+    }
+
+    function handleBlockedKeyDown(e: KeyboardEvent) {
+      const key = (e.key || '').toLowerCase();
+      const code = e.code || '';
+      const hasPrimary = e.ctrlKey || e.metaKey;
+      const isInspectCombo =
+        (e.ctrlKey && e.shiftKey) ||
+        (e.metaKey && e.altKey) ||
+        (e.metaKey && e.shiftKey);
+
+      const isF12 = key === 'f12' || code === 'F12';
+      const isViewSource = hasPrimary && (key === 'u' || code === 'KeyU');
+      const isSavePage = hasPrimary && !e.altKey && (key === 's' || code === 'KeyS');
+      const isInspectKey =
+        isInspectCombo &&
+        (key === 'i' ||
+          key === 'j' ||
+          key === 'c' ||
+          key === 'k' ||
+          key === 'e' ||
+          code === 'KeyI' ||
+          code === 'KeyJ' ||
+          code === 'KeyC' ||
+          code === 'KeyK' ||
+          code === 'KeyE');
+
+      if (isF12 || isViewSource || isSavePage || isInspectKey) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    }
+
+    document.addEventListener('contextmenu', handleGlobalContextMenu);
+    window.addEventListener('keydown', handleBlockedKeyDown, true);
+    return () => {
+      document.removeEventListener('contextmenu', handleGlobalContextMenu);
+      window.removeEventListener('keydown', handleBlockedKeyDown, true);
+    };
   }, []);
 
   function navigateTo(
@@ -375,9 +423,10 @@ export default function App() {
               onAccountAdded={handleAccountAdded}
               onRemoveAccount={handleRemoveAccount}
               onOpenSettings={() => navigateTo('settings', currentUser)}
-              onOpenServerSettings={() =>
-                navigateTo('server-settings', currentUser, activeServer)
-              }
+              onOpenServerSettings={(tab) => {
+                setServerSettingsInitialTab(tab ?? null);
+                navigateTo('server-settings', currentUser, activeServer);
+              }}
             />
 
             <AnimatePresence>
@@ -425,17 +474,22 @@ export default function App() {
                         user={currentUser}
                         server={activeServer}
                         members={members}
+                        initialTab={serverSettingsInitialTab}
                         onServerUpdated={(updated) =>
                           setServers((prev) =>
                             prev.map((s) => (s.id === updated.id ? updated : s)),
                           )
                         }
                         onServerDeleted={(deletedId) => {
+                          setServerSettingsInitialTab(null);
                           setServers((prev) => prev.filter((s) => s.id !== deletedId));
                           setActiveServerId(DEFAULT_SERVER_ID);
                           navigateTo('app', currentUser, createDefaultServerProfile());
                         }}
-                        onClose={() => navigateTo('app', currentUser)}
+                        onClose={() => {
+                          setServerSettingsInitialTab(null);
+                          navigateTo('app', currentUser);
+                        }}
                       />
                     </Suspense>
                   </motion.div>

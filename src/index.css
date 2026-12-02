@@ -20,6 +20,7 @@
     overflow-x: hidden;
     overscroll-behavior-y: contain;
     background-color: #050505;
+    -webkit-touch-callout: none;
   }
 
   button,
@@ -72,6 +73,10 @@
 
 .perf-row {
   contain: layout style;
+}
+
+.context-menu-target {
+  -webkit-touch-callout: none;
 }
 
 /* Monochrome macOS Dark Frosted Glass Surfaces (blur strictly limited to compact modals/popovers for 120fps scroll) */

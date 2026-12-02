@@ -145,6 +145,7 @@ async function isUrlReferencedInDatabase(targetUrl: string): Promise<boolean> {
           iconUrl?: string | null;
           bannerUrl?: string | null;
           items?: Record<string, { type?: string; emojiUrl?: string | null }>;
+          customEmojis?: Record<string, { url?: string | null }> | Array<{ url?: string | null }>;
         }
       >;
       for (const srv of Object.values(servers)) {
@@ -155,6 +156,16 @@ async function isUrlReferencedInDatabase(targetUrl: string): Promise<boolean> {
         if (srv.items) {
           for (const item of Object.values(srv.items)) {
             if (item?.type === 'channel' && item.emojiUrl === targetUrl) {
+              return true;
+            }
+          }
+        }
+        if (srv.customEmojis) {
+          const emojiList = Array.isArray(srv.customEmojis)
+            ? srv.customEmojis
+            : Object.values(srv.customEmojis);
+          for (const ce of emojiList) {
+            if (ce?.url === targetUrl) {
               return true;
             }
           }

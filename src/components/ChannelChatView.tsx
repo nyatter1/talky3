@@ -5,16 +5,23 @@ import {
   BarChart2,
   CheckCircle2,
   Clock,
+  Copy,
   CornerUpLeft,
   Film,
+  Hash,
   ImagePlus,
   Lock,
   Music,
+  Pencil,
+  Pin,
+  PinOff,
   Play,
   SendHorizontal,
   ShieldAlert,
   Smile,
+  Trash2,
   Upload,
+  User,
   X,
 } from 'lucide-react';
 import { DEFAULT_CROP, type UserProfile } from '../lib/storage';
@@ -73,16 +80,22 @@ import {
 } from '../lib/cloudinary';
 import { type GlobalBadge } from '../lib/badges';
 import {
+  buildCustomEmojiToken,
+  buildCustomReactionKey,
   EMOJI_CATALOG,
   extractActiveEmojiQuery,
+  formatEmojiTokensForCopy,
+  getCustomEmojiByShortcode,
   getEmojiByShortcode,
   getTwemojiUrlCandidates,
   loadRecentEmojis,
   recordRecentEmoji,
   replaceEmojiShortcodes,
+  searchCustomEmojis,
   searchEmojis,
   splitTextByEmojis,
   type EmojiEntry,
+  type ServerCustomEmoji,
 } from '../lib/emojis';
 import {
   buildChannelNameMap,
@@ -106,6 +119,7 @@ import { Tooltip } from './Tooltip';
 import { TwemojiText } from './Twemoji';
 import { renderChannelGlyph } from './ServerSidebarItemView';
 import { FESTIVE_EMOJI_REGEX, triggerSnowBurst } from '../lib/snowfall';
+import type { ContextMenuEntry, ContextMenuState } from './ContextMenu';
 
 interface PendingAttachment {
   id: string;
@@ -135,10 +149,16 @@ interface ChannelChatViewProps {
   members: UserProfile[];
   globalBadges?: GlobalBadge[];
   jumpTarget?: { messageId: string; nonce: number } | null;
+  pendingInsertText?: { text: string; nonce: number } | null;
   dmContext?: DmChatContext;
   onMessagesChange?: (messages: ChannelMessage[]) => void;
   onSelectAuthor: (authorId: string) => void;
   onSelectChannel?: (channelId: string) => void;
+  onOpenContextMenu?: (menu: ContextMenuState) => void;
+  onOpenUserContextMenu?: (
+    userId: string,
+    coords: { x: number; y: number },
+  ) => void;
 }
 
 const SLASH_TEXT_COMMANDS: Record<string, string> = {
@@ -173,6 +193,25 @@ function createComposerEmojiNode(emoji: string): HTMLImageElement {
     } else {
       img.replaceWith(document.createTextNode(emoji));
     }
+  };
+  return img;
+}
+
+function createComposerCustomEmojiNode(
+  token: string,
+  name: string,
+  url: string,
+): HTMLImageElement {
+  const img = document.createElement('img');
+  img.alt = `:${name}:`;
+  img.title = `:${name}:`;
+  img.dataset.emoji = token;
+  img.draggable = false;
+  img.className =
+    'inline-block w-[1.22em] h-[1.22em] align-[-0.22em] mx-[0.04em] object-contain select-none pointer-events-none';
+  img.src = url;
+  img.onerror = () => {
+    img.replaceWith(document.createTextNode(`:${name}:`));
   };
   return img;
 }
@@ -222,14 +261,25 @@ function serializeComposerDom(root: HTMLElement): string {
   return out;
 }
 
-function composerDomNeedsRender(root: HTMLElement, targetText: string): boolean {
+function composerDomNeedsRender(
+  root: HTMLElement,
+  targetText: string,
+  customEmojis?: ServerCustomEmoji[],
+): boolean {
   if (serializeComposerDom(root) !== targetText) return true;
   if (root.querySelector('div, p, span, font, b, i, u')) return true;
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
   let curr = walker.nextNode();
   while (curr) {
     const val = curr.nodeValue || '';
-    if (val && splitTextByEmojis(val).some((p) => p.type === 'emoji')) {
+    if (
+      val &&
+      splitTextByEmojis(val, customEmojis).some(
+        (p) =>
+          p.type === 'emoji' ||
+          (p.type === 'custom-emoji' && Boolean(p.url)),
+      )
+    ) {
       return true;
     }
     curr = walker.nextNode();
@@ -355,7 +405,11 @@ function setComposerCaretOffset(root: HTMLElement, rawOffset: number): void {
   sel.addRange(range);
 }
 
-function renderComposerDom(root: HTMLElement, text: string): void {
+function renderComposerDom(
+  root: HTMLElement,
+  text: string,
+  customEmojis?: ServerCustomEmoji[],
+): void {
   root.innerHTML = '';
   if (!text) return;
   const lines = text.split('\n');
@@ -364,10 +418,14 @@ function renderComposerDom(root: HTMLElement, text: string): void {
       root.appendChild(document.createElement('br'));
     }
     if (line.length > 0) {
-      const parts = splitTextByEmojis(line);
+      const parts = splitTextByEmojis(line, customEmojis);
       for (const part of parts) {
         if (part.type === 'emoji') {
           root.appendChild(createComposerEmojiNode(part.value));
+        } else if (part.type === 'custom-emoji' && part.url) {
+          root.appendChild(
+            createComposerCustomEmojiNode(part.value, part.name, part.url),
+          );
         } else if (part.value.length > 0) {
           root.appendChild(document.createTextNode(part.value));
         }
@@ -388,10 +446,13 @@ export function ChannelChatView({
   members,
   globalBadges = [],
   jumpTarget = null,
+  pendingInsertText = null,
   dmContext,
   onMessagesChange,
   onSelectAuthor,
   onSelectChannel,
+  onOpenContextMenu,
+  onOpenUserContextMenu,
 }: ChannelChatViewProps) {
   const [messages, setMessages] = useState<ChannelMessage[]>([]);
   const [typingUsers, setTypingUsers] = useState<TypingUserEntry[]>([]);
@@ -445,6 +506,10 @@ export function ChannelChatView({
   onMessagesChangeRef.current = onMessagesChange;
 
   const isDm = Boolean(dmContext);
+  const serverCustomEmojis = useMemo(
+    () => (isDm ? [] : server.customEmojis || []),
+    [isDm, server.customEmojis],
+  );
   const canModerate = isDm ? false : canManageMessages(user, server);
   const canEditOwn = isDm ? true : canEditOwnMessages(user, server);
   const canDeleteOwn = isDm ? true : canDeleteOwnMessages(user, server);
@@ -679,6 +744,8 @@ export function ChannelChatView({
     return () => ro.disconnect();
   }, []);
 
+  const handledJumpNonceRef = useRef<number | null>(null);
+
   const jumpToMessage = useCallback((messageId: string) => {
     const el = messageRefs.current[messageId];
     if (!el) return;
@@ -692,11 +759,14 @@ export function ChannelChatView({
 
   useEffect(() => {
     if (!jumpTarget?.messageId) return;
+    if (handledJumpNonceRef.current === jumpTarget.nonce) return;
+    if (!messageRefs.current[jumpTarget.messageId]) return;
+    handledJumpNonceRef.current = jumpTarget.nonce;
     const raf = requestAnimationFrame(() => {
       jumpToMessage(jumpTarget.messageId);
     });
     return () => cancelAnimationFrame(raf);
-  }, [jumpTarget?.messageId, jumpTarget?.nonce, jumpToMessage]);
+  }, [jumpTarget?.messageId, jumpTarget?.nonce, messages, jumpToMessage]);
 
   useEffect(() => {
     if (editingId && editTextareaRef.current) {
@@ -713,10 +783,10 @@ export function ChannelChatView({
     const el = composerRef.current;
     if (!el || isComposingRef.current) return;
     const pendingCursor = desiredCursorRef.current;
-    if (composerDomNeedsRender(el, composerText)) {
+    if (composerDomNeedsRender(el, composerText, serverCustomEmojis)) {
       const wasFocused = document.activeElement === el;
       const prevCursor = pendingCursor?.offset ?? getComposerSelectionOffsets(el).start;
-      renderComposerDom(el, composerText);
+      renderComposerDom(el, composerText, serverCustomEmojis);
       if (pendingCursor?.focus) {
         el.focus();
       }
@@ -732,7 +802,7 @@ export function ChannelChatView({
       }
     }
     desiredCursorRef.current = null;
-  }, [composerText]);
+  }, [composerText, serverCustomEmojis]);
 
   useEffect(() => {
     if (!reactionPickerMsgId && !composerEmojiOpen && !tappedMsgId) return;
@@ -775,6 +845,11 @@ export function ChannelChatView({
     }
     return match;
   }, [canSpeak, composerText, composerCursor, dismissedTriggerAt]);
+
+  const customEmojiAutocompleteResults = useMemo<ServerCustomEmoji[]>(() => {
+    if (!activeEmojiMatch || serverCustomEmojis.length === 0) return [];
+    return searchCustomEmojis(activeEmojiMatch.query, serverCustomEmojis, 5);
+  }, [activeEmojiMatch, serverCustomEmojis]);
 
   const emojiAutocompleteResults = useMemo<EmojiEntry[]>(() => {
     if (!activeEmojiMatch) return [];
@@ -912,6 +987,20 @@ export function ChannelChatView({
     setDismissedTriggerAt(null);
   }
 
+  function applyAutocompleteCustomEmoji(emoji: ServerCustomEmoji) {
+    if (!activeEmojiMatch) return;
+    const token = buildCustomEmojiToken(emoji);
+    const before = composerText.slice(0, activeEmojiMatch.startIndex);
+    const after = composerText.slice(activeEmojiMatch.endIndex);
+    const spacer = after.startsWith(' ') ? '' : ' ';
+    const nextText = `${before}${token}${spacer}${after}`;
+    const nextCursor = before.length + token.length + spacer.length;
+    desiredCursorRef.current = { offset: nextCursor, focus: true };
+    setComposerText(nextText);
+    setComposerCursor(nextCursor);
+    setDismissedTriggerAt(null);
+  }
+
   function applyAutocompleteMention(candidate: MentionCandidate) {
     if (!activeMentionMatch) return;
     const before = composerText.slice(0, activeMentionMatch.startIndex);
@@ -1026,14 +1115,27 @@ export function ChannelChatView({
     const beforeCursor = nextValue.slice(0, nextCursor);
     const completedMatch = beforeCursor.match(/(^|[\s(])::?([a-zA-Z0-9_+-]{1,32}):$/);
     if (completedMatch) {
-      const found = getEmojiByShortcode(completedMatch[2]);
-      if (found) {
-        recordRecentEmoji(found.char);
+      const customFound = getCustomEmojiByShortcode(
+        completedMatch[2],
+        serverCustomEmojis,
+      );
+      if (customFound) {
+        const token = buildCustomEmojiToken(customFound);
         const tokenLen = completedMatch[0].length - completedMatch[1].length;
         const replaceStart = nextCursor - tokenLen;
         nextValue =
-          nextValue.slice(0, replaceStart) + found.char + nextValue.slice(nextCursor);
-        nextCursor = replaceStart + found.char.length;
+          nextValue.slice(0, replaceStart) + token + nextValue.slice(nextCursor);
+        nextCursor = replaceStart + token.length;
+      } else {
+        const found = getEmojiByShortcode(completedMatch[2]);
+        if (found) {
+          recordRecentEmoji(found.char);
+          const tokenLen = completedMatch[0].length - completedMatch[1].length;
+          const replaceStart = nextCursor - tokenLen;
+          nextValue =
+            nextValue.slice(0, replaceStart) + found.char + nextValue.slice(nextCursor);
+          nextCursor = replaceStart + found.char.length;
+        }
       }
     }
 
@@ -1112,7 +1214,10 @@ export function ChannelChatView({
   const commitEdit = useCallback(
     async (msg: ChannelMessage) => {
       if (savingEdit) return;
-      const trimmed = replaceEmojiShortcodes(editingText.trim());
+      const trimmed = replaceEmojiShortcodes(
+        editingText.trim(),
+        serverCustomEmojis,
+      );
       if (!trimmed) {
         return;
       }
@@ -1146,7 +1251,15 @@ export function ChannelChatView({
       setEditingText('');
       requestAnimationFrame(() => composerRef.current?.focus());
     },
-    [savingEdit, editingText, user, server, channel.id, cancelEditing],
+    [
+      savingEdit,
+      editingText,
+      serverCustomEmojis,
+      user,
+      server,
+      channel.id,
+      cancelEditing,
+    ],
   );
 
   const handleDelete = useCallback(
@@ -1199,7 +1312,9 @@ export function ChannelChatView({
   const handleToggleReaction = useCallback(
     async (msg: ChannelMessage, emoji: string) => {
       if (!canReact) return;
-      recordRecentEmoji(emoji);
+      if (!emoji.startsWith('ce:')) {
+        recordRecentEmoji(emoji);
+      }
       setReactionPickerMsgId(null);
       const res = await toggleMessageReaction(
         server.id,
@@ -1217,6 +1332,189 @@ export function ChannelChatView({
       }
     },
     [canReact, server.id, channel.id, user],
+  );
+
+  const lastHandledInsertNonceRef = useRef<number>(0);
+  useEffect(() => {
+    if (!pendingInsertText?.text || pendingInsertText.nonce === lastHandledInsertNonceRef.current) {
+      return;
+    }
+    if (!canSpeak) return;
+    lastHandledInsertNonceRef.current = pendingInsertText.nonce;
+
+    const rawSnippet = pendingInsertText.text;
+    const el = composerRef.current;
+    const offsets =
+      el && document.activeElement === el
+        ? getComposerSelectionOffsets(el)
+        : { start: composerText.length, end: composerText.length };
+    const start = Math.max(0, Math.min(offsets.start, composerText.length));
+    const end = Math.max(start, Math.min(offsets.end, composerText.length));
+    const before = composerText.slice(0, start);
+    const after = composerText.slice(end);
+    const leadSpace = before.length > 0 && !/\s$/.test(before) ? ' ' : '';
+    const trailSpace =
+      after.length > 0 && !/^\s/.test(after) && !/\s$/.test(rawSnippet) ? ' ' : '';
+    const inserted = `${leadSpace}${rawSnippet}${trailSpace}`;
+    const nextText = `${before}${inserted}${after}`;
+    const nextCursor = before.length + inserted.length;
+    desiredCursorRef.current = { offset: nextCursor, focus: true };
+    setComposerText(nextText);
+    setComposerCursor(nextCursor);
+  }, [pendingInsertText, canSpeak, composerText]);
+
+  const handleOpenMessageContextMenu = useCallback(
+    (msg: ChannelMessage, coords: { x: number; y: number }) => {
+      if (!onOpenContextMenu) return;
+      const authorProfile = memberMap.get(msg.authorId);
+      const authorDisplay =
+        authorProfile?.displayName ||
+        authorProfile?.username ||
+        msg.authorName ||
+        msg.authorUsername ||
+        'User';
+      const isOwn = msg.authorId === user.id;
+      const canEditMsg = isOwn && canEditOwn && Boolean(msg.content);
+      const canDeleteMsg = (isOwn && canDeleteOwn) || canModerate;
+      const rawCopyText = msg.content || msg.poll?.question || '';
+      const formattedCopyText = rawCopyText
+        ? formatEmojiTokensForCopy(rawCopyText)
+        : '';
+      const selectedText =
+        typeof window !== 'undefined'
+          ? window.getSelection()?.toString()?.trim() || ''
+          : '';
+
+      const items: ContextMenuEntry[] = [];
+
+      if (canReact) {
+        items.push({
+          type: 'reactions',
+          id: 'quick-react',
+          emojis: ['👍', '❤️', '😂'],
+          onReact: (emoji) => void handleToggleReaction(msg, emoji),
+          onOpenMore: () => openReactionBoardForMessage(msg.id),
+        });
+        items.push({ type: 'separator', id: 'sep-react' });
+      }
+
+      if (canReply) {
+        items.push({
+          type: 'item',
+          id: 'reply',
+          label: 'Reply',
+          icon: <CornerUpLeft className="w-4 h-4" />,
+          onSelect: () => startReplying(msg, authorDisplay),
+        });
+      }
+
+      if (canEditMsg) {
+        items.push({
+          type: 'item',
+          id: 'edit',
+          label: 'Edit Message',
+          icon: <Pencil className="w-4 h-4" />,
+          onSelect: () => startEditing(msg),
+        });
+      }
+
+      if (canPin) {
+        items.push({
+          type: 'item',
+          id: 'pin',
+          label: msg.pinned ? 'Unpin Message' : 'Pin Message',
+          icon: msg.pinned ? (
+            <PinOff className="w-4 h-4" />
+          ) : (
+            <Pin className="w-4 h-4" />
+          ),
+          onSelect: () => void handleTogglePin(msg),
+        });
+      }
+
+      if (selectedText) {
+        items.push({
+          type: 'item',
+          id: 'copy-selected',
+          label: 'Copy Selected Text',
+          icon: <Copy className="w-4 h-4" />,
+          onSelect: () => {
+            void navigator.clipboard?.writeText(selectedText);
+          },
+        });
+      }
+
+      if (formattedCopyText) {
+        items.push({
+          type: 'item',
+          id: 'copy-text',
+          label: selectedText ? 'Copy Full Message' : 'Copy Text',
+          icon: <Copy className="w-4 h-4" />,
+          onSelect: () => {
+            void navigator.clipboard?.writeText(formattedCopyText);
+          },
+        });
+      }
+
+      if (items.length > 0 && items[items.length - 1].type !== 'separator') {
+        items.push({ type: 'separator', id: 'sep-meta' });
+      }
+
+      items.push({
+        type: 'item',
+        id: 'view-author',
+        label: 'View Author Profile',
+        icon: <User className="w-4 h-4" />,
+        onSelect: () => onSelectAuthor(msg.authorId),
+      });
+
+      items.push({
+        type: 'item',
+        id: 'copy-id',
+        label: 'Copy Message ID',
+        icon: <Hash className="w-4 h-4" />,
+        hint: 'ID',
+        onSelect: () => {
+          void navigator.clipboard?.writeText(msg.id);
+        },
+      });
+
+      if (canDeleteMsg) {
+        items.push({ type: 'separator', id: 'sep-danger' });
+        items.push({
+          type: 'item',
+          id: 'delete',
+          label: 'Delete Message',
+          icon: <Trash2 className="w-4 h-4" />,
+          danger: true,
+          onSelect: () => void handleDelete(msg),
+        });
+      }
+
+      onOpenContextMenu({
+        x: coords.x,
+        y: coords.y,
+        items,
+      });
+    },
+    [
+      onOpenContextMenu,
+      memberMap,
+      user.id,
+      canEditOwn,
+      canDeleteOwn,
+      canModerate,
+      canReact,
+      canReply,
+      canPin,
+      handleToggleReaction,
+      openReactionBoardForMessage,
+      startReplying,
+      startEditing,
+      handleTogglePin,
+      onSelectAuthor,
+      handleDelete,
+    ],
   );
 
   async function handleClearServerChatCommand() {
@@ -1345,7 +1643,7 @@ export function ChannelChatView({
         : SLASH_TEXT_COMMANDS[slashKey];
     }
 
-    const trimmed = replaceEmojiShortcodes(preparedText);
+    const trimmed = replaceEmojiShortcodes(preparedText, serverCustomEmojis);
     const queuedAttachments = [...pendingAttachments];
     if (!trimmed && queuedAttachments.length === 0) return;
 
@@ -1523,24 +1821,32 @@ export function ChannelChatView({
       }
     }
 
-    if (activeEmojiMatch && emojiAutocompleteResults.length > 0) {
+    const totalEmojiResults =
+      customEmojiAutocompleteResults.length + emojiAutocompleteResults.length;
+    if (activeEmojiMatch && totalEmojiResults > 0) {
       if (e.key === 'ArrowDown') {
         e.preventDefault();
-        setAutocompleteIndex((prev) => (prev + 1) % emojiAutocompleteResults.length);
+        setAutocompleteIndex((prev) => (prev + 1) % totalEmojiResults);
         return;
       }
       if (e.key === 'ArrowUp') {
         e.preventDefault();
         setAutocompleteIndex((prev) =>
-          prev === 0 ? emojiAutocompleteResults.length - 1 : prev - 1,
+          prev === 0 ? totalEmojiResults - 1 : prev - 1,
         );
         return;
       }
       if (e.key === 'Tab' || (e.key === 'Enter' && !e.shiftKey)) {
         e.preventDefault();
-        const picked =
-          emojiAutocompleteResults[autocompleteIndex] ?? emojiAutocompleteResults[0];
-        if (picked) applyAutocompleteEmoji(picked);
+        if (autocompleteIndex < customEmojiAutocompleteResults.length) {
+          const pickedCustom = customEmojiAutocompleteResults[autocompleteIndex];
+          if (pickedCustom) applyAutocompleteCustomEmoji(pickedCustom);
+        } else {
+          const stdIdx = autocompleteIndex - customEmojiAutocompleteResults.length;
+          const picked =
+            emojiAutocompleteResults[stdIdx] ?? emojiAutocompleteResults[0];
+          if (picked) applyAutocompleteEmoji(picked);
+        }
         return;
       }
       if (e.key === 'Escape') {
@@ -1782,6 +2088,10 @@ export function ChannelChatView({
                   onCommitEdit={commitEdit}
                   onDelete={handleDelete}
                   onTogglePin={handleTogglePin}
+                  onOpenContextMenu={
+                    onOpenContextMenu ? handleOpenMessageContextMenu : undefined
+                  }
+                  onOpenUserContextMenu={onOpenUserContextMenu}
                 />
               );
             })}
@@ -1815,12 +2125,22 @@ export function ChannelChatView({
               {targetMsg ? (
                 <EmojiBoard
                   title="Add a reaction"
+                  customEmojis={serverCustomEmojis}
+                  serverName={server.name}
                   onSelect={(emojiChar) => handleToggleReaction(targetMsg, emojiChar)}
+                  onSelectCustomEmoji={(ce) =>
+                    handleToggleReaction(targetMsg, buildCustomReactionKey(ce.id))
+                  }
                 />
               ) : (
                 <EmojiBoard
+                  customEmojis={serverCustomEmojis}
+                  serverName={server.name}
                   onSelect={(emojiChar) => {
                     insertEmojiIntoComposer(emojiChar);
+                  }}
+                  onSelectCustomEmoji={(ce) => {
+                    insertEmojiIntoComposer(buildCustomEmojiToken(ce));
                   }}
                 />
               )}
@@ -1982,13 +2302,16 @@ export function ChannelChatView({
             {!activeMentionMatch &&
               !activeChannelMatch &&
               activeEmojiMatch &&
-              emojiAutocompleteResults.length > 0 && (
+              (customEmojiAutocompleteResults.length > 0 ||
+                emojiAutocompleteResults.length > 0) && (
                 <EmojiAutocompletePopup
                   query={activeEmojiMatch.query}
                   results={emojiAutocompleteResults}
+                  customResults={customEmojiAutocompleteResults}
                   selectedIndex={autocompleteIndex}
                   onHoverIndex={setAutocompleteIndex}
                   onSelect={applyAutocompleteEmoji}
+                  onSelectCustom={applyAutocompleteCustomEmoji}
                 />
               )}
 
@@ -2016,7 +2339,10 @@ export function ChannelChatView({
                       {replyingTo.authorName}
                     </span>
                     <span className="text-white/45 truncate">
-                      <TwemojiText text={replyingTo.text} />
+                      <TwemojiText
+                        text={replyingTo.text}
+                        customEmojis={serverCustomEmojis}
+                      />
                     </span>
                   </div>
                   <button

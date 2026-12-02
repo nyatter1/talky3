@@ -22,7 +22,12 @@ import { buildUserNamePresentation } from '../lib/userStyles';
 import type { ChannelMessage } from '../lib/messages';
 import { getAvatarDecorationById } from '../lib/vitroCatalog';
 import { getUserEquippedBadges, type GlobalBadge } from '../lib/badges';
-import { isJumboEmojiOnly } from '../lib/emojis';
+import {
+  formatEmojiTokensForCopy,
+  isJumboEmojiOnly,
+  parseCustomReactionKey,
+  type ServerCustomEmoji,
+} from '../lib/emojis';
 import {
   doesMessageMentionUser,
   parseMarkdownInline,
@@ -33,7 +38,8 @@ import { UserBadgesInline } from './BadgeStrip';
 import { ChatMediaGallery } from './ChatMediaGallery';
 import { PollMessageCard } from './PollMessageCard';
 import { Tooltip } from './Tooltip';
-import { TwemojiImg, TwemojiText } from './Twemoji';
+import { CustomEmojiImg, TwemojiImg, TwemojiText } from './Twemoji';
+import { useContextMenuBinder } from './ContextMenu';
 
 function formatMessageTimestamp(ts: number): string {
   if (!ts) return '';
@@ -76,9 +82,11 @@ function formatShortTime(ts: number): string {
 function RichFormattedText({
   text,
   emojiSize,
+  customEmojis,
 }: {
   text: string;
   emojiSize: string;
+  customEmojis?: ServerCustomEmoji[];
 }) {
   const tokens = useMemo(() => parseMarkdownInline(text), [text]);
   const [revealedSpoilers, setRevealedSpoilers] = useState<Record<number, boolean>>({});
@@ -113,33 +121,54 @@ function RichFormattedText({
                   : 'bg-white/[0.12] border border-white/[0.06] text-transparent hover:bg-white/[0.18] select-none'
               }`}
             >
-              <TwemojiText text={tok.value} emojiClassName={emojiSize} />
+              <TwemojiText
+                text={tok.value}
+                emojiClassName={emojiSize}
+                customEmojis={customEmojis}
+              />
             </button>
           );
         }
         if (tok.type === 'bold') {
           return (
             <strong key={idx} className="font-bold text-white">
-              <TwemojiText text={tok.value} emojiClassName={emojiSize} />
+              <TwemojiText
+                text={tok.value}
+                emojiClassName={emojiSize}
+                customEmojis={customEmojis}
+              />
             </strong>
           );
         }
         if (tok.type === 'italic') {
           return (
             <em key={idx} className="italic text-white/95">
-              <TwemojiText text={tok.value} emojiClassName={emojiSize} />
+              <TwemojiText
+                text={tok.value}
+                emojiClassName={emojiSize}
+                customEmojis={customEmojis}
+              />
             </em>
           );
         }
         if (tok.type === 'strike') {
           return (
             <del key={idx} className="line-through text-white/55">
-              <TwemojiText text={tok.value} emojiClassName={emojiSize} />
+              <TwemojiText
+                text={tok.value}
+                emojiClassName={emojiSize}
+                customEmojis={customEmojis}
+              />
             </del>
           );
         }
         return (
-          <TwemojiText key={idx} text={tok.value} emojiClassName={emojiSize} />
+          <TwemojiText
+            key={idx}
+            text={tok.value}
+            emojiClassName={emojiSize}
+            customEmojis={customEmojis}
+          />
         );
       })}
     </>
@@ -183,6 +212,14 @@ export interface ChatMessageRowProps {
   onCommitEdit: (msg: ChannelMessage) => void;
   onDelete: (msg: ChannelMessage) => void;
   onTogglePin: (msg: ChannelMessage) => void;
+  onOpenContextMenu?: (
+    msg: ChannelMessage,
+    coords: { x: number; y: number },
+  ) => void;
+  onOpenUserContextMenu?: (
+    userId: string,
+    coords: { x: number; y: number },
+  ) => void;
 }
 
 export const ChatMessageRow = memo(function ChatMessageRow({
@@ -222,9 +259,12 @@ export const ChatMessageRow = memo(function ChatMessageRow({
   onCommitEdit,
   onDelete,
   onTogglePin,
+  onOpenContextMenu,
+  onOpenUserContextMenu,
 }: ChatMessageRowProps) {
   const [isHovered, setIsHovered] = useState(false);
   const [copied, setCopied] = useState(false);
+  const { bind: bindContextMenu, consumeLongPressClick } = useContextMenuBinder();
 
   const displayName =
     authorProfile?.displayName ||
@@ -280,10 +320,17 @@ export const ChatMessageRow = memo(function ChatMessageRow({
     [msg.reactions, currentUser.id],
   );
 
+  const serverCustomEmojis = server.customEmojis;
   const hasAttachments = Boolean(msg.attachments && msg.attachments.length > 0);
   const jumbo = useMemo(
-    () => Boolean(msg.content && !hasAttachments && !msg.poll && isJumboEmojiOnly(msg.content)),
-    [msg.content, hasAttachments, msg.poll],
+    () =>
+      Boolean(
+        msg.content &&
+          !hasAttachments &&
+          !msg.poll &&
+          isJumboEmojiOnly(msg.content, serverCustomEmojis),
+      ),
+    [msg.content, hasAttachments, msg.poll, serverCustomEmojis],
   );
   const emojiSize = jumbo
     ? 'w-9 h-9 mx-0.5 align-middle'
@@ -303,7 +350,8 @@ export const ChatMessageRow = memo(function ChatMessageRow({
   );
 
   async function handleCopy() {
-    const textToCopy = msg.content || msg.poll?.question || '';
+    const raw = msg.content || msg.poll?.question || '';
+    const textToCopy = formatEmojiTokensForCopy(raw);
     if (!textToCopy) return;
     try {
       await navigator.clipboard.writeText(textToCopy);
@@ -318,6 +366,9 @@ export const ChatMessageRow = memo(function ChatMessageRow({
     <div
       data-msg-id={msg.id}
       ref={(el) => registerMessageRef(msg.id, el)}
+      {...(onOpenContextMenu && !isEditing
+        ? bindContextMenu((coords) => onOpenContextMenu(msg, coords))
+        : {})}
       onMouseEnter={() => {
         if (authorDecoAsset) setIsHovered(true);
       }}
@@ -325,6 +376,7 @@ export const ChatMessageRow = memo(function ChatMessageRow({
         if (isHovered) setIsHovered(false);
       }}
       onClick={(e) => {
+        if (consumeLongPressClick()) return;
         const targetEl = e.target as HTMLElement | null;
         if (
           targetEl?.closest(
@@ -337,7 +389,7 @@ export const ChatMessageRow = memo(function ChatMessageRow({
         if (sel && sel.length > 0) return;
         onTapMessage(msg.id);
       }}
-      className={`perf-row group relative rounded-md px-2.5 sm:px-4 mx-0 transition-colors ${
+      className={`context-menu-target perf-row group relative rounded-md px-2.5 sm:px-4 mx-0 transition-colors ${
         isHighlighted
           ? 'bg-white/[0.14] py-1.5 ring-1 ring-white/45'
           : isEditing
@@ -486,7 +538,7 @@ export const ChatMessageRow = memo(function ChatMessageRow({
             @{msg.replyTo.authorName}
           </span>
           <span className="truncate">
-            <TwemojiText text={msg.replyTo.text} />
+            <TwemojiText text={msg.replyTo.text} customEmojis={serverCustomEmojis} />
           </span>
         </button>
       )}
@@ -502,8 +554,16 @@ export const ChatMessageRow = memo(function ChatMessageRow({
           <button
             type="button"
             data-member-row="true"
-            onClick={() => onSelectAuthor(msg.authorId)}
-            className="shrink-0 mt-0.5 cursor-pointer rounded-full focus-visible:outline-2 focus-visible:outline-white"
+            {...(onOpenUserContextMenu
+              ? bindContextMenu((coords) => onOpenUserContextMenu(msg.authorId, coords), {
+                  stopPropagation: true,
+                })
+              : {})}
+            onClick={() => {
+              if (consumeLongPressClick()) return;
+              onSelectAuthor(msg.authorId);
+            }}
+            className="context-menu-target shrink-0 mt-0.5 cursor-pointer rounded-full focus-visible:outline-2 focus-visible:outline-white"
           >
             <AvatarMedia
               avatarUrl={authorProfile?.avatarUrl ?? null}
@@ -523,9 +583,18 @@ export const ChatMessageRow = memo(function ChatMessageRow({
               <button
                 type="button"
                 data-member-row="true"
-                onClick={() => onSelectAuthor(msg.authorId)}
+                {...(onOpenUserContextMenu
+                  ? bindContextMenu(
+                      (coords) => onOpenUserContextMenu(msg.authorId, coords),
+                      { stopPropagation: true },
+                    )
+                  : {})}
+                onClick={() => {
+                  if (consumeLongPressClick()) return;
+                  onSelectAuthor(msg.authorId);
+                }}
                 style={authorNamePres.style}
-                className={`text-[14.5px] font-semibold text-white hover:underline cursor-pointer ${authorNamePres.className}`}
+                className={`context-menu-target text-[14.5px] font-semibold text-white hover:underline cursor-pointer ${authorNamePres.className}`}
               >
                 {displayName}
               </button>
@@ -592,7 +661,7 @@ export const ChatMessageRow = memo(function ChatMessageRow({
                 <p
                   className={`${
                     jumbo ? 'py-0.5 leading-normal' : 'text-[14.5px] leading-[1.4]'
-                  } text-white/90 whitespace-pre-wrap break-words select-text`}
+                  } text-white/90 whitespace-pre-wrap break-words max-md:select-none md:select-text context-menu-target`}
                 >
                   {segments.map((seg, sIdx) => {
                     if (seg.type === 'mention-special') {
@@ -613,7 +682,17 @@ export const ChatMessageRow = memo(function ChatMessageRow({
                           key={sIdx}
                           type="button"
                           data-member-row="true"
-                          onClick={() => onSelectAuthor(seg.user.id)}
+                          {...(onOpenUserContextMenu
+                            ? bindContextMenu(
+                                (coords) =>
+                                  onOpenUserContextMenu(seg.user.id, coords),
+                                { stopPropagation: true },
+                              )
+                            : {})}
+                          onClick={() => {
+                            if (consumeLongPressClick()) return;
+                            onSelectAuthor(seg.user.id);
+                          }}
                           style={
                             !isMe &&
                             hoisted?.colorStart &&
@@ -624,7 +703,7 @@ export const ChatMessageRow = memo(function ChatMessageRow({
                                 }
                               : undefined
                           }
-                          className={`inline px-1 rounded font-semibold transition-colors cursor-pointer ${
+                          className={`context-menu-target inline px-1 rounded font-semibold transition-colors cursor-pointer ${
                             isMe
                               ? 'bg-amber-500/30 text-amber-100 hover:bg-amber-500/40'
                               : 'bg-white/[0.14] text-white hover:bg-white/[0.22]'
@@ -674,6 +753,7 @@ export const ChatMessageRow = memo(function ChatMessageRow({
                         key={sIdx}
                         text={seg.value}
                         emojiSize={emojiSize}
+                        customEmojis={serverCustomEmojis}
                       />
                     );
                   })}
@@ -708,26 +788,41 @@ export const ChatMessageRow = memo(function ChatMessageRow({
 
               {reactionEntries.length > 0 && (
                 <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                  {reactionEntries.map((r) => (
-                    <button
-                      key={r.emoji}
-                      type="button"
-                      disabled={!canReact}
-                      onClick={() => onToggleReaction(msg, r.emoji)}
-                      className={`px-2 py-0.5 rounded-md border text-xs inline-flex items-center gap-1.5 transition-colors ${
-                        canReact ? 'cursor-pointer' : 'cursor-default opacity-80'
-                      } ${
-                        r.reacted
-                          ? 'bg-white/[0.18] border-white/50 text-white'
-                          : 'bg-white/[0.06] hover:bg-white/[0.12] border-white/10 text-white/80'
-                      }`}
-                    >
-                      <TwemojiImg emoji={r.emoji} className="w-4 h-4" />
-                      <span className="text-[11px] font-semibold tabular-nums">
-                        {r.count}
-                      </span>
-                    </button>
-                  ))}
+                  {reactionEntries.map((r) => {
+                    const customReaction = parseCustomReactionKey(
+                      r.emoji,
+                      serverCustomEmojis,
+                    );
+                    return (
+                      <button
+                        key={r.emoji}
+                        type="button"
+                        disabled={!canReact}
+                        onClick={() => onToggleReaction(msg, r.emoji)}
+                        title={customReaction ? customReaction.label : undefined}
+                        className={`px-2 py-0.5 rounded-md border text-xs inline-flex items-center gap-1.5 transition-colors ${
+                          canReact ? 'cursor-pointer' : 'cursor-default opacity-80'
+                        } ${
+                          r.reacted
+                            ? 'bg-white/[0.18] border-white/50 text-white'
+                            : 'bg-white/[0.06] hover:bg-white/[0.12] border-white/10 text-white/80'
+                        }`}
+                      >
+                        {customReaction ? (
+                          <CustomEmojiImg
+                            name={customReaction.emoji?.name || 'emoji'}
+                            url={customReaction.emoji?.url ?? null}
+                            className="w-4 h-4"
+                          />
+                        ) : (
+                          <TwemojiImg emoji={r.emoji} className="w-4 h-4" />
+                        )}
+                        <span className="text-[11px] font-semibold tabular-nums">
+                          {r.count}
+                        </span>
+                      </button>
+                    );
+                  })}
                   {canReact && (
                     <Tooltip content="Add Reaction" side="top">
                       <button

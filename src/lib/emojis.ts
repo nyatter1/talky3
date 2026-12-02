@@ -669,13 +669,117 @@ export function extractActiveEmojiQuery(
   };
 }
 
+export const MAX_SERVER_EMOJIS = 5;
+
+export interface ServerCustomEmoji {
+  id: string;
+  name: string;
+  url: string;
+  animated?: boolean;
+  createdBy?: string;
+  createdAt?: number;
+}
+
+export const CUSTOM_EMOJI_TOKEN_REGEX =
+  /<:([a-zA-Z0-9_]{1,32}):([a-zA-Z0-9_-]{3,64})>/g;
+
+export function sanitizeEmojiShortcode(raw: string): string {
+  return raw
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9_]+/g, '_')
+    .replace(/^_+|_+$/g, '')
+    .slice(0, 32);
+}
+
+export function buildCustomEmojiToken(
+  emoji: Pick<ServerCustomEmoji, 'id' | 'name'>,
+): string {
+  const safeName = sanitizeEmojiShortcode(emoji.name) || 'emoji';
+  return `<:${safeName}:${emoji.id}>`;
+}
+
+export function parseCustomEmojiToken(
+  token: string,
+): { name: string; id: string } | null {
+  const match = token.match(/^<:([a-zA-Z0-9_]{1,32}):([a-zA-Z0-9_-]{3,64})>$/);
+  if (!match) return null;
+  return { name: match[1], id: match[2] };
+}
+
+export function buildCustomReactionKey(emojiId: string): string {
+  return `ce:${emojiId}`;
+}
+
+export function parseCustomReactionKey(
+  key: string,
+  customEmojis?: ServerCustomEmoji[],
+): { id: string; emoji?: ServerCustomEmoji; label: string } | null {
+  if (!key.startsWith('ce:')) return null;
+  const id = key.slice(3).trim();
+  if (!id) return null;
+  const found = customEmojis?.find((e) => e.id === id);
+  return {
+    id,
+    emoji: found,
+    label: found ? `:${found.name}:` : ':custom_emoji:',
+  };
+}
+
+export function getCustomEmojiByShortcode(
+  code: string,
+  customEmojis?: ServerCustomEmoji[],
+): ServerCustomEmoji | undefined {
+  if (!customEmojis || customEmojis.length === 0) return undefined;
+  const clean = code.trim().toLowerCase();
+  return customEmojis.find((e) => e.name.toLowerCase() === clean);
+}
+
+export function searchCustomEmojis(
+  query: string,
+  customEmojis?: ServerCustomEmoji[],
+  limit = 20,
+): ServerCustomEmoji[] {
+  if (!customEmojis || customEmojis.length === 0) return [];
+  const q = query.trim().toLowerCase().replace(/^:+|:+$/g, '');
+  if (!q) return customEmojis.slice(0, limit);
+
+  const exact: ServerCustomEmoji[] = [];
+  const prefix: ServerCustomEmoji[] = [];
+  const contains: ServerCustomEmoji[] = [];
+
+  for (const entry of customEmojis) {
+    const name = entry.name.toLowerCase();
+    if (name === q) {
+      exact.push(entry);
+    } else if (name.startsWith(q)) {
+      prefix.push(entry);
+    } else if (name.includes(q)) {
+      contains.push(entry);
+    }
+  }
+
+  return [...exact, ...prefix, ...contains].slice(0, limit);
+}
+
+export function formatEmojiTokensForCopy(text: string): string {
+  return text.replace(CUSTOM_EMOJI_TOKEN_REGEX, (_full, name: string) => `:${name}:`);
+}
+
 /**
- * Replaces completed `:shortcode:` and `::shortcode:` tokens with Unicode emojis.
+ * Replaces completed `:shortcode:` and `::shortcode:` tokens with Unicode or custom server emojis.
  */
-export function replaceEmojiShortcodes(text: string): string {
+export function replaceEmojiShortcodes(
+  text: string,
+  customEmojis?: ServerCustomEmoji[],
+): string {
   return text.replace(
     /(^|[\s(])::?([a-zA-Z0-9_+-]{1,32})::?(?=$|[\s.,!?;:)])/g,
     (full, prefix: string, code: string) => {
+      const customFound = getCustomEmojiByShortcode(code, customEmojis);
+      if (customFound) {
+        return `${prefix}${buildCustomEmojiToken(customFound)}`;
+      }
       const found = getEmojiByShortcode(code);
       if (!found) return full;
       return `${prefix}${found.char}`;
@@ -743,9 +847,16 @@ export const EMOJI_TOKEN_REGEX =
 
 export type TextOrEmojiPart =
   | { type: 'text'; value: string }
-  | { type: 'emoji'; value: string };
+  | { type: 'emoji'; value: string }
+  | {
+      type: 'custom-emoji';
+      value: string;
+      id: string;
+      name: string;
+      url: string | null;
+    };
 
-export function splitTextByEmojis(text: string): TextOrEmojiPart[] {
+function splitPlainTextByUnicodeEmojis(text: string): TextOrEmojiPart[] {
   if (!text) return [];
   const parts: TextOrEmojiPart[] = [];
   EMOJI_TOKEN_REGEX.lastIndex = 0;
@@ -764,14 +875,58 @@ export function splitTextByEmojis(text: string): TextOrEmojiPart[] {
   return parts;
 }
 
-export function isJumboEmojiOnly(text: string): boolean {
+export function splitTextByEmojis(
+  text: string,
+  customEmojis?: ServerCustomEmoji[],
+): TextOrEmojiPart[] {
+  if (!text) return [];
+  const customMap = new Map<string, ServerCustomEmoji>();
+  if (customEmojis) {
+    for (const ce of customEmojis) {
+      customMap.set(ce.id, ce);
+    }
+  }
+
+  const parts: TextOrEmojiPart[] = [];
+  CUSTOM_EMOJI_TOKEN_REGEX.lastIndex = 0;
+  let lastIndex = 0;
+  let match: RegExpExecArray | null;
+  while ((match = CUSTOM_EMOJI_TOKEN_REGEX.exec(text)) !== null) {
+    if (match.index > lastIndex) {
+      parts.push(...splitPlainTextByUnicodeEmojis(text.slice(lastIndex, match.index)));
+    }
+    const name = match[1];
+    const id = match[2];
+    const found = customMap.get(id);
+    parts.push({
+      type: 'custom-emoji',
+      value: match[0],
+      id,
+      name: found?.name || name,
+      url: found?.url || null,
+    });
+    lastIndex = CUSTOM_EMOJI_TOKEN_REGEX.lastIndex;
+  }
+  if (lastIndex < text.length) {
+    parts.push(...splitPlainTextByUnicodeEmojis(text.slice(lastIndex)));
+  }
+  return parts;
+}
+
+export function isJumboEmojiOnly(
+  text: string,
+  customEmojis?: ServerCustomEmoji[],
+): boolean {
   const trimmed = text.trim();
   if (!trimmed) return false;
-  const parts = splitTextByEmojis(trimmed);
+  const parts = splitTextByEmojis(trimmed, customEmojis);
   let emojiCount = 0;
   for (const part of parts) {
     if (part.type === 'text') {
       if (part.value.trim().length > 0) return false;
+    } else if (part.type === 'custom-emoji') {
+      if (!part.url) return false;
+      emojiCount += 1;
     } else {
       emojiCount += 1;
     }

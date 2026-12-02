@@ -12,6 +12,7 @@ import {
   deletePersonalServer,
   isServerOwner,
   saveServerAutoMod,
+  saveServerCustomEmojis,
   saveServerItems,
   saveServerOnboarding,
   saveServerRoles,
@@ -60,21 +61,25 @@ import { RolesSettingsTab } from './RolesSettingsTab';
 import { AutoModSettingsTab } from './AutoModSettingsTab';
 import { OnboardingSettingsTab } from './OnboardingSettingsTab';
 import { ServerOnboardingModal } from './ServerOnboardingModal';
+import { ServerEmojisSettingsTab } from './ServerEmojisSettingsTab';
+import { MAX_SERVER_EMOJIS } from '../lib/emojis';
 
 interface ServerSettingsPageProps {
   user: UserProfile;
   server: ServerProfile;
   members: UserProfile[];
+  initialTab?: ServerSettingsTab | null;
   onServerUpdated: (updated: ServerProfile) => void;
   onServerDeleted?: (serverId: string) => void;
   onClose: () => void;
 }
 
-type ServerSettingsTab =
+export type ServerSettingsTab =
   | 'overview'
   | 'name-style'
   | 'theme'
   | 'channels'
+  | 'emojis'
   | 'roles'
   | 'onboarding'
   | 'automod';
@@ -90,12 +95,13 @@ export function ServerSettingsPage({
   user,
   server,
   members,
+  initialTab,
   onServerUpdated,
   onServerDeleted,
   onClose,
 }: ServerSettingsPageProps) {
-  const [activeTab, setActiveTab] = useState<ServerSettingsTab>('overview');
-  const [mobileShowNav, setMobileShowNav] = useState(true);
+  const [activeTab, setActiveTab] = useState<ServerSettingsTab>(initialTab || 'overview');
+  const [mobileShowNav, setMobileShowNav] = useState(!initialTab);
   const [draft, setDraft] = useState<ServerProfile>(server);
   const [pendingCrop, setPendingCrop] = useState<PendingCrop | null>(null);
   const [itemModal, setItemModal] = useState<{
@@ -126,6 +132,7 @@ export function ServerSettingsPage({
     'server-icon'?: { previewUrl: string; promise: Promise<string> };
     banner?: { previewUrl: string; promise: Promise<string> };
   }>({});
+  const uploadedEmojiUrlsRef = useRef<Set<string>>(new Set());
 
   const owner = isServerOwner(user, server);
   const canEditOverview = canManageServer(user, server);
@@ -140,11 +147,19 @@ export function ServerSettingsPage({
     const tabs: ServerSettingsTab[] = [];
     if (canEditOverview) tabs.push('overview', 'name-style', 'theme');
     if (canEditChannels) tabs.push('channels');
+    if (owner) tabs.push('emojis');
     if (canEditRoles) tabs.push('roles');
     if (canEditOnboarding) tabs.push('onboarding');
     if (canEditAutoMod) tabs.push('automod');
     return tabs;
-  }, [canEditOverview, canEditChannels, canEditRoles, canEditOnboarding, canEditAutoMod]);
+  }, [canEditOverview, canEditChannels, owner, canEditRoles, canEditOnboarding, canEditAutoMod]);
+
+  useEffect(() => {
+    if (initialTab && allowedTabs.includes(initialTab)) {
+      setActiveTab(initialTab);
+      setMobileShowNav(false);
+    }
+  }, [initialTab, allowedTabs]);
 
   useEffect(() => {
     if (allowedTabs.length > 0 && !allowedTabs.includes(activeTab)) {
@@ -162,6 +177,10 @@ export function ServerSettingsPage({
     return () => {
       revokeBlobUrl(pendingUploadsRef.current['server-icon']?.previewUrl);
       revokeBlobUrl(pendingUploadsRef.current.banner?.previewUrl);
+      for (const url of uploadedEmojiUrlsRef.current) {
+        removeMediaFromRegistryAndCloudinary(url).catch(() => {});
+      }
+      uploadedEmojiUrlsRef.current.clear();
     };
   }, []);
 
@@ -194,6 +213,7 @@ export function ServerSettingsPage({
       JSON.stringify(draft.nameStyle) !== JSON.stringify(server.nameStyle) ||
       JSON.stringify(draft.theme) !== JSON.stringify(server.theme) ||
       JSON.stringify(draft.items) !== JSON.stringify(server.items) ||
+      JSON.stringify(draft.customEmojis || []) !== JSON.stringify(server.customEmojis || []) ||
       JSON.stringify(draft.roles) !== JSON.stringify(server.roles) ||
       JSON.stringify(draft.memberRoles) !== JSON.stringify(server.memberRoles) ||
       JSON.stringify(draft.autoMod) !== JSON.stringify(server.autoMod) ||
@@ -299,6 +319,10 @@ export function ServerSettingsPage({
         .then((oldUrl) => removeMediaFromRegistryAndCloudinary(oldUrl))
         .catch(() => {});
     }
+    for (const url of uploadedEmojiUrlsRef.current) {
+      removeMediaFromRegistryAndCloudinary(url).catch(() => {});
+    }
+    uploadedEmojiUrlsRef.current.clear();
     pendingUploadsRef.current = {};
     setDraft(server);
     setSaveError('');
@@ -410,6 +434,26 @@ export function ServerSettingsPage({
       }
 
       if (
+        owner &&
+        JSON.stringify(draftSnapshot.customEmojis || []) !==
+          JSON.stringify(serverSnapshot.customEmojis || [])
+      ) {
+        const emojisRes = await saveServerCustomEmojis(
+          user,
+          finalServer,
+          draftSnapshot.customEmojis || [],
+        );
+        if (!emojisRes.ok) {
+          setSaveError(emojisRes.error || 'Could not save server emojis.');
+          return;
+        }
+        finalServer = {
+          ...finalServer,
+          customEmojis: emojisRes.customEmojis ?? finalServer.customEmojis,
+        };
+      }
+
+      if (
         canEditAutoMod &&
         JSON.stringify(draftSnapshot.autoMod) !==
           JSON.stringify(serverSnapshot.autoMod)
@@ -429,6 +473,7 @@ export function ServerSettingsPage({
         };
       }
 
+      uploadedEmojiUrlsRef.current.clear();
       pendingUploadsRef.current = {};
       hasUnsavedChangesRef.current = false;
       setDraft(finalServer);
@@ -534,6 +579,7 @@ export function ServerSettingsPage({
     'name-style': 'Server Name',
     theme: 'Appearance & Theme',
     channels: 'Channels & Dividers',
+    emojis: 'Server Emojis',
     roles: 'Roles',
     onboarding: 'Onboarding',
     automod: 'AutoMod',
@@ -636,7 +682,7 @@ export function ServerSettingsPage({
             </>
           )}
 
-          {(canEditChannels || canEditRoles) && (
+          {(canEditChannels || canEditRoles || owner) && (
             <div className={canEditOverview ? 'border-t border-white/[0.08] pt-3 mt-3 space-y-0.5' : 'space-y-0.5'}>
               <p className="px-2.5 pb-1.5 text-[11px] font-bold uppercase tracking-wider text-white/45">
                 Channels &amp; Roles
@@ -652,6 +698,25 @@ export function ServerSettingsPage({
                   }`}
                 >
                   <span>Channels &amp; Dividers</span>
+                  <ChevronRight className="w-4 h-4 text-white/35 md:hidden" />
+                </button>
+              )}
+              {owner && (
+                <button
+                  type="button"
+                  onClick={() => selectServerTab('emojis')}
+                  className={`w-full text-left px-2.5 py-2 md:py-1.5 rounded-[6px] text-[15px] flex items-center justify-between transition-colors cursor-pointer ${
+                    activeTab === 'emojis'
+                      ? 'font-semibold text-white bg-white/[0.13] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
+                      : 'font-medium text-white/60 hover:text-white/90 hover:bg-white/[0.06]'
+                  }`}
+                >
+                  <span className="flex items-center gap-2">
+                    <span>Emojis</span>
+                    <span className="text-[11px] font-mono text-white/45 tabular-nums">
+                      {(draft.customEmojis || []).length}/{MAX_SERVER_EMOJIS}
+                    </span>
+                  </span>
                   <ChevronRight className="w-4 h-4 text-white/35 md:hidden" />
                 </button>
               )}
@@ -673,7 +738,7 @@ export function ServerSettingsPage({
           )}
 
           {(canEditOnboarding || canEditAutoMod) && (
-            <div className={(canEditOverview || canEditChannels || canEditRoles) ? 'border-t border-white/[0.08] pt-3 mt-3 space-y-0.5' : 'space-y-0.5'}>
+            <div className={(canEditOverview || canEditChannels || canEditRoles || owner) ? 'border-t border-white/[0.08] pt-3 mt-3 space-y-0.5' : 'space-y-0.5'}>
               <p className="px-2.5 pb-1.5 text-[11px] font-bold uppercase tracking-wider text-white/45">
                 Community &amp; Moderation
               </p>
@@ -2213,6 +2278,28 @@ export function ServerSettingsPage({
                   </div>
                 </div>
               </div>
+            ) : activeTab === 'emojis' ? (
+              <ServerEmojisSettingsTab
+                serverName={draft.name || server.name}
+                userId={user.id}
+                emojis={draft.customEmojis || []}
+                isOwner={owner}
+                onChangeEmojis={(nextEmojis) =>
+                  setDraft((prev) => ({
+                    ...prev,
+                    customEmojis: nextEmojis,
+                  }))
+                }
+                onTrackUploadedUrl={(url) => {
+                  uploadedEmojiUrlsRef.current.add(url);
+                }}
+                onDiscardUploadedUrl={(url) => {
+                  if (uploadedEmojiUrlsRef.current.has(url)) {
+                    uploadedEmojiUrlsRef.current.delete(url);
+                    removeMediaFromRegistryAndCloudinary(url).catch(() => {});
+                  }
+                }}
+              />
             ) : activeTab === 'roles' ? (
               <RolesSettingsTab
                 server={draft}

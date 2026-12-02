@@ -1,6 +1,7 @@
 import type { UserProfile } from './storage';
 import type { ChannelMessage, MessageMentions } from './messages';
 import type { ServerChannelItem } from './serverStyles';
+import type { ServerCustomEmoji } from './emojis';
 
 export type MentionCandidate =
   | {
@@ -195,15 +196,15 @@ export function extractMessageMentions(
   };
 }
 
-export function doesMessageMentionUser(
+export function classifyMessageNotification(
   msg: ChannelMessage,
   targetUser: UserProfile,
   allowEveryone = true,
-): boolean {
-  if (!targetUser?.id) return false;
-  if (allowEveryone && msg.mentions?.everyone) return true;
-  if (msg.mentions?.userIds?.includes(targetUser.id)) return true;
-  if (msg.replyTo?.authorId === targetUser.id) return true;
+): 'reply' | 'mention' | null {
+  if (!targetUser?.id) return null;
+  if (msg.replyTo?.authorId === targetUser.id) return 'reply';
+  if (allowEveryone && msg.mentions?.everyone) return 'mention';
+  if (msg.mentions?.userIds?.includes(targetUser.id)) return 'mention';
 
   const targetUsername = (targetUser.username || '').trim().toLowerCase();
   const hasStoredMentions = msg.mentions !== undefined;
@@ -213,15 +214,23 @@ export function doesMessageMentionUser(
     const handle = match[2].toLowerCase();
     if (handle === 'everyone' || handle === 'here') {
       if (allowEveryone && !hasStoredMentions) {
-        return true;
+        return 'mention';
       }
       continue;
     }
     if (targetUsername && handle === targetUsername) {
-      return true;
+      return 'mention';
     }
   }
-  return false;
+  return null;
+}
+
+export function doesMessageMentionUser(
+  msg: ChannelMessage,
+  targetUser: UserProfile,
+  allowEveryone = true,
+): boolean {
+  return classifyMessageNotification(msg, targetUser, allowEveryone) !== null;
 }
 
 export type MessageSegment =
@@ -387,16 +396,23 @@ export function parseMarkdownInline(text: string): MarkdownInlineToken[] {
   return tokens;
 }
 
+export type NotificationKind = 'mention' | 'reply' | 'dm';
+
 export interface SilentMentionToast {
   id: string;
+  kind: NotificationKind;
   serverId: string;
   serverName: string;
   channelId: string;
   channelName: string;
+  messageId?: string;
+  dmId?: string;
+  peerId?: string;
   authorId: string;
   authorName: string;
   authorAvatarUrl: string | null;
   authorAvatarColor: string;
+  customEmojis?: ServerCustomEmoji[];
   preview: string;
   createdAt: number;
 }

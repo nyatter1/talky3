@@ -63,6 +63,14 @@ import {
   type ServerThemeConfig,
 } from './serverStyles';
 
+import {
+  MAX_SERVER_EMOJIS,
+  sanitizeEmojiShortcode,
+  type ServerCustomEmoji,
+} from './emojis';
+
+export { MAX_SERVER_EMOJIS, type ServerCustomEmoji };
+
 export const DEFAULT_SERVER_ID = 'talky_hq';
 export const DEFAULT_SERVER_OWNER_EMAIL = 'developer@gmail.com';
 export const TALKY_HQ_TEMPLATE_VERSION = 5;
@@ -113,6 +121,7 @@ export interface ServerProfile {
   roles: ServerRole[];
   memberRoles: Record<string, string[]>;
   memberTimeouts?: Record<string, number>;
+  customEmojis?: ServerCustomEmoji[];
   autoMod: ServerAutoModConfig;
   onboarding: ServerOnboardingConfig;
   onboardingProgress?: Record<string, UserOnboardingProgress>;
@@ -757,6 +766,53 @@ function normalizeMemberTimeouts(raw: unknown): Record<string, number> {
   return out;
 }
 
+function normalizeServerCustomEmojis(raw: unknown): ServerCustomEmoji[] {
+  if (!raw) return [];
+  const rawList = Array.isArray(raw)
+    ? raw
+    : typeof raw === 'object'
+      ? Object.values(raw as Record<string, unknown>)
+      : [];
+
+  const result: ServerCustomEmoji[] = [];
+  const usedIds = new Set<string>();
+  const usedNames = new Set<string>();
+
+  for (const entry of rawList) {
+    if (!entry || typeof entry !== 'object') continue;
+    const obj = entry as Partial<ServerCustomEmoji>;
+    const url = safeMediaUrl(obj.url);
+    if (!url) continue;
+    const rawId = typeof obj.id === 'string' ? obj.id.trim().replace(/[^a-zA-Z0-9_-]/g, '') : '';
+    const id = rawId || `ce_${result.length + 1}`;
+    if (usedIds.has(id)) continue;
+    let name = sanitizeEmojiShortcode(typeof obj.name === 'string' ? obj.name : '') || `emoji_${result.length + 1}`;
+    if (name.length < 2) {
+      name = `${name}_1`;
+    }
+    if (usedNames.has(name)) {
+      let suffix = 2;
+      while (usedNames.has(`${name.slice(0, 28)}_${suffix}`)) suffix += 1;
+      name = `${name.slice(0, 28)}_${suffix}`;
+    }
+    usedIds.add(id);
+    usedNames.add(name);
+    result.push({
+      id,
+      name,
+      url,
+      ...(obj.animated ? { animated: true } : {}),
+      ...(typeof obj.createdBy === 'string' && obj.createdBy ? { createdBy: obj.createdBy } : {}),
+      ...(typeof obj.createdAt === 'number' && Number.isFinite(obj.createdAt)
+        ? { createdAt: obj.createdAt }
+        : {}),
+    });
+    if (result.length >= MAX_SERVER_EMOJIS) break;
+  }
+
+  return result;
+}
+
 export function createDefaultServerProfile(): ServerProfile {
   return {
     id: DEFAULT_SERVER_ID,
@@ -775,6 +831,7 @@ export function createDefaultServerProfile(): ServerProfile {
     roles: createTalkyHqRolesList(),
     memberRoles: {},
     memberTimeouts: {},
+    customEmojis: [],
     autoMod: { ...DEFAULT_SERVER_AUTOMOD },
     onboarding: { ...DEFAULT_SERVER_ONBOARDING, defaultChannelIds: [], prompts: [] },
     onboardingProgress: {},
@@ -783,11 +840,12 @@ export function createDefaultServerProfile(): ServerProfile {
 }
 
 export function normalizeServerProfile(
-  raw: (Partial<Omit<ServerProfile, 'items' | 'roles' | 'memberRoles' | 'memberTimeouts' | 'autoMod' | 'onboarding' | 'onboardingProgress'>> & {
+  raw: (Partial<Omit<ServerProfile, 'items' | 'roles' | 'memberRoles' | 'memberTimeouts' | 'customEmojis' | 'autoMod' | 'onboarding' | 'onboardingProgress'>> & {
     items?: unknown;
     roles?: unknown;
     memberRoles?: unknown;
     memberTimeouts?: unknown;
+    customEmojis?: unknown;
     autoMod?: Partial<ServerAutoModConfig> | null;
     onboarding?: Partial<ServerOnboardingConfig> | null;
     onboardingProgress?: unknown;
@@ -838,6 +896,7 @@ export function normalizeServerProfile(
     memberRoles:
       raw?.memberRoles !== undefined ? normalizeMemberRoles(raw.memberRoles) : {},
     memberTimeouts: normalizeMemberTimeouts(raw?.memberTimeouts),
+    customEmojis: normalizeServerCustomEmojis(raw?.customEmojis),
     autoMod: normalizeServerAutoMod(raw?.autoMod),
     onboarding: normalizeServerOnboarding(raw?.onboarding),
     onboardingProgress: normalizeOnboardingProgressMap(raw?.onboardingProgress),
@@ -1570,6 +1629,11 @@ export async function deletePersonalServer(
         removeMediaFromRegistryAndCloudinary(item.emojiUrl).catch(() => {});
       }
     }
+    for (const ce of server.customEmojis || []) {
+      if (ce.url) {
+        removeMediaFromRegistryAndCloudinary(ce.url).catch(() => {});
+      }
+    }
 
     return { ok: true };
   } catch (err) {
@@ -2090,6 +2154,49 @@ export async function completeServerOnboarding(
     return { ok: true };
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'Could not save onboarding choices.';
+    return { ok: false, error: msg };
+  }
+}
+
+export async function saveServerCustomEmojis(
+  actingUser: UserProfile,
+  server: ServerProfile,
+  emojis: ServerCustomEmoji[],
+): Promise<{ ok: boolean; customEmojis?: ServerCustomEmoji[]; error?: string }> {
+  if (!isServerOwner(actingUser, server)) {
+    return { ok: false, error: 'Only the server owner can manage custom server emojis.' };
+  }
+  if (emojis.length > MAX_SERVER_EMOJIS) {
+    return {
+      ok: false,
+      error: `Servers can have at most ${MAX_SERVER_EMOJIS} custom emojis.`,
+    };
+  }
+
+  const serverId = server.id || DEFAULT_SERVER_ID;
+  const cleanList = normalizeServerCustomEmojis(emojis);
+  const indexed: Record<string, ServerCustomEmoji> = {};
+  const nextUrls = new Set<string>();
+  for (const ce of cleanList) {
+    indexed[ce.id] = ce;
+    nextUrls.add(ce.url);
+  }
+
+  try {
+    await dbUpdate(dbRef(`servers/${serverId}`), {
+      customEmojis: Object.keys(indexed).length > 0 ? indexed : null,
+      updatedAt: Date.now(),
+    });
+
+    for (const prevEmoji of server.customEmojis || []) {
+      if (prevEmoji.url && !nextUrls.has(prevEmoji.url)) {
+        removeMediaFromRegistryAndCloudinary(prevEmoji.url).catch(() => {});
+      }
+    }
+
+    return { ok: true, customEmojis: cleanList };
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : 'Could not save server emojis.';
     return { ok: false, error: msg };
   }
 }

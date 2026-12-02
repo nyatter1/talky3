@@ -8,6 +8,7 @@ import {
   Plane,
   Search,
   Smile,
+  Sparkles,
   Trophy,
   Utensils,
   X,
@@ -21,14 +22,21 @@ import {
   loadSavedSkinTone,
   recordRecentEmoji,
   saveSkinTone,
+  searchCustomEmojis,
   searchEmojis,
   type EmojiCategoryId,
   type EmojiEntry,
+  type ServerCustomEmoji,
 } from '../lib/emojis';
-import { TwemojiImg } from './Twemoji';
+import { CustomEmojiImg, TwemojiImg } from './Twemoji';
+
+type EmojiBoardTabId = 'server' | EmojiCategoryId;
 
 interface EmojiBoardProps {
   onSelect: (emojiChar: string) => void;
+  customEmojis?: ServerCustomEmoji[];
+  serverName?: string;
+  onSelectCustomEmoji?: (emoji: ServerCustomEmoji) => void;
   title?: string;
   className?: string;
 }
@@ -56,13 +64,27 @@ function renderCategoryIcon(id: EmojiCategoryId, className = 'w-4 h-4') {
   }
 }
 
-export function EmojiBoard({ onSelect, title, className = '' }: EmojiBoardProps) {
+export function EmojiBoard({
+  onSelect,
+  customEmojis,
+  serverName,
+  onSelectCustomEmoji,
+  title,
+  className = '',
+}: EmojiBoardProps) {
+  const hasServerEmojis = Boolean(customEmojis && customEmojis.length > 0 && onSelectCustomEmoji);
   const [search, setSearch] = useState('');
-  const [activeCategory, setActiveCategory] = useState<EmojiCategoryId>('recent');
+  const [activeCategory, setActiveCategory] = useState<EmojiBoardTabId>(() =>
+    hasServerEmojis ? 'server' : 'recent',
+  );
   const [skinTone, setSkinTone] = useState<number>(() => loadSavedSkinTone());
   const [tonePickerOpen, setTonePickerOpen] = useState(false);
   const [recentChars, setRecentChars] = useState<string[]>(() => loadRecentEmojis());
-  const [hoveredEmoji, setHoveredEmoji] = useState<EmojiEntry | null>(null);
+  const [hoveredItem, setHoveredItem] = useState<
+    | { kind: 'standard'; entry: EmojiEntry }
+    | { kind: 'custom'; emoji: ServerCustomEmoji }
+    | null
+  >(null);
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const sectionRefs = useRef<Record<string, HTMLDivElement | null>>({});
@@ -110,13 +132,41 @@ export function EmojiBoard({ onSelect, title, className = '' }: EmojiBoardProps)
     return sections;
   }, [recentEntries]);
 
+  const customSearchResults = useMemo(() => {
+    const q = search.trim();
+    if (!q || !hasServerEmojis) return [];
+    return searchCustomEmojis(q, customEmojis, 20);
+  }, [search, hasServerEmojis, customEmojis]);
+
   const searchResults = useMemo(() => {
     const q = search.trim();
     if (!q) return null;
     return searchEmojis(q, 120);
   }, [search]);
 
-  const previewEmoji = hoveredEmoji ?? searchResults?.[0] ?? recentEntries[0] ?? EMOJI_CATALOG[0];
+  const previewTarget = useMemo(() => {
+    if (hoveredItem) return hoveredItem;
+    if (searchResults !== null) {
+      if (customSearchResults[0]) {
+        return { kind: 'custom' as const, emoji: customSearchResults[0] };
+      }
+      if (searchResults[0]) {
+        return { kind: 'standard' as const, entry: searchResults[0] };
+      }
+    }
+    if (hasServerEmojis && customEmojis?.[0]) {
+      return { kind: 'custom' as const, emoji: customEmojis[0] };
+    }
+    const fallback = recentEntries[0] ?? EMOJI_CATALOG[0];
+    return fallback ? { kind: 'standard' as const, entry: fallback } : null;
+  }, [
+    hoveredItem,
+    searchResults,
+    customSearchResults,
+    hasServerEmojis,
+    customEmojis,
+    recentEntries,
+  ]);
 
   function handlePickEmoji(entry: EmojiEntry) {
     const resolved = applySkinTone(entry, skinTone);
@@ -125,7 +175,7 @@ export function EmojiBoard({ onSelect, title, className = '' }: EmojiBoardProps)
     onSelect(resolved);
   }
 
-  function handleJumpToCategory(catId: EmojiCategoryId) {
+  function handleJumpToCategory(catId: EmojiBoardTabId) {
     setSearch('');
     setActiveCategory(catId);
     requestAnimationFrame(() => {
@@ -138,6 +188,9 @@ export function EmojiBoard({ onSelect, title, className = '' }: EmojiBoardProps)
       }
     });
   }
+
+  const totalSearchCount =
+    (customSearchResults?.length || 0) + (searchResults?.length || 0);
 
   return (
     <div
@@ -218,6 +271,21 @@ export function EmojiBoard({ onSelect, title, className = '' }: EmojiBoardProps)
           aria-label="Emoji categories"
           className="w-10 shrink-0 border-r border-white/[0.08] bg-[#0a0a0b] py-1.5 flex flex-col items-center gap-1 overflow-y-auto no-scrollbar"
         >
+          {hasServerEmojis && (
+            <button
+              type="button"
+              onClick={() => handleJumpToCategory('server')}
+              title={serverName ? `${serverName} Emojis` : 'Server Emojis'}
+              aria-label="Server Emojis"
+              className={`w-8 h-8 rounded-lg flex items-center justify-center transition-colors shrink-0 cursor-pointer ${
+                !searchResults && activeCategory === 'server'
+                  ? 'bg-white/[0.15] text-white'
+                  : 'text-white/55 hover:text-white/95 hover:bg-white/[0.08]'
+              }`}
+            >
+              <Sparkles className="w-4 h-4" />
+            </button>
+          )}
           {EMOJI_CATEGORIES.map((cat) => {
             const isActive = !searchResults && activeCategory === cat.id;
             return (
@@ -245,11 +313,15 @@ export function EmojiBoard({ onSelect, title, className = '' }: EmojiBoardProps)
           onScroll={() => {
             if (searchResults || !scrollRef.current) return;
             const top = scrollRef.current.scrollTop;
-            let current: EmojiCategoryId = groupedSections[0]?.id || 'recent';
-            for (const sec of groupedSections) {
-              const el = sectionRefs.current[sec.id];
+            const orderedIds: EmojiBoardTabId[] = [
+              ...(hasServerEmojis ? (['server'] as const) : []),
+              ...groupedSections.map((s) => s.id),
+            ];
+            let current: EmojiBoardTabId = orderedIds[0] || 'recent';
+            for (const secId of orderedIds) {
+              const el = sectionRefs.current[secId];
               if (el && el.offsetTop - 24 <= top) {
-                current = sec.id;
+                current = secId;
               }
             }
             if (current !== activeCategory) {
@@ -259,7 +331,7 @@ export function EmojiBoard({ onSelect, title, className = '' }: EmojiBoardProps)
           className="flex-1 min-w-0 overflow-y-auto px-2 py-2 space-y-3"
         >
           {searchResults ? (
-            searchResults.length === 0 ? (
+            totalSearchCount === 0 ? (
               <div className="h-full flex flex-col items-center justify-center text-center px-4">
                 <p className="text-xs font-semibold text-white/75">No matching emojis</p>
                 <p className="text-[11px] text-white/45 mt-1">
@@ -267,75 +339,150 @@ export function EmojiBoard({ onSelect, title, className = '' }: EmojiBoardProps)
                 </p>
               </div>
             ) : (
-              <div>
-                <p className="px-1 pb-1.5 text-[11px] font-bold uppercase tracking-wider text-white/45">
-                  Search Results ({searchResults.length})
-                </p>
-                <div className="grid grid-cols-7 sm:grid-cols-8 gap-0.5">
-                  {searchResults.map((entry) => {
-                    const char = applySkinTone(entry, skinTone);
-                    return (
-                      <button
-                        key={`${entry.name}_${entry.char}`}
-                        type="button"
-                        onMouseEnter={() => setHoveredEmoji(entry)}
-                        onClick={() => handlePickEmoji(entry)}
-                        title={`:${entry.name}:`}
-                        aria-label={entry.name}
-                        className="h-9 w-full rounded-lg hover:bg-white/[0.14] active:scale-95 flex items-center justify-center transition-colors cursor-pointer"
-                      >
-                        <TwemojiImg emoji={char} className="w-6 h-6" />
-                      </button>
-                    );
-                  })}
-                </div>
+              <div className="space-y-3">
+                {customSearchResults.length > 0 && onSelectCustomEmoji && (
+                  <div>
+                    <p className="px-1 pb-1.5 text-[11px] font-bold uppercase tracking-wider text-white/55">
+                      {serverName ? `${serverName} Emojis` : 'Server Emojis'} (
+                      {customSearchResults.length})
+                    </p>
+                    <div className="grid grid-cols-7 sm:grid-cols-8 gap-0.5">
+                      {customSearchResults.map((emoji) => (
+                        <button
+                          key={emoji.id}
+                          type="button"
+                          onMouseEnter={() => setHoveredItem({ kind: 'custom', emoji })}
+                          onClick={() => onSelectCustomEmoji(emoji)}
+                          title={`:${emoji.name}:`}
+                          aria-label={emoji.name}
+                          className="h-9 w-full rounded-lg hover:bg-white/[0.14] active:scale-95 flex items-center justify-center transition-colors cursor-pointer"
+                        >
+                          <CustomEmojiImg name={emoji.name} url={emoji.url} className="w-6 h-6" />
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {searchResults.length > 0 && (
+                  <div>
+                    <p className="px-1 pb-1.5 text-[11px] font-bold uppercase tracking-wider text-white/45">
+                      Search Results ({searchResults.length})
+                    </p>
+                    <div className="grid grid-cols-7 sm:grid-cols-8 gap-0.5">
+                      {searchResults.map((entry) => {
+                        const char = applySkinTone(entry, skinTone);
+                        return (
+                          <button
+                            key={`${entry.name}_${entry.char}`}
+                            type="button"
+                            onMouseEnter={() =>
+                              setHoveredItem({ kind: 'standard', entry })
+                            }
+                            onClick={() => handlePickEmoji(entry)}
+                            title={`:${entry.name}:`}
+                            aria-label={entry.name}
+                            className="h-9 w-full rounded-lg hover:bg-white/[0.14] active:scale-95 flex items-center justify-center transition-colors cursor-pointer"
+                          >
+                            <TwemojiImg emoji={char} className="w-6 h-6" />
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
               </div>
             )
           ) : (
-            groupedSections.map((section) => (
-              <div
-                key={section.id}
-                ref={(el) => {
-                  sectionRefs.current[section.id] = el;
-                }}
-              >
-                <p className="sticky top-0 z-10 bg-[#0e0e0f] px-1 py-1 text-[11px] font-bold uppercase tracking-wider text-white/50">
-                  {section.label}
-                </p>
-                <div className="grid grid-cols-7 sm:grid-cols-8 gap-0.5 mt-0.5">
-                  {section.items.map((entry, idx) => {
-                    const char = applySkinTone(entry, skinTone);
-                    return (
+            <>
+              {hasServerEmojis && customEmojis && onSelectCustomEmoji && (
+                <div
+                  ref={(el) => {
+                    sectionRefs.current['server'] = el;
+                  }}
+                >
+                  <p className="sticky top-0 z-10 bg-[#0e0e0f] px-1 py-1 text-[11px] font-bold uppercase tracking-wider text-white/60">
+                    {serverName ? `${serverName} Emojis` : 'Server Emojis'}
+                  </p>
+                  <div className="grid grid-cols-7 sm:grid-cols-8 gap-0.5 mt-0.5">
+                    {customEmojis.map((emoji) => (
                       <button
-                        key={`${section.id}_${entry.name}_${idx}`}
+                        key={emoji.id}
                         type="button"
-                        onMouseEnter={() => setHoveredEmoji(entry)}
-                        onClick={() => handlePickEmoji(entry)}
-                        title={`:${entry.name}:`}
-                        aria-label={entry.name}
+                        onMouseEnter={() => setHoveredItem({ kind: 'custom', emoji })}
+                        onClick={() => onSelectCustomEmoji(emoji)}
+                        title={`:${emoji.name}:`}
+                        aria-label={emoji.name}
                         className="h-9 w-full rounded-lg hover:bg-white/[0.14] active:scale-95 flex items-center justify-center transition-colors cursor-pointer"
                       >
-                        <TwemojiImg emoji={char} className="w-6 h-6" />
+                        <CustomEmojiImg name={emoji.name} url={emoji.url} className="w-6 h-6" />
                       </button>
-                    );
-                  })}
+                    ))}
+                  </div>
                 </div>
-              </div>
-            ))
+              )}
+
+              {groupedSections.map((section) => (
+                <div
+                  key={section.id}
+                  ref={(el) => {
+                    sectionRefs.current[section.id] = el;
+                  }}
+                >
+                  <p className="sticky top-0 z-10 bg-[#0e0e0f] px-1 py-1 text-[11px] font-bold uppercase tracking-wider text-white/50">
+                    {section.label}
+                  </p>
+                  <div className="grid grid-cols-7 sm:grid-cols-8 gap-0.5 mt-0.5">
+                    {section.items.map((entry, idx) => {
+                      const char = applySkinTone(entry, skinTone);
+                      return (
+                        <button
+                          key={`${section.id}_${entry.name}_${idx}`}
+                          type="button"
+                          onMouseEnter={() =>
+                            setHoveredItem({ kind: 'standard', entry })
+                          }
+                          onClick={() => handlePickEmoji(entry)}
+                          title={`:${entry.name}:`}
+                          aria-label={entry.name}
+                          className="h-9 w-full rounded-lg hover:bg-white/[0.14] active:scale-95 flex items-center justify-center transition-colors cursor-pointer"
+                        >
+                          <TwemojiImg emoji={char} className="w-6 h-6" />
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
+            </>
           )}
         </div>
       </div>
 
       {/* Bottom Preview Bar (like Discord) */}
       <div className="h-10 px-3 border-t border-white/[0.08] bg-[#0a0a0b] flex items-center gap-2.5 shrink-0">
-        {previewEmoji ? (
+        {previewTarget?.kind === 'custom' ? (
+          <>
+            <CustomEmojiImg
+              name={previewTarget.emoji.name}
+              url={previewTarget.emoji.url}
+              className="w-5 h-5 shrink-0"
+            />
+            <span className="text-xs font-mono text-white/80 truncate">
+              :{previewTarget.emoji.name}:
+            </span>
+            <span className="ml-auto text-[10px] font-semibold uppercase tracking-wider text-white/40 shrink-0">
+              Server
+            </span>
+          </>
+        ) : previewTarget?.kind === 'standard' ? (
           <>
             <TwemojiImg
-              emoji={applySkinTone(previewEmoji, skinTone)}
+              emoji={applySkinTone(previewTarget.entry, skinTone)}
               className="w-5 h-5 shrink-0"
             />
             <span className="text-xs font-mono text-white/75 truncate">
-              :{previewEmoji.name}:
+              :{previewTarget.entry.name}:
             </span>
           </>
         ) : (
@@ -349,19 +496,24 @@ export function EmojiBoard({ onSelect, title, className = '' }: EmojiBoardProps)
 interface EmojiAutocompletePopupProps {
   query: string;
   results: EmojiEntry[];
+  customResults?: ServerCustomEmoji[];
   selectedIndex: number;
   onHoverIndex: (idx: number) => void;
   onSelect: (entry: EmojiEntry) => void;
+  onSelectCustom?: (emoji: ServerCustomEmoji) => void;
 }
 
 export function EmojiAutocompletePopup({
   query,
   results,
+  customResults = [],
   selectedIndex,
   onHoverIndex,
   onSelect,
+  onSelectCustom,
 }: EmojiAutocompletePopupProps) {
-  if (results.length === 0) return null;
+  const total = customResults.length + results.length;
+  if (total === 0) return null;
 
   return (
     <div
@@ -375,13 +527,40 @@ export function EmojiAutocompletePopup({
         <span className="hidden sm:inline text-white/35">Tab or Enter to insert</span>
       </div>
       <div className="max-h-56 overflow-y-auto p-1 space-y-0.5">
-        {results.map((entry, idx) => {
+        {customResults.map((emoji, idx) => {
           const active = idx === selectedIndex;
+          return (
+            <button
+              key={`custom_${emoji.id}`}
+              type="button"
+              onMouseEnter={() => onHoverIndex(idx)}
+              onMouseDown={(e) => {
+                e.preventDefault();
+                onSelectCustom?.(emoji);
+              }}
+              className={`w-full px-2.5 py-1.5 rounded-lg flex items-center justify-between gap-3 text-left transition-colors cursor-pointer ${
+                active ? 'bg-white/[0.14] text-white' : 'text-white/80 hover:bg-white/[0.07]'
+              }`}
+            >
+              <div className="flex items-center gap-2.5 min-w-0">
+                <CustomEmojiImg name={emoji.name} url={emoji.url} className="w-5 h-5 shrink-0" />
+                <span className="text-xs font-mono truncate">:{emoji.name}:</span>
+              </div>
+              <span className="text-[10px] font-semibold uppercase tracking-wider text-white/40 shrink-0">
+                Server
+              </span>
+            </button>
+          );
+        })}
+
+        {results.map((entry, idx) => {
+          const combinedIdx = customResults.length + idx;
+          const active = combinedIdx === selectedIndex;
           return (
             <button
               key={`${entry.name}_${entry.char}`}
               type="button"
-              onMouseEnter={() => onHoverIndex(idx)}
+              onMouseEnter={() => onHoverIndex(combinedIdx)}
               onMouseDown={(e) => {
                 e.preventDefault();
                 onSelect(entry);

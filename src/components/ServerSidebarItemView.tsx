@@ -1,4 +1,4 @@
-import type { CSSProperties } from 'react';
+import type { CSSProperties, HTMLAttributes } from 'react';
 import {
   ChevronDown,
   Compass,
@@ -180,6 +180,7 @@ interface DividerRowProps extends DragProps {
   onEdit?: () => void;
   onDuplicate?: () => void;
   onDelete?: () => void;
+  contextMenuProps?: HTMLAttributes<HTMLElement>;
 }
 
 export function DividerRowView({
@@ -199,6 +200,7 @@ export function DividerRowView({
   onDragEnd,
   dropIndicator = null,
   isDragging = false,
+  contextMenuProps,
 }: DividerRowProps) {
   const hasLabel = item.label.trim().length > 0;
   const textPresentation = buildServerNameTextPresentation({
@@ -299,6 +301,7 @@ export function DividerRowView({
       )}
 
       <div
+        {...contextMenuProps}
         onClick={onToggleCollapse}
         role={onToggleCollapse ? 'button' : undefined}
         tabIndex={onToggleCollapse ? 0 : undefined}
@@ -319,7 +322,7 @@ export function DividerRowView({
               : 'Collapse section'
             : undefined
         }
-        className={`flex items-center gap-1.5 min-h-[22px] ${
+        className={`context-menu-target flex items-center gap-1.5 min-h-[22px] ${
           onToggleCollapse ? 'cursor-pointer' : ''
         }`}
       >
@@ -630,6 +633,7 @@ interface ChannelRowProps extends DragProps {
   onEdit?: () => void;
   onDuplicate?: () => void;
   onDelete?: () => void;
+  contextMenuProps?: HTMLAttributes<HTMLElement>;
 }
 
 export function ChannelRowView({
@@ -652,6 +656,7 @@ export function ChannelRowView({
   onDragEnd,
   dropIndicator = null,
   isDragging = false,
+  contextMenuProps,
 }: ChannelRowProps) {
   const presentation = buildChannelTextPresentation(item);
 
@@ -716,9 +721,10 @@ export function ChannelRowView({
 
       <button
         type="button"
+        {...contextMenuProps}
         onClick={onSelect}
         style={customRowStyle}
-        className={`relative w-full ${padClass} ${shapeClass} flex items-center gap-2 text-left transition-colors cursor-pointer ${
+        className={`context-menu-target relative w-full ${padClass} ${shapeClass} flex items-center gap-2 text-left transition-colors cursor-pointer ${
           active
             ? 'bg-white/[0.12] text-white'
             : 'text-white/60 hover:text-white/95 hover:bg-white/[0.06]'
