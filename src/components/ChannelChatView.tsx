@@ -119,6 +119,7 @@ import { ChatMessageRow } from './ChatMessageRow';
 import { PollModal } from './PollModal';
 import { AvatarMedia } from './ProfileMedia';
 import { RankBadgeInline, VerifiedBadgeInline } from './BadgeStrip';
+import type { ResolvedGuildTag } from '../lib/guildTags';
 import { Tooltip } from './Tooltip';
 import { TwemojiText } from './Twemoji';
 import { renderChannelGlyph } from './ServerSidebarItemView';
@@ -169,6 +170,7 @@ interface ChannelChatViewProps {
   members: UserProfile[];
   globalBadges?: GlobalBadge[];
   globalRanks?: GlobalRank[];
+  resolveGuildTag?: (targetUser: UserProfile) => ResolvedGuildTag | null;
   jumpTarget?: { messageId: string; nonce: number } | null;
   pendingInsertText?: { text: string; nonce: number } | null;
   dmContext?: DmChatContext;
@@ -467,6 +469,7 @@ export function ChannelChatView({
   members,
   globalBadges = [],
   globalRanks,
+  resolveGuildTag,
   jumpTarget = null,
   pendingInsertText = null,
   dmContext,
@@ -2272,6 +2275,9 @@ export function ChannelChatView({
                 msg.createdAt - prev!.createdAt >= 0;
 
               const isEditingThis = editingId === msg.id;
+              const authorProf = memberMap.get(msg.authorId);
+              const authorGuildTag =
+                authorProf && resolveGuildTag ? resolveGuildTag(authorProf) : null;
 
               return (
                 <div
@@ -2285,7 +2291,8 @@ export function ChannelChatView({
                   <ChatMessageRow
                     msg={msg}
                     isGrouped={isGrouped}
-                    authorProfile={memberMap.get(msg.authorId)}
+                    authorProfile={authorProf}
+                    authorGuildTag={authorGuildTag}
                     currentUser={user}
                     server={server}
                     channelId={channel.id}

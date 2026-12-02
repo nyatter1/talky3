@@ -63,6 +63,15 @@ import { OnboardingSettingsTab } from './OnboardingSettingsTab';
 import { ServerOnboardingModal } from './ServerOnboardingModal';
 import { ServerEmojisSettingsTab } from './ServerEmojisSettingsTab';
 import { MAX_SERVER_EMOJIS } from '../lib/emojis';
+import {
+  DEFAULT_SERVER_GUILD_TAG,
+  DISCORD_GUILD_ICON_PRESETS,
+  MAX_GUILD_TAG_LENGTH,
+  normalizeGuildTag,
+  sanitizeGuildTagText,
+  type ServerGuildTag,
+} from '../lib/guildTags';
+import { GuildTagInline } from './BadgeStrip';
 
 interface ServerSettingsPageProps {
   user: UserProfile;
@@ -76,6 +85,7 @@ interface ServerSettingsPageProps {
 
 export type ServerSettingsTab =
   | 'overview'
+  | 'guild-tag'
   | 'name-style'
   | 'theme'
   | 'channels'
@@ -123,6 +133,8 @@ export function ServerSettingsPage({
 
   const iconInputRef = useRef<HTMLInputElement>(null);
   const bannerInputRef = useRef<HTMLInputElement>(null);
+  const guildIconInputRef = useRef<HTMLInputElement>(null);
+  const [guildIconFilter, setGuildIconFilter] = useState<'all' | 'discord-guilds' | 'discord-badges'>('all');
   const draftRef = useRef<ServerProfile>(draft);
   draftRef.current = draft;
   const savingRef = useRef(false);
@@ -131,6 +143,7 @@ export function ServerSettingsPage({
   const pendingUploadsRef = useRef<{
     'server-icon'?: { previewUrl: string; promise: Promise<string> };
     banner?: { previewUrl: string; promise: Promise<string> };
+    'guild-icon'?: { previewUrl: string; promise: Promise<string> };
   }>({});
   const uploadedEmojiUrlsRef = useRef<Set<string>>(new Set());
 
@@ -145,7 +158,7 @@ export function ServerSettingsPage({
 
   const allowedTabs = useMemo<ServerSettingsTab[]>(() => {
     const tabs: ServerSettingsTab[] = [];
-    if (canEditOverview) tabs.push('overview', 'name-style', 'theme');
+    if (canEditOverview) tabs.push('overview', 'guild-tag', 'name-style', 'theme');
     if (canEditChannels) tabs.push('channels');
     if (owner) tabs.push('emojis');
     if (canEditRoles) tabs.push('roles');
@@ -177,6 +190,7 @@ export function ServerSettingsPage({
     return () => {
       revokeBlobUrl(pendingUploadsRef.current['server-icon']?.previewUrl);
       revokeBlobUrl(pendingUploadsRef.current.banner?.previewUrl);
+      revokeBlobUrl(pendingUploadsRef.current['guild-icon']?.previewUrl);
       for (const url of uploadedEmojiUrlsRef.current) {
         removeMediaFromRegistryAndCloudinary(url).catch(() => {});
       }
@@ -208,6 +222,8 @@ export function ServerSettingsPage({
       Boolean(draft.isPrivate) !== Boolean(server.isPrivate) ||
       draft.iconUrl !== server.iconUrl ||
       draft.bannerUrl !== server.bannerUrl ||
+      JSON.stringify(normalizeGuildTag(draft.guildTag)) !==
+        JSON.stringify(normalizeGuildTag(server.guildTag)) ||
       JSON.stringify(draft.iconCrop) !== JSON.stringify(server.iconCrop) ||
       JSON.stringify(draft.bannerCrop) !== JSON.stringify(server.bannerCrop) ||
       JSON.stringify(draft.nameStyle) !== JSON.stringify(server.nameStyle) ||
@@ -222,7 +238,7 @@ export function ServerSettingsPage({
   }, [draft, server]);
   hasUnsavedChangesRef.current = hasUnsavedChanges;
 
-  function handleFilePicked(kind: 'server-icon' | 'banner', file: File | undefined) {
+  function handleFilePicked(kind: 'server-icon' | 'banner' | 'badge', file: File | undefined) {
     if (!file) return;
     const isGif = file.type === 'image/gif' || file.name.toLowerCase().endsWith('.gif');
     if (!file.type.startsWith('image/') && !isGif) {
@@ -245,16 +261,76 @@ export function ServerSettingsPage({
   }
 
   function startBackgroundUpload(
-    kind: 'server-icon' | 'banner',
+    kind: 'server-icon' | 'banner' | 'badge',
     result: CropApplyResult,
     fileName: string,
   ) {
-    const prevPending = pendingUploadsRef.current[kind];
+    const refKey = kind === 'badge' ? 'guild-icon' : kind;
+    const prevPending = pendingUploadsRef.current[refKey];
     if (prevPending) {
       revokeBlobUrl(prevPending.previewUrl);
       prevPending.promise
         .then((oldUrl) => removeMediaFromRegistryAndCloudinary(oldUrl))
         .catch(() => {});
+    }
+
+    if (kind === 'badge') {
+      setDraft((prev) => ({
+        ...prev,
+        guildTag: {
+          enabled: prev.guildTag?.enabled ?? true,
+          tag: prev.guildTag?.tag ?? '',
+          iconUrl: result.previewUrl,
+        },
+      }));
+
+      const uploadPromise = uploadMediaToCloudinary(
+        result.blob,
+        'badge',
+        result.isGif,
+        fileName,
+      ).then((cloudUrl) => {
+        setDraft((prev) => {
+          if (prev.guildTag?.iconUrl !== result.previewUrl) return prev;
+          return {
+            ...prev,
+            guildTag: {
+              enabled: prev.guildTag?.enabled ?? true,
+              tag: prev.guildTag?.tag ?? '',
+              iconUrl: cloudUrl,
+            },
+          };
+        });
+        revokeBlobUrl(result.previewUrl);
+        return cloudUrl;
+      });
+
+      uploadPromise.catch((err) => {
+        const currentPending = pendingUploadsRef.current['guild-icon'];
+        if (currentPending?.promise !== uploadPromise) return;
+        delete pendingUploadsRef.current['guild-icon'];
+        revokeBlobUrl(result.previewUrl);
+        setDraft((prev) => {
+          if (prev.guildTag?.iconUrl !== result.previewUrl) return prev;
+          return {
+            ...prev,
+            guildTag: prev.guildTag
+              ? { ...prev.guildTag, iconUrl: server.guildTag?.iconUrl ?? null }
+              : null,
+          };
+        });
+        setSaveError(
+          err instanceof Error
+            ? err.message
+            : 'Could not upload guild icon to Cloudinary. Please try again.',
+        );
+      });
+
+      pendingUploadsRef.current['guild-icon'] = {
+        previewUrl: result.previewUrl,
+        promise: uploadPromise,
+      };
+      return;
     }
 
     const urlField = kind === 'server-icon' ? 'iconUrl' : 'bannerUrl';
@@ -336,6 +412,12 @@ export function ServerSettingsPage({
         .then((oldUrl) => removeMediaFromRegistryAndCloudinary(oldUrl))
         .catch(() => {});
     }
+    if (pendingUploadsRef.current['guild-icon']) {
+      revokeBlobUrl(pendingUploadsRef.current['guild-icon'].previewUrl);
+      pendingUploadsRef.current['guild-icon'].promise
+        .then((oldUrl) => removeMediaFromRegistryAndCloudinary(oldUrl))
+        .catch(() => {});
+    }
     for (const url of uploadedEmojiUrlsRef.current) {
       removeMediaFromRegistryAndCloudinary(url).catch(() => {});
     }
@@ -357,6 +439,7 @@ export function ServerSettingsPage({
 
       let resolvedIconUrl = draftSnapshot.iconUrl;
       let resolvedBannerUrl = draftSnapshot.bannerUrl;
+      let resolvedGuildIconUrl = draftSnapshot.guildTag?.iconUrl ?? null;
 
       const pendingIcon = pendingUploadsRef.current['server-icon'];
       if (pendingIcon && resolvedIconUrl && resolvedIconUrl === pendingIcon.previewUrl) {
@@ -372,9 +455,19 @@ export function ServerSettingsPage({
         resolvedBannerUrl = await pendingBanner.promise;
       }
 
+      const pendingGuildIcon = pendingUploadsRef.current['guild-icon'];
+      if (
+        pendingGuildIcon &&
+        resolvedGuildIconUrl &&
+        resolvedGuildIconUrl === pendingGuildIcon.previewUrl
+      ) {
+        resolvedGuildIconUrl = await pendingGuildIcon.promise;
+      }
+
       if (
         resolvedIconUrl?.startsWith('blob:') ||
-        resolvedBannerUrl?.startsWith('blob:')
+        resolvedBannerUrl?.startsWith('blob:') ||
+        resolvedGuildIconUrl?.startsWith('blob:')
       ) {
         throw new Error(
           'Media upload did not complete. Please re-upload your image and try again.',
@@ -392,6 +485,12 @@ export function ServerSettingsPage({
           description: draftSnapshot.description.trim(),
           iconUrl: resolvedIconUrl,
           bannerUrl: resolvedBannerUrl,
+          guildTag: draftSnapshot.guildTag
+            ? {
+                ...draftSnapshot.guildTag,
+                iconUrl: resolvedGuildIconUrl,
+              }
+            : null,
         };
 
         const res = await updateServerSettings(user, nextServer);
@@ -602,6 +701,7 @@ export function ServerSettingsPage({
 
   const serverTabLabel: Record<ServerSettingsTab, string> = {
     overview: 'Overview',
+    'guild-tag': 'Guild Tag',
     'name-style': 'Server Name',
     theme: 'Appearance & Theme',
     channels: 'Channels & Dividers',
@@ -636,6 +736,16 @@ export function ServerSettingsPage({
         className="hidden"
         onChange={(e) => {
           handleFilePicked('banner', e.target.files?.[0]);
+          e.currentTarget.value = '';
+        }}
+      />
+      <input
+        ref={guildIconInputRef}
+        type="file"
+        accept="image/png,image/jpeg,image/webp,image/gif,.gif"
+        className="hidden"
+        onChange={(e) => {
+          handleFilePicked('badge', e.target.files?.[0]);
           e.currentTarget.value = '';
         }}
       />
@@ -679,6 +789,25 @@ export function ServerSettingsPage({
                 }`}
               >
                 <span>Overview</span>
+                <ChevronRight className="w-4 h-4 text-white/35 md:hidden" />
+              </button>
+              <button
+                type="button"
+                onClick={() => selectServerTab('guild-tag')}
+                className={`w-full text-left px-2.5 py-2 md:py-1.5 rounded-[6px] text-[15px] flex items-center justify-between transition-colors cursor-pointer ${
+                  activeTab === 'guild-tag'
+                    ? 'font-semibold text-white bg-white/[0.13] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
+                    : 'font-medium text-white/60 hover:text-white/90 hover:bg-white/[0.06]'
+                }`}
+              >
+                <span className="flex items-center gap-2">
+                  <span>Guild Tag</span>
+                  {draft.guildTag?.enabled && draft.guildTag.tag && (
+                    <span className="px-1.5 py-[1px] rounded bg-white/[0.12] border border-white/15 text-[10px] font-bold uppercase text-white/85">
+                      {draft.guildTag.tag}
+                    </span>
+                  )}
+                </span>
                 <ChevronRight className="w-4 h-4 text-white/35 md:hidden" />
               </button>
               <button
@@ -1146,6 +1275,260 @@ export function ServerSettingsPage({
                   </div>
                 )}
               </div>
+            ) : activeTab === 'guild-tag' ? (
+              (() => {
+                const currentGuildTag: ServerGuildTag = draft.guildTag ?? {
+                  ...DEFAULT_SERVER_GUILD_TAG,
+                };
+                const setGuildTagDraft = (patch: Partial<ServerGuildTag>) => {
+                  setDraft((prev) => {
+                    const base: ServerGuildTag = prev.guildTag ?? {
+                      ...DEFAULT_SERVER_GUILD_TAG,
+                    };
+                    return {
+                      ...prev,
+                      guildTag: {
+                        ...base,
+                        ...patch,
+                      },
+                    };
+                  });
+                };
+                const filteredPresets =
+                  guildIconFilter === 'all'
+                    ? DISCORD_GUILD_ICON_PRESETS
+                    : DISCORD_GUILD_ICON_PRESETS.filter((p) => p.category === guildIconFilter);
+                const previewTagText =
+                  currentGuildTag.tag.trim() ||
+                  sanitizeGuildTagText(draft.name || 'TAG').toUpperCase() ||
+                  'TAG';
+
+                return (
+                  <div className="space-y-6">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div>
+                        <h1
+                          className="text-[18px] font-bold uppercase tracking-wide text-white"
+                          style={{ fontFamily: 'var(--font-display)' }}
+                        >
+                          Server Guild Tag
+                        </h1>
+                        <p className="text-xs text-white/50 mt-0.5">
+                          Let members rep a 5-character tag and crest icon next to their name across Talky.
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setGuildTagDraft({
+                            enabled: !currentGuildTag.enabled,
+                          })
+                        }
+                        className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold border transition-colors cursor-pointer ${
+                          currentGuildTag.enabled
+                            ? 'bg-emerald-500/20 border-emerald-400/45 text-emerald-200'
+                            : 'bg-white/[0.06] border-white/15 text-white/65 hover:text-white'
+                        }`}
+                      >
+                        {currentGuildTag.enabled ? 'Enabled' : 'Disabled'}
+                      </button>
+                    </div>
+
+                    {/* Live Chat & Profile Tag Preview */}
+                    <div className="rounded-xl mac-glass-subtle border border-white/10 p-4 space-y-2.5">
+                      <p className="text-[11px] font-bold uppercase tracking-wider text-white/55">
+                        Live Preview
+                      </p>
+                      <div className="flex items-center gap-2.5 flex-wrap rounded-lg bg-black/45 border border-white/10 px-3.5 py-3">
+                        <div className="w-8 h-8 rounded-full bg-white/10 border border-white/15 overflow-hidden flex items-center justify-center shrink-0">
+                          <img
+                            src={user.avatarUrl || '/logo.png'}
+                            alt=""
+                            referrerPolicy="no-referrer"
+                            className="w-full h-full object-cover"
+                          />
+                        </div>
+                        <span className="text-sm font-semibold text-white">
+                          {user.displayName || user.username}
+                        </span>
+                        <GuildTagInline
+                          guildTag={{
+                            serverId: draft.id,
+                            serverName: draft.name.trim() || 'Server',
+                            tag: previewTagText,
+                            iconUrl: currentGuildTag.iconUrl,
+                          }}
+                        />
+                        <span className="text-[11px] text-white/40 ml-1">
+                          {currentGuildTag.enabled && currentGuildTag.tag.trim()
+                            ? 'Active — members can equip this in Profile Settings'
+                            : 'Enable and enter a tag to let members equip it'}
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Tag Text (Max 5 Characters) + Custom Upload */}
+                    <div className="rounded-xl mac-glass-subtle border border-white/10 p-4 space-y-4">
+                      <div className="grid grid-cols-1 sm:grid-cols-[220px_1fr] gap-4 items-start">
+                        <div className="space-y-1.5">
+                          <div className="flex items-center justify-between">
+                            <label
+                              htmlFor="server-guild-tag-text"
+                              className="block text-[11px] font-bold uppercase tracking-wider text-white/70"
+                            >
+                              Tag Text
+                            </label>
+                            <span className="text-[11px] text-white/45 tabular-nums">
+                              {currentGuildTag.tag.length}/{MAX_GUILD_TAG_LENGTH}
+                            </span>
+                          </div>
+                          <input
+                            id="server-guild-tag-text"
+                            type="text"
+                            maxLength={MAX_GUILD_TAG_LENGTH}
+                            value={currentGuildTag.tag}
+                            onChange={(e) => {
+                              const nextText = sanitizeGuildTagText(e.target.value);
+                              setGuildTagDraft({
+                                tag: nextText,
+                                enabled:
+                                  nextText.length > 0 && !currentGuildTag.tag
+                                    ? true
+                                    : currentGuildTag.enabled,
+                              });
+                            }}
+                            placeholder="TALKY"
+                            className="w-full h-10 px-3 rounded-lg discord-glass-input text-[16px] sm:text-sm font-bold uppercase tracking-wider text-white placeholder:text-white/30 focus:outline-none focus:border-white/45 transition-colors"
+                          />
+                          <p className="text-[11px] text-white/45">
+                            Up to {MAX_GUILD_TAG_LENGTH} characters (no spaces).
+                          </p>
+                        </div>
+
+                        <div className="space-y-2">
+                          <span className="block text-[11px] font-bold uppercase tracking-wider text-white/70">
+                            Selected Guild Icon
+                          </span>
+                          <div className="flex flex-wrap items-center gap-2.5">
+                            <div className="w-11 h-11 rounded-xl bg-black/45 border border-white/15 flex items-center justify-center overflow-hidden shrink-0">
+                              {currentGuildTag.iconUrl ? (
+                                <img
+                                  src={currentGuildTag.iconUrl}
+                                  alt="Guild icon"
+                                  referrerPolicy="no-referrer"
+                                  className="w-7 h-7 object-contain"
+                                />
+                              ) : (
+                                <span className="text-[10px] text-white/35">None</span>
+                              )}
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => guildIconInputRef.current?.click()}
+                              className="mac-glass-button glass-sheen-layer px-3.5 py-2 rounded-lg text-xs font-semibold text-white cursor-pointer"
+                            >
+                              Upload Custom Icon
+                            </button>
+                            {currentGuildTag.iconUrl && (
+                              <button
+                                type="button"
+                                onClick={() => setGuildTagDraft({ iconUrl: null })}
+                                className="px-3 py-2 rounded-lg text-xs font-medium text-white/65 hover:text-white hover:bg-white/[0.08] transition-colors cursor-pointer"
+                              >
+                                Clear Icon
+                              </button>
+                            )}
+                          </div>
+                          <div className="pt-1">
+                            <label
+                              htmlFor="server-guild-icon-url"
+                              className="block text-[10px] font-bold uppercase tracking-wider text-white/50 mb-1"
+                            >
+                              Or Paste Discord / Image URL
+                            </label>
+                            <input
+                              id="server-guild-icon-url"
+                              type="url"
+                              value={currentGuildTag.iconUrl ?? ''}
+                              onChange={(e) =>
+                                setGuildTagDraft({
+                                  iconUrl: e.target.value.trim() || null,
+                                })
+                              }
+                              placeholder="https://cdn.discordapp.com/..."
+                              className="w-full h-9 px-3 rounded-lg discord-glass-input text-xs text-white placeholder:text-white/30 focus:outline-none focus:border-white/45 transition-colors"
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Online Discord Guild Icons Picker */}
+                    <div className="rounded-xl mac-glass-subtle border border-white/10 p-4 space-y-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <h2 className="text-xs font-bold uppercase tracking-wider text-white/80">
+                            Online Discord Guild Icons
+                          </h2>
+                          <p className="text-[11px] text-white/45 mt-0.5">
+                            Pick any official Discord guild crest or badge icon from online sources.
+                          </p>
+                        </div>
+                        <div className="inline-flex items-center gap-1 p-0.5 rounded-lg bg-black/40 border border-white/10">
+                          {(
+                            [
+                              { id: 'all', label: 'All' },
+                              { id: 'discord-guilds', label: 'Guild Crests' },
+                              { id: 'discord-badges', label: 'Discord Badges' },
+                            ] as const
+                          ).map((tab) => (
+                            <button
+                              key={tab.id}
+                              type="button"
+                              onClick={() => setGuildIconFilter(tab.id)}
+                              className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-colors cursor-pointer ${
+                                guildIconFilter === tab.id
+                                  ? 'bg-white text-black'
+                                  : 'text-white/60 hover:text-white'
+                              }`}
+                            >
+                              {tab.label}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-6 sm:grid-cols-8 md:grid-cols-10 gap-2 max-h-[260px] overflow-y-auto pr-1">
+                        {filteredPresets.map((preset) => {
+                          const selected = currentGuildTag.iconUrl === preset.url;
+                          return (
+                            <button
+                              key={preset.id}
+                              type="button"
+                              title={preset.label}
+                              aria-label={preset.label}
+                              onClick={() => setGuildTagDraft({ iconUrl: preset.url })}
+                              className={`aspect-square rounded-lg border flex items-center justify-center p-2 transition-all cursor-pointer ${
+                                selected
+                                  ? 'bg-white/[0.18] border-white ring-1 ring-white/60 scale-[1.04]'
+                                  : 'bg-black/35 border-white/10 hover:bg-white/[0.08] hover:border-white/30'
+                              }`}
+                            >
+                              <img
+                                src={preset.url}
+                                alt={preset.label}
+                                referrerPolicy="no-referrer"
+                                loading="lazy"
+                                className="w-6 h-6 object-contain pointer-events-none select-none"
+                              />
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })()
             ) : activeTab === 'name-style' ? (
               /* Dedicated Minimalistic Server Name Studio Section */
               <div className="space-y-6">
@@ -2442,7 +2825,12 @@ export function ServerSettingsPage({
           isGif={pendingCrop.isGif}
           onCancel={() => setPendingCrop(null)}
           onApply={(result) => {
-            const cropKind = pendingCrop.kind === 'server-icon' ? 'server-icon' : 'banner';
+            const cropKind: 'server-icon' | 'banner' | 'badge' =
+              pendingCrop.kind === 'server-icon'
+                ? 'server-icon'
+                : pendingCrop.kind === 'badge'
+                  ? 'badge'
+                  : 'banner';
             const fileName = pendingCrop.fileName;
             setPendingCrop(null);
             startBackgroundUpload(cropKind, result, fileName);

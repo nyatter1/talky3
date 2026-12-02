@@ -1,4 +1,4 @@
-import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import {
@@ -63,6 +63,7 @@ import {
   kickServerMember,
   leaveServer,
   resolveMemberPresence,
+  resolveUserGuildTag,
   saveServerItems,
   subscribeToGlobalServers,
   timeoutServerMember,
@@ -70,6 +71,7 @@ import {
   type EffectiveStatus,
   type GlobalServerEntry,
   type PresenceRecord,
+  type ResolvedGuildTag,
   type ServerProfile,
 } from '../lib/servers';
 import {
@@ -132,10 +134,11 @@ import {
   getUserGlobalRank,
   type GlobalRank,
 } from '../lib/ranks';
-import { AvatarMedia } from './ProfileMedia';
+import { AvatarMedia, BannerMedia } from './ProfileMedia';
 import { ProfileCard, type ProfileSocialActions } from './ProfileCard';
 import { FriendsView } from './FriendsView';
 import {
+  GuildTagInline,
   RankBadgeInline,
   UserBadgesInline,
   VerifiedBadgeInline,
@@ -236,6 +239,7 @@ const MemberRow = memo(function MemberRow({
   isSelected,
   isOfflineGroup = false,
   taggedRole,
+  guildTag,
   globalBadges,
   globalRanks,
   onSelect,
@@ -249,6 +253,7 @@ const MemberRow = memo(function MemberRow({
   isSelected: boolean;
   isOfflineGroup?: boolean;
   taggedRole?: ServerRole | null;
+  guildTag?: ResolvedGuildTag | null;
   globalBadges: GlobalBadge[];
   globalRanks?: GlobalRank[];
   onSelect: (memberId: string) => void;
@@ -317,6 +322,7 @@ const MemberRow = memo(function MemberRow({
             {member.displayName || member.username}
           </span>
           <VerifiedBadgeInline verified={member.verified} size="xs" />
+          <GuildTagInline guildTag={guildTag} compact />
           {isOwner && (
             <Tooltip content="Server Owner" side="top">
               <span className="shrink-0 inline-flex items-center">
@@ -1587,6 +1593,12 @@ export function AppShellPage({
     if (selectedMemberId === user.id) return user;
     return allUsersMap.get(selectedMemberId) ?? null;
   }, [selectedMemberId, allUsersMap, user]);
+
+  const resolveGuildTagForUser = useCallback(
+    (targetUser: UserProfile | null | undefined) =>
+      resolveUserGuildTag(targetUser, servers, globalServers),
+    [servers, globalServers],
+  );
 
   const selectedMemberPresence = useMemo(() => {
     if (!selectedMember) return null;
@@ -4415,6 +4427,10 @@ export function AppShellPage({
                         {activeDmPeer.displayName || activeDmPeer.username}
                       </span>
                       <VerifiedBadgeInline verified={activeDmPeer.verified} size="xs" />
+                      <GuildTagInline
+                        guildTag={resolveGuildTagForUser(activeDmPeer)}
+                        compact
+                      />
                       <RankBadgeInline
                         rank={getUserGlobalRank(activeDmPeer, resolvedGlobalRanks)}
                         compact
@@ -4862,6 +4878,7 @@ export function AppShellPage({
                   members={members}
                   globalBadges={globalBadges}
                   globalRanks={resolvedGlobalRanks}
+                  resolveGuildTag={resolveGuildTagForUser}
                   jumpTarget={jumpTarget}
                   pendingInsertText={pendingInsertText}
                   onMessagesChange={setChannelMessages}
@@ -4953,6 +4970,7 @@ export function AppShellPage({
                           members={[user, activeDmPeer]}
                           globalBadges={globalBadges}
                           globalRanks={resolvedGlobalRanks}
+                          resolveGuildTag={resolveGuildTagForUser}
                           jumpTarget={jumpTarget}
                           pendingInsertText={pendingInsertText}
                           onMessagesChange={setChannelMessages}
@@ -4981,6 +4999,7 @@ export function AppShellPage({
                         profile={activeDmPeer}
                         globalBadges={globalBadges}
                         globalRanks={resolvedGlobalRanks}
+                        guildTag={resolveGuildTagForUser(activeDmPeer)}
                         effectiveStatus={activeDmPeerPresence?.status}
                         customStatusText={activeDmPeerPresence?.customStatusText}
                         customStatusEmoji={activeDmPeerPresence?.customStatusEmoji}
@@ -5038,6 +5057,7 @@ export function AppShellPage({
                               profile={selectedMember}
                               globalBadges={globalBadges}
                               globalRanks={resolvedGlobalRanks}
+                              guildTag={resolveGuildTagForUser(selectedMember)}
                               effectiveStatus={selectedMemberPresence?.status}
                               customStatusText={selectedMemberPresence?.customStatusText}
                               customStatusEmoji={selectedMemberPresence?.customStatusEmoji}
@@ -5072,6 +5092,34 @@ export function AppShellPage({
                                   : undefined
                               }
                               socialActions={buildSocialActionsForTarget(selectedMember)}
+                              footerContent={
+                                selectedMember.id === user.id ? (
+                                  <div className="flex items-center gap-2">
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setSelectedMemberId(null);
+                                        onOpenSettings();
+                                      }}
+                                      className="flex-1 h-8 px-3 rounded-lg bg-white text-black hover:bg-neutral-200 text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                                    >
+                                      <Pencil className="w-3.5 h-3.5" />
+                                      <span>Edit Profile</span>
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setSelectedMemberId(null);
+                                        setAccountSwitcherOpen(true);
+                                      }}
+                                      className="h-8 px-2.5 rounded-lg bg-white/[0.08] hover:bg-white/[0.15] border border-white/12 text-xs font-semibold text-white/85 hover:text-white inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                                    >
+                                      <ArrowLeftRight className="w-3.5 h-3.5" />
+                                      <span>Switch</span>
+                                    </button>
+                                  </div>
+                                ) : undefined
+                              }
                             />
                             {(() => {
                               const canModerateHierarchy =
@@ -5295,6 +5343,7 @@ export function AppShellPage({
                       isOwner={isMemberOwner}
                       isSelected={selectedMemberId === entry.member.id}
                       taggedRole={taggedRole}
+                      guildTag={resolveGuildTagForUser(entry.member)}
                       globalBadges={globalBadges}
                       globalRanks={resolvedGlobalRanks}
                       onSelect={(mid) =>
@@ -5330,6 +5379,7 @@ export function AppShellPage({
                     isOwner={isMemberOwner}
                     isSelected={selectedMemberId === entry.member.id}
                     taggedRole={taggedRole}
+                    guildTag={resolveGuildTagForUser(entry.member)}
                     globalBadges={globalBadges}
                     globalRanks={resolvedGlobalRanks}
                     onSelect={(mid) =>
@@ -5361,6 +5411,7 @@ export function AppShellPage({
                     isOwner={isMemberOwner}
                     isSelected={selectedMemberId === entry.member.id}
                     isOfflineGroup
+                    guildTag={resolveGuildTagForUser(entry.member)}
                     globalBadges={globalBadges}
                     globalRanks={resolvedGlobalRanks}
                     onSelect={(mid) =>
@@ -5421,7 +5472,7 @@ export function AppShellPage({
         )}
       </AnimatePresence>
 
-      {/* Discord-style Bottom-Left User Profile Popup */}
+      {/* Compact Bottom-Left Self Mini Profile Popup */}
       {typeof document !== 'undefined' &&
         createPortal(
           <AnimatePresence>
@@ -5432,12 +5483,29 @@ export function AppShellPage({
               const closeAnim =
                 getProfileCloseAnimationById(user.profileCloseAnimationId) ??
                 DEFAULT_PROFILE_CLOSE_ANIMATION;
+              const selfEquippedBadges = getUserEquippedBadges(globalBadges, user);
+              const selfGuildTag = resolveGuildTagForUser(user);
+              const selfRank = getUserGlobalRank(user, resolvedGlobalRanks);
+              const selfNamePres = buildUserNamePresentation(user.nameStyle);
+              const profileTheme = user.profileTheme ?? null;
+              const avatarRingColor = profileTheme?.primaryColor || '#0d0d0d';
+
+              const currentPref = user.status ?? 'online';
+              const activeStatusOpt =
+                USER_STATUS_OPTIONS.find((o) => o.id === currentPref) ??
+                USER_STATUS_OPTIONS[0];
+              const activeDotStatus: EffectiveStatus =
+                currentPref === 'invisible' ? 'offline' : currentPref;
+              const customDirty =
+                statusCustomInput !== (user.customStatusText ?? '') ||
+                statusEmojiInput !== (user.customStatusEmoji ?? '');
+
               return (
                 <motion.div
                   key="self-profile-popup"
                   ref={userPopupRef}
                   role="dialog"
-                  aria-label="Your profile"
+                  aria-label="Your quick profile"
                   initial={openAnim.initial}
                   animate={openAnim.animate}
                   exit={{
@@ -5446,50 +5514,94 @@ export function AppShellPage({
                   }}
                   transition={openAnim.transition}
                   style={{ willChange: 'transform, opacity' }}
-                  className="fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom))] md:bottom-[56px] left-0 right-0 mx-auto md:mx-0 md:left-[76px] md:right-auto z-[75] w-[min(300px,calc(100vw-1rem))] max-h-[calc(100dvh-5.5rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] md:max-h-[calc(100dvh-72px)] overflow-y-auto overscroll-contain no-scrollbar shadow-2xl"
+                  className="fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom))] md:bottom-[56px] left-0 right-0 mx-auto md:mx-0 md:left-[76px] md:right-auto z-[75] w-[min(288px,calc(100vw-1rem))] max-h-[calc(100dvh-5.5rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] md:max-h-[calc(100dvh-72px)] overflow-y-auto overscroll-contain no-scrollbar shadow-2xl"
                 >
-                  <ProfileCard
-                    profile={user}
-                    globalBadges={globalBadges}
-                    globalRanks={resolvedGlobalRanks}
-                    effectiveStatus={selfPresence.status}
-                    customStatusText={selfPresence.customStatusText}
-                    customStatusEmoji={selfPresence.customStatusEmoji}
-                    onClose={() => setUserPopupOpen(false)}
-                    closeLabel="Close profile popup"
-                    serverRoles={activeSpace === 'server' ? server.roles : undefined}
-                    memberRoleIds={
-                      activeSpace === 'server' ? server.memberRoles?.[user.id] || [] : []
-                    }
-                    canManageRoles={
-                      activeSpace === 'server' &&
-                      canEditMemberRoles &&
-                      canActOnMemberHierarchy(user, server, user.id, user)
-                    }
-                    canToggleRole={
-                      activeSpace === 'server'
-                        ? (role) => canAssignSpecificRole(user, server, role)
+                  <div
+                    className="mac-glass rounded-xl overflow-hidden border border-white/15 flex flex-col"
+                    style={
+                      profileTheme
+                        ? {
+                            background: `linear-gradient(180deg, ${hexToRgba(profileTheme.primaryColor, 0.96)} 0%, ${hexToRgba(profileTheme.accentColor, 0.94)} 100%)`,
+                            borderColor: hexToRgba(profileTheme.accentColor, 0.55),
+                          }
                         : undefined
                     }
-                    onToggleRole={
-                      activeSpace === 'server'
-                        ? (roleId) => handleToggleSelectedMemberRole(user.id, roleId)
-                        : undefined
-                    }
-                    footerContent={(() => {
-                      const currentPref = user.status ?? 'online';
-                      const activeStatusOpt =
-                        USER_STATUS_OPTIONS.find((o) => o.id === currentPref) ??
-                        USER_STATUS_OPTIONS[0];
-                      const activeDotStatus: EffectiveStatus =
-                        currentPref === 'invisible' ? 'offline' : currentPref;
-                      const customDirty =
-                        statusCustomInput !== (user.customStatusText ?? '') ||
-                        statusEmojiInput !== (user.customStatusEmoji ?? '');
+                  >
+                    {/* Top Banner + Close Button */}
+                    <div className="relative shrink-0">
+                      <BannerMedia
+                        bannerUrl={user.bannerUrl}
+                        bannerColor={user.bannerColor}
+                        bannerCrop={user.bannerCrop}
+                        heightClass="h-[64px]"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setUserPopupOpen(false)}
+                        aria-label="Close profile popup"
+                        className="absolute top-2 right-2 w-6 h-6 rounded-full bg-black/55 hover:bg-black/80 border border-white/15 text-white/80 hover:text-white flex items-center justify-center transition-colors cursor-pointer z-20"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
 
-                      return (
-                        <div className="space-y-1.5">
-                          {/* Compact Discord-style Expandable Status Row */}
+                    <div className="px-3 pb-3 relative">
+                      {/* Overlapping PFP + Decoration + Online Dot */}
+                      <div
+                        style={
+                          profileTheme
+                            ? {
+                                boxShadow: `0 0 0 4px ${profileTheme.primaryColor}`,
+                              }
+                            : undefined
+                        }
+                        className={`-mt-8 mb-2 w-[60px] h-[60px] rounded-full ${
+                          profileTheme ? '' : 'ring-[4px] ring-[#0d0d0d]'
+                        } relative z-20 overflow-visible shrink-0`}
+                      >
+                        <AvatarMedia
+                          avatarUrl={user.avatarUrl}
+                          avatarColor={user.avatarColor}
+                          avatarCrop={user.avatarCrop}
+                          sizeClass="w-[60px] h-[60px]"
+                          logoClass="w-8 h-8"
+                          decorationAsset={decorationAsset}
+                          decorationAnimate
+                        />
+                        <PresenceDot
+                          status={selfPresence.status}
+                          size="md"
+                          ringColor={avatarRingColor}
+                          className="absolute -bottom-0.5 -right-0.5 z-30"
+                        />
+                      </div>
+
+                      {/* Identity: Username, Badges, Handle */}
+                      <div className="rounded-lg bg-black/45 border border-white/10 p-2.5 space-y-2.5">
+                        <div>
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <p
+                              className={`text-[15px] font-bold text-white leading-tight break-words ${selfNamePres.className}`}
+                              style={selfNamePres.style}
+                            >
+                              {user.displayName.trim() || user.username.trim() || 'user'}
+                            </p>
+                            <VerifiedBadgeInline verified={user.verified} size="sm" />
+                            <GuildTagInline guildTag={selfGuildTag} />
+                            <RankBadgeInline rank={selfRank} compact />
+                            {selfEquippedBadges.length > 0 && (
+                              <span className="inline-flex items-center px-1.5 py-0.5 rounded-md bg-white/[0.07] border border-white/12 shadow-sm">
+                                <UserBadgesInline badges={selfEquippedBadges} size="sm" />
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-[11px] text-white/60 mt-0.5 truncate">
+                            @{user.username.trim().replace(/^@+/, '') || 'user'}
+                          </p>
+                        </div>
+
+                        {/* Status & Online Dot Selector */}
+                        <div className="pt-2 border-t border-white/10 space-y-1.5">
                           <div>
                             <button
                               type="button"
@@ -5519,7 +5631,7 @@ export function AppShellPage({
                             </button>
 
                             {statusPickerOpen && (
-                              <div className="mt-1 p-1 rounded-lg bg-black/55 border border-white/12 space-y-0.5">
+                              <div className="mt-1 p-1 rounded-lg bg-black/65 border border-white/12 space-y-0.5">
                                 {USER_STATUS_OPTIONS.map((opt) => {
                                   const selected = currentPref === opt.id;
                                   const dotStatus: EffectiveStatus =
@@ -5557,7 +5669,7 @@ export function AppShellPage({
                             )}
                           </div>
 
-                          {/* Sleek Inline Custom Status Pill */}
+                          {/* Custom Status Input */}
                           <div className="h-8 px-2 rounded-lg bg-black/40 border border-white/12 focus-within:border-white/35 flex items-center gap-1.5 transition-colors">
                             <input
                               type="text"
@@ -5611,36 +5723,38 @@ export function AppShellPage({
                               </button>
                             )}
                           </div>
+                        </div>
 
-                          {/* Tidy Footer Actions */}
-                          <div className="pt-1 flex items-center gap-1.5">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setUserPopupOpen(false);
-                                onOpenSettings();
-                              }}
-                              className="flex-1 h-7 px-2.5 rounded-lg bg-white/[0.08] hover:bg-white/[0.15] border border-white/10 text-[11px] font-semibold text-white inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
-                            >
-                              <Pencil className="w-3 h-3" />
-                              <span>Edit Profile</span>
-                            </button>
+                        {/* View My Full Profile Button */}
+                        <div className="pt-2 border-t border-white/10 flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setUserPopupOpen(false);
+                              setSelectedMemberId(user.id);
+                            }}
+                            className="flex-1 h-8 px-3 rounded-lg bg-white text-black hover:bg-neutral-200 text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                          >
+                            <User className="w-3.5 h-3.5" />
+                            <span>View My Full Profile</span>
+                          </button>
+                          <Tooltip content="Switch Account" side="top">
                             <button
                               type="button"
                               onClick={() => {
                                 setUserPopupOpen(false);
                                 setAccountSwitcherOpen(true);
                               }}
-                              className="h-7 px-2.5 rounded-lg bg-white/[0.04] hover:bg-white/[0.12] border border-white/10 text-[11px] font-semibold text-white/80 hover:text-white inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                              aria-label="Switch Account"
+                              className="w-8 h-8 rounded-lg bg-white/[0.06] hover:bg-white/[0.14] border border-white/10 text-white/80 hover:text-white inline-flex items-center justify-center transition-colors cursor-pointer shrink-0"
                             >
-                              <ArrowLeftRight className="w-3 h-3" />
-                              <span>Switch</span>
+                              <ArrowLeftRight className="w-3.5 h-3.5" />
                             </button>
-                          </div>
+                          </Tooltip>
                         </div>
-                      );
-                    })()}
-                  />
+                      </div>
+                    </div>
+                  </div>
                 </motion.div>
               );
             })()}

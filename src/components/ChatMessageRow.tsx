@@ -40,10 +40,12 @@ import {
 } from '../lib/mentions';
 import { AvatarMedia } from './ProfileMedia';
 import {
+  GuildTagInline,
   RankBadgeInline,
   UserBadgesInline,
   VerifiedBadgeInline,
 } from './BadgeStrip';
+import type { ResolvedGuildTag } from '../lib/guildTags';
 import { ChatMediaGallery } from './ChatMediaGallery';
 import { PollMessageCard } from './PollMessageCard';
 import { Tooltip } from './Tooltip';
@@ -188,6 +190,7 @@ export interface ChatMessageRowProps {
   msg: ChannelMessage;
   isGrouped: boolean;
   authorProfile?: UserProfile;
+  authorGuildTag?: ResolvedGuildTag | null;
   currentUser: UserProfile;
   server: ServerProfile;
   channelId: string;
@@ -236,6 +239,7 @@ export const ChatMessageRow = memo(function ChatMessageRow({
   msg,
   isGrouped,
   authorProfile,
+  authorGuildTag,
   currentUser,
   server,
   channelId,
@@ -615,6 +619,7 @@ export const ChatMessageRow = memo(function ChatMessageRow({
                 {displayName}
               </button>
               <VerifiedBadgeInline verified={authorProfile?.verified} size="xs" />
+              <GuildTagInline guildTag={authorGuildTag} compact />
               <RankBadgeInline rank={authorRank} compact />
               <UserBadgesInline badges={authorBadges} size="sm" />
               {isAuthorOwner && (

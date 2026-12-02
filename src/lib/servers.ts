@@ -71,8 +71,23 @@ import {
   sanitizeEmojiShortcode,
   type ServerCustomEmoji,
 } from './emojis';
+import {
+  MAX_GUILD_TAG_LENGTH,
+  normalizeGuildTag,
+  resolveUserGuildTag,
+  type ResolvedGuildTag,
+  type ServerGuildTag,
+} from './guildTags';
 
-export { MAX_SERVER_EMOJIS, type ServerCustomEmoji };
+export {
+  MAX_SERVER_EMOJIS,
+  MAX_GUILD_TAG_LENGTH,
+  normalizeGuildTag,
+  resolveUserGuildTag,
+  type ServerCustomEmoji,
+  type ServerGuildTag,
+  type ResolvedGuildTag,
+};
 
 export const DEFAULT_SERVER_ID = 'talky_hq';
 export const DEFAULT_SERVER_OWNER_EMAIL = 'developer@gmail.com';
@@ -125,6 +140,7 @@ export interface ServerProfile {
   memberRoles: Record<string, string[]>;
   memberTimeouts?: Record<string, number>;
   customEmojis?: ServerCustomEmoji[];
+  guildTag?: ServerGuildTag | null;
   autoMod: ServerAutoModConfig;
   onboarding: ServerOnboardingConfig;
   onboardingProgress?: Record<string, UserOnboardingProgress>;
@@ -901,6 +917,7 @@ export function normalizeServerProfile(
       raw?.memberRoles !== undefined ? normalizeMemberRoles(raw.memberRoles) : {},
     memberTimeouts: normalizeMemberTimeouts(raw?.memberTimeouts),
     customEmojis: normalizeServerCustomEmojis(raw?.customEmojis),
+    guildTag: normalizeGuildTag(raw?.guildTag),
     autoMod: normalizeServerAutoMod(raw?.autoMod),
     onboarding: normalizeServerOnboarding(raw?.onboarding),
     onboardingProgress: normalizeOnboardingProgressMap(raw?.onboardingProgress),
@@ -1661,6 +1678,7 @@ export async function updateServerSettings(
   const cleanStyle = normalizeServerTextStyle(updated.nameStyle);
   const cleanTheme = normalizeServerTheme(updated.theme);
   const cleanAutoMod = normalizeServerAutoMod(updated.autoMod);
+  const cleanGuildTag = normalizeGuildTag(updated.guildTag);
   const now = Date.now();
 
   const nextPayload = {
@@ -1678,6 +1696,7 @@ export async function updateServerSettings(
     iconCrop: updated.iconCrop,
     bannerUrl: safeMediaUrl(updated.bannerUrl),
     bannerCrop: updated.bannerCrop,
+    guildTag: cleanGuildTag,
     nameStyle: cleanStyle,
     theme: cleanTheme,
     autoMod: cleanAutoMod,
@@ -1687,7 +1706,11 @@ export async function updateServerSettings(
   try {
     const prevSnap = await dbGet(dbRef(`servers/${serverId}`));
     const prevVal = prevSnap.exists()
-      ? (prevSnap.val() as { iconUrl?: string | null; bannerUrl?: string | null })
+      ? (prevSnap.val() as {
+          iconUrl?: string | null;
+          bannerUrl?: string | null;
+          guildTag?: { iconUrl?: string | null } | null;
+        })
       : null;
 
     await dbUpdate(dbRef(`servers/${serverId}`), nextPayload);
@@ -1697,6 +1720,13 @@ export async function updateServerSettings(
     }
     if (prevVal?.bannerUrl && prevVal.bannerUrl !== nextPayload.bannerUrl) {
       removeMediaFromRegistryAndCloudinary(prevVal.bannerUrl).catch(() => {});
+    }
+    if (
+      prevVal?.guildTag?.iconUrl &&
+      prevVal.guildTag.iconUrl !== nextPayload.guildTag?.iconUrl &&
+      prevVal.guildTag.iconUrl.includes('res.cloudinary.com')
+    ) {
+      removeMediaFromRegistryAndCloudinary(prevVal.guildTag.iconUrl).catch(() => {});
     }
 
     return {

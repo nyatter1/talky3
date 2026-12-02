@@ -165,13 +165,18 @@ async function isUrlReferencedInDatabase(targetUrl: string): Promise<boolean> {
         {
           iconUrl?: string | null;
           bannerUrl?: string | null;
+          guildTag?: { iconUrl?: string | null } | null;
           items?: Record<string, { type?: string; emojiUrl?: string | null }>;
           customEmojis?: Record<string, { url?: string | null }> | Array<{ url?: string | null }>;
         }
       >;
       for (const srv of Object.values(servers)) {
         if (!srv) continue;
-        if (srv.iconUrl === targetUrl || srv.bannerUrl === targetUrl) {
+        if (
+          srv.iconUrl === targetUrl ||
+          srv.bannerUrl === targetUrl ||
+          srv.guildTag?.iconUrl === targetUrl
+        ) {
           return true;
         }
         if (srv.items) {

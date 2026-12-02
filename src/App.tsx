@@ -470,6 +470,7 @@ export default function App() {
                   <Suspense fallback={<div className="h-dvh w-full bg-[#080808]/95" />}>
                     <SettingsPage
                       user={currentUser}
+                      servers={servers}
                       savedAccounts={savedAccounts}
                       globalBadges={globalBadges}
                       globalRanks={globalRanks}

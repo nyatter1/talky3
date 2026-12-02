@@ -113,6 +113,7 @@ export interface UserProfile {
   profileAnimationId: string | null;
   profileCloseAnimationId?: string | null;
   equippedBadgeIds?: string[];
+  equippedGuildTagServerId?: string | null;
   profileLinks?: ProfileLinkItem[];
   profileWidgets?: ProfileWidgetItem[];
   privacy?: UserPrivacySettings;
@@ -311,6 +312,11 @@ export function normalizeUserProfile(raw: Partial<UserProfile> & { id: string })
             ),
           ).slice(0, 7)
         : [],
+    equippedGuildTagServerId:
+      typeof raw.equippedGuildTagServerId === 'string' &&
+      raw.equippedGuildTagServerId.trim()
+        ? raw.equippedGuildTagServerId.trim()
+        : null,
     profileLinks: normalizeProfileLinks(raw.profileLinks),
     profileWidgets: normalizeProfileWidgets(raw.profileWidgets),
     privacy: normalizePrivacySettings(raw.privacy),
@@ -810,6 +816,11 @@ export async function updateUserProfile(
       nameStyle: updated.nameStyle ?? null,
       profileCloseAnimationId: updated.profileCloseAnimationId ?? null,
       equippedBadgeIds: cleanBadges,
+      equippedGuildTagServerId:
+        typeof updated.equippedGuildTagServerId === 'string' &&
+        updated.equippedGuildTagServerId.trim()
+          ? updated.equippedGuildTagServerId.trim()
+          : null,
       profileLinks: normalizeProfileLinks(updated.profileLinks),
       profileWidgets: normalizeProfileWidgets(updated.profileWidgets),
       privacy: normalizePrivacySettings(updated.privacy ?? previousUser.privacy),

@@ -1,5 +1,6 @@
-import { BadgeCheck } from 'lucide-react';
+import { BadgeCheck, Shield } from 'lucide-react';
 import type { GlobalBadge } from '../lib/badges';
+import type { ResolvedGuildTag } from '../lib/guildTags';
 import type { GlobalRank } from '../lib/ranks';
 import { hexToRgba } from '../lib/serverStyles';
 import { RoleIconGlyph } from './StatusIndicator';
@@ -139,5 +140,48 @@ export function UserBadgesInline({
         </Tooltip>
       ))}
     </span>
+  );
+}
+
+export function GuildTagInline({
+  guildTag,
+  compact = false,
+  className = '',
+}: {
+  guildTag: ResolvedGuildTag | null | undefined;
+  compact?: boolean;
+  className?: string;
+}) {
+  if (!guildTag?.tag?.trim()) return null;
+  const label = guildTag.tag.trim().slice(0, 5);
+  const tooltipText = guildTag.serverName
+    ? `Guild Tag from ${guildTag.serverName}`
+    : `Guild Tag: ${label}`;
+
+  return (
+    <Tooltip content={tooltipText} side="top">
+      <span
+        tabIndex={0}
+        aria-label={tooltipText}
+        className={`inline-flex items-center gap-1 rounded-[5px] border border-white/18 bg-white/[0.08] text-white/90 shrink-0 align-middle leading-none font-bold tracking-wider uppercase cursor-default select-none shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] ${
+          compact ? 'px-1.5 py-[2px] text-[9.5px]' : 'px-1.5 py-[2.5px] text-[10px]'
+        } ${className}`}
+      >
+        {guildTag.iconUrl ? (
+          <img
+            src={guildTag.iconUrl}
+            alt=""
+            referrerPolicy="no-referrer"
+            draggable={false}
+            className={`${compact ? 'w-3 h-3' : 'w-3.5 h-3.5'} rounded-[3px] object-contain shrink-0 pointer-events-none select-none`}
+          />
+        ) : (
+          <Shield
+            className={`${compact ? 'w-2.5 h-2.5' : 'w-3 h-3'} text-white/75 shrink-0`}
+          />
+        )}
+        <span className="leading-none">{label}</span>
+      </span>
+    </Tooltip>
   );
 }

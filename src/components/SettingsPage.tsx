@@ -123,8 +123,12 @@ import {
   type UserProfileTheme,
 } from '../lib/userStyles';
 
+import { resolveUserGuildTag, type ServerProfile } from '../lib/servers';
+import { GuildTagInline } from './BadgeStrip';
+
 interface SettingsPageProps {
   user: UserProfile;
+  servers?: ServerProfile[];
   savedAccounts?: UserProfile[];
   globalBadges?: GlobalBadge[];
   globalRanks?: GlobalRank[];
@@ -172,6 +176,7 @@ interface PendingCrop {
 
 export function SettingsPage({
   user,
+  servers = [],
   savedAccounts = [user],
   globalBadges = [],
   globalRanks,
@@ -407,6 +412,8 @@ export function SettingsPage({
       (draft.profileCloseAnimationId ?? null) !== (user.profileCloseAnimationId ?? null) ||
       JSON.stringify(draft.equippedBadgeIds ?? []) !==
         JSON.stringify(user.equippedBadgeIds ?? []) ||
+      (draft.equippedGuildTagServerId ?? null) !==
+        (user.equippedGuildTagServerId ?? null) ||
       JSON.stringify(draft.profileLinks ?? []) !==
         JSON.stringify(user.profileLinks ?? []) ||
       JSON.stringify(draft.profileWidgets ?? []) !==
@@ -418,6 +425,19 @@ export function SettingsPage({
       JSON.stringify(draft.profileBgCrop) !== JSON.stringify(user.profileBgCrop)
     );
   }, [draft, user]);
+
+  const availableGuildTagServers = useMemo(
+    () =>
+      servers.filter(
+        (srv) => Boolean(srv.guildTag?.enabled && srv.guildTag.tag.trim().length > 0),
+      ),
+    [servers],
+  );
+
+  const previewGuildTag = useMemo(
+    () => resolveUserGuildTag(draft, servers),
+    [draft, servers],
+  );
 
   const assignedBadges = useMemo(
     () => getUserAssignedBadges(globalBadges, user.id),
@@ -1498,6 +1518,100 @@ export function SettingsPage({
                             Tip: Paste any Spotify song, album, or playlist link in your bio to render a playable mini player on your profile.
                           </p>
                         </div>
+
+                        <div className="border-t border-white/10 pt-3.5 space-y-2">
+                          <div className="flex items-center justify-between gap-2">
+                            <div>
+                              <span className="block text-[11px] font-bold uppercase tracking-wider text-white/70">
+                                Server Guild Tag
+                              </span>
+                              <p className="text-[11px] text-white/45 mt-0.5">
+                                Equip a guild tag from any server you&apos;ve joined that has one enabled.
+                              </p>
+                            </div>
+                            {draft.equippedGuildTagServerId && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setDraft((prev) => ({
+                                    ...prev,
+                                    equippedGuildTagServerId: null,
+                                  }))
+                                }
+                                className="text-[11px] font-medium text-white/60 hover:text-white cursor-pointer"
+                              >
+                                Clear
+                              </button>
+                            )}
+                          </div>
+
+                          {availableGuildTagServers.length === 0 ? (
+                            <p className="text-xs text-white/40 italic rounded-lg bg-black/30 border border-white/10 px-3 py-2.5">
+                              None of your servers have an active Guild Tag yet. Server admins can enable one in Server Settings → Guild Tag.
+                            </p>
+                          ) : (
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setDraft((prev) => ({
+                                    ...prev,
+                                    equippedGuildTagServerId: null,
+                                  }))
+                                }
+                                className={`px-3 py-2 rounded-lg border text-left text-xs font-semibold flex items-center justify-between gap-2 transition-colors cursor-pointer ${
+                                  !draft.equippedGuildTagServerId
+                                    ? 'bg-white/[0.14] border-white/45 text-white'
+                                    : 'bg-black/30 border-white/10 text-white/65 hover:text-white hover:bg-white/[0.06]'
+                                }`}
+                              >
+                                <span>No Guild Tag</span>
+                                {!draft.equippedGuildTagServerId && (
+                                  <Check className="w-3.5 h-3.5 shrink-0" />
+                                )}
+                              </button>
+                              {availableGuildTagServers.map((srv) => {
+                                const selected = draft.equippedGuildTagServerId === srv.id;
+                                const gt = srv.guildTag!;
+                                return (
+                                  <button
+                                    key={srv.id}
+                                    type="button"
+                                    onClick={() =>
+                                      setDraft((prev) => ({
+                                        ...prev,
+                                        equippedGuildTagServerId: srv.id,
+                                      }))
+                                    }
+                                    className={`px-3 py-2 rounded-lg border text-left flex items-center justify-between gap-2 transition-colors cursor-pointer ${
+                                      selected
+                                        ? 'bg-white/[0.14] border-white/45 text-white'
+                                        : 'bg-black/30 border-white/10 text-white/80 hover:text-white hover:bg-white/[0.06]'
+                                    }`}
+                                  >
+                                    <div className="min-w-0 flex items-center gap-2">
+                                      <GuildTagInline
+                                        guildTag={{
+                                          serverId: srv.id,
+                                          serverName: srv.name,
+                                          tag: gt.tag,
+                                          iconUrl: gt.iconUrl,
+                                        }}
+                                        compact
+                                      />
+                                      <span className="text-xs font-medium truncate">
+                                        {srv.name}
+                                      </span>
+                                    </div>
+                                    {selected && (
+                                      <Check className="w-3.5 h-3.5 text-white shrink-0" />
+                                    )}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          )}
+                        </div>
                       </div>
                     )}
 
@@ -2132,6 +2246,7 @@ export function SettingsPage({
                       profile={draft}
                       globalBadges={globalBadges}
                       globalRanks={resolvedGlobalRanks}
+                      guildTag={previewGuildTag}
                       effectiveStatus={(() => {
                         const normalized = normalizeUserStatus(draft.status);
                         return normalized === 'invisible' ? 'offline' : normalized;
