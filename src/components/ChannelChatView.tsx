@@ -1484,8 +1484,8 @@ export function ChannelChatView({
     >
       {/* Drag-and-Drop Media Overlay */}
       {isDraggingFiles && (
-        <div className="pointer-events-none absolute inset-3 z-40 rounded-2xl border-2 border-dashed border-sky-400/70 bg-black/80 backdrop-blur-sm flex flex-col items-center justify-center gap-2 text-center p-6">
-          <div className="w-12 h-12 rounded-2xl bg-sky-500/20 border border-sky-400/40 text-sky-300 flex items-center justify-center">
+        <div className="pointer-events-none absolute inset-3 z-40 rounded-2xl border-2 border-dashed border-white/60 bg-black/85 flex flex-col items-center justify-center gap-2 text-center p-6">
+          <div className="w-12 h-12 rounded-2xl bg-white/[0.12] border border-white/30 text-white flex items-center justify-center">
             <Upload className="w-6 h-6" />
           </div>
           <p className="text-sm font-semibold text-white">
@@ -1608,7 +1608,7 @@ export function ChannelChatView({
               className="px-3.5 py-1.5 rounded-full discord-glass-popover hover:bg-white/[0.14] text-xs font-semibold text-white inline-flex items-center gap-1.5 transition-colors cursor-pointer"
             >
               <span>Jump to latest messages</span>
-              <ArrowDown className="w-3.5 h-3.5 text-emerald-300" />
+              <ArrowDown className="w-3.5 h-3.5 text-white/80" />
             </button>
           </div>
         )}
@@ -1640,8 +1640,8 @@ export function ChannelChatView({
           <p className="text-xs font-medium text-rose-300 mb-1.5 px-1">{sendError}</p>
         )}
         {commandNotice && (
-          <p className="text-xs font-medium text-emerald-300 mb-1.5 px-1 inline-flex items-center gap-1.5">
-            <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+          <p className="text-xs font-medium text-white/90 mb-1.5 px-1 inline-flex items-center gap-1.5">
+            <CheckCircle2 className="w-3.5 h-3.5 shrink-0 text-white" />
             <span>{commandNotice}</span>
           </p>
         )}
@@ -1695,10 +1695,10 @@ export function ChannelChatView({
                       clearLocalTyping();
                       setPollModalOpen(true);
                     }}
-                    className="w-full px-3 py-2 flex items-center justify-between gap-3 text-left hover:bg-indigo-500/15 transition-colors cursor-pointer"
+                    className="w-full px-3 py-2 flex items-center justify-between gap-3 text-left hover:bg-white/[0.08] transition-colors cursor-pointer"
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
-                      <span className="px-2 py-0.5 rounded-md bg-indigo-500/20 border border-indigo-400/35 text-xs font-mono font-bold text-indigo-200 shrink-0">
+                      <span className="px-2 py-0.5 rounded-md bg-white/[0.12] border border-white/25 text-xs font-mono font-bold text-white shrink-0">
                         /poll
                       </span>
                       <span className="text-xs text-white/85 truncate">
@@ -1782,7 +1782,7 @@ export function ChannelChatView({
               {replyingTo && (
                 <div className="px-3.5 py-2 bg-white/[0.05] border-b border-white/[0.08] flex items-center justify-between gap-3">
                   <div className="flex items-center gap-2 min-w-0 text-xs">
-                    <CornerUpLeft className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                    <CornerUpLeft className="w-3.5 h-3.5 text-white/80 shrink-0" />
                     <span className="text-white/60 shrink-0">Replying to</span>
                     <span className="font-semibold text-white shrink-0">
                       {replyingTo.authorName}
@@ -1823,7 +1823,7 @@ export function ChannelChatView({
                               <Play className="w-3.5 h-3.5 ml-0.5" />
                             </span>
                           </div>
-                          <span className="absolute top-1 left-1 px-1 py-0.5 rounded bg-black/70 text-[9px] font-bold text-sky-300 flex items-center gap-0.5">
+                          <span className="absolute top-1 left-1 px-1 py-0.5 rounded bg-black/75 text-[9px] font-bold text-white/85 flex items-center gap-0.5">
                             <Film className="w-2.5 h-2.5" />
                             VID
                           </span>
@@ -1856,7 +1856,7 @@ export function ChannelChatView({
                       {att.status === 'uploading' && (
                         <div className="absolute inset-x-0 bottom-0 h-1 bg-white/15">
                           <div
-                            className="h-full bg-emerald-400 transition-all duration-150"
+                            className="h-full bg-white transition-all duration-150"
                             style={{ width: `${att.progress}%` }}
                           />
                         </div>
@@ -1902,7 +1902,7 @@ export function ChannelChatView({
                     }}
                     aria-label="Create poll"
                     title="Create a poll (or type /poll)"
-                    className="w-9 h-9 md:w-8 md:h-8 rounded-lg flex items-center justify-center text-white/65 hover:text-indigo-300 hover:bg-white/[0.1] disabled:opacity-35 transition-colors shrink-0 cursor-pointer"
+                    className="w-9 h-9 md:w-8 md:h-8 rounded-lg flex items-center justify-center text-white/65 hover:text-white hover:bg-white/[0.1] disabled:opacity-35 transition-colors shrink-0 cursor-pointer"
                   >
                     <BarChart2 className="w-5 h-5 md:w-[18px] md:h-[18px]" />
                   </button>
@@ -2046,7 +2046,7 @@ export function ChannelChatView({
                     AutoMod timeout: {spamMuteSecLeft}s
                   </span>
                 ) : cooldownSecLeft > 0 ? (
-                  <span className="inline-flex items-center gap-1.5 text-sky-300 font-medium tabular-nums">
+                  <span className="inline-flex items-center gap-1.5 text-white/80 font-medium tabular-nums">
                     <Clock className="w-3.5 h-3.5 shrink-0" />
                     Cooldown: {cooldownSecLeft}s
                   </span>

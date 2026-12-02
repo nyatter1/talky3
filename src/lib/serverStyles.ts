@@ -351,10 +351,10 @@ export interface ServerThemeConfig {
 
 export const DEFAULT_SERVER_THEME: ServerThemeConfig = {
   accentColor: '#ffffff',
-  sidebarColor: '#131313',
-  chatColor: '#191919',
-  memberListColor: '#131313',
-  surfaceOpacity: 0.84,
+  sidebarColor: '#090909',
+  chatColor: '#060606',
+  memberListColor: '#090909',
+  surfaceOpacity: 0.9,
   backgroundEffect: 'none',
   backgroundEffectColor: '#ffffff',
   backgroundPatternOpacity: 0.16,
@@ -374,6 +374,36 @@ export interface ServerThemePreset {
 }
 
 export const SERVER_THEME_PRESETS: ServerThemePreset[] = [
+  {
+    name: 'Monochrome Glass',
+    description: 'Pure black & white dark frosted glass with crisp silver highlights.',
+    theme: {
+      ...DEFAULT_SERVER_THEME,
+      backgroundEffect: 'snowflakes',
+      backgroundEffectColor: '#e5e5e5',
+      backgroundPatternOpacity: 0.24,
+      railStyle: 'ring',
+    },
+    nameStyle: {
+      font: 'outfit',
+      fillMode: 'gradient',
+      colorStart: '#ffffff',
+      colorMid: '#d4d4d8',
+      colorEnd: '#737373',
+      gradientAngle: 110,
+      animated: true,
+      glowEnabled: true,
+      glowColor: '#ffffff',
+      glowIntensity: 10,
+    },
+  },
+  {
+    name: 'Obsidian Pure',
+    description: 'Zero-distraction black & white glass without ambient particles.',
+    theme: {
+      ...DEFAULT_SERVER_THEME,
+    },
+  },
   {
     name: 'North Pole Frosted',
     description: 'Glacier blue & frosty night glass with gentle falling snow sparkles.',
@@ -457,13 +487,6 @@ export const SERVER_THEME_PRESETS: ServerThemePreset[] = [
       glowEnabled: true,
       glowColor: '#fb7185',
       glowIntensity: 15,
-    },
-  },
-  {
-    name: 'Monochrome Glass',
-    description: 'Clean macOS dark frosted glass with pure white accents.',
-    theme: {
-      ...DEFAULT_SERVER_THEME,
     },
   },
   {

@@ -17,6 +17,8 @@ import {
 import {
   AVATAR_COLORS,
   DEFAULT_CROP,
+  USER_STATUS_OPTIONS,
+  normalizeUserStatus,
   removeUserMedia,
   type UserProfile,
   updateUserProfile,
@@ -59,6 +61,7 @@ import { ProfileCard } from './ProfileCard';
 import { ProfileEffectOverlay } from './ProfileEffectOverlay';
 import { ProfileFrameOverlay } from './ProfileFrameOverlay';
 import { AvatarMedia } from './ProfileMedia';
+import { PresenceDot } from './StatusIndicator';
 import {
   MediaCropModal,
   type CropApplyResult,
@@ -255,6 +258,9 @@ export function SettingsPage({
       draft.username !== user.username ||
       draft.pronouns !== user.pronouns ||
       draft.aboutMe !== user.aboutMe ||
+      normalizeUserStatus(draft.status) !== normalizeUserStatus(user.status) ||
+      (draft.customStatusText ?? '') !== (user.customStatusText ?? '') ||
+      (draft.customStatusEmoji ?? null) !== (user.customStatusEmoji ?? null) ||
       draft.avatarUrl !== user.avatarUrl ||
       draft.bannerUrl !== user.bannerUrl ||
       draft.bannerColor !== user.bannerColor ||
@@ -722,7 +728,7 @@ export function SettingsPage({
             <span>Switch Accounts</span>
             <div className="flex items-center gap-1.5 shrink-0">
               {savedAccounts.length > 1 && (
-                <span className="px-1.5 py-0.5 rounded bg-emerald-500/20 border border-emerald-400/35 text-[10px] font-bold text-emerald-300 tabular-nums">
+                <span className="px-1.5 py-0.5 rounded bg-white text-[10px] font-bold text-black tabular-nums">
                   {savedAccounts.length}
                 </span>
               )}
@@ -741,7 +747,7 @@ export function SettingsPage({
             <span>Install App</span>
             <div className="flex items-center gap-1.5 shrink-0">
               {isAppInstalled && (
-                <span className="px-1.5 py-0.5 rounded bg-emerald-500/20 border border-emerald-400/35 text-[10px] font-bold text-emerald-300">
+                <span className="px-1.5 py-0.5 rounded bg-white/15 border border-white/30 text-[10px] font-bold text-white">
                   On
                 </span>
               )}
@@ -847,7 +853,7 @@ export function SettingsPage({
 
           {isAdmin && (
             <div className="border-t border-white/[0.08] pt-3 mt-3 space-y-0.5 pb-8 md:pb-0">
-              <p className="px-2.5 pb-1.5 text-[11px] font-bold uppercase tracking-wider text-emerald-400/80">
+              <p className="px-2.5 pb-1.5 text-[11px] font-bold uppercase tracking-wider text-white/65">
                 Admin
               </p>
               <button
@@ -886,7 +892,7 @@ export function SettingsPage({
                 <span>Staff Applications</span>
                 <div className="flex items-center gap-1.5 shrink-0">
                   {pendingStaffAppsCount > 0 && (
-                    <span className="px-1.5 py-0.5 rounded bg-emerald-500/20 border border-emerald-400/35 text-[11px] font-bold text-emerald-300 tabular-nums">
+                    <span className="px-1.5 py-0.5 rounded bg-white text-[11px] font-bold text-black tabular-nums">
                       {pendingStaffAppsCount}
                     </span>
                   )}
@@ -995,6 +1001,91 @@ export function SettingsPage({
                         placeholder="Add your pronouns"
                         className="w-full h-10 sm:h-9 px-3 rounded-lg discord-glass-input text-[16px] sm:text-sm text-white placeholder:text-white/35 focus:outline-none focus:border-white/45 transition-colors"
                       />
+                    </div>
+
+                    {/* Status & Custom Status */}
+                    <div className="border-t border-white/10 pt-4 space-y-3">
+                      <span className="block text-[11px] font-bold uppercase tracking-wider text-white/70">
+                        Online Status
+                      </span>
+                      <div className="grid grid-cols-2 gap-2">
+                        {USER_STATUS_OPTIONS.map((opt) => {
+                          const selected = normalizeUserStatus(draft.status) === opt.id;
+                          return (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              onClick={() => setDraft({ ...draft, status: opt.id })}
+                              className={`px-3 py-2 rounded-lg border text-left flex items-center gap-2.5 transition-colors cursor-pointer ${
+                                selected
+                                  ? 'bg-white/[0.14] border-white/45 text-white'
+                                  : 'bg-black/30 border-white/12 text-white/70 hover:text-white hover:border-white/25'
+                              }`}
+                            >
+                              <PresenceDot
+                                status={opt.id === 'invisible' ? 'offline' : opt.id}
+                                size="sm"
+                                ringColor="#111111"
+                              />
+                              <div className="min-w-0">
+                                <p className="text-xs font-semibold truncate">{opt.label}</p>
+                              </div>
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <label
+                          htmlFor="profile-custom-status"
+                          className="block text-[10px] font-bold uppercase tracking-wider text-white/55"
+                        >
+                          Custom Status
+                        </label>
+                        <div className="flex items-center gap-2">
+                          <input
+                            type="text"
+                            maxLength={8}
+                            value={draft.customStatusEmoji ?? ''}
+                            onChange={(e) =>
+                              setDraft({
+                                ...draft,
+                                customStatusEmoji: e.target.value || null,
+                              })
+                            }
+                            aria-label="Custom status emoji"
+                            placeholder="✨"
+                            className="w-11 h-10 sm:h-9 px-2 rounded-lg discord-glass-input text-center text-[16px] sm:text-sm text-white placeholder:text-white/30 focus:outline-none focus:border-white/45"
+                          />
+                          <input
+                            id="profile-custom-status"
+                            type="text"
+                            maxLength={80}
+                            value={draft.customStatusText ?? ''}
+                            onChange={(e) =>
+                              setDraft({ ...draft, customStatusText: e.target.value })
+                            }
+                            placeholder="What's on your mind?"
+                            className="flex-1 min-w-0 h-10 sm:h-9 px-3 rounded-lg discord-glass-input text-[16px] sm:text-sm text-white placeholder:text-white/35 focus:outline-none focus:border-white/45 transition-colors"
+                          />
+                          {(draft.customStatusText || draft.customStatusEmoji) && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setDraft({
+                                  ...draft,
+                                  customStatusText: '',
+                                  customStatusEmoji: null,
+                                })
+                              }
+                              aria-label="Clear custom status"
+                              className="h-10 sm:h-9 px-2.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/12 text-xs text-white/70 hover:text-white cursor-pointer"
+                            >
+                              Clear
+                            </button>
+                          )}
+                        </div>
+                      </div>
                     </div>
 
                     <div className="border-t border-white/10 pt-4 space-y-2">
@@ -1378,7 +1469,7 @@ export function SettingsPage({
                                   onChange={(e) =>
                                     updateNameStyle({ animated: e.target.checked })
                                   }
-                                  className="rounded border-white/25 bg-black/40 accent-sky-400 cursor-pointer"
+                                  className="rounded border-white/25 bg-black/40 accent-white cursor-pointer"
                                 />
                                 <span>Animated shimmer</span>
                               </label>
@@ -1464,7 +1555,7 @@ export function SettingsPage({
                                   atLimit
                                     ? 'opacity-45 cursor-not-allowed border-white/10 bg-black/25 text-white/50'
                                     : isEquipped
-                                      ? 'cursor-pointer border-emerald-400/50 bg-emerald-500/15 text-white'
+                                      ? 'cursor-pointer border-white bg-white/[0.16] text-white'
                                       : 'cursor-pointer border-white/12 bg-black/30 text-white/75 hover:border-white/35 hover:text-white'
                                 }`}
                               >
@@ -1494,6 +1585,12 @@ export function SettingsPage({
                     <ProfileCard
                       profile={draft}
                       globalBadges={globalBadges}
+                      effectiveStatus={(() => {
+                        const normalized = normalizeUserStatus(draft.status);
+                        return normalized === 'invisible' ? 'offline' : normalized;
+                      })()}
+                      customStatusText={draft.customStatusText}
+                      customStatusEmoji={draft.customStatusEmoji}
                       interactiveMedia
                       onClickBanner={() => bannerInputRef.current?.click()}
                       onClickAvatar={() => avatarInputRef.current?.click()}
@@ -1512,7 +1609,7 @@ export function SettingsPage({
                       className="text-[18px] font-bold uppercase tracking-wide text-white flex items-center gap-2"
                       style={{ fontFamily: 'var(--font-display)' }}
                     >
-                      <ArrowLeftRight className="w-4 h-4 text-sky-300" />
+                      <ArrowLeftRight className="w-4 h-4 text-white/85" />
                       <span>Switch Accounts</span>
                     </h1>
                     <p className="mt-1 text-xs text-white/55">
@@ -1540,7 +1637,7 @@ export function SettingsPage({
                         key={acc.id}
                         className={`mac-glass-subtle rounded-xl border p-3.5 flex items-center justify-between gap-3 transition-colors ${
                           isActive
-                            ? 'border-emerald-400/45 bg-white/[0.08]'
+                            ? 'border-white/50 bg-white/[0.11]'
                             : 'border-white/12 hover:border-white/30'
                         }`}
                       >
@@ -1561,7 +1658,7 @@ export function SettingsPage({
                                 {acc.displayName || acc.username}
                               </span>
                               {isActive && (
-                                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-emerald-500/20 border border-emerald-400/35 text-[10px] font-bold uppercase tracking-wider text-emerald-300">
+                                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-white text-black text-[10px] font-bold uppercase tracking-wider">
                                   <Check className="w-2.5 h-2.5" />
                                   Active
                                 </span>
@@ -1629,11 +1726,11 @@ export function SettingsPage({
                     onClick={() => switchVitroFilter('christmas')}
                     className={`px-3 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer tabular-nums ${
                       vitroFilter === 'christmas'
-                        ? 'bg-emerald-500/25 border border-emerald-400/35 text-emerald-100'
+                        ? 'bg-white/[0.16] border border-white/40 text-white'
                         : 'text-white/60 hover:text-white'
                     }`}
                   >
-                    <Snowflake className="w-3.5 h-3.5 text-sky-300" />
+                    <Snowflake className="w-3.5 h-3.5 text-white/85" />
                     <span>Christmas &amp; Winter</span>
                   </button>
                 </div>
@@ -1948,11 +2045,11 @@ export function SettingsPage({
                     onClick={() => switchVitroFilter('christmas')}
                     className={`px-3 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer tabular-nums ${
                       vitroFilter === 'christmas'
-                        ? 'bg-emerald-500/25 border border-emerald-400/35 text-emerald-100'
+                        ? 'bg-white/[0.16] border border-white/40 text-white'
                         : 'text-white/60 hover:text-white'
                     }`}
                   >
-                    <Snowflake className="w-3.5 h-3.5 text-sky-300" />
+                    <Snowflake className="w-3.5 h-3.5 text-white/85" />
                     <span>Christmas &amp; Winter</span>
                   </button>
                 </div>
@@ -2083,10 +2180,10 @@ export function SettingsPage({
                                 order="back"
                                 targetWidth={104}
                               />
-                              <div className="w-full h-full rounded-lg bg-[#141923] border border-white/15 relative z-10 overflow-hidden">
+                              <div className="w-full h-full rounded-lg bg-[#111111] border border-white/15 relative z-10 overflow-hidden">
                                 <div className="h-8 bg-white/10" />
                                 <div className="px-2">
-                                  <div className="-mt-3.5 w-7 h-7 rounded-full bg-neutral-700 border-2 border-[#141923]" />
+                                  <div className="-mt-3.5 w-7 h-7 rounded-full bg-neutral-700 border-2 border-[#111111]" />
                                   <div className="mt-2 h-2 w-12 rounded bg-white/15" />
                                   <div className="mt-1.5 h-1.5 w-16 rounded bg-white/10" />
                                 </div>
@@ -2330,16 +2427,16 @@ export function SettingsPage({
                                   initial={isHovered ? anim.initial : false}
                                   animate={anim.animate}
                                   transition={anim.transition}
-                                  className="w-[86px] h-[124px] rounded-lg bg-[#141923] border border-white/15 overflow-hidden shadow-lg"
+                                  className="w-[86px] h-[124px] rounded-lg bg-[#111111] border border-white/15 overflow-hidden shadow-lg"
                                 >
                                   <div
                                     className="h-7"
-                                    style={{ backgroundColor: draft.bannerColor || '#5865F2' }}
+                                    style={{ backgroundColor: draft.bannerColor || '#262626' }}
                                   />
                                   <div className="px-2">
                                     <div
-                                      className="-mt-3 w-6 h-6 rounded-full border-2 border-[#141923]"
-                                      style={{ backgroundColor: draft.avatarColor || '#5865F2' }}
+                                      className="-mt-3 w-6 h-6 rounded-full border-2 border-[#111111]"
+                                      style={{ backgroundColor: draft.avatarColor || '#262626' }}
                                     />
                                     <div className="mt-2 h-2 w-11 rounded bg-white/25" />
                                     <div className="mt-1.5 h-1.5 w-14 rounded bg-white/12" />
@@ -2514,16 +2611,16 @@ export function SettingsPage({
                                   initial={false}
                                   animate={isHovered ? anim.exit : anim.animate}
                                   transition={anim.transition}
-                                  className="w-[86px] h-[124px] rounded-lg bg-[#141923] border border-white/15 overflow-hidden shadow-lg"
+                                  className="w-[86px] h-[124px] rounded-lg bg-[#111111] border border-white/15 overflow-hidden shadow-lg"
                                 >
                                   <div
                                     className="h-7"
-                                    style={{ backgroundColor: draft.bannerColor || '#5865F2' }}
+                                    style={{ backgroundColor: draft.bannerColor || '#262626' }}
                                   />
                                   <div className="px-2">
                                     <div
-                                      className="-mt-3 w-6 h-6 rounded-full border-2 border-[#141923]"
-                                      style={{ backgroundColor: draft.avatarColor || '#5865F2' }}
+                                      className="-mt-3 w-6 h-6 rounded-full border-2 border-[#111111]"
+                                      style={{ backgroundColor: draft.avatarColor || '#262626' }}
                                     />
                                     <div className="mt-2 h-2 w-11 rounded bg-white/25" />
                                     <div className="mt-1.5 h-1.5 w-14 rounded bg-white/12" />
@@ -2713,7 +2810,7 @@ export function SettingsPage({
                       type="button"
                       onClick={handleSave}
                       disabled={saving}
-                      className="px-4 py-1.5 rounded-lg text-xs font-semibold text-white bg-emerald-600/85 hover:bg-emerald-500/90 border border-emerald-300/35 transition-colors shadow-sm cursor-pointer disabled:opacity-60 whitespace-nowrap"
+                      className="px-4 py-1.5 rounded-lg text-xs font-semibold text-black bg-white hover:bg-neutral-200 border border-white transition-colors shadow-sm cursor-pointer disabled:opacity-60 whitespace-nowrap"
                     >
                       {saving ? 'Saving...' : 'Save Changes'}
                     </button>

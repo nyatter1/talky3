@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import {
@@ -27,18 +27,27 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import { useSnowMode } from '../lib/snowfall';
-import { DEFAULT_CROP, type UserProfile } from '../lib/storage';
+import { useSnowMode, type SnowMode } from '../lib/snowfall';
+import {
+  DEFAULT_CROP,
+  USER_STATUS_OPTIONS,
+  updateUserStatus,
+  type UserProfile,
+  type UserStatus,
+} from '../lib/storage';
 import {
   DEFAULT_SERVER_ID,
+  STATUS_SORT_RANK,
   completeServerOnboarding,
   isServerOwner,
   kickServerMember,
   leaveServer,
+  resolveMemberPresence,
   saveServerItems,
   subscribeToGlobalServers,
   timeoutServerMember,
   updateMemberRoles,
+  type EffectiveStatus,
   type GlobalServerEntry,
   type PresenceRecord,
   type ServerProfile,
@@ -78,7 +87,7 @@ import { getUserEquippedBadges, type GlobalBadge } from '../lib/badges';
 import { AvatarMedia } from './ProfileMedia';
 import { ProfileCard } from './ProfileCard';
 import { UserBadgesInline } from './BadgeStrip';
-import { RoleIconGlyph } from './StatusIndicator';
+import { PresenceDot, RoleIconGlyph, STATUS_LABELS } from './StatusIndicator';
 import {
   ChannelRowView,
   DividerRowView,
@@ -135,6 +144,251 @@ interface AppShellPageProps {
 type ActiveSpace = 'server' | 'dms' | 'discover';
 type MobilePanel = 'browse' | 'chat' | 'members';
 
+const MemberRow = memo(function MemberRow({
+  member,
+  status,
+  customStatusText,
+  customStatusEmoji,
+  isOwner,
+  isSelected,
+  isOfflineGroup = false,
+  taggedRole,
+  globalBadges,
+  onSelect,
+}: {
+  member: UserProfile;
+  status: EffectiveStatus;
+  customStatusText: string;
+  customStatusEmoji: string | null;
+  isOwner: boolean;
+  isSelected: boolean;
+  isOfflineGroup?: boolean;
+  taggedRole?: ServerRole | null;
+  globalBadges: GlobalBadge[];
+  onSelect: (memberId: string) => void;
+}) {
+  const [hovered, setHovered] = useState(false);
+  const memberDeco = getAvatarDecorationById(member.avatarDecorationId);
+  const memberDecoAsset = memberDeco?.items?.[0]?.asset ?? null;
+  const memberNamePres = buildUserNamePresentation(member.nameStyle, { compact: true });
+  const taggedPres = taggedRole ? buildRoleNamePresentation(taggedRole) : null;
+
+  return (
+    <button
+      type="button"
+      data-member-row="true"
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
+      onClick={() => onSelect(member.id)}
+      className={`perf-row w-full px-2 py-1.5 rounded-md flex items-center gap-2.5 text-left transition-colors duration-100 cursor-pointer ${
+        isSelected
+          ? 'bg-white/[0.14] opacity-100'
+          : isOfflineGroup
+            ? 'opacity-50 hover:opacity-100 hover:bg-white/[0.08]'
+            : 'hover:bg-white/[0.08]'
+      }`}
+    >
+      <div className="relative shrink-0 overflow-visible">
+        <AvatarMedia
+          avatarUrl={member.avatarUrl}
+          avatarColor={member.avatarColor}
+          avatarCrop={member.avatarCrop}
+          sizeClass="w-8 h-8"
+          logoClass="w-6 h-6"
+          decorationAsset={memberDecoAsset}
+          decorationAnimate={hovered}
+        />
+        <PresenceDot
+          status={status}
+          size="sm"
+          ringColor="#0b0b0b"
+          className="absolute -bottom-0.5 -right-0.5 z-30"
+        />
+      </div>
+      <div className="min-w-0 flex-1">
+        <div className="flex items-center gap-1.5 min-w-0">
+          <span
+            className={`text-sm font-medium ${
+              isOfflineGroup ? 'text-white/85' : 'text-white/95'
+            } truncate ${memberNamePres.className}`}
+            style={memberNamePres.style}
+          >
+            {member.displayName || member.username}
+          </span>
+          <UserBadgesInline
+            badges={getUserEquippedBadges(globalBadges, member)}
+            size="xs"
+          />
+          {isOwner && (
+            <span title="Server Owner" className="shrink-0">
+              <Crown className="w-3.5 h-3.5 text-amber-400" />
+            </span>
+          )}
+          {taggedRole && taggedPres && (
+            <span
+              className={`text-[10px] font-bold truncate shrink-0 ${taggedPres.className}`}
+              style={taggedPres.style}
+            >
+              {taggedRole.name}
+            </span>
+          )}
+        </div>
+        {(customStatusText || customStatusEmoji) && (
+          <p className="text-[11px] text-white/50 truncate leading-tight flex items-center gap-1">
+            {customStatusEmoji && (
+              <span className="shrink-0">
+                <TwemojiText text={customStatusEmoji} />
+              </span>
+            )}
+            {customStatusText && (
+              <span className="truncate">
+                <TwemojiText text={customStatusText} />
+              </span>
+            )}
+          </p>
+        )}
+      </div>
+    </button>
+  );
+});
+
+const SelfUserDock = memo(function SelfUserDock({
+  user,
+  status,
+  customStatusText,
+  customStatusEmoji,
+  decorationAsset,
+  userPopupOpen,
+  userBarBtnRef,
+  snowMode,
+  savedAccountsCount,
+  onTogglePopup,
+  onCycleSnow,
+  onOpenSwitcher,
+  onOpenSettings,
+}: {
+  user: UserProfile;
+  status: EffectiveStatus;
+  customStatusText: string;
+  customStatusEmoji: string | null;
+  decorationAsset: string | null;
+  userPopupOpen: boolean;
+  userBarBtnRef: React.RefObject<HTMLButtonElement | null>;
+  snowMode: SnowMode;
+  savedAccountsCount: number;
+  onTogglePopup: () => void;
+  onCycleSnow: () => void;
+  onOpenSwitcher: () => void;
+  onOpenSettings: () => void;
+}) {
+  const [hovered, setHovered] = useState(false);
+  const selfNamePres = buildUserNamePresentation(user.nameStyle, { compact: true });
+
+  return (
+    <div
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
+      className="relative h-[52px] shrink-0 px-2.5 discord-glass-dock hidden md:flex items-center justify-between gap-2"
+    >
+      <button
+        ref={userBarBtnRef}
+        type="button"
+        onClick={onTogglePopup}
+        aria-expanded={userPopupOpen}
+        title="View Profile & Status"
+        className={`flex items-center gap-2.5 min-w-0 flex-1 text-left rounded-md px-1 py-1 -mx-1 transition-colors cursor-pointer ${
+          userPopupOpen ? 'bg-white/[0.12]' : 'hover:bg-white/[0.08]'
+        }`}
+      >
+        <div className="relative shrink-0 overflow-visible">
+          <AvatarMedia
+            avatarUrl={user.avatarUrl}
+            avatarColor={user.avatarColor}
+            avatarCrop={user.avatarCrop}
+            sizeClass="w-9 h-9"
+            logoClass="w-7 h-7"
+            decorationAsset={decorationAsset}
+            decorationAnimate={hovered}
+          />
+          <PresenceDot
+            status={status}
+            size="sm"
+            ringColor="#080808"
+            className="absolute -bottom-0.5 -right-0.5 z-30"
+          />
+        </div>
+        <div className="min-w-0">
+          <p
+            className={`text-[13px] font-semibold text-white leading-tight truncate ${selfNamePres.className}`}
+            style={selfNamePres.style}
+          >
+            {user.displayName || user.username}
+          </p>
+          <p className="text-[11px] text-white/55 leading-tight truncate flex items-center gap-1">
+            {customStatusText || customStatusEmoji ? (
+              <>
+                {customStatusEmoji && (
+                  <span className="shrink-0">
+                    <TwemojiText text={customStatusEmoji} />
+                  </span>
+                )}
+                {customStatusText && (
+                  <span className="truncate">
+                    <TwemojiText text={customStatusText} />
+                  </span>
+                )}
+              </>
+            ) : (
+              <span>{STATUS_LABELS[status]}</span>
+            )}
+          </p>
+        </div>
+      </button>
+
+      <div className="flex items-center gap-0.5 shrink-0">
+        <button
+          type="button"
+          onClick={onCycleSnow}
+          aria-label={`Snowfall mode: ${snowMode}. Click to switch.`}
+          title={`Snowfall: ${snowMode === 'blizzard' ? 'Blizzard' : snowMode === 'gentle' ? 'Gentle' : 'Off'}`}
+          className={`w-8 h-8 rounded-md flex items-center justify-center transition-colors shrink-0 cursor-pointer ${
+            snowMode === 'off'
+              ? 'text-white/40 hover:text-white hover:bg-white/[0.08]'
+              : snowMode === 'blizzard'
+                ? 'text-white bg-white/[0.18] hover:bg-white/[0.26]'
+                : 'text-white/85 hover:text-white hover:bg-white/[0.1]'
+          }`}
+        >
+          <Snowflake className="w-4 h-4" />
+        </button>
+        <button
+          type="button"
+          onClick={onOpenSwitcher}
+          aria-label="Switch Accounts"
+          title={`Switch Accounts (${savedAccountsCount})`}
+          className="relative w-8 h-8 rounded-md flex items-center justify-center text-white/70 hover:text-white hover:bg-white/[0.1] transition-colors shrink-0 cursor-pointer"
+        >
+          <ArrowLeftRight className="w-4 h-4" />
+          {savedAccountsCount > 1 && (
+            <span className="absolute -top-0.5 -right-0.5 min-w-[14px] h-[14px] px-0.5 rounded-full bg-white text-[9px] font-bold text-black flex items-center justify-center tabular-nums">
+              {savedAccountsCount}
+            </span>
+          )}
+        </button>
+        <button
+          type="button"
+          onClick={onOpenSettings}
+          aria-label="User Settings"
+          title="User Settings"
+          className="w-8 h-8 rounded-md flex items-center justify-center text-white/70 hover:text-white hover:bg-white/[0.1] transition-colors shrink-0 cursor-pointer"
+        >
+          <Settings className="w-4 h-4" />
+        </button>
+      </div>
+    </div>
+  );
+});
+
 export function AppShellPage({
   user,
   savedAccounts,
@@ -170,9 +424,10 @@ export function AppShellPage({
     isInIframe,
     install: triggerPWAInstall,
   } = usePWAInstall();
-  const [userBarHovered, setUserBarHovered] = useState(false);
   const [userPopupOpen, setUserPopupOpen] = useState(false);
-  const [hoveredMemberId, setHoveredMemberId] = useState<string | null>(null);
+  const [statusCustomInput, setStatusCustomInput] = useState(user.customStatusText ?? '');
+  const [statusEmojiInput, setStatusEmojiInput] = useState(user.customStatusEmoji ?? '');
+  const [savingStatus, setSavingStatus] = useState(false);
   const [selectedMemberId, setSelectedMemberId] = useState<string | null>(null);
   const [internalChannelId, setInternalChannelId] = useState<string | null>(null);
   const activeChannelId =
@@ -260,6 +515,11 @@ export function AppShellPage({
     setLastSeenMap(loadChannelLastSeenMap(user.id));
     notifiedMsgIdsRef.current.clear();
   }, [user.id]);
+
+  useEffect(() => {
+    setStatusCustomInput(user.customStatusText ?? '');
+    setStatusEmojiInput(user.customStatusEmoji ?? '');
+  }, [user.id, user.customStatusText, user.customStatusEmoji]);
 
   useEffect(() => {
     if (visibleChannels.length === 0) {
@@ -478,7 +738,18 @@ export function AppShellPage({
           });
         }
         list.sort(compareMessageChronology);
-        setChannelHeads((prev) => ({ ...prev, [key]: list }));
+        setChannelHeads((prev) => {
+          const old = prev[key];
+          if (
+            old &&
+            old.length === list.length &&
+            old[old.length - 1]?.id === list[list.length - 1]?.id &&
+            old[old.length - 1]?.content === list[list.length - 1]?.content
+          ) {
+            return prev;
+          }
+          return { ...prev, [key]: list };
+        });
 
         const focused =
           activeChannelRef.current.space === 'server' &&
@@ -523,7 +794,7 @@ export function AppShellPage({
             authorId: msg.authorId,
             authorName,
             authorAvatarUrl: authorProfile?.avatarUrl ?? null,
-            authorAvatarColor: authorProfile?.avatarColor ?? '#5865F2',
+            authorAvatarColor: authorProfile?.avatarColor ?? '#262626',
             preview: previewText.slice(0, 140),
             createdAt: msg.createdAt,
           };
@@ -744,37 +1015,63 @@ export function AppShellPage({
     const allMembers = members.some((m) => m.id === user.id)
       ? members
       : [user, ...members];
-    const online: UserProfile[] = [];
-    const offline: UserProfile[] = [];
+
+    type MemberWithPresence = {
+      member: UserProfile;
+      status: EffectiveStatus;
+      isActive: boolean;
+      customStatusText: string;
+      customStatusEmoji: string | null;
+    };
+
+    const online: MemberWithPresence[] = [];
+    const offline: MemberWithPresence[] = [];
 
     for (const member of allMembers) {
-      const p = presence[member.id];
-      const isOnline = p?.online === true || (member.id === user.id && p === undefined);
-      if (isOnline) {
-        online.push(member);
+      const resolved = resolveMemberPresence(member, presence, user.id);
+      const entry: MemberWithPresence = {
+        member,
+        ...resolved,
+      };
+      if (resolved.isActive) {
+        online.push(entry);
       } else {
-        offline.push(member);
+        offline.push(entry);
       }
     }
 
-    const groupsMap = new Map<string, { role: ServerRole; members: UserProfile[] }>();
+    const sortByStatusThenName = (a: MemberWithPresence, b: MemberWithPresence) => {
+      const rankDiff = STATUS_SORT_RANK[a.status] - STATUS_SORT_RANK[b.status];
+      if (rankDiff !== 0) return rankDiff;
+      return (a.member.displayName || a.member.username).localeCompare(
+        b.member.displayName || b.member.username,
+      );
+    };
+
+    online.sort(sortByStatusThenName);
+    offline.sort(sortByStatusThenName);
+
+    const groupsMap = new Map<string, { role: ServerRole; entries: MemberWithPresence[] }>();
     for (const role of server.roles || []) {
       if (role.hoist) {
-        groupsMap.set(role.id, { role, members: [] });
+        groupsMap.set(role.id, { role, entries: [] });
       }
     }
 
-    const ungrouped: UserProfile[] = [];
-    for (const m of online) {
-      const hoisted = getMemberHoistedRole(server, m.id);
+    const ungrouped: MemberWithPresence[] = [];
+    for (const entry of online) {
+      const hoisted = getMemberHoistedRole(server, entry.member.id);
       if (hoisted && groupsMap.has(hoisted.id)) {
-        groupsMap.get(hoisted.id)!.members.push(m);
+        groupsMap.get(hoisted.id)!.entries.push(entry);
       } else {
-        ungrouped.push(m);
+        ungrouped.push(entry);
       }
     }
 
-    const groups = Array.from(groupsMap.values()).filter((g) => g.members.length > 0);
+    const groups = Array.from(groupsMap.values()).filter((g) => g.entries.length > 0);
+    for (const g of groups) {
+      g.entries.sort(sortByStatusThenName);
+    }
 
     return {
       onlineMembers: online,
@@ -784,11 +1081,21 @@ export function AppShellPage({
     };
   }, [members, presence, user, server]);
 
+  const selfPresence = useMemo(
+    () => resolveMemberPresence(user, presence, user.id),
+    [user, presence],
+  );
+
   const selectedMember = useMemo(() => {
     if (!selectedMemberId) return null;
     if (selectedMemberId === user.id) return user;
     return members.find((m) => m.id === selectedMemberId) ?? null;
   }, [selectedMemberId, members, user]);
+
+  const selectedMemberPresence = useMemo(() => {
+    if (!selectedMember) return null;
+    return resolveMemberPresence(selectedMember, presence, user.id);
+  }, [selectedMember, presence, user.id]);
 
   const serverNamePresentation = buildServerNameTextPresentation(server.nameStyle);
   const theme = server.theme;
@@ -891,6 +1198,34 @@ export function AppShellPage({
     if (!res.ok) {
       setMemberActionError(res.error || 'Could not update timeout.');
     }
+  }
+
+  async function handleQuickStatusChange(nextStatus: UserStatus) {
+    if (savingStatus) return;
+    setSavingStatus(true);
+    await updateUserStatus(user, nextStatus, statusCustomInput, statusEmojiInput || null);
+    setSavingStatus(false);
+  }
+
+  async function handleSaveCustomStatus() {
+    if (savingStatus) return;
+    setSavingStatus(true);
+    await updateUserStatus(
+      user,
+      user.status ?? 'online',
+      statusCustomInput,
+      statusEmojiInput || null,
+    );
+    setSavingStatus(false);
+  }
+
+  async function handleClearCustomStatus() {
+    if (savingStatus) return;
+    setSavingStatus(true);
+    setStatusCustomInput('');
+    setStatusEmojiInput('');
+    await updateUserStatus(user, user.status ?? 'online', '', null);
+    setSavingStatus(false);
   }
 
   function handleItemDragStart(e: React.DragEvent<HTMLDivElement>, id: string) {
@@ -1204,7 +1539,7 @@ export function AppShellPage({
                   {srvMentions > 0 && (
                     <span
                       aria-label={`${srvMentions} unread mention${srvMentions === 1 ? '' : 's'} in ${srv.name}`}
-                      className="pointer-events-none absolute -right-0.5 -bottom-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 border-2 border-[#0a0e15] text-white text-[10px] font-bold flex items-center justify-center tabular-nums shadow-[0_0_8px_rgba(244,63,94,0.6)]"
+                      className="pointer-events-none absolute -right-0.5 -bottom-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 border-2 border-[#080808] text-white text-[10px] font-bold flex items-center justify-center tabular-nums shadow-[0_0_8px_rgba(244,63,94,0.6)]"
                     >
                       {srvMentions > 99 ? '99+' : srvMentions}
                     </span>
@@ -1221,7 +1556,7 @@ export function AppShellPage({
               onClick={() => setCreateServerOpen(true)}
               title="Add a Server"
               aria-label="Add a Server"
-              className="w-12 h-12 rounded-[24px] hover:rounded-[16px] bg-white/[0.06] hover:bg-emerald-500/20 border border-white/[0.1] hover:border-emerald-400/40 text-emerald-300/90 hover:text-emerald-200 flex items-center justify-center transition-all duration-150 cursor-pointer"
+              className="w-12 h-12 rounded-[24px] hover:rounded-[16px] bg-white/[0.06] hover:bg-white/[0.16] border border-white/[0.1] hover:border-white/40 text-white/75 hover:text-white flex items-center justify-center transition-all duration-100 cursor-pointer"
             >
               <Plus className="w-5 h-5" />
             </button>
@@ -1231,7 +1566,7 @@ export function AppShellPage({
           <div className="relative w-full flex items-center justify-center group shrink-0">
             <span
               aria-hidden="true"
-              className={`absolute left-0 w-1 rounded-r-full bg-white transition-all duration-150 ${
+              className={`absolute left-0 w-1 rounded-r-full bg-white transition-all duration-100 ${
                 activeSpace === 'discover'
                   ? 'h-10 opacity-100'
                   : 'h-0 opacity-0 group-hover:h-5 group-hover:opacity-100'
@@ -1247,10 +1582,10 @@ export function AppShellPage({
               }}
               title="Explore Public Servers"
               aria-label="Explore Public Servers"
-              className={`w-12 h-12 flex items-center justify-center transition-all duration-150 cursor-pointer ${
+              className={`w-12 h-12 flex items-center justify-center transition-all duration-100 cursor-pointer ${
                 activeSpace === 'discover'
-                  ? 'rounded-[16px] bg-emerald-500/25 border border-emerald-400/50 text-emerald-200 shadow-[inset_0_1px_0_rgba(255,255,255,0.2)]'
-                  : 'rounded-[24px] hover:rounded-[16px] bg-white/[0.06] hover:bg-emerald-500/20 border border-white/[0.1] hover:border-emerald-400/40 text-emerald-300/90 hover:text-emerald-200'
+                  ? 'rounded-[16px] bg-white/[0.2] border border-white/45 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.25)]'
+                  : 'rounded-[24px] hover:rounded-[16px] bg-white/[0.06] hover:bg-white/[0.16] border border-white/[0.1] hover:border-white/40 text-white/75 hover:text-white'
               }`}
             >
               <Compass className="w-5 h-5" />
@@ -1279,7 +1614,7 @@ export function AppShellPage({
                   : 'Download / Install App'
               }
               aria-label="Download / Install App"
-              className="relative w-11 h-11 rounded-[22px] hover:rounded-[14px] bg-white/[0.05] hover:bg-sky-500/20 border border-white/[0.08] hover:border-sky-400/40 text-sky-300/90 hover:text-sky-100 flex items-center justify-center transition-all duration-150 cursor-pointer"
+              className="relative w-11 h-11 rounded-[22px] hover:rounded-[14px] bg-white/[0.06] hover:bg-white/[0.16] border border-white/[0.1] hover:border-white/40 text-white/75 hover:text-white flex items-center justify-center transition-all duration-100 cursor-pointer"
             >
               <Download className="w-4 h-4" />
             </button>
@@ -1309,7 +1644,7 @@ export function AppShellPage({
         ) : activeSpace === 'discover' ? (
           <>
             <div className="h-12 shrink-0 px-4 border-b border-black/50 shadow-[0_1px_0_rgba(255,255,255,0.05)] flex items-center gap-2">
-              <Compass className="w-4 h-4 text-emerald-400 shrink-0" />
+              <Compass className="w-4 h-4 text-white/85 shrink-0" />
               <span className="text-[15px] font-semibold text-white tracking-tight truncate">
                 Discover
               </span>
@@ -1377,7 +1712,7 @@ export function AppShellPage({
                     }}
                   />
                   <div className="pointer-events-none absolute inset-x-0 top-0 h-16 bg-gradient-to-b from-black/70 via-black/30 to-transparent" />
-                  <div className="pointer-events-none absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-[#11151e]/95 via-[#11151e]/45 to-transparent" />
+                  <div className="pointer-events-none absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-[#0b0b0b]/95 via-[#0b0b0b]/45 to-transparent" />
                   <button
                     type="button"
                     onClick={() => setServerMenuOpen((prev) => !prev)}
@@ -1510,14 +1845,14 @@ export function AppShellPage({
                   <span className="flex items-center gap-2 min-w-0">
                     <Sparkles
                       className="w-4 h-4 shrink-0"
-                      style={{ color: theme.accentColor || '#38bdf8' }}
+                      style={{ color: theme.accentColor || '#ffffff' }}
                     />
                     <span className="text-[13px] font-semibold text-white truncate">
                       Channels &amp; Roles
                     </span>
                   </span>
                   {!userOnboardingDone && (
-                    <span className="px-1.5 py-0.5 rounded bg-sky-500/25 border border-sky-400/40 text-[10px] font-bold uppercase tracking-wider text-sky-200 shrink-0">
+                    <span className="px-1.5 py-0.5 rounded bg-white text-[10px] font-bold uppercase tracking-wider text-black shrink-0">
                       New
                     </span>
                   )}
@@ -1611,96 +1946,24 @@ export function AppShellPage({
         )}
 
         {/* Flush 52px bottom-left user bar (Desktop; replaced by Bottom Tab Bar on Mobile) */}
-        <div
-          onMouseEnter={() => setUserBarHovered(true)}
-          onMouseLeave={() => setUserBarHovered(false)}
-          className="relative h-[52px] shrink-0 px-2.5 discord-glass-dock hidden md:flex items-center justify-between gap-2"
-        >
-          <button
-            ref={userBarBtnRef}
-            type="button"
-            onClick={() => {
-              setSelectedMemberId(null);
-              setUserPopupOpen((v) => !v);
-            }}
-            aria-expanded={userPopupOpen}
-            title="View Profile"
-            className={`flex items-center gap-2.5 min-w-0 flex-1 text-left rounded-md px-1 py-1 -mx-1 transition-colors cursor-pointer ${
-              userPopupOpen ? 'bg-white/[0.11]' : 'hover:bg-white/[0.07]'
-            }`}
-          >
-            <div className="relative shrink-0">
-              <AvatarMedia
-                avatarUrl={user.avatarUrl}
-                avatarColor={user.avatarColor}
-                avatarCrop={user.avatarCrop}
-                sizeClass="w-9 h-9"
-                logoClass="w-7 h-7"
-                decorationAsset={decorationAsset}
-                decorationAnimate={userBarHovered}
-              />
-            </div>
-            <div className="min-w-0">
-              {(() => {
-                const selfNamePres = buildUserNamePresentation(user.nameStyle, {
-                  compact: true,
-                });
-                return (
-                  <p
-                    className={`text-[13px] font-semibold text-white leading-tight truncate ${selfNamePres.className}`}
-                    style={selfNamePres.style}
-                  >
-                    {user.displayName || user.username}
-                  </p>
-                );
-              })()}
-              <p className="text-[11px] text-white/50 leading-tight truncate">
-                @{user.username}
-              </p>
-            </div>
-          </button>
-
-          <div className="flex items-center gap-0.5 shrink-0">
-            <button
-              type="button"
-              onClick={cycleSnowMode}
-              aria-label={`Snowfall mode: ${snowMode}. Click to switch.`}
-              title={`Snowfall: ${snowMode === 'blizzard' ? 'Blizzard' : snowMode === 'gentle' ? 'Gentle' : 'Off'}`}
-              className={`w-8 h-8 rounded-md flex items-center justify-center transition-colors shrink-0 cursor-pointer ${
-                snowMode === 'off'
-                  ? 'text-white/40 hover:text-white hover:bg-white/[0.08]'
-                  : snowMode === 'blizzard'
-                    ? 'text-sky-200 bg-sky-500/20 hover:bg-sky-500/30'
-                    : 'text-sky-300/85 hover:text-white hover:bg-white/[0.1]'
-              }`}
-            >
-              <Snowflake className="w-4 h-4" />
-            </button>
-            <button
-              type="button"
-              onClick={() => setAccountSwitcherOpen(true)}
-              aria-label="Switch Accounts"
-              title={`Switch Accounts (${savedAccounts.length})`}
-              className="relative w-8 h-8 rounded-md flex items-center justify-center text-white/70 hover:text-white hover:bg-white/[0.1] transition-colors shrink-0 cursor-pointer"
-            >
-              <ArrowLeftRight className="w-4 h-4" />
-              {savedAccounts.length > 1 && (
-                <span className="absolute -top-0.5 -right-0.5 min-w-[14px] h-[14px] px-0.5 rounded-full bg-emerald-500 text-[9px] font-bold text-black flex items-center justify-center tabular-nums">
-                  {savedAccounts.length}
-                </span>
-              )}
-            </button>
-            <button
-              type="button"
-              onClick={onOpenSettings}
-              aria-label="User Settings"
-              title="User Settings"
-              className="w-8 h-8 rounded-md flex items-center justify-center text-white/70 hover:text-white hover:bg-white/[0.1] transition-colors shrink-0 cursor-pointer"
-            >
-              <Settings className="w-4 h-4" />
-            </button>
-          </div>
-        </div>
+        <SelfUserDock
+          user={user}
+          status={selfPresence.status}
+          customStatusText={selfPresence.customStatusText}
+          customStatusEmoji={selfPresence.customStatusEmoji}
+          decorationAsset={decorationAsset}
+          userPopupOpen={userPopupOpen}
+          userBarBtnRef={userBarBtnRef}
+          snowMode={snowMode}
+          savedAccountsCount={savedAccounts.length}
+          onTogglePopup={() => {
+            setSelectedMemberId(null);
+            setUserPopupOpen((v) => !v);
+          }}
+          onCycleSnow={cycleSnowMode}
+          onOpenSwitcher={() => setAccountSwitcherOpen(true)}
+          onOpenSettings={onOpenSettings}
+        />
       </aside>
       </div>
 
@@ -1718,7 +1981,7 @@ export function AppShellPage({
             }}
             className={`h-11 rounded-xl flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold transition-colors cursor-pointer ${
               activeSpace === 'server'
-                ? 'text-white bg-white/[0.1]'
+                ? 'text-white bg-white/[0.14]'
                 : 'text-white/55 hover:text-white'
             }`}
           >
@@ -1734,7 +1997,7 @@ export function AppShellPage({
             }}
             className={`h-11 rounded-xl flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold transition-colors cursor-pointer ${
               activeSpace === 'dms'
-                ? 'text-white bg-white/[0.1]'
+                ? 'text-white bg-white/[0.14]'
                 : 'text-white/55 hover:text-white'
             }`}
           >
@@ -1755,7 +2018,7 @@ export function AppShellPage({
             }}
             className={`h-11 rounded-xl flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold transition-colors cursor-pointer ${
               activeSpace === 'discover'
-                ? 'text-emerald-300 bg-emerald-500/15'
+                ? 'text-white bg-white/[0.14]'
                 : 'text-white/55 hover:text-white'
             }`}
           >
@@ -1765,17 +2028,25 @@ export function AppShellPage({
 
           <button
             type="button"
-            onClick={onOpenSettings}
+            onClick={() => setUserPopupOpen(true)}
             className="h-11 rounded-xl flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold text-white/65 hover:text-white transition-colors cursor-pointer"
           >
-            <AvatarMedia
-              avatarUrl={user.avatarUrl}
-              avatarColor={user.avatarColor}
-              avatarCrop={user.avatarCrop}
-              sizeClass="w-5 h-5"
-              logoClass="w-3.5 h-3.5"
-              decorationAsset={decorationAsset}
-            />
+            <div className="relative overflow-visible">
+              <AvatarMedia
+                avatarUrl={user.avatarUrl}
+                avatarColor={user.avatarColor}
+                avatarCrop={user.avatarCrop}
+                sizeClass="w-5 h-5"
+                logoClass="w-3.5 h-3.5"
+                decorationAsset={decorationAsset}
+              />
+              <PresenceDot
+                status={selfPresence.status}
+                size="xs"
+                ringColor="#080808"
+                className="absolute -bottom-0.5 -right-0.5 z-30"
+              />
+            </div>
             <span>You</span>
           </button>
         </nav>
@@ -1939,13 +2210,13 @@ export function AppShellPage({
                           title={`Pinned Messages (${pinnedMessages.length})`}
                           className={`relative w-9 h-9 md:w-8 md:h-8 rounded-lg md:rounded-md flex items-center justify-center transition-colors shrink-0 cursor-pointer ${
                             pinnedDrawerOpen
-                              ? 'text-amber-200 bg-amber-500/20'
+                              ? 'text-white bg-white/[0.18]'
                               : 'text-white/65 hover:text-white hover:bg-white/[0.08]'
                           }`}
                         >
                           <Pin className="w-4 h-4" />
                           {pinnedMessages.length > 0 && (
-                            <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-amber-400" />
+                            <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-white" />
                           )}
                         </button>
                         <button
@@ -1964,7 +2235,7 @@ export function AppShellPage({
                           title="Search Messages (Ctrl+F)"
                           className={`sm:hidden w-9 h-9 rounded-lg flex items-center justify-center transition-colors shrink-0 cursor-pointer ${
                             searchDrawerOpen
-                              ? 'text-sky-200 bg-sky-500/20'
+                              ? 'text-white bg-white/[0.18]'
                               : 'text-white/65 hover:text-white hover:bg-white/[0.08]'
                           }`}
                         >
@@ -1984,10 +2255,10 @@ export function AppShellPage({
                           }}
                           aria-label="Search Messages"
                           title="Search Messages (Ctrl+F)"
-                          className={`hidden sm:flex items-center justify-between w-36 h-6 px-2 mx-0.5 rounded bg-black/35 hover:bg-black/45 border text-xs transition-colors shrink-0 cursor-pointer ${
+                          className={`hidden sm:flex items-center justify-between w-36 h-6 px-2 mx-0.5 rounded bg-black/45 hover:bg-black/60 border text-xs transition-colors shrink-0 cursor-pointer ${
                             searchDrawerOpen
-                              ? 'border-sky-400/50 text-sky-200'
-                              : 'border-white/[0.08] text-white/45 hover:text-white/75'
+                              ? 'border-white/50 text-white'
+                              : 'border-white/[0.1] text-white/45 hover:text-white/75'
                           }`}
                         >
                           <span className="truncate">Search</span>
@@ -2005,7 +2276,7 @@ export function AppShellPage({
                         }}
                         aria-label="Enable silent mention alerts"
                         title="Enable silent desktop/mobile mention alerts (no sound)"
-                        className="w-9 h-9 md:w-8 md:h-8 rounded-lg md:rounded-md flex items-center justify-center text-amber-300/85 hover:text-amber-200 hover:bg-amber-500/15 transition-colors shrink-0 cursor-pointer"
+                        className="w-9 h-9 md:w-8 md:h-8 rounded-lg md:rounded-md flex items-center justify-center text-white/75 hover:text-white hover:bg-white/[0.1] transition-colors shrink-0 cursor-pointer"
                       >
                         <Bell className="w-4 h-4" />
                       </button>
@@ -2019,8 +2290,8 @@ export function AppShellPage({
                         snowMode === 'off'
                           ? 'text-white/45 hover:text-white hover:bg-white/[0.08]'
                           : snowMode === 'blizzard'
-                            ? 'text-sky-200 bg-sky-500/20'
-                            : 'text-sky-300/90 hover:bg-white/[0.08]'
+                            ? 'text-white bg-white/[0.18]'
+                            : 'text-white/85 hover:bg-white/[0.08]'
                       }`}
                     >
                       <Snowflake className="w-4 h-4" />
@@ -2104,7 +2375,7 @@ export function AppShellPage({
                               <div className="flex items-center gap-2 min-w-0">
                                 <AvatarMedia
                                   avatarUrl={author?.avatarUrl ?? null}
-                                  avatarColor={author?.avatarColor ?? '#5865F2'}
+                                  avatarColor={author?.avatarColor ?? '#262626'}
                                   avatarCrop={author?.avatarCrop ?? DEFAULT_CROP}
                                   sizeClass="w-6 h-6 shrink-0"
                                   logoClass="w-4 h-4"
@@ -2141,7 +2412,7 @@ export function AppShellPage({
                                     }
                                     title="Unpin"
                                     aria-label="Unpin message"
-                                    className="w-7 h-7 rounded-md text-amber-300/80 hover:text-amber-200 hover:bg-amber-500/15 flex items-center justify-center cursor-pointer"
+                                    className="w-7 h-7 rounded-md text-white/75 hover:text-white hover:bg-white/[0.12] flex items-center justify-center cursor-pointer"
                                   >
                                     <PinOff className="w-3.5 h-3.5" />
                                   </button>
@@ -2154,7 +2425,7 @@ export function AppShellPage({
                               </p>
                             )}
                             {pm.poll && (
-                              <p className="text-xs text-indigo-200 inline-flex items-center gap-1.5">
+                              <p className="text-xs text-white/80 inline-flex items-center gap-1.5">
                                 <BarChart2 className="w-3.5 h-3.5 shrink-0" />
                                 <span>Poll: {pm.poll.question}</span>
                               </p>
@@ -2178,7 +2449,7 @@ export function AppShellPage({
                 <div className="absolute top-2 right-2 sm:right-4 z-40 w-[min(440px,calc(100vw-1rem))] max-h-[72dvh] rounded-2xl discord-glass-popover flex flex-col overflow-hidden">
                   <div className="p-3 border-b border-white/10 space-y-2">
                     <div className="flex items-center gap-2">
-                      <div className="flex-1 flex items-center gap-2 rounded-xl bg-black/50 border border-white/15 focus-within:border-sky-400/60 px-3 h-9">
+                      <div className="flex-1 flex items-center gap-2 rounded-xl bg-black/50 border border-white/15 focus-within:border-white/55 px-3 h-9">
                         <Search className="w-4 h-4 text-white/45 shrink-0" />
                         <input
                           ref={searchInputRef}
@@ -2340,12 +2611,12 @@ export function AppShellPage({
                           initial={{ opacity: 0 }}
                           animate={{ opacity: 1 }}
                           exit={{ opacity: 0 }}
-                          transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
+                          transition={{ duration: 0.12, ease: [0.2, 0, 0, 1] }}
                           onClick={() => setSelectedMemberId(null)}
                           role="dialog"
                           aria-modal="true"
                           aria-label={`${selectedMember.displayName || selectedMember.username} profile`}
-                          className="fixed inset-0 z-[70] bg-black/60 backdrop-blur-md overflow-y-auto flex items-center justify-center p-4 sm:p-6 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))]"
+                          className="fixed inset-0 z-[70] bg-black/75 overflow-y-auto flex items-center justify-center p-4 sm:p-6 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))]"
                         >
                           <motion.div
                             key={selectedMember.id}
@@ -2360,17 +2631,13 @@ export function AppShellPage({
                             onClick={(e) => e.stopPropagation()}
                             className="w-full max-w-[360px] sm:max-w-[380px] my-auto relative shadow-2xl"
                           >
-                            <button
-                              type="button"
-                              onClick={() => setSelectedMemberId(null)}
-                              aria-label="Close profile"
-                              className="absolute top-3 right-3 z-30 w-8 h-8 rounded-full bg-black/65 hover:bg-black/85 backdrop-blur-md border border-white/20 text-white/85 hover:text-white flex items-center justify-center transition-colors cursor-pointer"
-                            >
-                              <X className="w-4 h-4" />
-                            </button>
                             <ProfileCard
                               profile={selectedMember}
                               globalBadges={globalBadges}
+                              effectiveStatus={selectedMemberPresence?.status}
+                              customStatusText={selectedMemberPresence?.customStatusText}
+                              customStatusEmoji={selectedMemberPresence?.customStatusEmoji}
+                              onClose={() => setSelectedMemberId(null)}
                               serverRoles={server.roles}
                               memberRoleIds={server.memberRoles?.[selectedMember.id] || []}
                               canManageRoles={
@@ -2472,7 +2739,7 @@ export function AppShellPage({
                                                 0,
                                               )
                                             }
-                                            className="ml-auto px-2.5 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/30 text-xs font-semibold text-emerald-200 disabled:opacity-50 transition-colors cursor-pointer"
+                                            className="ml-auto px-2.5 py-1 rounded-lg bg-white hover:bg-neutral-200 border border-white text-xs font-semibold text-black disabled:opacity-50 transition-colors cursor-pointer"
                                           >
                                             Clear
                                           </button>
@@ -2572,7 +2839,7 @@ export function AppShellPage({
               {onlineMembers.length} online
             </span>
           </div>
-          {/* Hoisted Role Groups (Role Name colored/styled while member names stay white) */}
+          {/* Hoisted Role Groups (sorted active status first: online -> idle -> dnd -> name) */}
           {roleGroups.map((group) => {
             const rolePres = buildRoleNamePresentation(group.role);
             return (
@@ -2590,266 +2857,93 @@ export function AppShellPage({
                     {group.role.name}
                   </span>
                   <span className="text-[11px] font-bold text-white/45 tabular-nums shrink-0">
-                    — {group.members.length}
+                    — {group.entries.length}
                   </span>
                 </div>
 
-                {group.members.map((member) => {
-                  const memberDeco = getAvatarDecorationById(member.avatarDecorationId);
-                  const memberDecoAsset = memberDeco?.items?.[0]?.asset ?? null;
+                {group.entries.map((entry) => {
                   const isMemberOwner =
-                    member.email.trim().toLowerCase() === server.ownerEmail.toLowerCase();
-                  const isHovered = hoveredMemberId === member.id;
-                  const isSelected = selectedMemberId === member.id;
-                  const taggedRole = getMemberRoles(server, member.id).find(
+                    entry.member.email.trim().toLowerCase() === server.ownerEmail.toLowerCase();
+                  const taggedRole = getMemberRoles(server, entry.member.id).find(
                     (r) => r.showTag,
                   );
-                  const taggedPres = taggedRole
-                    ? buildRoleNamePresentation(taggedRole)
-                    : null;
-
                   return (
-                    <button
-                      key={member.id}
-                      type="button"
-                      data-member-row="true"
-                      onMouseEnter={() => setHoveredMemberId(member.id)}
-                      onMouseLeave={() =>
-                        setHoveredMemberId((curr) => (curr === member.id ? null : curr))
+                    <MemberRow
+                      key={entry.member.id}
+                      member={entry.member}
+                      status={entry.status}
+                      customStatusText={entry.customStatusText}
+                      customStatusEmoji={entry.customStatusEmoji}
+                      isOwner={isMemberOwner}
+                      isSelected={selectedMemberId === entry.member.id}
+                      taggedRole={taggedRole}
+                      globalBadges={globalBadges}
+                      onSelect={(mid) =>
+                        setSelectedMemberId((curr) => (curr === mid ? null : mid))
                       }
-                      onClick={() =>
-                        setSelectedMemberId((curr) =>
-                          curr === member.id ? null : member.id,
-                        )
-                      }
-                      className={`w-full px-2 py-1.5 rounded-md flex items-center gap-2.5 text-left transition-colors cursor-pointer ${
-                        isSelected ? 'bg-white/[0.12]' : 'hover:bg-white/[0.07]'
-                      }`}
-                    >
-                      <div className="relative shrink-0">
-                        <AvatarMedia
-                          avatarUrl={member.avatarUrl}
-                          avatarColor={member.avatarColor}
-                          avatarCrop={member.avatarCrop}
-                          sizeClass="w-8 h-8"
-                          logoClass="w-6 h-6"
-                          decorationAsset={memberDecoAsset}
-                          decorationAnimate={isHovered}
-                        />
-                        <span
-                          aria-hidden="true"
-                          className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-400 border-2 border-[#0f131c]"
-                        />
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-1.5 min-w-0">
-                          {(() => {
-                            const memberNamePres = buildUserNamePresentation(
-                              member.nameStyle,
-                              { compact: true },
-                            );
-                            return (
-                              <span
-                                className={`text-sm font-medium text-white/90 truncate ${memberNamePres.className}`}
-                                style={memberNamePres.style}
-                              >
-                                {member.displayName || member.username}
-                              </span>
-                            );
-                          })()}
-                          <UserBadgesInline
-                            badges={getUserEquippedBadges(globalBadges, member)}
-                            size="xs"
-                          />
-                          {isMemberOwner && (
-                            <span title="Server Owner" className="shrink-0">
-                              <Crown className="w-3.5 h-3.5 text-amber-400" />
-                            </span>
-                          )}
-                          {taggedRole && taggedPres && (
-                            <span
-                              className={`text-[10px] font-bold truncate shrink-0 ${taggedPres.className}`}
-                              style={taggedPres.style}
-                            >
-                              {taggedRole.name}
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                    </button>
+                    />
                   );
                 })}
               </div>
             );
           })}
 
-          {/* ONLINE section (members without a hoisted role) */}
+          {/* ONLINE section (sorted online -> idle -> dnd -> name) */}
           {ungroupedOnline.length > 0 && (
             <div className="space-y-1">
               <p className="px-2 pb-1 text-[11px] font-bold uppercase tracking-wider text-white/45 tabular-nums">
                 Online — {ungroupedOnline.length}
               </p>
-              {ungroupedOnline.map((member) => {
-                const memberDeco = getAvatarDecorationById(member.avatarDecorationId);
-                const memberDecoAsset = memberDeco?.items?.[0]?.asset ?? null;
+              {ungroupedOnline.map((entry) => {
                 const isMemberOwner =
-                  member.email.trim().toLowerCase() === server.ownerEmail.toLowerCase();
-                const isHovered = hoveredMemberId === member.id;
-                const isSelected = selectedMemberId === member.id;
-                const taggedRole = getMemberRoles(server, member.id).find(
+                  entry.member.email.trim().toLowerCase() === server.ownerEmail.toLowerCase();
+                const taggedRole = getMemberRoles(server, entry.member.id).find(
                   (r) => r.showTag,
                 );
-                const taggedPres = taggedRole
-                  ? buildRoleNamePresentation(taggedRole)
-                  : null;
-
                 return (
-                  <button
-                    key={member.id}
-                    type="button"
-                    data-member-row="true"
-                    onMouseEnter={() => setHoveredMemberId(member.id)}
-                    onMouseLeave={() =>
-                      setHoveredMemberId((curr) => (curr === member.id ? null : curr))
+                  <MemberRow
+                    key={entry.member.id}
+                    member={entry.member}
+                    status={entry.status}
+                    customStatusText={entry.customStatusText}
+                    customStatusEmoji={entry.customStatusEmoji}
+                    isOwner={isMemberOwner}
+                    isSelected={selectedMemberId === entry.member.id}
+                    taggedRole={taggedRole}
+                    globalBadges={globalBadges}
+                    onSelect={(mid) =>
+                      setSelectedMemberId((curr) => (curr === mid ? null : mid))
                     }
-                    onClick={() =>
-                      setSelectedMemberId((curr) =>
-                        curr === member.id ? null : member.id,
-                      )
-                    }
-                    className={`w-full px-2 py-1.5 rounded-md flex items-center gap-2.5 text-left transition-colors cursor-pointer ${
-                      isSelected ? 'bg-white/[0.12]' : 'hover:bg-white/[0.07]'
-                    }`}
-                  >
-                    <div className="relative shrink-0">
-                      <AvatarMedia
-                        avatarUrl={member.avatarUrl}
-                        avatarColor={member.avatarColor}
-                        avatarCrop={member.avatarCrop}
-                        sizeClass="w-8 h-8"
-                        logoClass="w-6 h-6"
-                        decorationAsset={memberDecoAsset}
-                        decorationAnimate={isHovered}
-                      />
-                      <span
-                        aria-hidden="true"
-                        className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-400 border-2 border-[#0f131c]"
-                      />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-1.5 min-w-0">
-                        {(() => {
-                          const memberNamePres = buildUserNamePresentation(
-                            member.nameStyle,
-                            { compact: true },
-                          );
-                          return (
-                            <span
-                              className={`text-sm font-medium text-white/90 truncate ${memberNamePres.className}`}
-                              style={memberNamePres.style}
-                            >
-                              {member.displayName || member.username}
-                            </span>
-                          );
-                        })()}
-                        <UserBadgesInline
-                          badges={getUserEquippedBadges(globalBadges, member)}
-                          size="xs"
-                        />
-                        {isMemberOwner && (
-                          <span title="Server Owner" className="shrink-0">
-                            <Crown className="w-3.5 h-3.5 text-amber-400" />
-                          </span>
-                        )}
-                        {taggedRole && taggedPres && (
-                          <span
-                            className={`text-[10px] font-bold truncate shrink-0 ${taggedPres.className}`}
-                            style={taggedPres.style}
-                          >
-                            {taggedRole.name}
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  </button>
+                  />
                 );
               })}
             </div>
           )}
 
-          {/* OFFLINE section */}
+          {/* OFFLINE section (hollow offline presence dots shown on avatars) */}
           {offlineMembers.length > 0 && (
             <div className="space-y-1">
               <p className="px-2 pb-1 text-[11px] font-bold uppercase tracking-wider text-white/45 tabular-nums">
                 Offline — {offlineMembers.length}
               </p>
-              {offlineMembers.map((member) => {
-                const memberDeco = getAvatarDecorationById(member.avatarDecorationId);
-                const memberDecoAsset = memberDeco?.items?.[0]?.asset ?? null;
+              {offlineMembers.map((entry) => {
                 const isMemberOwner =
-                  member.email.trim().toLowerCase() === server.ownerEmail.toLowerCase();
-                const isHovered = hoveredMemberId === member.id;
-                const isSelected = selectedMemberId === member.id;
-
+                  entry.member.email.trim().toLowerCase() === server.ownerEmail.toLowerCase();
                 return (
-                  <button
-                    key={member.id}
-                    type="button"
-                    data-member-row="true"
-                    onMouseEnter={() => setHoveredMemberId(member.id)}
-                    onMouseLeave={() =>
-                      setHoveredMemberId((curr) => (curr === member.id ? null : curr))
+                  <MemberRow
+                    key={entry.member.id}
+                    member={entry.member}
+                    status={entry.status}
+                    customStatusText={entry.customStatusText}
+                    customStatusEmoji={entry.customStatusEmoji}
+                    isOwner={isMemberOwner}
+                    isSelected={selectedMemberId === entry.member.id}
+                    isOfflineGroup
+                    globalBadges={globalBadges}
+                    onSelect={(mid) =>
+                      setSelectedMemberId((curr) => (curr === mid ? null : mid))
                     }
-                    onClick={() =>
-                      setSelectedMemberId((curr) =>
-                        curr === member.id ? null : member.id,
-                      )
-                    }
-                    className={`w-full px-2 py-1.5 rounded-md flex items-center gap-2.5 text-left transition-all cursor-pointer ${
-                      isSelected
-                        ? 'bg-white/[0.12] opacity-100'
-                        : 'opacity-45 hover:opacity-100 hover:bg-white/[0.07]'
-                    }`}
-                  >
-                    <div className="relative shrink-0">
-                      <AvatarMedia
-                        avatarUrl={member.avatarUrl}
-                        avatarColor={member.avatarColor}
-                        avatarCrop={member.avatarCrop}
-                        sizeClass="w-8 h-8"
-                        logoClass="w-6 h-6"
-                        decorationAsset={memberDecoAsset}
-                        decorationAnimate={isHovered}
-                      />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-1.5 min-w-0">
-                        {(() => {
-                          const memberNamePres = buildUserNamePresentation(
-                            member.nameStyle,
-                            { compact: true },
-                          );
-                          return (
-                            <span
-                              className={`text-sm font-medium text-white/85 truncate ${memberNamePres.className}`}
-                              style={memberNamePres.style}
-                            >
-                              {member.displayName || member.username}
-                            </span>
-                          );
-                        })()}
-                        <UserBadgesInline
-                          badges={getUserEquippedBadges(globalBadges, member)}
-                          size="xs"
-                        />
-                        {isMemberOwner && (
-                          <span title="Server Owner" className="shrink-0">
-                            <Crown className="w-3.5 h-3.5 text-amber-400" />
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  </button>
+                  />
                 );
               })}
             </div>
@@ -2888,6 +2982,7 @@ export function AppShellPage({
           <AccountSwitcherModal
             currentUser={user}
             savedAccounts={savedAccounts}
+            presence={presence}
             onSwitchAccount={(uid) => {
               onSwitchAccount(uid);
               setSelectedMemberId(null);
@@ -2926,21 +3021,17 @@ export function AppShellPage({
                     transition: closeAnim.transition,
                   }}
                   transition={openAnim.transition}
-                  className="fixed bottom-[60px] left-2 md:left-[80px] z-[75] w-[min(340px,calc(100vw-1rem))] shadow-2xl"
+                  className="fixed bottom-[60px] left-2 md:left-[80px] z-[75] w-[min(340px,calc(100vw-1rem))] max-h-[calc(100dvh-76px)] overflow-y-auto no-scrollbar shadow-2xl"
                 >
                   <div className="relative">
-                    <button
-                      type="button"
-                      onClick={() => setUserPopupOpen(false)}
-                      aria-label="Close profile popup"
-                      className="absolute top-3 right-3 z-30 w-7 h-7 rounded-full bg-black/65 hover:bg-black/85 border border-white/20 text-white/80 hover:text-white flex items-center justify-center transition-colors cursor-pointer"
-                    >
-                      <X className="w-3.5 h-3.5" />
-                    </button>
-
                     <ProfileCard
                       profile={user}
                       globalBadges={globalBadges}
+                      effectiveStatus={selfPresence.status}
+                      customStatusText={selfPresence.customStatusText}
+                      customStatusEmoji={selfPresence.customStatusEmoji}
+                      onClose={() => setUserPopupOpen(false)}
+                      closeLabel="Close profile popup"
                       serverRoles={activeSpace === 'server' ? server.roles : undefined}
                       memberRoleIds={
                         activeSpace === 'server' ? server.memberRoles?.[user.id] || [] : []
@@ -2962,29 +3053,106 @@ export function AppShellPage({
                       }
                     />
 
-                    <div className="mt-2 rounded-xl discord-glass-popover p-1.5 flex items-center gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setUserPopupOpen(false);
-                          onOpenSettings();
-                        }}
-                        className="flex-1 h-8 px-3 rounded-lg bg-white/[0.08] hover:bg-white/[0.15] text-xs font-semibold text-white inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
-                      >
-                        <Pencil className="w-3.5 h-3.5" />
-                        <span>Edit Profile</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setUserPopupOpen(false);
-                          setAccountSwitcherOpen(true);
-                        }}
-                        className="h-8 px-3 rounded-lg bg-white/[0.04] hover:bg-white/[0.12] border border-white/10 text-xs font-semibold text-white/85 hover:text-white inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
-                      >
-                        <ArrowLeftRight className="w-3.5 h-3.5" />
-                        <span>Switch</span>
-                      </button>
+                    {/* Status & Custom Status Switcher */}
+                    <div className="mt-2 rounded-xl discord-glass-popover p-2.5 space-y-2.5">
+                      <div className="grid grid-cols-2 gap-1.5">
+                        {USER_STATUS_OPTIONS.map((opt) => {
+                          const currentPref = user.status ?? 'online';
+                          const selected = currentPref === opt.id;
+                          const dotStatus: EffectiveStatus =
+                            opt.id === 'invisible' ? 'offline' : opt.id;
+                          return (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              disabled={savingStatus}
+                              onClick={() => handleQuickStatusChange(opt.id)}
+                              className={`h-8 px-2.5 rounded-lg text-xs font-semibold flex items-center gap-2 transition-colors cursor-pointer border ${
+                                selected
+                                  ? 'bg-white text-black border-white'
+                                  : 'bg-white/[0.05] hover:bg-white/[0.12] border-white/10 text-white/85'
+                              }`}
+                            >
+                              <PresenceDot
+                                status={dotStatus}
+                                size="xs"
+                                ringColor={selected ? '#ffffff' : '#121212'}
+                              />
+                              <span className="truncate">{opt.label}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      <div className="flex items-center gap-1.5">
+                        <input
+                          type="text"
+                          value={statusEmojiInput}
+                          onChange={(e) => setStatusEmojiInput(e.target.value.slice(0, 6))}
+                          placeholder="😀"
+                          aria-label="Custom status emoji"
+                          className="w-10 h-8 text-center rounded-lg discord-glass-input border text-sm text-white placeholder:text-white/30 shrink-0"
+                        />
+                        <input
+                          type="text"
+                          value={statusCustomInput}
+                          onChange={(e) => setStatusCustomInput(e.target.value.slice(0, 80))}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                              e.preventDefault();
+                              void handleSaveCustomStatus();
+                            }
+                          }}
+                          placeholder="Set custom status..."
+                          aria-label="Custom status text"
+                          className="flex-1 min-w-0 h-8 px-2.5 rounded-lg discord-glass-input border text-xs text-white placeholder:text-white/35"
+                        />
+                        {(statusCustomInput || statusEmojiInput) && (
+                          <button
+                            type="button"
+                            disabled={savingStatus}
+                            onClick={() => void handleClearCustomStatus()}
+                            title="Clear custom status"
+                            aria-label="Clear custom status"
+                            className="w-8 h-8 rounded-lg bg-white/[0.06] hover:bg-white/[0.14] border border-white/10 text-white/70 hover:text-white flex items-center justify-center shrink-0 cursor-pointer"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          disabled={savingStatus}
+                          onClick={() => void handleSaveCustomStatus()}
+                          className="h-8 px-2.5 rounded-lg bg-white hover:bg-neutral-200 text-xs font-semibold text-black shrink-0 cursor-pointer disabled:opacity-50"
+                        >
+                          Save
+                        </button>
+                      </div>
+
+                      <div className="pt-1 border-t border-white/10 flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setUserPopupOpen(false);
+                            onOpenSettings();
+                          }}
+                          className="flex-1 h-8 px-3 rounded-lg bg-white/[0.08] hover:bg-white/[0.15] text-xs font-semibold text-white inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                        >
+                          <Pencil className="w-3.5 h-3.5" />
+                          <span>Edit Profile</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setUserPopupOpen(false);
+                            setAccountSwitcherOpen(true);
+                          }}
+                          className="h-8 px-3 rounded-lg bg-white/[0.04] hover:bg-white/[0.12] border border-white/10 text-xs font-semibold text-white/85 hover:text-white inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                        >
+                          <ArrowLeftRight className="w-3.5 h-3.5" />
+                          <span>Switch</span>
+                        </button>
+                      </div>
                     </div>
                   </div>
                 </motion.div>
@@ -3059,8 +3227,8 @@ export function AppShellPage({
                   initial={{ opacity: 0, y: -12, scale: 0.96 }}
                   animate={{ opacity: 1, y: 0, scale: 1 }}
                   exit={{ opacity: 0, y: -8, scale: 0.96 }}
-                  transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
-                  className="pointer-events-auto discord-glass-popover rounded-xl p-3 border border-amber-400/35 flex items-start gap-2.5"
+                  transition={{ duration: 0.12, ease: [0.2, 0, 0, 1] }}
+                  className="pointer-events-auto discord-glass-popover rounded-xl p-3 border border-white/25 flex items-start gap-2.5"
                 >
                   <button
                     type="button"
@@ -3084,7 +3252,7 @@ export function AppShellPage({
                     />
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-1.5 min-w-0">
-                        <AtSign className="w-3 h-3 text-amber-300 shrink-0" />
+                        <AtSign className="w-3 h-3 text-white/85 shrink-0" />
                         <span className="text-xs font-semibold text-white truncate">
                           {toast.authorName}
                         </span>

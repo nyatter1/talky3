@@ -65,7 +65,7 @@ function statusMeta(status: StaffApplicationStatus): {
     case 'reviewed':
       return {
         label: 'Reviewed',
-        colorClass: 'text-sky-300 border-sky-400/25 bg-sky-500/10',
+        colorClass: 'text-white/90 border-white/30 bg-white/10',
         icon: ShieldCheck,
       };
     default:
@@ -238,7 +238,7 @@ export function StaffApplicationTab({ user }: StaffApplicationTabProps) {
                 <span
                   className={`w-4 h-4 rounded flex items-center justify-center shrink-0 border transition-colors ${
                     isChecked
-                      ? 'bg-emerald-500 border-emerald-400 text-black'
+                      ? 'bg-white border-white text-black'
                       : 'border-white/30 bg-black/40'
                   }`}
                 >
@@ -272,7 +272,7 @@ export function StaffApplicationTab({ user }: StaffApplicationTabProps) {
                 <span
                   className={`w-4 h-4 rounded flex items-center justify-center shrink-0 border transition-colors ${
                     isChecked
-                      ? 'bg-emerald-500 border-emerald-400 text-black'
+                      ? 'bg-white border-white text-black'
                       : 'border-white/30 bg-black/40'
                   }`}
                 >
@@ -435,7 +435,7 @@ export function StaffApplicationTab({ user }: StaffApplicationTabProps) {
       <div className="mac-glass-subtle rounded-xl border border-white/12 p-4 space-y-3">
         <div className="h-2 w-full rounded-full bg-white/10 overflow-hidden">
           <div
-            className="h-full rounded-full bg-emerald-400 transition-all duration-300"
+            className="h-full rounded-full bg-white transition-all duration-300"
             style={{ width: `${progressPct}%` }}
           />
         </div>
@@ -466,7 +466,7 @@ export function StaffApplicationTab({ user }: StaffApplicationTabProps) {
                   isSelected
                     ? 'bg-white/[0.15] border-white/35 text-white'
                     : isDone
-                      ? 'bg-emerald-500/10 border-emerald-400/25 text-emerald-200 hover:bg-emerald-500/15'
+                      ? 'bg-white/[0.12] border-white/35 text-white hover:bg-white/[0.16]'
                       : 'bg-black/30 border-white/10 text-white/60 hover:text-white'
                 }`}
               >
@@ -484,7 +484,7 @@ export function StaffApplicationTab({ user }: StaffApplicationTabProps) {
       )}
 
       {submitSuccess && (
-        <div className="rounded-xl bg-emerald-500/15 border border-emerald-400/35 px-4 py-3 text-xs font-medium text-emerald-200">
+        <div className="rounded-xl bg-white/[0.1] border border-white/35 px-4 py-3 text-xs font-medium text-white">
           {submitSuccess}
         </div>
       )}
@@ -535,7 +535,7 @@ export function StaffApplicationTab({ user }: StaffApplicationTabProps) {
                 </div>
 
                 {answered ? (
-                  <span className="shrink-0 text-[11px] font-semibold text-emerald-300">
+                  <span className="shrink-0 text-[11px] font-semibold text-white/85">
                     Done
                   </span>
                 ) : missingHighlight ? (

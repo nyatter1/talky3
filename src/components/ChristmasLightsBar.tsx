@@ -4,10 +4,10 @@ interface ChristmasLightsBarProps {
 }
 
 const BULB_PALETTE = [
-  { fill: '#fb7185', glow: 'rgba(251, 113, 133, 0.72)' },
-  { fill: '#34d399', glow: 'rgba(52, 211, 153, 0.72)' },
-  { fill: '#fbbf24', glow: 'rgba(251, 191, 36, 0.78)' },
-  { fill: '#38bdf8', glow: 'rgba(56, 189, 248, 0.72)' },
+  { fill: '#ffffff', glow: 'rgba(255, 255, 255, 0.72)' },
+  { fill: '#d4d4d8', glow: 'rgba(212, 212, 216, 0.65)' },
+  { fill: '#a3a3a3', glow: 'rgba(163, 163, 163, 0.55)' },
+  { fill: '#e5e5e5', glow: 'rgba(229, 229, 229, 0.68)' },
 ];
 
 export function ChristmasLightsBar({
@@ -32,7 +32,7 @@ export function ChristmasLightsBar({
       aria-hidden="true"
       className={`pointer-events-none select-none w-full h-3.5 overflow-hidden relative ${className}`}
     >
-      {/* Draped dark pine wire */}
+      {/* Draped monochrome frosted wire */}
       <svg
         viewBox="0 0 1200 16"
         preserveAspectRatio="none"
@@ -41,7 +41,7 @@ export function ChristmasLightsBar({
         <path
           d="M0,1 Q150,8 300,2.5 T600,2.5 T900,2.5 T1200,2"
           fill="none"
-          stroke="rgba(167, 243, 208, 0.22)"
+          stroke="rgba(255, 255, 255, 0.22)"
           strokeWidth="1.2"
         />
       </svg>

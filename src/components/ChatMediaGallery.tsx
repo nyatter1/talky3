@@ -63,7 +63,7 @@ export function ChatMediaGallery({ attachments }: ChatMediaGalleryProps) {
             loading="lazy"
             className="max-w-full max-h-[360px] object-contain block"
           />
-          <span className="opacity-0 group-hover/img:opacity-100 transition-opacity absolute top-2 right-2 w-7 h-7 rounded-lg bg-black/65 backdrop-blur-md border border-white/20 text-white flex items-center justify-center">
+          <span className="opacity-0 group-hover/img:opacity-100 transition-opacity absolute top-2 right-2 w-7 h-7 rounded-lg bg-black/75 border border-white/25 text-white flex items-center justify-center">
             <ZoomIn className="w-3.5 h-3.5" />
           </span>
         </button>
@@ -96,7 +96,7 @@ export function ChatMediaGallery({ attachments }: ChatMediaGalleryProps) {
                   loading="lazy"
                   className="w-full h-full object-cover block"
                 />
-                <span className="opacity-0 group-hover/img:opacity-100 transition-opacity absolute top-2 right-2 w-7 h-7 rounded-lg bg-black/65 backdrop-blur-md border border-white/20 text-white flex items-center justify-center">
+                <span className="opacity-0 group-hover/img:opacity-100 transition-opacity absolute top-2 right-2 w-7 h-7 rounded-lg bg-black/75 border border-white/25 text-white flex items-center justify-center">
                   <ZoomIn className="w-3.5 h-3.5" />
                 </span>
               </button>
@@ -120,7 +120,7 @@ export function ChatMediaGallery({ attachments }: ChatMediaGalleryProps) {
           />
           <div className="px-3 py-1.5 bg-white/[0.04] border-t border-white/[0.08] flex items-center justify-between gap-2 text-[11px] text-white/60">
             <div className="flex items-center gap-1.5 min-w-0">
-              <Film className="w-3.5 h-3.5 text-sky-300 shrink-0" />
+              <Film className="w-3.5 h-3.5 text-white/75 shrink-0" />
               <span className="truncate">{vid.fileName}</span>
             </div>
             {vid.size > 0 && (
@@ -138,7 +138,7 @@ export function ChatMediaGallery({ attachments }: ChatMediaGalleryProps) {
         createPortal(
           <div
             onClick={() => setLightboxIdx(null)}
-            className="fixed inset-0 z-50 bg-black/85 backdrop-blur-xl flex flex-col items-center justify-center p-4"
+            className="fixed inset-0 z-50 bg-black/90 flex flex-col items-center justify-center p-4"
           >
             <div
               onClick={(e) => e.stopPropagation()}

@@ -1,4 +1,4 @@
-import { dbGet, dbOnValue, dbRef, dbUpdate } from './rtdb';
+import { dbGet, dbOnValue, dbRef, dbServerTimestamp, dbUpdate } from './rtdb';
 import { removeMediaFromRegistryAndCloudinary } from './cloudinary';
 import {
   normalizeUserNameStyle,
@@ -6,6 +6,26 @@ import {
   type UserNameStyle,
   type UserProfileTheme,
 } from './userStyles';
+
+export type UserStatus = 'online' | 'idle' | 'dnd' | 'invisible';
+
+export const USER_STATUS_OPTIONS: Array<{
+  id: UserStatus;
+  label: string;
+  description: string;
+}> = [
+  { id: 'online', label: 'Online', description: 'Active and visible to everyone' },
+  { id: 'idle', label: 'Idle', description: 'Away from keyboard' },
+  { id: 'dnd', label: 'Do Not Disturb', description: 'Busy right now' },
+  { id: 'invisible', label: 'Invisible', description: 'Appear offline while signed in' },
+];
+
+export function normalizeUserStatus(val: unknown): UserStatus {
+  if (val === 'idle' || val === 'dnd' || val === 'invisible' || val === 'online') {
+    return val;
+  }
+  return 'online';
+}
 
 export interface MediaCrop {
   scale: number;
@@ -20,6 +40,9 @@ export interface UserProfile {
   username: string;
   pronouns: string;
   aboutMe: string;
+  status?: UserStatus;
+  customStatusText?: string;
+  customStatusEmoji?: string | null;
   avatarColor: string;
   avatarUrl: string | null;
   avatarCrop: MediaCrop;
@@ -50,13 +73,13 @@ interface AuthRecord {
 }
 
 export const AVATAR_COLORS = [
-  '#5865F2', // Classic Blurple
-  '#3BA55C', // Discord Green
-  '#FAA61A', // Amber Gold
-  '#ED4245', // Crimson Red
-  '#EB459E', // Fuchsia
-  '#1ABC9C', // Teal
-  '#747F8D', // Cool Slate
+  '#ffffff', // Crisp White
+  '#d4d4d8', // Silver
+  '#a3a3a3', // Ash Gray
+  '#737373', // Graphite
+  '#525252', // Charcoal
+  '#404040', // Slate Dark
+  '#262626', // Obsidian
 ];
 
 export const DEFAULT_CROP: MediaCrop = { scale: 1, x: 0, y: 0 };
@@ -157,6 +180,15 @@ export function normalizeUserProfile(raw: Partial<UserProfile> & { id: string })
     username: raw.username ?? 'user',
     pronouns: raw.pronouns ?? '',
     aboutMe: raw.aboutMe ?? '',
+    status: normalizeUserStatus(raw.status),
+    customStatusText:
+      typeof raw.customStatusText === 'string'
+        ? raw.customStatusText.slice(0, 80)
+        : '',
+    customStatusEmoji:
+      typeof raw.customStatusEmoji === 'string' && raw.customStatusEmoji.trim()
+        ? raw.customStatusEmoji.trim().slice(0, 12)
+        : null,
     avatarColor: raw.avatarColor || AVATAR_COLORS[0],
     avatarUrl: safeMediaUrl(raw.avatarUrl),
     avatarCrop: raw.avatarCrop
@@ -499,6 +531,9 @@ export async function createAccount(params: {
       username: cleanUsername,
       pronouns: '',
       aboutMe: '',
+      status: 'online',
+      customStatusText: '',
+      customStatusEmoji: null,
       avatarColor: randomColor,
       avatarUrl: null,
       avatarCrop: { ...DEFAULT_CROP },
@@ -671,11 +706,21 @@ export async function updateUserProfile(
       ),
     ).slice(0, 7);
 
+    const cleanStatus = normalizeUserStatus(updated.status ?? previousUser.status);
+    const cleanCustomStatusText = (updated.customStatusText ?? '').trim().slice(0, 80);
+    const cleanCustomStatusEmoji =
+      typeof updated.customStatusEmoji === 'string' && updated.customStatusEmoji.trim()
+        ? updated.customStatusEmoji.trim().slice(0, 12)
+        : null;
+
     const now = Date.now();
     const finalUser: UserProfile = {
       ...updated,
       username: cleanUsername,
       displayName: cleanDisplayName,
+      status: cleanStatus,
+      customStatusText: cleanCustomStatusText,
+      customStatusEmoji: cleanCustomStatusEmoji,
       profileTheme: updated.profileTheme ?? null,
       nameStyle: updated.nameStyle ?? null,
       profileCloseAnimationId: updated.profileCloseAnimationId ?? null,
@@ -687,6 +732,13 @@ export async function updateUserProfile(
     }
 
     updates[`users/${updated.id}`] = finalUser;
+    updates[`presence/${updated.id}`] = {
+      online: cleanStatus !== 'invisible',
+      status: cleanStatus,
+      customStatusText: cleanCustomStatusText || null,
+      customStatusEmoji: cleanCustomStatusEmoji,
+      lastSeen: dbServerTimestamp(),
+    };
 
     await dbUpdate(dbRef(), updates);
     saveSessionCache(finalUser);
@@ -848,6 +900,55 @@ export async function updateEquippedBadges(
     return { ok: true, user: nextUser };
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'Could not update equipped badges.';
+    return { ok: false, error: msg };
+  }
+}
+
+export async function updateUserStatus(
+  user: UserProfile,
+  status: UserStatus,
+  customStatusText?: string,
+  customStatusEmoji?: string | null,
+): Promise<{ ok: boolean; user?: UserProfile; error?: string }> {
+  const cleanStatus = normalizeUserStatus(status);
+  const cleanText =
+    customStatusText !== undefined
+      ? customStatusText.trim().slice(0, 80)
+      : (user.customStatusText ?? '').trim().slice(0, 80);
+  const cleanEmoji =
+    customStatusEmoji !== undefined
+      ? typeof customStatusEmoji === 'string' && customStatusEmoji.trim()
+        ? customStatusEmoji.trim().slice(0, 12)
+        : null
+      : user.customStatusEmoji ?? null;
+  const now = Date.now();
+
+  const nextUser: UserProfile = {
+    ...user,
+    status: cleanStatus,
+    customStatusText: cleanText,
+    customStatusEmoji: cleanEmoji,
+    updatedAt: now,
+  };
+
+  try {
+    await dbUpdate(dbRef(), {
+      [`users/${user.id}/status`]: cleanStatus,
+      [`users/${user.id}/customStatusText`]: cleanText,
+      [`users/${user.id}/customStatusEmoji`]: cleanEmoji,
+      [`users/${user.id}/updatedAt`]: now,
+      [`presence/${user.id}`]: {
+        online: cleanStatus !== 'invisible',
+        status: cleanStatus,
+        customStatusText: cleanText || null,
+        customStatusEmoji: cleanEmoji,
+        lastSeen: dbServerTimestamp(),
+      },
+    });
+    saveSessionCache(nextUser);
+    return { ok: true, user: nextUser };
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : 'Could not update status.';
     return { ok: false, error: msg };
   }
 }

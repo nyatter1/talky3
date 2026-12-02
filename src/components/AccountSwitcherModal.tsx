@@ -17,12 +17,15 @@ import {
   subscribeToBetaAccountCount,
   type UserProfile,
 } from '../lib/storage';
+import { resolveMemberPresence, type PresenceRecord } from '../lib/servers';
 import { getAvatarDecorationById } from '../lib/vitroCatalog';
 import { AvatarMedia } from './ProfileMedia';
+import { PresenceDot } from './StatusIndicator';
 
 interface AccountSwitcherModalProps {
   currentUser: UserProfile;
   savedAccounts: UserProfile[];
+  presence?: Record<string, PresenceRecord>;
   initialView?: 'list' | 'add';
   onSwitchAccount: (userId: string) => void;
   onAccountAdded: (user: UserProfile) => void;
@@ -33,6 +36,7 @@ interface AccountSwitcherModalProps {
 export function AccountSwitcherModal({
   currentUser,
   savedAccounts,
+  presence = {},
   initialView = 'list',
   onSwitchAccount,
   onAccountAdded,
@@ -118,13 +122,13 @@ export function AccountSwitcherModal({
       role="dialog"
       aria-modal="true"
       aria-label="Switch Accounts"
-      className="fixed inset-0 z-[80] bg-black/65 backdrop-blur-md flex items-center justify-center p-4"
+      className="fixed inset-0 z-[80] bg-black/75 flex items-center justify-center p-4"
     >
       <motion.div
         initial={{ opacity: 0, scale: 0.96, y: 8 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
         exit={{ opacity: 0, scale: 0.96, y: 8 }}
-        transition={{ duration: 0.14, ease: [0.16, 1, 0.3, 1] }}
+        transition={{ duration: 0.11, ease: [0.2, 0, 0, 1] }}
         onClick={(e) => e.stopPropagation()}
         className="discord-glass-popover w-full max-w-[420px] rounded-2xl p-5 shadow-2xl space-y-4"
       >
@@ -143,7 +147,7 @@ export function AccountSwitcherModal({
                 <ArrowLeft className="w-4 h-4" />
               </button>
             ) : (
-              <div className="w-8 h-8 rounded-lg bg-white/[0.07] border border-white/12 flex items-center justify-center text-sky-300 shrink-0">
+              <div className="w-8 h-8 rounded-lg bg-white/[0.08] border border-white/15 flex items-center justify-center text-white/85 shrink-0">
                 <ArrowLeftRight className="w-4 h-4" />
               </div>
             )}
@@ -179,14 +183,15 @@ export function AccountSwitcherModal({
                 const isActive = acc.id === currentUser.id;
                 const deco = getAvatarDecorationById(acc.avatarDecorationId);
                 const decoAsset = deco?.items?.[0]?.asset ?? null;
+                const resolvedPresence = resolveMemberPresence(acc, presence, currentUser.id);
 
                 return (
                   <div
                     key={acc.id}
                     className={`group rounded-xl border p-2.5 flex items-center gap-3 transition-colors ${
                       isActive
-                        ? 'bg-white/[0.09] border-emerald-400/40'
-                        : 'bg-black/30 border-white/10 hover:bg-white/[0.06] hover:border-white/25'
+                        ? 'bg-white/[0.11] border-white/45'
+                        : 'bg-black/35 border-white/10 hover:bg-white/[0.06] hover:border-white/25'
                     }`}
                   >
                     <button
@@ -208,6 +213,12 @@ export function AccountSwitcherModal({
                           logoClass="w-7 h-7"
                           decorationAsset={decoAsset}
                         />
+                        <PresenceDot
+                          status={resolvedPresence.status}
+                          size="sm"
+                          ringColor="#0d0d0d"
+                          className="absolute -bottom-0.5 -right-0.5"
+                        />
                       </div>
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-2">
@@ -215,7 +226,7 @@ export function AccountSwitcherModal({
                             {acc.displayName || acc.username}
                           </span>
                           {isActive && (
-                            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-emerald-500/20 border border-emerald-400/35 text-[10px] font-bold uppercase tracking-wider text-emerald-300 shrink-0">
+                            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-white text-black text-[10px] font-bold uppercase tracking-wider shrink-0">
                               <Check className="w-2.5 h-2.5" />
                               Active
                             </span>
@@ -429,7 +440,7 @@ export function AccountSwitcherModal({
             <button
               type="submit"
               disabled={submitting || (addMode === 'register' && isBetaFull)}
-              className="w-full h-10 bg-[#5865F2]/85 hover:bg-[#5865F2] border border-indigo-300/35 rounded-xl text-xs font-semibold text-white transition-colors cursor-pointer disabled:opacity-50"
+              className="w-full h-10 bg-white hover:bg-neutral-200 border border-white rounded-xl text-xs font-semibold text-black transition-colors cursor-pointer disabled:opacity-50"
             >
               {submitting
                 ? addMode === 'login'

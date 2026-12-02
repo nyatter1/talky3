@@ -109,7 +109,7 @@ export function AdminUsersTab({ actingUser, globalBadges }: AdminUsersTabProps) 
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-white/10 pb-4">
         <div>
           <div className="flex items-center gap-2">
-            <Shield className="w-4 h-4 text-emerald-400" />
+            <Shield className="w-4 h-4 text-white/85" />
             <h1
               className="text-[18px] font-bold uppercase tracking-wide text-white"
               style={{ fontFamily: 'var(--font-display)' }}
@@ -194,7 +194,7 @@ export function AdminUsersTab({ actingUser, globalBadges }: AdminUsersTabProps) 
                         </h2>
                         <span className="text-xs text-white/55">@{user.username}</span>
                         {user.email.trim().toLowerCase() === 'developer@gmail.com' && (
-                          <span className="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-400/35">
+                          <span className="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-white/[0.15] text-white border border-white/30">
                             Admin
                           </span>
                         )}
@@ -380,7 +380,7 @@ export function AdminUsersTab({ actingUser, globalBadges }: AdminUsersTabProps) 
                           key={badge.id}
                           className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md border ${
                             isEquipped
-                              ? 'bg-emerald-500/15 border-emerald-400/40 text-emerald-200'
+                              ? 'bg-white/[0.14] border-white/35 text-white'
                               : 'bg-white/[0.05] border-white/10 text-white/70'
                           }`}
                         >
@@ -392,7 +392,7 @@ export function AdminUsersTab({ actingUser, globalBadges }: AdminUsersTabProps) 
                           />
                           <span>{badge.name}</span>
                           {isEquipped && (
-                            <span className="text-[9px] uppercase font-bold text-emerald-300">
+                            <span className="text-[9px] uppercase font-bold text-white/85">
                               Equipped
                             </span>
                           )}
@@ -445,7 +445,7 @@ function DataRow({
             className="text-white/40 hover:text-white shrink-0 cursor-pointer"
           >
             {copied ? (
-              <Check className="w-3 h-3 text-emerald-400" />
+              <Check className="w-3 h-3 text-white" />
             ) : (
               <Copy className="w-3 h-3" />
             )}
@@ -700,7 +700,7 @@ export function AdminBadgesTab({
         </div>
       )}
       {statusMsg && (
-        <div className="rounded-xl bg-emerald-500/15 border border-emerald-400/35 px-4 py-3 text-xs text-emerald-200">
+        <div className="rounded-xl bg-white/[0.1] border border-white/30 px-4 py-3 text-xs text-white">
           {statusMsg}
         </div>
       )}
@@ -712,7 +712,7 @@ export function AdminBadgesTab({
       >
         <div className="flex items-center justify-between gap-2">
           <h2 className="text-sm font-bold text-white">Create New Badge</h2>
-          <span className="text-[11px] text-emerald-300/90 font-medium">
+          <span className="text-[11px] text-white/70 font-medium">
             WIP: Assigned to you automatically
           </span>
         </div>
@@ -845,7 +845,7 @@ export function AdminBadgesTab({
                     key={u.id}
                     className={`flex items-center justify-between gap-3 px-3 py-2 text-xs ${
                       isSelf
-                        ? 'bg-emerald-500/[0.07] cursor-default'
+                        ? 'bg-white/[0.08] cursor-default'
                         : 'hover:bg-white/[0.05] cursor-pointer'
                     }`}
                   >
@@ -855,7 +855,7 @@ export function AdminBadgesTab({
                         checked={checked}
                         disabled={isSelf}
                         onChange={() => toggleRecipient(u.id)}
-                        className="rounded border-white/30 bg-black/50 accent-emerald-400"
+                        className="rounded border-white/30 bg-black/50 accent-white"
                       />
                       <span className="font-semibold text-white truncate">
                         {u.displayName || u.username}
@@ -866,7 +866,7 @@ export function AdminBadgesTab({
                       </span>
                     </div>
                     {isSelf && (
-                      <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-300 shrink-0">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-white/75 shrink-0">
                         You (WIP)
                       </span>
                     )}
@@ -918,7 +918,7 @@ export function AdminBadgesTab({
                   key={badge.id}
                   className={`mac-glass-subtle rounded-xl p-3.5 border transition-colors space-y-3 ${
                     isEquipped
-                      ? 'border-emerald-400/45 bg-emerald-500/[0.06]'
+                      ? 'border-white/40 bg-white/[0.08]'
                       : 'border-white/12'
                   }`}
                 >
@@ -938,7 +938,7 @@ export function AdminBadgesTab({
                             {badge.name}
                           </p>
                           {isEquipped && (
-                            <span className="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-400/35">
+                            <span className="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-white/[0.14] text-white border border-white/30">
                               Equipped
                             </span>
                           )}
@@ -1016,7 +1016,7 @@ export function AdminBadgesTab({
                               key={u.id}
                               className={`flex items-center justify-between gap-3 px-3 py-1.5 text-xs ${
                                 isSelf
-                                  ? 'bg-emerald-500/[0.07] cursor-default'
+                                  ? 'bg-white/[0.08] cursor-default'
                                   : 'hover:bg-white/[0.05] cursor-pointer'
                               }`}
                             >
@@ -1033,7 +1033,7 @@ export function AdminBadgesTab({
                                         : [...prev, u.id],
                                     );
                                   }}
-                                  className="rounded border-white/30 bg-black/50 accent-emerald-400"
+                                  className="rounded border-white/30 bg-black/50 accent-white"
                                 />
                                 <span className="font-semibold text-white truncate">
                                   {u.displayName || u.username}
@@ -1043,7 +1043,7 @@ export function AdminBadgesTab({
                                 </span>
                               </div>
                               {isSelf && (
-                                <span className="text-[10px] font-bold uppercase text-emerald-300 shrink-0">
+                                <span className="text-[10px] font-bold uppercase text-white/75 shrink-0">
                                   You
                                 </span>
                               )}
@@ -1097,7 +1097,7 @@ const APP_STATUS_OPTIONS: Array<{
   {
     value: 'reviewed',
     label: 'Reviewed',
-    badgeClass: 'text-sky-300 border-sky-400/30 bg-sky-500/12',
+    badgeClass: 'text-white border-white/35 bg-white/10',
   },
   {
     value: 'accepted',
@@ -1222,7 +1222,7 @@ export function AdminStaffApplicationsTab({ actingUser }: AdminStaffApplications
             className="text-[18px] font-bold uppercase tracking-wide text-white flex items-center gap-2"
             style={{ fontFamily: 'var(--font-display)' }}
           >
-            <ClipboardList className="w-4 h-4 text-emerald-400" />
+            <ClipboardList className="w-4 h-4 text-white/85" />
             <span>Staff Applications</span>
           </h1>
           <p className="mt-1 text-xs text-white/60">
@@ -1279,7 +1279,7 @@ export function AdminStaffApplicationsTab({ actingUser }: AdminStaffApplications
         <div
           className={`rounded-xl px-4 py-2.5 text-xs font-medium border ${
             actionMsg.type === 'ok'
-              ? 'bg-emerald-500/15 border-emerald-400/35 text-emerald-200'
+              ? 'bg-white/[0.1] border-white/35 text-white'
               : 'bg-rose-500/15 border-rose-400/35 text-rose-200'
           }`}
         >
@@ -1516,7 +1516,7 @@ export function AdminStaffApplicationsTab({ actingUser }: AdminStaffApplications
                                 {answerDisplay.map((item) => (
                                   <span
                                     key={item}
-                                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-500/12 border border-emerald-400/25 text-xs font-medium text-emerald-200"
+                                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-white/[0.1] border border-white/25 text-xs font-medium text-white"
                                   >
                                     <Check className="w-3 h-3" />
                                     <span>{item}</span>

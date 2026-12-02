@@ -88,7 +88,7 @@ export function GlobalServerDirectory({
             <span>Servers</span>
           </button>
           <span className="text-sm font-bold text-white flex items-center gap-1.5">
-            <Compass className="w-4 h-4 text-emerald-400" />
+            <Compass className="w-4 h-4 text-white/85" />
             Discover
           </span>
           <div className="w-16" />
@@ -102,7 +102,7 @@ export function GlobalServerDirectory({
             <div className="flex flex-wrap items-center justify-between gap-3 sm:gap-4">
               <div className="space-y-1">
                 <div className="flex items-center gap-2.5">
-                  <Compass className="w-5 h-5 text-emerald-400 shrink-0" />
+                  <Compass className="w-5 h-5 text-white/85 shrink-0" />
                   <h1
                     className="text-lg sm:text-xl font-bold tracking-tight text-white"
                     style={{ fontFamily: 'var(--font-display)' }}
@@ -245,14 +245,14 @@ export function GlobalServerDirectory({
                       <div
                         className="w-full h-full"
                         style={{
-                          background: `linear-gradient(135deg, ${hexToRgba(accent, 0.28)} 0%, ${server.theme?.sidebarColor || '#131722'} 65%, #0c1018 100%)`,
+                          background: `linear-gradient(135deg, ${hexToRgba(accent, 0.2)} 0%, ${server.theme?.sidebarColor || '#111111'} 65%, #090909 100%)`,
                         }}
                       />
                     )}
-                    <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#121722] via-transparent to-black/25" />
+                    <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0d0d0d] via-transparent to-black/25" />
 
                     {/* Server Icon */}
-                    <div className="absolute left-4 -bottom-5 w-12 h-12 rounded-2xl border-[3px] border-[#121722] bg-[#141925] overflow-hidden flex items-center justify-center shadow-lg">
+                    <div className="absolute left-4 -bottom-5 w-12 h-12 rounded-2xl border-[3px] border-[#0d0d0d] bg-[#141414] overflow-hidden flex items-center justify-center shadow-lg">
                       {server.iconUrl ? (
                         <img
                           src={server.iconUrl}
@@ -323,7 +323,7 @@ export function GlobalServerDirectory({
                             type="button"
                             disabled={isBusy}
                             onClick={() => handleJoin(entry)}
-                            className="flex-1 h-9 rounded-lg bg-emerald-600/85 hover:bg-emerald-500 border border-emerald-400/25 text-xs font-semibold text-white transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap"
+                            className="flex-1 h-9 rounded-lg bg-white hover:bg-white/90 border border-white text-xs font-semibold text-black transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap"
                           >
                             {isBusy ? 'Joining...' : 'Join Server'}
                           </button>

@@ -80,7 +80,7 @@ export function InstallAppContent({ compact = false }: InstallAppContentProps) {
                 Talky v3 App
               </h2>
               {isInstalled ? (
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-500/20 border border-emerald-400/40 text-[11px] font-semibold text-emerald-300">
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white/[0.16] border border-white/35 text-[11px] font-semibold text-white">
                   <CheckCircle2 className="w-3 h-3" />
                   Installed
                 </span>
@@ -89,7 +89,7 @@ export function InstallAppContent({ compact = false }: InstallAppContentProps) {
                   Installing...
                 </span>
               ) : isInstallable ? (
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-sky-500/20 border border-sky-400/40 text-[11px] font-semibold text-sky-200">
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white/[0.14] border border-white/35 text-[11px] font-semibold text-white">
                   Ready to Install
                 </span>
               ) : (
@@ -109,7 +109,7 @@ export function InstallAppContent({ compact = false }: InstallAppContentProps) {
             type="button"
             onClick={handleInstallClick}
             disabled={installing}
-            className="shrink-0 h-10 px-5 rounded-xl bg-emerald-500/25 hover:bg-emerald-500/35 border border-emerald-400/50 text-sm font-semibold text-emerald-100 flex items-center justify-center gap-2 shadow-[0_6px_20px_rgba(16,185,129,0.22)] transition-colors cursor-pointer disabled:opacity-60"
+            className="shrink-0 h-10 px-5 rounded-xl bg-white hover:bg-white/90 border border-white text-sm font-semibold text-black flex items-center justify-center gap-2 shadow-lg transition-colors cursor-pointer disabled:opacity-60"
           >
             <Download className="w-4 h-4" />
             <span>{installing ? 'Opening...' : 'Install App'}</span>
@@ -122,7 +122,7 @@ export function InstallAppContent({ compact = false }: InstallAppContentProps) {
           className={`rounded-xl px-3.5 py-2.5 border text-xs leading-relaxed ${
             installState === 'failed'
               ? 'bg-amber-500/10 border-amber-400/35 text-amber-100'
-              : 'bg-sky-500/10 border-sky-400/35 text-sky-100'
+              : 'bg-white/[0.08] border-white/25 text-white'
           }`}
         >
           {statusMessage}
@@ -136,8 +136,8 @@ export function InstallAppContent({ compact = false }: InstallAppContentProps) {
       )}
 
       {isInIframe && !isInstalled && (
-        <div className="rounded-xl p-3.5 bg-sky-500/10 border border-sky-400/30 space-y-2.5">
-          <p className="text-xs text-sky-100/90 leading-relaxed">
+        <div className="rounded-xl p-3.5 bg-white/[0.06] border border-white/20 space-y-2.5">
+          <p className="text-xs text-white/85 leading-relaxed">
             You are viewing Talky v3 inside an embedded preview frame. Browsers block installing apps from inside preview frames — open the direct app URL in Chrome (Android) or Safari (iPhone) to install properly.
           </p>
           <div className="flex flex-wrap items-center gap-2">
@@ -145,7 +145,7 @@ export function InstallAppContent({ compact = false }: InstallAppContentProps) {
               href={appUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="h-8 px-3 rounded-lg bg-sky-500/25 hover:bg-sky-500/35 border border-sky-400/45 text-xs font-semibold text-white inline-flex items-center gap-1.5 transition-colors"
+              className="h-8 px-3 rounded-lg bg-white hover:bg-white/90 border border-white text-xs font-semibold text-black inline-flex items-center gap-1.5 transition-colors"
             >
               <ExternalLink className="w-3.5 h-3.5" />
               <span>Open App Tab</span>
@@ -157,8 +157,8 @@ export function InstallAppContent({ compact = false }: InstallAppContentProps) {
             >
               {copied ? (
                 <>
-                  <Check className="w-3.5 h-3.5 text-emerald-300" />
-                  <span className="text-emerald-200">Link Copied</span>
+                  <Check className="w-3.5 h-3.5 text-white" />
+                  <span className="text-white">Link Copied</span>
                 </>
               ) : (
                 <>
@@ -177,12 +177,12 @@ export function InstallAppContent({ compact = false }: InstallAppContentProps) {
         <div
           className={`mac-glass-subtle rounded-xl p-4 border space-y-2 ${
             isAndroid
-              ? 'border-emerald-400/45 bg-emerald-500/[0.07]'
+              ? 'border-white/40 bg-white/[0.07]'
               : 'border-white/10'
           }`}
         >
           <div className="flex items-center gap-2 text-sm font-semibold text-white">
-            <Smartphone className="w-4 h-4 text-emerald-300 shrink-0" />
+            <Smartphone className="w-4 h-4 text-white/85 shrink-0" />
             <span>Android (App / WebAPK)</span>
           </div>
           <ol className="text-xs text-white/70 space-y-1.5 list-decimal list-inside leading-relaxed">
@@ -200,12 +200,12 @@ export function InstallAppContent({ compact = false }: InstallAppContentProps) {
         <div
           className={`mac-glass-subtle rounded-xl p-4 border space-y-2 ${
             isIOS
-              ? 'border-sky-400/45 bg-sky-500/[0.07]'
+              ? 'border-white/40 bg-white/[0.07]'
               : 'border-white/10'
           }`}
         >
           <div className="flex items-center gap-2 text-sm font-semibold text-white">
-            <Share className="w-4 h-4 text-sky-300 shrink-0" />
+            <Share className="w-4 h-4 text-white/85 shrink-0" />
             <span>iPhone &amp; iPad (Safari)</span>
           </div>
           <ol className="text-xs text-white/70 space-y-1.5 list-decimal list-inside leading-relaxed">
@@ -235,8 +235,8 @@ export function InstallAppContent({ compact = false }: InstallAppContentProps) {
             >
               {copied ? (
                 <>
-                  <Check className="w-3 h-3 text-emerald-300" />
-                  <span className="text-emerald-200">Copied</span>
+                  <Check className="w-3 h-3 text-white" />
+                  <span className="text-white">Copied</span>
                 </>
               ) : (
                 <>
@@ -277,21 +277,21 @@ export function InstallAppModal({ onClose }: InstallAppModalProps) {
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      transition={{ duration: 0.16 }}
+      transition={{ duration: 0.11 }}
       onClick={onClose}
-      className="fixed inset-0 z-50 bg-black/70 backdrop-blur-md flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4"
     >
       <motion.div
-        initial={{ opacity: 0, scale: 0.95, y: 10 }}
+        initial={{ opacity: 0, scale: 0.96, y: 8 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
-        exit={{ opacity: 0, scale: 0.96, y: 8 }}
-        transition={{ type: 'spring', stiffness: 420, damping: 30 }}
+        exit={{ opacity: 0, scale: 0.97, y: 6 }}
+        transition={{ duration: 0.12, ease: [0.16, 1, 0.3, 1] }}
         onClick={(e) => e.stopPropagation()}
         className="discord-glass-popover w-full max-w-xl rounded-2xl shadow-2xl overflow-hidden"
       >
         <div className="px-5 py-4 border-b border-white/10 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-emerald-500/20 border border-emerald-400/35 flex items-center justify-center text-emerald-300">
+            <div className="w-8 h-8 rounded-lg bg-white/[0.1] border border-white/25 flex items-center justify-center text-white">
               <Download className="w-4 h-4" />
             </div>
             <div>
@@ -356,11 +356,11 @@ export function PWAInstallButton() {
         aria-label="Install Talky v3 App"
         className={`mac-glass-subtle px-3.5 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
           isInstallable
-            ? 'text-emerald-200 border-emerald-400/45 hover:text-white'
+            ? 'text-white border-white/40 hover:border-white/60'
             : 'text-white/80 hover:text-white'
         }`}
       >
-        <Download className="w-3.5 h-3.5 text-emerald-300" />
+        <Download className="w-3.5 h-3.5 text-white" />
         <span className="hidden sm:inline">Install App</span>
       </motion.button>
 

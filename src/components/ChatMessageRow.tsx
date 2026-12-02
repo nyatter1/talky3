@@ -89,7 +89,7 @@ function RichFormattedText({
           return (
             <code
               key={idx}
-              className="px-1.5 py-0.5 mx-0.5 rounded bg-black/55 border border-white/10 font-mono text-[0.88em] text-sky-200"
+              className="px-1.5 py-0.5 mx-0.5 rounded bg-black/65 border border-white/15 font-mono text-[0.88em] text-white/90"
             >
               {tok.value}
             </code>
@@ -331,9 +331,9 @@ export const ChatMessageRow = memo(function ChatMessageRow({
         if (sel && sel.length > 0) return;
         onTapMessage(msg.id);
       }}
-      className={`group relative rounded-md px-2.5 sm:px-4 mx-0 transition-colors ${
+      className={`perf-row group relative rounded-md px-2.5 sm:px-4 mx-0 transition-colors ${
         isHighlighted
-          ? 'bg-emerald-500/15 py-1.5 ring-1 ring-emerald-400/35'
+          ? 'bg-white/[0.14] py-1.5 ring-1 ring-white/45'
           : isEditing
             ? 'bg-white/[0.06] py-1.5'
             : msg.pinned
@@ -422,7 +422,7 @@ export const ChatMessageRow = memo(function ChatMessageRow({
               className="w-8 h-8 md:w-7 md:h-7 rounded-md flex items-center justify-center text-white/70 hover:text-white hover:bg-white/[0.1] transition-colors cursor-pointer"
             >
               {copied ? (
-                <Check className="w-4 h-4 md:w-3.5 md:h-3.5 text-emerald-300" />
+                <Check className="w-4 h-4 md:w-3.5 md:h-3.5 text-white" />
               ) : (
                 <Copy className="w-4 h-4 md:w-3.5 md:h-3.5" />
               )}
@@ -495,7 +495,7 @@ export const ChatMessageRow = memo(function ChatMessageRow({
           >
             <AvatarMedia
               avatarUrl={authorProfile?.avatarUrl ?? null}
-              avatarColor={authorProfile?.avatarColor ?? '#5865F2'}
+              avatarColor={authorProfile?.avatarColor ?? '#262626'}
               avatarCrop={authorProfile?.avatarCrop ?? DEFAULT_CROP}
               sizeClass="w-10 h-10"
               logoClass="w-7 h-7"
@@ -613,7 +613,7 @@ export const ChatMessageRow = memo(function ChatMessageRow({
                           className={`inline px-1 rounded font-semibold transition-colors cursor-pointer ${
                             isMe
                               ? 'bg-amber-500/30 text-amber-100 hover:bg-amber-500/40'
-                              : 'bg-indigo-500/25 text-indigo-200 hover:bg-indigo-500/40'
+                              : 'bg-white/[0.14] text-white hover:bg-white/[0.22]'
                           }`}
                         >
                           @{seg.user.displayName || seg.user.username}
@@ -630,7 +630,7 @@ export const ChatMessageRow = memo(function ChatMessageRow({
                           href={seg.url}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="text-sky-300 hover:text-sky-200 underline underline-offset-2 break-all"
+                          className="text-white/90 hover:text-white underline underline-offset-2 break-all"
                         >
                           {seg.raw}
                         </a>
@@ -685,7 +685,7 @@ export const ChatMessageRow = memo(function ChatMessageRow({
                         canReact ? 'cursor-pointer' : 'cursor-default opacity-80'
                       } ${
                         r.reacted
-                          ? 'bg-emerald-500/20 border-emerald-400/45 text-white'
+                          ? 'bg-white/[0.18] border-white/50 text-white'
                           : 'bg-white/[0.06] hover:bg-white/[0.12] border-white/10 text-white/80'
                       }`}
                     >

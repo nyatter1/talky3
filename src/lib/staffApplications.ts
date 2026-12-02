@@ -660,7 +660,7 @@ export function normalizeStaffApplication(
     displayName: String(raw.displayName || raw.username || 'User'),
     email: String(raw.email || ''),
     avatarUrl: safeMediaUrl(raw.avatarUrl),
-    avatarColor: String(raw.avatarColor || '#5865F2'),
+    avatarColor: String(raw.avatarColor || '#262626'),
     avatarCrop: raw.avatarCrop || { ...DEFAULT_CROP },
     answers,
     answeredCount:
@@ -711,7 +711,7 @@ export async function submitStaffApplication(
       displayName: user.displayName || user.username,
       email: user.email,
       avatarUrl: safeMediaUrl(user.avatarUrl),
-      avatarColor: user.avatarColor || '#5865F2',
+      avatarColor: user.avatarColor || '#262626',
       avatarCrop: user.avatarCrop || { ...DEFAULT_CROP },
       answers: cleanAnswers,
       answeredCount,

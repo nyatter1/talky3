@@ -53,7 +53,7 @@ export function ServerOnboardingModal({
     [server.onboarding],
   );
   const prompts = onboarding.prompts;
-  const accentColor = server.theme?.accentColor || '#38bdf8';
+  const accentColor = server.theme?.accentColor || '#ffffff';
 
   const [activeTab, setActiveTab] = useState<ModalTab>(() =>
     prompts.length > 0 ? 'questions' : 'channels',
@@ -286,18 +286,18 @@ export function ServerOnboardingModal({
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+      transition={{ duration: 0.1, ease: [0.16, 1, 0.3, 1] }}
       onClick={onSkip}
       role="dialog"
       aria-modal="true"
       aria-label={`${server.name} Channels & Roles`}
-      className="fixed inset-0 z-[80] bg-black/75 backdrop-blur-md flex items-center justify-center p-3 sm:p-6 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))]"
+      className="fixed inset-0 z-[80] bg-black/75 flex items-center justify-center p-3 sm:p-6 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))]"
     >
       <motion.div
-        initial={{ opacity: 0, scale: 0.96, y: 12 }}
+        initial={{ opacity: 0, scale: 0.97, y: 8 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
-        exit={{ opacity: 0, scale: 0.96, y: 10 }}
-        transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+        exit={{ opacity: 0, scale: 0.97, y: 6 }}
+        transition={{ duration: 0.11, ease: [0.16, 1, 0.3, 1] }}
         onClick={(e) => e.stopPropagation()}
         className="discord-glass-popover w-full max-w-[660px] max-h-[90dvh] rounded-2xl flex flex-col overflow-hidden"
       >
@@ -305,7 +305,7 @@ export function ServerOnboardingModal({
         <div
           className="relative px-5 sm:px-6 pt-5 pb-4 border-b border-white/10 shrink-0"
           style={{
-            background: `linear-gradient(135deg, ${hexToRgba(accentColor, 0.22)} 0%, rgba(12,17,28,0.72) 68%)`,
+            background: `linear-gradient(135deg, ${hexToRgba(accentColor, 0.14)} 0%, rgba(12,12,12,0.82) 68%)`,
           }}
         >
           <button
@@ -330,7 +330,7 @@ export function ServerOnboardingModal({
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-2">
-                <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-sky-300">
+                <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-white/80">
                   <Sparkles className="w-3 h-3" />
                   {previewMode ? 'Channels & Roles Preview' : 'Channels & Roles'}
                 </span>
@@ -405,7 +405,7 @@ export function ServerOnboardingModal({
                         className="h-full rounded-full transition-all duration-200"
                         style={{
                           width: isCurrent || answered ? '100%' : '0%',
-                          backgroundColor: isCurrent ? accentColor : '#34d399',
+                          backgroundColor: isCurrent ? accentColor : '#ffffff',
                         }}
                       />
                     </button>
@@ -480,7 +480,7 @@ export function ServerOnboardingModal({
                         }
                         className={`text-left rounded-xl p-3.5 border transition-all cursor-pointer flex flex-col justify-between gap-2.5 ${
                           selected
-                            ? 'shadow-[0_0_20px_rgba(56,189,248,0.12)]'
+                            ? 'shadow-[0_0_20px_rgba(255,255,255,0.08)]'
                             : 'bg-white/[0.03] hover:bg-white/[0.07] border-white/10 hover:border-white/25'
                         }`}
                       >
@@ -504,7 +504,7 @@ export function ServerOnboardingModal({
                           <span
                             className={`w-5 h-5 rounded-full border flex items-center justify-center shrink-0 mt-0.5 transition-colors ${
                               selected
-                                ? 'bg-emerald-500 border-emerald-400 text-black'
+                                ? 'bg-white border-white text-black'
                                 : 'border-white/25 bg-black/35 text-transparent'
                             }`}
                           >
@@ -627,7 +627,7 @@ export function ServerOnboardingModal({
                                       <Lock className="w-3 h-3 text-white/45 shrink-0" />
                                     )}
                                     {isRecommended && (
-                                      <span className="px-1.5 py-0.5 rounded bg-sky-500/15 border border-sky-400/30 text-[9px] font-bold uppercase tracking-wider text-sky-200">
+                                      <span className="px-1.5 py-0.5 rounded bg-white/[0.14] border border-white/30 text-[9px] font-bold uppercase tracking-wider text-white">
                                         Recommended
                                       </span>
                                     )}
@@ -643,7 +643,7 @@ export function ServerOnboardingModal({
                               <span
                                 className={`w-5 h-5 rounded-md border flex items-center justify-center shrink-0 transition-colors ${
                                   checked
-                                    ? 'bg-emerald-500 border-emerald-400 text-black'
+                                    ? 'bg-white border-white text-black'
                                     : 'border-white/25 bg-black/40 text-transparent'
                                 }`}
                               >

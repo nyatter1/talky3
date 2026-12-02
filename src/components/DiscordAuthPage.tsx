@@ -128,7 +128,7 @@ export function DiscordAuthPage({
                 src="/logo.png"
                 alt="Talky v3 logo"
                 referrerPolicy="no-referrer"
-                className="w-16 h-16 object-contain mx-auto mb-3 drop-shadow-[0_0_16px_rgba(186,230,253,0.45)]"
+                className="w-16 h-16 object-contain mx-auto mb-3 drop-shadow-[0_0_16px_rgba(255,255,255,0.28)]"
               />
               <h1
                 className="text-2xl font-bold text-white tracking-tight"
@@ -202,10 +202,10 @@ export function DiscordAuthPage({
             <motion.button
               type="submit"
               disabled={submitting}
-              whileHover={{ scale: 1.015 }}
+              whileHover={{ scale: 1.01 }}
               whileTap={{ scale: 0.985 }}
-              transition={{ type: 'spring', stiffness: 450, damping: 26 }}
-              className="w-full h-11 rounded-lg bg-[#5865F2]/85 hover:bg-[#5865F2] border border-indigo-300/35 shadow-[0_6px_20px_rgba(88,101,242,0.35)] text-sm font-semibold text-white transition-colors cursor-pointer mt-1 disabled:opacity-60"
+              transition={{ duration: 0.1, ease: [0.2, 0, 0, 1] }}
+              className="w-full h-11 rounded-lg bg-white hover:bg-neutral-200 border border-white/80 shadow-[0_6px_20px_rgba(255,255,255,0.16)] text-sm font-semibold text-black transition-colors cursor-pointer mt-1 disabled:opacity-60"
             >
               {submitting ? 'Logging In...' : 'Log In'}
             </motion.button>
@@ -369,11 +369,11 @@ export function DiscordAuthPage({
                     onChange={(e) => setBirthMonth(e.target.value)}
                     className="w-full h-11 sm:h-10 px-2.5 sm:px-3 pr-7 sm:pr-8 rounded-lg discord-glass-input border text-[16px] sm:text-sm text-white appearance-none cursor-pointer"
                   >
-                    <option value="" className="bg-[#12161f] text-white/60">
+                    <option value="" className="bg-[#111111] text-white/60">
                       Month
                     </option>
                     {MONTHS.map((m) => (
-                      <option key={m} value={m} className="bg-[#12161f] text-white">
+                      <option key={m} value={m} className="bg-[#111111] text-white">
                         {m}
                       </option>
                     ))}
@@ -388,11 +388,11 @@ export function DiscordAuthPage({
                     onChange={(e) => setBirthDay(e.target.value)}
                     className="w-full h-11 sm:h-10 px-2.5 sm:px-3 pr-7 sm:pr-8 rounded-lg discord-glass-input border text-[16px] sm:text-sm text-white appearance-none cursor-pointer"
                   >
-                    <option value="" className="bg-[#12161f] text-white/60">
+                    <option value="" className="bg-[#111111] text-white/60">
                       Day
                     </option>
                     {DAYS.map((d) => (
-                      <option key={d} value={d} className="bg-[#12161f] text-white">
+                      <option key={d} value={d} className="bg-[#111111] text-white">
                         {d}
                       </option>
                     ))}
@@ -407,11 +407,11 @@ export function DiscordAuthPage({
                     onChange={(e) => setBirthYear(e.target.value)}
                     className="w-full h-11 sm:h-10 px-2.5 sm:px-3 pr-7 sm:pr-8 rounded-lg discord-glass-input border text-[16px] sm:text-sm text-white appearance-none cursor-pointer"
                   >
-                    <option value="" className="bg-[#12161f] text-white/60">
+                    <option value="" className="bg-[#111111] text-white/60">
                       Year
                     </option>
                     {YEARS.map((y) => (
-                      <option key={y} value={y} className="bg-[#12161f] text-white">
+                      <option key={y} value={y} className="bg-[#111111] text-white">
                         {y}
                       </option>
                     ))}
@@ -430,7 +430,7 @@ export function DiscordAuthPage({
                 onClick={() => setOptInUpdates((v) => !v)}
                 className={`mt-0.5 w-5 h-5 rounded-md border flex items-center justify-center shrink-0 transition-colors cursor-pointer ${
                   optInUpdates
-                    ? 'bg-[#5865F2] border-indigo-300/60 text-white'
+                    ? 'bg-white border-white text-black'
                     : 'bg-white/[0.06] border-white/25 text-transparent'
                 }`}
               >
@@ -451,13 +451,13 @@ export function DiscordAuthPage({
             <motion.button
               type="submit"
               disabled={submitting || isBetaFull}
-              whileHover={isBetaFull ? undefined : { scale: 1.015 }}
+              whileHover={isBetaFull ? undefined : { scale: 1.01 }}
               whileTap={isBetaFull ? undefined : { scale: 0.985 }}
-              transition={{ type: 'spring', stiffness: 450, damping: 26 }}
-              className={`w-full h-11 rounded-lg text-sm font-semibold text-white transition-colors ${
+              transition={{ duration: 0.1, ease: [0.2, 0, 0, 1] }}
+              className={`w-full h-11 rounded-lg text-sm font-semibold transition-colors ${
                 isBetaFull
                   ? 'bg-white/[0.06] border border-white/10 text-white/45 cursor-not-allowed'
-                  : 'bg-[#5865F2]/85 hover:bg-[#5865F2] border border-indigo-300/35 shadow-[0_6px_20px_rgba(88,101,242,0.35)] cursor-pointer disabled:opacity-60'
+                  : 'bg-white hover:bg-neutral-200 border border-white/80 shadow-[0_6px_20px_rgba(255,255,255,0.16)] text-black cursor-pointer disabled:opacity-60'
               }`}
             >
               {isBetaFull

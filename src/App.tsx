@@ -73,6 +73,19 @@ export default function App() {
 
   const userServersCacheRef = useRef<Map<string, ServerProfile[]>>(new Map());
   const userActiveServerRef = useRef<Map<string, string>>(new Map());
+  const presenceMetaRef = useRef({
+    status: currentUser?.status ?? 'online',
+    customStatusText: currentUser?.customStatusText ?? '',
+    customStatusEmoji: currentUser?.customStatusEmoji ?? null,
+  });
+
+  useEffect(() => {
+    presenceMetaRef.current = {
+      status: currentUser?.status ?? 'online',
+      customStatusText: currentUser?.customStatusText ?? '',
+      customStatusEmoji: currentUser?.customStatusEmoji ?? null,
+    };
+  }, [currentUser?.status, currentUser?.customStatusText, currentUser?.customStatusEmoji]);
 
   const [route, setRoute] = useState<Route>(() => {
     const initial = getRouteFromHash();
@@ -155,7 +168,7 @@ export default function App() {
       if (!active) return;
       setGlobalBadges(liveBadges);
     });
-    const disconnectPresence = connectUserPresence(sessionId);
+    const disconnectPresence = connectUserPresence(sessionId, () => presenceMetaRef.current);
 
     return () => {
       active = false;
@@ -291,35 +304,28 @@ export default function App() {
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="relative min-h-dvh bg-[#04090c] text-white overflow-x-hidden">
-        {/* Winter Christmas aurora & cranberry ambient backdrop (pure radial-gradient, zero blur lag) */}
+      <div className="relative min-h-dvh bg-[#050505] text-white overflow-x-hidden">
+        {/* Monochrome ambient spotlight backdrop (pure radial-gradient, zero blur lag) */}
         <div className="pointer-events-none fixed inset-0 overflow-hidden" aria-hidden="true">
           <div
-            className="absolute -top-[22%] left-[8%] w-[680px] h-[680px] rounded-full opacity-55"
+            className="absolute -top-[22%] left-[8%] w-[680px] h-[680px] rounded-full opacity-50"
             style={{
               background:
-                'radial-gradient(circle, rgba(16, 185, 129, 0.14) 0%, rgba(4, 18, 16, 0) 68%)',
+                'radial-gradient(circle, rgba(255, 255, 255, 0.055) 0%, rgba(5, 5, 5, 0) 68%)',
             }}
           />
           <div
-            className="absolute top-[25%] -right-[12%] w-[620px] h-[620px] rounded-full opacity-50"
+            className="absolute top-[25%] -right-[12%] w-[620px] h-[620px] rounded-full opacity-45"
             style={{
               background:
-                'radial-gradient(circle, rgba(56, 189, 248, 0.14) 0%, rgba(10, 20, 32, 0) 68%)',
-            }}
-          />
-          <div
-            className="absolute -bottom-[18%] left-[26%] w-[720px] h-[540px] rounded-full opacity-45"
-            style={{
-              background:
-                'radial-gradient(circle, rgba(225, 29, 72, 0.12) 0%, rgba(15, 5, 10, 0) 70%)',
+                'radial-gradient(circle, rgba(255, 255, 255, 0.04) 0%, rgba(5, 5, 5, 0) 68%)',
             }}
           />
           <div
             className="absolute inset-x-0 bottom-0 h-28"
             style={{
               background:
-                'linear-gradient(to top, rgba(186, 230, 253, 0.045), transparent)',
+                'linear-gradient(to top, rgba(255, 255, 255, 0.025), transparent)',
             }}
           />
         </div>

@@ -123,22 +123,22 @@ export function PollModal({ channelName, onCancel, onSubmit }: PollModalProps) {
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      transition={{ duration: 0.14 }}
+      transition={{ duration: 0.1 }}
       onClick={() => !submitting && onCancel()}
-      className="fixed inset-0 z-[75] bg-black/70 backdrop-blur-sm flex items-center justify-center p-4"
+      className="fixed inset-0 z-[75] bg-black/75 flex items-center justify-center p-4"
     >
       <motion.form
         onSubmit={handleSubmit}
-        initial={{ opacity: 0, scale: 0.96, y: 8 }}
+        initial={{ opacity: 0, scale: 0.97, y: 6 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
-        exit={{ opacity: 0, scale: 0.96, y: 6 }}
-        transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
+        exit={{ opacity: 0, scale: 0.97, y: 4 }}
+        transition={{ duration: 0.11, ease: [0.16, 1, 0.3, 1] }}
         onClick={(e) => e.stopPropagation()}
         className="discord-glass-popover w-full max-w-md rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90dvh]"
       >
         <div className="px-5 py-3.5 border-b border-white/10 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-indigo-500/20 border border-indigo-400/35 text-indigo-300 flex items-center justify-center">
+            <div className="w-8 h-8 rounded-lg bg-white/[0.1] border border-white/25 text-white flex items-center justify-center">
               <BarChart2 className="w-4 h-4" />
             </div>
             <div>
@@ -189,7 +189,7 @@ export function PollModal({ channelName, onCancel, onSubmit }: PollModalProps) {
                 <button
                   type="button"
                   onClick={addOption}
-                  className="text-xs font-semibold text-indigo-300 hover:text-indigo-200 inline-flex items-center gap-1 cursor-pointer"
+                  className="text-xs font-semibold text-white/85 hover:text-white inline-flex items-center gap-1 cursor-pointer"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   Add choice
@@ -268,7 +268,7 @@ export function PollModal({ channelName, onCancel, onSubmit }: PollModalProps) {
                 className="w-full h-9 rounded-xl discord-glass-input border px-2.5 text-xs text-white cursor-pointer"
               >
                 {DURATION_OPTIONS.map((d, idx) => (
-                  <option key={d.label} value={idx} className="bg-[#12161f] text-white">
+                  <option key={d.label} value={idx} className="bg-[#111111] text-white">
                     {d.label}
                   </option>
                 ))}
@@ -283,17 +283,21 @@ export function PollModal({ channelName, onCancel, onSubmit }: PollModalProps) {
                 onClick={() => setAllowMultiple((v) => !v)}
                 className={`w-full h-9 px-3 rounded-xl border text-xs font-medium flex items-center justify-between transition-colors cursor-pointer ${
                   allowMultiple
-                    ? 'bg-indigo-500/20 border-indigo-400/45 text-indigo-100'
+                    ? 'bg-white/[0.15] border-white/40 text-white'
                     : 'bg-white/[0.04] border-white/12 text-white/75 hover:bg-white/[0.08]'
                 }`}
               >
                 <span>Multiple answers</span>
                 <span
                   className={`w-7 h-4 rounded-full p-0.5 transition-colors flex items-center ${
-                    allowMultiple ? 'bg-indigo-400 justify-end' : 'bg-white/20 justify-start'
+                    allowMultiple ? 'bg-white justify-end' : 'bg-white/20 justify-start'
                   }`}
                 >
-                  <span className="w-3 h-3 rounded-full bg-white shadow" />
+                  <span
+                    className={`w-3 h-3 rounded-full shadow ${
+                      allowMultiple ? 'bg-black' : 'bg-white'
+                    }`}
+                  />
                 </span>
               </button>
             </div>
@@ -314,7 +318,7 @@ export function PollModal({ channelName, onCancel, onSubmit }: PollModalProps) {
           <button
             type="submit"
             disabled={submitting}
-            className="h-9 px-4 rounded-xl bg-[#5865F2]/85 hover:bg-[#5865F2] border border-indigo-300/35 text-xs font-bold text-white shadow-lg transition-colors cursor-pointer disabled:opacity-50"
+            className="h-9 px-4 rounded-xl bg-white hover:bg-white/90 border border-white text-xs font-bold text-black shadow-lg transition-colors cursor-pointer disabled:opacity-50"
           >
             {submitting ? 'Posting...' : 'Post Poll'}
           </button>

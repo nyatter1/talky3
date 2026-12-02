@@ -344,7 +344,7 @@ export function CustomColorPicker({
 
       {open && (
         <div
-          className={`absolute top-full mt-2 z-50 w-[232px] max-w-[calc(100vw-2rem)] rounded-xl bg-[#121316]/98 backdrop-blur-2xl border border-white/15 p-3 shadow-[0_18px_48px_rgba(0,0,0,0.75)] space-y-3 ${
+          className={`absolute top-full mt-2 z-50 w-[232px] max-w-[calc(100vw-2rem)] rounded-xl bg-[#111111] border border-white/15 p-3 shadow-[0_18px_48px_rgba(0,0,0,0.75)] space-y-3 ${
             align === 'right' ? 'right-0' : 'left-0'
           }`}
         >

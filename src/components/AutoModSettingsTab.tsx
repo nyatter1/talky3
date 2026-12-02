@@ -38,13 +38,13 @@ function SettingSwitch({
       onClick={onToggle}
       className={`relative w-10 h-6 rounded-full transition-colors shrink-0 border cursor-pointer ${
         checked
-          ? 'bg-emerald-500/80 border-emerald-300/50'
+          ? 'bg-white border-white'
           : 'bg-white/[0.08] border-white/15'
       }`}
     >
       <span
-        className={`block w-4 h-4 mt-0.5 rounded-full bg-white shadow transition-transform ${
-          checked ? 'translate-x-5' : 'translate-x-1 opacity-80'
+        className={`block w-4 h-4 mt-0.5 rounded-full shadow transition-transform ${
+          checked ? 'translate-x-5 bg-black' : 'translate-x-1 bg-white/80'
         }`}
       />
     </button>

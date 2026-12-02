@@ -27,7 +27,7 @@ export function MentionAutocompletePopup({
   return (
     <div
       data-mention-picker="true"
-      className="mb-1.5 rounded-xl bg-[#111319] border border-white/15 shadow-2xl overflow-hidden"
+      className="mb-1.5 rounded-xl bg-[#0e0e0f] border border-white/15 shadow-2xl overflow-hidden"
     >
       <div className="px-3 py-1.5 border-b border-white/[0.08] flex items-center justify-between text-[11px] text-white/50">
         <span className="font-semibold uppercase tracking-wider">
@@ -54,11 +54,11 @@ export function MentionAutocompletePopup({
                 }`}
               >
                 <div className="flex items-center gap-2.5 min-w-0">
-                  <div className="w-7 h-7 rounded-full bg-amber-500/20 border border-amber-400/40 text-amber-300 flex items-center justify-center shrink-0">
+                  <div className="w-7 h-7 rounded-full bg-white/[0.12] border border-white/30 text-white flex items-center justify-center shrink-0">
                     <AtSign className="w-3.5 h-3.5" />
                   </div>
                   <div className="min-w-0">
-                    <span className="text-xs font-semibold text-amber-200 block truncate">
+                    <span className="text-xs font-semibold text-white block truncate">
                       {candidate.label}
                     </span>
                     <span className="text-[11px] text-white/50 block truncate">

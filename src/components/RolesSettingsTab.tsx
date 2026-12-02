@@ -358,7 +358,7 @@ export function RolesSettingsTab({
                         </span>
                       )}
                       {role.autoAssignOnJoin && (
-                        <span className="px-1.5 py-0.5 rounded bg-emerald-500/15 border border-emerald-400/30 text-[9.5px] font-bold uppercase tracking-wider text-emerald-300 mr-1.5">
+                        <span className="px-1.5 py-0.5 rounded bg-white/[0.14] border border-white/30 text-[9.5px] font-bold uppercase tracking-wider text-white mr-1.5">
                           Auto-Join
                         </span>
                       )}
@@ -605,7 +605,7 @@ export function RolesSettingsTab({
                             onChange={(e) =>
                               updateSelectedRole({ hoist: e.target.checked })
                             }
-                            className="accent-emerald-400 shrink-0"
+                            className="accent-white shrink-0"
                           />
                         </label>
 
@@ -624,7 +624,7 @@ export function RolesSettingsTab({
                             onChange={(e) =>
                               updateSelectedRole({ showTag: e.target.checked })
                             }
-                            className="accent-emerald-400 shrink-0"
+                            className="accent-white shrink-0"
                           />
                         </label>
 
@@ -643,7 +643,7 @@ export function RolesSettingsTab({
                             onChange={(e) =>
                               updateSelectedRole({ autoAssignOnJoin: e.target.checked })
                             }
-                            className="accent-emerald-400 shrink-0"
+                            className="accent-white shrink-0"
                           />
                         </label>
                       </div>
@@ -726,7 +726,7 @@ export function RolesSettingsTab({
                                 onChange={(e) =>
                                   updateSelectedRole({ animated: e.target.checked })
                                 }
-                                className="accent-emerald-400"
+                                className="accent-white"
                               />
                             </label>
                           </div>
@@ -750,7 +750,7 @@ export function RolesSettingsTab({
                               onChange={(e) =>
                                 updateSelectedRole({ glowEnabled: e.target.checked })
                               }
-                              className="accent-emerald-400"
+                              className="accent-white"
                             />
                           </label>
 
@@ -803,7 +803,7 @@ export function RolesSettingsTab({
                               className="w-full h-9 px-3 rounded-lg discord-glass-input text-sm text-white focus:outline-none focus:border-white/45"
                             >
                               {SERVER_FONTS.map((f) => (
-                                <option key={f.id} value={f.id} className="bg-[#12161f]">
+                                <option key={f.id} value={f.id} className="bg-[#111111]">
                                   {f.label}
                                 </option>
                               ))}
@@ -940,13 +940,13 @@ export function RolesSettingsTab({
                                       <span
                                         className={`relative w-10 h-6 rounded-full transition-colors shrink-0 border ${
                                           enabled
-                                            ? 'bg-emerald-500/80 border-emerald-300/50'
+                                            ? 'bg-white border-white'
                                             : 'bg-white/10 border-white/15'
                                         }`}
                                       >
                                         <span
-                                          className={`block w-4 h-4 mt-0.5 rounded-full bg-white shadow transition-transform ${
-                                            enabled ? 'translate-x-5' : 'translate-x-1'
+                                          className={`block w-4 h-4 mt-0.5 rounded-full shadow transition-transform ${
+                                            enabled ? 'translate-x-5 bg-black' : 'translate-x-1 bg-white/80'
                                           }`}
                                         />
                                       </span>

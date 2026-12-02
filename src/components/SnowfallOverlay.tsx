@@ -97,7 +97,7 @@ export function SnowfallOverlay() {
 
     function drawCrystal(x: number, y: number, r: number, opacity: number) {
       if (!ctx) return;
-      ctx.strokeStyle = `rgba(226, 244, 255, ${opacity})`;
+      ctx.strokeStyle = `rgba(255, 255, 255, ${opacity})`;
       ctx.lineWidth = 0.85;
       ctx.beginPath();
       ctx.moveTo(x - r, y);
@@ -139,7 +139,7 @@ export function SnowfallOverlay() {
         } else {
           ctx.beginPath();
           ctx.arc(f.x, f.y, f.radius, 0, Math.PI * 2);
-          ctx.fillStyle = `rgba(235, 248, 255, ${f.opacity})`;
+          ctx.fillStyle = `rgba(255, 255, 255, ${f.opacity})`;
           ctx.fill();
         }
       }

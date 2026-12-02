@@ -106,7 +106,7 @@ export function CreateServerModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/75 backdrop-blur-md flex items-center justify-center p-4 select-none"
+      className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4 select-none"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget && !cropSrc) {
           onCancel();
@@ -267,7 +267,7 @@ export function CreateServerModal({
             <button
               type="submit"
               disabled={creating || !name.trim()}
-              className="px-5 py-2 rounded-lg text-xs font-semibold text-white bg-[#5865F2]/85 hover:bg-[#5865F2] border border-indigo-300/35 shadow-[0_4px_16px_rgba(88,101,242,0.3)] transition-colors cursor-pointer disabled:opacity-50"
+              className="px-5 py-2 rounded-lg text-xs font-semibold text-black bg-white hover:bg-white/90 border border-white shadow-lg transition-colors cursor-pointer disabled:opacity-50"
             >
               {creating ? 'Creating...' : 'Create'}
             </button>

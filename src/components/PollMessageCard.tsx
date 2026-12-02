@@ -119,7 +119,7 @@ export function PollMessageCard({
     <div className="mt-1.5 max-w-md rounded-xl mac-glass-subtle p-3.5 space-y-3">
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0 space-y-0.5">
-          <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-indigo-300">
+          <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-white/80">
             <BarChart2 className="w-3.5 h-3.5 shrink-0" />
             <span>Poll</span>
             <span className="text-white/30">•</span>
@@ -152,7 +152,7 @@ export function PollMessageCard({
                 isEnded ? 'cursor-default' : 'cursor-pointer'
               } ${
                 entry.userVoted
-                  ? 'border-indigo-400/65 bg-indigo-500/15 text-white'
+                  ? 'border-white/55 bg-white/[0.14] text-white'
                   : 'border-white/12 bg-white/[0.04] hover:bg-white/[0.08] text-white/90'
               }`}
             >
@@ -161,7 +161,7 @@ export function PollMessageCard({
                   aria-hidden="true"
                   style={{ width: `${pct}%` }}
                   className={`pointer-events-none absolute inset-y-0 left-0 transition-all duration-300 ${
-                    entry.userVoted ? 'bg-indigo-500/30' : 'bg-white/[0.08]'
+                    entry.userVoted ? 'bg-white/25' : 'bg-white/[0.08]'
                   }`}
                 />
               )}
@@ -170,7 +170,7 @@ export function PollMessageCard({
                 <span
                   className={`w-4 h-4 rounded-full border flex items-center justify-center shrink-0 transition-colors ${
                     entry.userVoted
-                      ? 'bg-indigo-400 border-indigo-300 text-black'
+                      ? 'bg-white border-white text-black'
                       : 'border-white/30 bg-black/30'
                   }`}
                 >

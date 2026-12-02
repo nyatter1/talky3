@@ -954,7 +954,7 @@ export function ServerSettingsPage({
                         </span>
                         <ChevronDown className="w-4 h-4 text-white/80 shrink-0" />
                       </div>
-                      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-[#10141e] via-[#10141e]/45 to-transparent" />
+                      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-[#0c0c0c] via-[#0c0c0c]/45 to-transparent" />
                       <div className="absolute inset-0 bg-black/45 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-white">
                         <Camera className="w-3.5 h-3.5" />
                         <span>Change Banner</span>
@@ -1220,10 +1220,10 @@ export function ServerSettingsPage({
                         }
                         className="w-full h-9 px-2.5 rounded-lg discord-glass-input text-xs text-white cursor-pointer"
                       >
-                        <option value="none" className="bg-[#12161f]">Normal</option>
-                        <option value="uppercase" className="bg-[#12161f]">UPPERCASE</option>
-                        <option value="lowercase" className="bg-[#12161f]">lowercase</option>
-                        <option value="capitalize" className="bg-[#12161f]">Capitalize</option>
+                        <option value="none" className="bg-[#111111]">Normal</option>
+                        <option value="uppercase" className="bg-[#111111]">UPPERCASE</option>
+                        <option value="lowercase" className="bg-[#111111]">lowercase</option>
+                        <option value="capitalize" className="bg-[#111111]">Capitalize</option>
                       </select>
                     </div>
 
@@ -1743,11 +1743,11 @@ export function ServerSettingsPage({
                             }
                             className="w-full h-9 px-2.5 rounded-lg discord-glass-input text-xs text-white cursor-pointer"
                           >
-                            <option value="classic" className="bg-[#12161f]">Classic</option>
-                            <option value="pill" className="bg-[#12161f]">Pill</option>
-                            <option value="glass" className="bg-[#12161f]">Glass</option>
-                            <option value="left-accent" className="bg-[#12161f]">Left Accent</option>
-                            <option value="minimal" className="bg-[#12161f]">Minimal</option>
+                            <option value="classic" className="bg-[#111111]">Classic</option>
+                            <option value="pill" className="bg-[#111111]">Pill</option>
+                            <option value="glass" className="bg-[#111111]">Glass</option>
+                            <option value="left-accent" className="bg-[#111111]">Left Accent</option>
+                            <option value="minimal" className="bg-[#111111]">Minimal</option>
                           </select>
                         </div>
 
@@ -1772,10 +1772,10 @@ export function ServerSettingsPage({
                             }
                             className="w-full h-9 px-2.5 rounded-lg discord-glass-input text-xs text-white cursor-pointer"
                           >
-                            <option value="default" className="bg-[#12161f]">Default</option>
-                            <option value="ring" className="bg-[#12161f]">Accent Ring</option>
-                            <option value="glow" className="bg-[#12161f]">Accent Glow</option>
-                            <option value="square" className="bg-[#12161f]">Square</option>
+                            <option value="default" className="bg-[#111111]">Default</option>
+                            <option value="ring" className="bg-[#111111]">Accent Ring</option>
+                            <option value="glow" className="bg-[#111111]">Accent Glow</option>
+                            <option value="square" className="bg-[#111111]">Square</option>
                           </select>
                         </div>
 
@@ -1800,9 +1800,9 @@ export function ServerSettingsPage({
                             }
                             className="w-full h-9 px-2.5 rounded-lg discord-glass-input text-xs text-white cursor-pointer"
                           >
-                            <option value="compact" className="bg-[#12161f]">Compact</option>
-                            <option value="standard" className="bg-[#12161f]">Standard</option>
-                            <option value="tall" className="bg-[#12161f]">Tall</option>
+                            <option value="compact" className="bg-[#111111]">Compact</option>
+                            <option value="standard" className="bg-[#111111]">Standard</option>
+                            <option value="tall" className="bg-[#111111]">Tall</option>
                           </select>
                         </div>
                       </div>
@@ -2310,7 +2310,7 @@ export function ServerSettingsPage({
                       type="button"
                       onClick={handleSave}
                       disabled={saving}
-                      className="px-4 py-1.5 rounded-lg text-xs font-semibold text-white bg-emerald-600/85 hover:bg-emerald-500/90 border border-emerald-300/35 transition-colors shadow-sm cursor-pointer disabled:opacity-60 whitespace-nowrap"
+                      className="px-4 py-1.5 rounded-lg text-xs font-semibold text-black bg-white hover:bg-white/90 border border-white transition-colors shadow-sm cursor-pointer disabled:opacity-60 whitespace-nowrap"
                     >
                       {saving ? 'Saving...' : 'Save Changes'}
                     </button>

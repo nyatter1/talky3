@@ -12,9 +12,11 @@ import { removeMediaFromRegistryAndCloudinary } from './cloudinary';
 import {
   DEFAULT_CROP,
   normalizeUserProfile,
+  normalizeUserStatus,
   safeMediaUrl,
   type MediaCrop,
   type UserProfile,
+  type UserStatus,
 } from './storage';
 import {
   canActOnMemberHierarchy,
@@ -63,34 +65,34 @@ import {
 
 export const DEFAULT_SERVER_ID = 'talky_hq';
 export const DEFAULT_SERVER_OWNER_EMAIL = 'developer@gmail.com';
-export const TALKY_HQ_TEMPLATE_VERSION = 4;
+export const TALKY_HQ_TEMPLATE_VERSION = 5;
 
 const TALKY_HQ_CHRISTMAS_NAME_STYLE: ServerTextStyle = {
   ...DEFAULT_SERVER_TEXT_STYLE,
   font: 'outfit',
   fillMode: 'gradient',
-  colorStart: '#e0f2fe',
-  colorMid: '#6ee7b7',
-  colorEnd: '#fda4af',
-  gradientAngle: 105,
+  colorStart: '#ffffff',
+  colorMid: '#d4d4d8',
+  colorEnd: '#737373',
+  gradientAngle: 110,
   animated: true,
   glowEnabled: true,
-  glowColor: '#7dd3fc',
-  glowIntensity: 13,
+  glowColor: '#ffffff',
+  glowIntensity: 10,
 };
 
 const TALKY_HQ_CHRISTMAS_THEME: ServerThemeConfig = {
   ...DEFAULT_SERVER_THEME,
-  accentColor: '#38bdf8',
-  sidebarColor: '#091217',
-  chatColor: '#0d171d',
-  memberListColor: '#091217',
-  surfaceOpacity: 0.86,
+  accentColor: '#ffffff',
+  sidebarColor: '#080808',
+  chatColor: '#050505',
+  memberListColor: '#080808',
+  surfaceOpacity: 0.9,
   backgroundEffect: 'snowflakes',
-  backgroundEffectColor: '#bae6fd',
-  backgroundPatternOpacity: 0.34,
-  channelRowStyle: 'glass',
-  railStyle: 'glow',
+  backgroundEffectColor: '#e5e5e5',
+  backgroundPatternOpacity: 0.24,
+  channelRowStyle: 'classic',
+  railStyle: 'ring',
   bannerHeight: 'standard',
 };
 
@@ -121,7 +123,47 @@ export interface ServerProfile {
 
 export interface PresenceRecord {
   online: boolean;
+  status?: UserStatus;
+  customStatusText?: string | null;
+  customStatusEmoji?: string | null;
   lastSeen?: number;
+}
+
+export type EffectiveStatus = 'online' | 'idle' | 'dnd' | 'offline';
+
+export const STATUS_SORT_RANK: Record<EffectiveStatus, number> = {
+  online: 0,
+  idle: 1,
+  dnd: 2,
+  offline: 3,
+};
+
+export function resolveMemberPresence(
+  member: UserProfile,
+  presenceMap: Record<string, PresenceRecord | undefined>,
+  currentUserId?: string,
+): {
+  status: EffectiveStatus;
+  isActive: boolean;
+  customStatusText: string;
+  customStatusEmoji: string | null;
+} {
+  const rec = presenceMap[member.id];
+  const isSelf = currentUserId === member.id;
+  const preferredStatus = normalizeUserStatus(rec?.status ?? member.status ?? 'online');
+  const connected = rec ? Boolean(rec.online) : isSelf;
+  const status: EffectiveStatus =
+    !connected || preferredStatus === 'invisible' ? 'offline' : preferredStatus;
+  const customStatusText =
+    (rec?.customStatusText ?? member.customStatusText ?? '').trim();
+  const customStatusEmoji =
+    (rec?.customStatusEmoji ?? member.customStatusEmoji ?? null) || null;
+  return {
+    status,
+    isActive: status !== 'offline',
+    customStatusText,
+    customStatusEmoji,
+  };
 }
 
 export interface GlobalServerEntry {
@@ -875,7 +917,7 @@ export async function ensureDefaultServerAndMembership(userId: string): Promise<
     const existingRoleById = new Map(normalized.roles.map((r) => [r.id, r]));
     const extraCustomRoles = normalized.roles.filter((r) => !defaultRoleById.has(r.id));
     const hasModernVisualTemplate =
-      typeof val.templateVersion === 'number' && val.templateVersion >= 3;
+      typeof val.templateVersion === 'number' && val.templateVersion >= 5;
 
     const mergedBaseRoles = hasModernVisualTemplate
       ? normalized.roles
@@ -975,10 +1017,10 @@ export async function ensureDefaultServerAndMembership(userId: string): Promise<
     }
 
     updates[`servers/${DEFAULT_SERVER_ID}/name`] = val.name?.trim() || 'Talky HQ';
-    if (!hasModernVisualTemplate || val.nameStyle === undefined) {
+    if (typeof val.templateVersion !== 'number' || val.templateVersion < 5 || val.nameStyle === undefined) {
       updates[`servers/${DEFAULT_SERVER_ID}/nameStyle`] = { ...TALKY_HQ_CHRISTMAS_NAME_STYLE };
     }
-    if (!hasModernVisualTemplate || val.theme === undefined) {
+    if (typeof val.templateVersion !== 'number' || val.templateVersion < 5 || val.theme === undefined) {
       updates[`servers/${DEFAULT_SERVER_ID}/theme`] = { ...TALKY_HQ_CHRISTMAS_THEME };
     }
     if (val.items === undefined) {
@@ -1319,20 +1361,45 @@ export function subscribeToServerMembers(
   };
 }
 
-export function connectUserPresence(userId: string): () => void {
+export function connectUserPresence(
+  userId: string,
+  getPresenceMeta?: () => {
+    status: UserStatus;
+    customStatusText: string;
+    customStatusEmoji: string | null;
+  },
+): () => void {
   const connectedRef = dbRef('.info/connected');
   const presenceRef = dbRef(`presence/${userId}`);
 
+  const readMeta = () => {
+    const meta = getPresenceMeta?.();
+    const status = normalizeUserStatus(meta?.status ?? 'online');
+    return {
+      status,
+      customStatusText: meta?.customStatusText?.trim() || null,
+      customStatusEmoji: meta?.customStatusEmoji || null,
+    };
+  };
+
   const unsub = dbOnValue(connectedRef, (snap) => {
     if (snap.val() !== true) return;
+    const meta = readMeta();
     dbOnDisconnect(presenceRef)
       .set({
         online: false,
+        status: meta.status,
+        customStatusText: meta.customStatusText,
+        customStatusEmoji: meta.customStatusEmoji,
         lastSeen: dbServerTimestamp(),
       })
       .then(() => {
+        const latest = readMeta();
         dbSet(presenceRef, {
-          online: true,
+          online: latest.status !== 'invisible',
+          status: latest.status,
+          customStatusText: latest.customStatusText,
+          customStatusEmoji: latest.customStatusEmoji,
           lastSeen: dbServerTimestamp(),
         }).catch(() => {});
       })
@@ -1341,8 +1408,12 @@ export function connectUserPresence(userId: string): () => void {
 
   return () => {
     unsub();
+    const meta = readMeta();
     dbSet(presenceRef, {
       online: false,
+      status: meta.status,
+      customStatusText: meta.customStatusText,
+      customStatusEmoji: meta.customStatusEmoji,
       lastSeen: dbServerTimestamp(),
     }).catch(() => {});
   };

@@ -31,26 +31,26 @@ export function Navbar({ isSignedIn = false, onOpenLogin }: NavbarProps) {
         aria-label={`Snowfall mode: ${snowLabel}. Click to switch.`}
         className={`mac-glass-subtle px-3.5 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
           snowMode === 'off'
-            ? 'text-white/55 hover:text-white'
+            ? 'text-white/50 hover:text-white'
             : snowMode === 'blizzard'
-              ? 'text-sky-200 border-sky-300/45'
-              : 'text-sky-100/90 hover:text-white'
+              ? 'text-white border-white/45'
+              : 'text-white/85 hover:text-white'
         }`}
       >
-        <Snowflake className="w-3.5 h-3.5 text-sky-300" />
+        <Snowflake className="w-3.5 h-3.5 text-white/85" />
         <span className="hidden sm:inline">{snowLabel}</span>
       </motion.button>
 
       <motion.button
         type="button"
         onClick={onOpenLogin}
-        whileHover={{ scale: 1.05, y: -1.5 }}
-        whileTap={{ scale: 0.96 }}
-        transition={{ type: 'spring', stiffness: 420, damping: 22 }}
+        whileHover={{ scale: 1.03, y: -1 }}
+        whileTap={{ scale: 0.97 }}
+        transition={{ duration: 0.1, ease: [0.2, 0, 0, 1] }}
         className="mac-glass-button glass-sheen-layer group flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold text-white whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
       >
         <span>{isSignedIn ? 'Open App' : 'Log in'}</span>
-        <ArrowRight className="w-4 h-4 text-emerald-200 transition-transform duration-200 ease-out group-hover:translate-x-1" />
+        <ArrowRight className="w-4 h-4 text-white/85 transition-transform duration-150 ease-out group-hover:translate-x-0.5" />
       </motion.button>
     </div>
   );

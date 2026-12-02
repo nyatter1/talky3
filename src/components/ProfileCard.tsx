@@ -13,12 +13,19 @@ import { getUserEquippedBadges, type GlobalBadge } from '../lib/badges';
 import { AvatarMedia, BannerMedia } from './ProfileMedia';
 import { ProfileEffectOverlay } from './ProfileEffectOverlay';
 import { ProfileFrameOverlay } from './ProfileFrameOverlay';
-import { RoleIconGlyph } from './StatusIndicator';
+import { PresenceDot, RoleIconGlyph, STATUS_LABELS } from './StatusIndicator';
 import { UserBadgesInline } from './BadgeStrip';
+import type { EffectiveStatus } from '../lib/servers';
+import { TwemojiText } from './Twemoji';
 
 interface ProfileCardProps {
   profile: UserProfile;
   globalBadges?: GlobalBadge[];
+  effectiveStatus?: EffectiveStatus;
+  customStatusText?: string;
+  customStatusEmoji?: string | null;
+  onClose?: () => void;
+  closeLabel?: string;
   effectIdOverride?: string | null;
   decorationIdOverride?: string | null;
   frameIdOverride?: string | null;
@@ -36,6 +43,11 @@ interface ProfileCardProps {
 export function ProfileCard({
   profile,
   globalBadges = [],
+  effectiveStatus,
+  customStatusText,
+  customStatusEmoji,
+  onClose,
+  closeLabel = 'Close profile',
   effectIdOverride,
   decorationIdOverride,
   frameIdOverride,
@@ -135,11 +147,23 @@ export function ProfileCard({
   const themedInnerStyle = profileTheme
     ? {
         background: profile.profileBgUrl
-          ? 'rgba(10, 12, 18, 0.68)'
-          : 'linear-gradient(180deg, rgba(10, 12, 18, 0.6) 0%, rgba(10, 12, 18, 0.72) 100%)',
+          ? 'rgba(8, 8, 8, 0.72)'
+          : 'linear-gradient(180deg, rgba(10, 10, 10, 0.62) 0%, rgba(8, 8, 8, 0.76) 100%)',
         borderColor: hexToRgba(profileTheme.accentColor, 0.3),
       }
     : undefined;
+
+  const resolvedStatus: EffectiveStatus =
+    effectiveStatus ??
+    (profile.status === 'invisible' ? 'offline' : profile.status ?? 'online');
+  const resolvedCustomText = (
+    customStatusText !== undefined ? customStatusText : profile.customStatusText ?? ''
+  ).trim();
+  const resolvedCustomEmoji =
+    customStatusEmoji !== undefined
+      ? customStatusEmoji
+      : profile.customStatusEmoji ?? null;
+  const avatarRingColor = profileTheme?.primaryColor || '#0d0d0d';
 
   return (
     <div
@@ -243,7 +267,7 @@ export function ProfileCard({
                 : undefined
             }
             className={`-mt-11 mb-3.5 w-[88px] h-[88px] rounded-full ${
-              profileTheme ? '' : 'ring-[6px] ring-[#131722]'
+              profileTheme ? '' : 'ring-[6px] ring-[#0d0d0d]'
             } relative z-20 overflow-visible shrink-0 ${
               interactiveMedia ? 'group cursor-pointer' : ''
             }`}
@@ -256,6 +280,12 @@ export function ProfileCard({
               logoClass="w-12 h-12"
               decorationAsset={decorationAsset}
               decorationAnimate
+            />
+            <PresenceDot
+              status={resolvedStatus}
+              size="lg"
+              ringColor={avatarRingColor}
+              className="absolute bottom-0 right-0 z-30"
             />
             {interactiveMedia && (
               <div className="absolute inset-0 rounded-full bg-black/55 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col items-center justify-center text-[9px] font-bold uppercase tracking-wider text-white text-center px-1 z-30">
@@ -295,6 +325,26 @@ export function ProfileCard({
                   @{profile.username.trim().replace(/^@+/, '') || 'user'}
                   {profile.pronouns.trim() ? ` · ${profile.pronouns.trim()}` : ''}
                 </p>
+                {(resolvedCustomText || resolvedCustomEmoji) ? (
+                  <div className="mt-2 inline-flex items-center gap-1.5 max-w-full px-2.5 py-1 rounded-lg bg-white/[0.06] border border-white/12 text-xs text-white/90">
+                    <PresenceDot status={resolvedStatus} size="xs" ringColor="#141414" />
+                    {resolvedCustomEmoji && (
+                      <span className="shrink-0 leading-none">
+                        <TwemojiText text={resolvedCustomEmoji} />
+                      </span>
+                    )}
+                    {resolvedCustomText && (
+                      <span className="truncate">
+                        <TwemojiText text={resolvedCustomText} />
+                      </span>
+                    )}
+                  </div>
+                ) : (
+                  <div className="mt-1.5 inline-flex items-center gap-1.5 text-[11px] font-medium text-white/55">
+                    <PresenceDot status={resolvedStatus} size="xs" ringColor="#141414" />
+                    <span>{STATUS_LABELS[resolvedStatus]}</span>
+                  </div>
+                )}
               </div>
 
               {(assignedRoles.length > 0 || assignableRoles.length > 0) && (
@@ -424,7 +474,7 @@ export function ProfileCard({
                                       <span
                                         className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 ${
                                           has
-                                            ? 'bg-emerald-500 border-emerald-400 text-black'
+                                            ? 'bg-white border-white text-black'
                                             : 'border-white/25 bg-black/40 text-transparent'
                                         }`}
                                       >
@@ -487,6 +537,22 @@ export function ProfileCard({
 
       {/* Front layers of Profile Frame */}
       <ProfileFrameOverlay frame={activeFrame} order="front" targetWidth={targetWidth} />
+
+      {/* Always-on-top Close Button (rendered above decorative frame artwork & borders) */}
+      {onClose && (
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label={closeLabel}
+          style={{
+            top: extraTop > 0 ? `${Math.max(-extraTop + 4, -8)}px` : '10px',
+            right: extraTop > 0 ? '-6px' : '10px',
+          }}
+          className="absolute z-[60] w-8 h-8 rounded-full bg-black/90 hover:bg-white border border-white/45 text-white hover:text-black flex items-center justify-center transition-colors shadow-[0_6px_22px_rgba(0,0,0,0.9)] cursor-pointer"
+        >
+          <X className="w-4 h-4 stroke-[2.25]" />
+        </button>
+      )}
     </div>
   );
 }
