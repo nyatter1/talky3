@@ -665,7 +665,7 @@ export type ChannelIconType =
 
 export type ChannelBorderStyle = 'none' | 'subtle' | 'solid' | 'glow' | 'left-bar';
 
-export type ChannelKind = 'text' | 'announcement' | 'media';
+export type ChannelKind = 'text' | 'announcement' | 'media' | 'voice';
 
 export interface ServerChannelItem {
   id: string;

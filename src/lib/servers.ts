@@ -233,7 +233,9 @@ export function createDefaultChannelItem(
       ? 'announcement'
       : overrides?.kind === 'media'
         ? 'media'
-        : 'text';
+        : overrides?.kind === 'voice'
+          ? 'voice'
+          : 'text';
   const base: ServerChannelItem = {
     id: overrides?.id || `ch_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
     type: 'channel',

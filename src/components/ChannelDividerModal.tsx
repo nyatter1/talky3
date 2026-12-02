@@ -19,6 +19,7 @@ import {
   Sparkles,
   Upload,
   Users,
+  Volume2,
   X,
 } from 'lucide-react';
 import type { UserProfile } from '../lib/storage';
@@ -527,10 +528,11 @@ export function ChannelDividerModal({
                       <span className="block text-[11px] font-bold uppercase tracking-wider text-white/70">
                         Channel Type
                       </span>
-                      <div className="grid grid-cols-3 gap-2">
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                         {(
                           [
                             { id: 'text', label: 'Text', icon: Hash },
+                            { id: 'voice', label: 'Voice', icon: Volume2 },
                             { id: 'announcement', label: 'Updates', icon: Megaphone },
                             { id: 'media', label: 'Media', icon: ImageIcon },
                           ] as Array<{ id: ChannelKind; label: string; icon: typeof Hash }>
@@ -556,6 +558,11 @@ export function ChannelDividerModal({
                           );
                         })}
                       </div>
+                      {channelDraft.kind === 'voice' && (
+                        <p className="text-[11px] text-white/55 pt-0.5">
+                          Includes live voice, 4K 60fps screen sharing &amp; camera streaming, plus an integrated voice chat.
+                        </p>
+                      )}
                     </div>
 
                     {/* Channel Name + Prefix Symbol */}
@@ -576,7 +583,9 @@ export function ChannelDividerModal({
                             setChannelDraft((prev) => ({ ...prev, name: e.target.value }));
                             if (error) setError('');
                           }}
-                          placeholder="new-channel"
+                          placeholder={
+                            channelDraft.kind === 'voice' ? 'voice-lounge' : 'new-channel'
+                          }
                           className="w-full h-11 sm:h-10 px-3 rounded-lg discord-glass-input border text-[16px] sm:text-sm text-white placeholder:text-white/35"
                         />
                       </div>

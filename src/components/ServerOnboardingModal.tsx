@@ -11,6 +11,7 @@ import {
   Megaphone,
   RotateCcw,
   Sparkles,
+  Volume2,
   X,
 } from 'lucide-react';
 import type { ServerProfile } from '../lib/servers';
@@ -614,6 +615,8 @@ export function ServerOnboardingModal({
                                 <span className="mt-0.5 text-white/60 shrink-0">
                                   {ch.kind === 'announcement' ? (
                                     <Megaphone className="w-4 h-4" />
+                                  ) : ch.kind === 'voice' ? (
+                                    <Volume2 className="w-4 h-4" />
                                   ) : (
                                     <Hash className="w-4 h-4" />
                                   )}

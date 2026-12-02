@@ -7,17 +7,22 @@ import {
   Flame,
   GripVertical,
   Hash,
+  Headphones,
   Image as ImageIcon,
   Lock,
   Megaphone,
+  MicOff,
   Pencil,
   Shield,
   Sparkles,
   Star,
   Terminal,
   Trash2,
+  Volume2,
   Zap,
 } from 'lucide-react';
+import type { UserProfile } from '../lib/storage';
+import type { VoiceParticipantState } from '../lib/voice';
 import {
   buildChannelTextPresentation,
   buildServerNameTextPresentation,
@@ -29,6 +34,7 @@ import {
   type ServerDividerItem,
   type ServerSidebarItem,
 } from '../lib/serverStyles';
+import { AvatarMedia } from './ProfileMedia';
 
 export type DropPosition = 'before' | 'after';
 
@@ -156,6 +162,9 @@ export function renderChannelGlyph(
   }
   if (item.kind === 'media') {
     return <ImageIcon className={baseClass} style={colorStyle} />;
+  }
+  if (item.kind === 'voice') {
+    return <Volume2 className={baseClass} style={colorStyle} />;
   }
   return <Hash className={baseClass} style={colorStyle} />;
 }
@@ -620,9 +629,16 @@ export function DividerRowView({
   );
 }
 
+export interface SidebarVoiceParticipant {
+  user: UserProfile;
+  state: VoiceParticipantState;
+}
+
 interface ChannelRowProps extends DragProps {
   item: ServerChannelItem;
   active?: boolean;
+  connectedVoice?: boolean;
+  voiceParticipants?: SidebarVoiceParticipant[];
   unreadMentions?: number;
   rowStyle?: ChannelRowStyle;
   accentColor?: string;
@@ -639,6 +655,8 @@ interface ChannelRowProps extends DragProps {
 export function ChannelRowView({
   item,
   active = false,
+  connectedVoice = false,
+  voiceParticipants = [],
   unreadMentions = 0,
   rowStyle = 'classic',
   accentColor = '#ffffff',
@@ -774,6 +792,19 @@ export function ChannelRowView({
           </span>
         )}
 
+        {item.kind === 'voice' && voiceParticipants.length > 0 && (
+          <span className="text-[10px] font-semibold text-emerald-300/90 tabular-nums shrink-0">
+            {voiceParticipants.length}
+          </span>
+        )}
+
+        {connectedVoice && (
+          <span
+            className="w-1.5 h-1.5 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.85)] shrink-0"
+            title="Voice Connected"
+          />
+        )}
+
         {unreadMentions > 0 && !active && (
           <span
             aria-label={`${unreadMentions} unread mention${unreadMentions === 1 ? '' : 's'}`}
@@ -784,9 +815,54 @@ export function ChannelRowView({
         )}
       </button>
 
+      {item.kind === 'voice' && voiceParticipants.length > 0 && (
+        <div className="mt-0.5 ml-4 pl-2 border-l border-white/10 space-y-0.5 pb-1">
+          {voiceParticipants.map(({ user: pUser, state }) => (
+            <div
+              key={pUser.id}
+              onClick={onSelect}
+              className="flex items-center justify-between gap-2 px-2 py-1 rounded-md text-xs text-white/75 hover:text-white hover:bg-white/[0.05] transition-colors cursor-pointer"
+            >
+              <div className="flex items-center gap-2 min-w-0">
+                <div
+                  className={`rounded-full shrink-0 transition-shadow ${
+                    state.speaking
+                      ? 'ring-2 ring-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.65)]'
+                      : ''
+                  }`}
+                >
+                  <AvatarMedia
+                    avatarUrl={pUser.avatarUrl}
+                    avatarColor={pUser.avatarColor}
+                    avatarCrop={pUser.avatarCrop}
+                    sizeClass="w-5 h-5"
+                    logoClass="w-3.5 h-3.5"
+                  />
+                </div>
+                <span className="truncate font-medium">
+                  {pUser.displayName || pUser.username}
+                </span>
+              </div>
+              <div className="flex items-center gap-1 shrink-0">
+                {state.screenSharing && (
+                  <span className="px-1 py-0.2 rounded bg-rose-500/90 text-white text-[8.5px] font-extrabold uppercase tracking-wider leading-tight">
+                    {state.streamQuality === '4k60' ? '4K LIVE' : 'LIVE'}
+                  </span>
+                )}
+                {state.deafened ? (
+                  <Headphones className="w-3 h-3 text-rose-400/90" />
+                ) : state.muted ? (
+                  <MicOff className="w-3 h-3 text-white/45" />
+                ) : null}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
       {editable && (
         <div
-          className={`absolute right-2.5 top-1/2 -translate-y-1/2 flex items-center gap-0.5 transition-opacity discord-glass-popover rounded-md px-1 py-0.5 z-20 ${
+          className={`absolute right-2.5 top-3.5 -translate-y-1/2 flex items-center gap-0.5 transition-opacity discord-glass-popover rounded-md px-1 py-0.5 z-20 ${
             showMobileActions
               ? 'opacity-100 pointer-events-auto'
               : 'opacity-0 pointer-events-none'

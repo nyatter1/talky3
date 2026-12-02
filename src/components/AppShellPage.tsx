@@ -22,15 +22,22 @@ import {
   FolderOpen,
   FolderPlus,
   Hash,
+  Headphones,
   Lock,
   LogOut,
   MessageCircle,
   MessageSquare,
+  Mic,
+  MicOff,
+  MonitorOff,
+  MonitorUp,
   PanelRight,
   Pencil,
+  PhoneOff,
   Pin,
   PinOff,
   Plus,
+  Radio,
   Search,
   Settings,
   Smile,
@@ -154,7 +161,13 @@ import {
 } from './ServerSidebarItemView';
 import { ChannelDividerModal } from './ChannelDividerModal';
 import { ChannelChatView, type DmChatContext } from './ChannelChatView';
+import { VoiceChannelView } from './VoiceChannelView';
 import { CreateServerModal } from './CreateServerModal';
+import {
+  subscribeToServerVoiceParticipants,
+  useVoiceSession,
+  type VoiceParticipantState,
+} from '../lib/voice';
 import { AccountSwitcherModal } from './AccountSwitcherModal';
 import { InstallAppModal } from './PWAInstallModal';
 import { ServerOnboardingModal } from './ServerOnboardingModal';
@@ -598,6 +611,14 @@ export function AppShellPage({
   const [kickingMember, setKickingMember] = useState(false);
   const [timingOutMember, setTimingOutMember] = useState(false);
   const [channelViewMode, setChannelViewMode] = useState<'my' | 'all'>('my');
+  const voice = useVoiceSession(user.id);
+  const [serverVoiceMap, setServerVoiceMap] = useState<
+    Record<string, VoiceParticipantState[]>
+  >({});
+
+  useEffect(() => {
+    return subscribeToServerVoiceParticipants(server.id, setServerVoiceMap);
+  }, [server.id]);
 
   const [allUsers, setAllUsers] = useState<UserProfile[]>([]);
   const [socialState, setSocialState] = useState<SocialState>(EMPTY_SOCIAL_STATE);
@@ -746,7 +767,9 @@ export function AppShellPage({
       return;
     }
     if (!activeChannelId || !visibleChannels.some((c) => c.id === activeChannelId)) {
-      setActiveChannelId(visibleChannels[0].id);
+      const preferredDefault =
+        visibleChannels.find((c) => c.kind !== 'voice') ?? visibleChannels[0];
+      setActiveChannelId(preferredDefault.id);
     }
   }, [visibleChannels, activeChannelId]);
 
@@ -3958,6 +3981,28 @@ export function AppShellPage({
                     key={item.id}
                     item={item}
                     active={activeChannel?.id === item.id}
+                    connectedVoice={
+                      voice.connectedRoom?.serverId === server.id &&
+                      voice.connectedRoom?.channelId === item.id
+                    }
+                    voiceParticipants={
+                      item.kind === 'voice'
+                        ? (serverVoiceMap[item.id] || []).map((pState) => ({
+                            user:
+                              pState.userId === user.id
+                                ? user
+                                : allUsersMap.get(pState.userId) ||
+                                  members.find((m) => m.id === pState.userId) || {
+                                    ...user,
+                                    id: pState.userId,
+                                    displayName: 'Member',
+                                    username: 'member',
+                                    avatarUrl: null,
+                                  },
+                            state: pState,
+                          }))
+                        : []
+                    }
                     unreadMentions={unreadMentionsByChannel[`${server.id}/${item.id}`] ?? 0}
                     rowStyle={theme.channelRowStyle}
                     accentColor={theme.accentColor}
@@ -3969,6 +4014,14 @@ export function AppShellPage({
                       if (consumeLongPressClick() || hasRecentLongPress()) return;
                       setActiveChannelId(item.id);
                       setMobilePanel('chat');
+                      if (item.kind === 'voice') {
+                        void voice.joinChannel({
+                          serverId: server.id,
+                          serverName: server.name,
+                          channelId: item.id,
+                          channelName: item.name,
+                        });
+                      }
                     }}
                     editable={canEditChannels}
                     showMobileActions={mobileEditChannels}
@@ -3987,6 +4040,119 @@ export function AppShellPage({
               )}
             </div>
           </>
+        )}
+
+        {/* Persistent Voice Connected Bar (shown when in a voice call) */}
+        {voice.connectedRoom && (
+          <div className="shrink-0 px-2.5 py-2 border-t border-white/10 bg-emerald-950/30 flex items-center justify-between gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                const room = voice.connectedRoom;
+                if (!room) return;
+                setActiveSpace('server');
+                if (room.serverId !== server.id) {
+                  pendingJumpChannelIdRef.current = room.channelId;
+                  onSelectServer(room.serverId);
+                } else {
+                  setActiveChannelId(room.channelId);
+                }
+                setMobilePanel('chat');
+              }}
+              className="min-w-0 flex-1 text-left rounded-md px-1 py-0.5 hover:bg-white/[0.06] transition-colors cursor-pointer"
+            >
+              <div className="flex items-center gap-1.5">
+                <Radio className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                <span className="text-[11px] font-bold text-emerald-300 truncate">
+                  {voice.connectionState === 'connecting'
+                    ? 'Connecting…'
+                    : 'Voice Connected'}
+                </span>
+                {voice.screenSharing && (
+                  <span className="px-1 py-0.2 rounded bg-rose-500 text-white text-[8.5px] font-extrabold uppercase">
+                    4K
+                  </span>
+                )}
+              </div>
+              <p className="text-[11px] text-white/60 truncate">
+                #{voice.connectedRoom.channelName} · {voice.connectedRoom.serverName}
+              </p>
+            </button>
+
+            <div className="flex items-center gap-0.5 shrink-0">
+              <Tooltip content={voice.muted ? 'Unmute Mic' : 'Mute Mic'} side="top">
+                <button
+                  type="button"
+                  onClick={() => void voice.toggleMute()}
+                  aria-label={voice.muted ? 'Unmute Mic' : 'Mute Mic'}
+                  className={`w-7 h-7 rounded-md flex items-center justify-center transition-colors cursor-pointer ${
+                    voice.muted || voice.deafened
+                      ? 'text-rose-300 bg-rose-500/20'
+                      : 'text-white/75 hover:text-white hover:bg-white/[0.1]'
+                  }`}
+                >
+                  {voice.muted || voice.deafened ? (
+                    <MicOff className="w-3.5 h-3.5" />
+                  ) : (
+                    <Mic className="w-3.5 h-3.5" />
+                  )}
+                </button>
+              </Tooltip>
+              <Tooltip content={voice.deafened ? 'Undeafen' : 'Deafen'} side="top">
+                <button
+                  type="button"
+                  onClick={() => void voice.toggleDeafen()}
+                  aria-label={voice.deafened ? 'Undeafen' : 'Deafen'}
+                  className={`w-7 h-7 rounded-md flex items-center justify-center transition-colors cursor-pointer ${
+                    voice.deafened
+                      ? 'text-rose-300 bg-rose-500/20'
+                      : 'text-white/75 hover:text-white hover:bg-white/[0.1]'
+                  }`}
+                >
+                  <Headphones className="w-3.5 h-3.5" />
+                </button>
+              </Tooltip>
+              <Tooltip
+                content={
+                  voice.screenSharing ? 'Stop 4K Screen Share' : 'Share Screen (4K)'
+                }
+                side="top"
+              >
+                <button
+                  type="button"
+                  onClick={() =>
+                    voice.screenSharing
+                      ? void voice.stopScreenShare()
+                      : void voice.startScreenShare()
+                  }
+                  aria-label={
+                    voice.screenSharing ? 'Stop Screen Share' : 'Share Screen'
+                  }
+                  className={`w-7 h-7 rounded-md flex items-center justify-center transition-colors cursor-pointer ${
+                    voice.screenSharing
+                      ? 'text-emerald-300 bg-emerald-500/20'
+                      : 'text-white/75 hover:text-white hover:bg-white/[0.1]'
+                  }`}
+                >
+                  {voice.screenSharing ? (
+                    <MonitorOff className="w-3.5 h-3.5" />
+                  ) : (
+                    <MonitorUp className="w-3.5 h-3.5" />
+                  )}
+                </button>
+              </Tooltip>
+              <Tooltip content="Disconnect Voice" side="top">
+                <button
+                  type="button"
+                  onClick={() => void voice.leaveChannel()}
+                  aria-label="Disconnect Voice"
+                  className="w-7 h-7 rounded-md flex items-center justify-center text-rose-300 hover:text-white hover:bg-rose-500/40 transition-colors cursor-pointer"
+                >
+                  <PhoneOff className="w-3.5 h-3.5" />
+                </button>
+              </Tooltip>
+            </div>
+          </div>
         )}
 
         {/* Flush 52px bottom-left user bar (Desktop; replaced by Bottom Tab Bar on Mobile) */}
@@ -4870,31 +5036,62 @@ export function AppShellPage({
               )}
 
               {activeSpace === 'server' && activeChannel ? (
-                <ChannelChatView
-                  key={`${server.id}_${activeChannel.id}`}
-                  user={user}
-                  server={server}
-                  channel={activeChannel}
-                  members={members}
-                  globalBadges={globalBadges}
-                  globalRanks={resolvedGlobalRanks}
-                  resolveGuildTag={resolveGuildTagForUser}
-                  jumpTarget={jumpTarget}
-                  pendingInsertText={pendingInsertText}
-                  onMessagesChange={setChannelMessages}
-                  onSelectAuthor={(authorId) =>
-                    setSelectedMemberId((curr) => (curr === authorId ? null : authorId))
-                  }
-                  onSelectChannel={(cid) => {
-                    setActiveChannelId(cid);
-                    setMobilePanel('chat');
-                  }}
-                  onOpenContextMenu={setActiveContextMenu}
-                  onOpenUserContextMenu={(uid, coords) => {
-                    const target = allUsersMap.get(uid);
-                    if (target) openUserContextMenu(target, coords);
-                  }}
-                />
+                activeChannel.kind === 'voice' ? (
+                  <VoiceChannelView
+                    key={`${server.id}_${activeChannel.id}_voice`}
+                    user={user}
+                    server={server}
+                    channel={activeChannel}
+                    members={members}
+                    allUsersMap={allUsersMap}
+                    channelParticipants={serverVoiceMap[activeChannel.id] || []}
+                    voice={voice}
+                    globalBadges={globalBadges}
+                    globalRanks={resolvedGlobalRanks}
+                    resolveGuildTag={resolveGuildTagForUser}
+                    jumpTarget={jumpTarget}
+                    pendingInsertText={pendingInsertText}
+                    onMessagesChange={setChannelMessages}
+                    onSelectAuthor={(authorId) =>
+                      setSelectedMemberId((curr) => (curr === authorId ? null : authorId))
+                    }
+                    onSelectChannel={(cid) => {
+                      setActiveChannelId(cid);
+                      setMobilePanel('chat');
+                    }}
+                    onOpenContextMenu={setActiveContextMenu}
+                    onOpenUserContextMenu={(uid, coords) => {
+                      const target = allUsersMap.get(uid);
+                      if (target) openUserContextMenu(target, coords);
+                    }}
+                  />
+                ) : (
+                  <ChannelChatView
+                    key={`${server.id}_${activeChannel.id}`}
+                    user={user}
+                    server={server}
+                    channel={activeChannel}
+                    members={members}
+                    globalBadges={globalBadges}
+                    globalRanks={resolvedGlobalRanks}
+                    resolveGuildTag={resolveGuildTagForUser}
+                    jumpTarget={jumpTarget}
+                    pendingInsertText={pendingInsertText}
+                    onMessagesChange={setChannelMessages}
+                    onSelectAuthor={(authorId) =>
+                      setSelectedMemberId((curr) => (curr === authorId ? null : authorId))
+                    }
+                    onSelectChannel={(cid) => {
+                      setActiveChannelId(cid);
+                      setMobilePanel('chat');
+                    }}
+                    onOpenContextMenu={setActiveContextMenu}
+                    onOpenUserContextMenu={(uid, coords) => {
+                      const target = allUsersMap.get(uid);
+                      if (target) openUserContextMenu(target, coords);
+                    }}
+                  />
+                )
               ) : activeSpace === 'server' ? (
                 <div className="flex-1 flex items-center justify-center p-6 text-center">
                   <div className="max-w-sm space-y-2">
