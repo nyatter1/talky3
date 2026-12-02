@@ -38,13 +38,13 @@ function SettingSwitch({
       onClick={onToggle}
       className={`relative w-10 h-6 rounded-full transition-colors shrink-0 border cursor-pointer ${
         checked
-          ? 'bg-white/85 border-white'
+          ? 'bg-emerald-500/80 border-emerald-300/50'
           : 'bg-white/[0.08] border-white/15'
       }`}
     >
       <span
-        className={`block w-4 h-4 mt-0.5 rounded-full transition-transform ${
-          checked ? 'translate-x-5 bg-[#111215]' : 'translate-x-1 bg-white/80'
+        className={`block w-4 h-4 mt-0.5 rounded-full bg-white shadow transition-transform ${
+          checked ? 'translate-x-5' : 'translate-x-1 opacity-80'
         }`}
       />
     </button>
@@ -189,7 +189,7 @@ export function AutoModSettingsTab({
               }
             }}
             placeholder="Add word or phrase (comma-separated)..."
-            className="flex-1 min-w-0 h-11 sm:h-10 px-3 rounded-lg bg-black/35 border border-white/15 text-[16px] sm:text-sm text-white placeholder:text-white/35 focus:outline-none focus:border-white/45 transition-colors"
+            className="flex-1 min-w-0 h-11 sm:h-10 px-3 rounded-lg discord-glass-input text-[16px] sm:text-sm text-white placeholder:text-white/35 focus:outline-none focus:border-white/45 transition-colors"
           />
           <button
             type="button"

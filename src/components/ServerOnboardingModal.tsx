@@ -299,13 +299,13 @@ export function ServerOnboardingModal({
         exit={{ opacity: 0, scale: 0.96, y: 10 }}
         transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-[660px] max-h-[90dvh] rounded-2xl bg-[#111218] border border-white/15 shadow-[0_28px_80px_rgba(0,0,0,0.85)] flex flex-col overflow-hidden"
+        className="discord-glass-popover w-full max-w-[660px] max-h-[90dvh] rounded-2xl flex flex-col overflow-hidden"
       >
         {/* Top Welcome Banner */}
         <div
           className="relative px-5 sm:px-6 pt-5 pb-4 border-b border-white/10 shrink-0"
           style={{
-            background: `linear-gradient(135deg, ${hexToRgba(accentColor, 0.22)} 0%, rgba(17,18,24,0.95) 68%)`,
+            background: `linear-gradient(135deg, ${hexToRgba(accentColor, 0.22)} 0%, rgba(12,17,28,0.72) 68%)`,
           }}
         >
           <button
@@ -353,7 +353,7 @@ export function ServerOnboardingModal({
 
           {/* Segmented Tab Switcher: Questions vs Browse Channels */}
           <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
-            <div className="inline-flex items-center rounded-xl bg-black/45 border border-white/10 p-1 gap-1">
+            <div className="mac-glass-subtle inline-flex items-center rounded-xl border border-white/12 p-1 gap-1">
               <button
                 type="button"
                 onClick={() => setActiveTab('questions')}
@@ -557,7 +557,7 @@ export function ServerOnboardingModal({
                   value={channelFilter}
                   onChange={(e) => setChannelFilter(e.target.value)}
                   placeholder="Search channels..."
-                  className="flex-1 min-w-[180px] h-9 px-3 rounded-lg bg-black/45 border border-white/12 text-xs text-white placeholder:text-white/35 focus:outline-none focus:border-white/35"
+                  className="flex-1 min-w-[180px] h-9 px-3 rounded-lg discord-glass-input border text-[16px] sm:text-xs text-white placeholder:text-white/35"
                 />
                 <div className="flex items-center gap-1.5">
                   <button
@@ -664,7 +664,7 @@ export function ServerOnboardingModal({
         </div>
 
         {/* Footer */}
-        <div className="px-5 sm:px-6 py-3.5 border-t border-white/10 bg-black/35 flex flex-wrap items-center justify-between gap-3 shrink-0">
+        <div className="px-5 sm:px-6 py-3.5 border-t border-white/10 discord-glass-dock flex flex-wrap items-center justify-between gap-3 shrink-0">
           <div className="text-xs text-white/55">
             <span>
               <strong className="text-white">{selectedRoleSummary.length}</strong> role

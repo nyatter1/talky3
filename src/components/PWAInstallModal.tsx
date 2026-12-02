@@ -287,7 +287,7 @@ export function InstallAppModal({ onClose }: InstallAppModalProps) {
         exit={{ opacity: 0, scale: 0.96, y: 8 }}
         transition={{ type: 'spring', stiffness: 420, damping: 30 }}
         onClick={(e) => e.stopPropagation()}
-        className="mac-glass w-full max-w-xl rounded-2xl border border-white/20 shadow-2xl overflow-hidden"
+        className="discord-glass-popover w-full max-w-xl rounded-2xl shadow-2xl overflow-hidden"
       >
         <div className="px-5 py-4 border-b border-white/10 flex items-center justify-between">
           <div className="flex items-center gap-2.5">

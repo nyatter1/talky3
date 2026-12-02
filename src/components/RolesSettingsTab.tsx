@@ -267,7 +267,7 @@ export function RolesSettingsTab({
       </div>
 
       {roles.length === 0 ? (
-        <div className="rounded-xl border border-white/10 bg-black/30 p-10 text-center space-y-3">
+        <div className="rounded-xl mac-glass-subtle p-10 text-center space-y-3">
           <div className="w-11 h-11 rounded-2xl bg-white/[0.06] border border-white/10 flex items-center justify-center mx-auto text-white/75">
             <Shield className="w-5 h-5" />
           </div>
@@ -289,7 +289,7 @@ export function RolesSettingsTab({
       ) : (
         <div className="space-y-5">
           {/* Role Hierarchy Selector */}
-          <div className="rounded-xl border border-white/10 bg-black/25 p-3.5 space-y-2.5">
+          <div className="rounded-xl mac-glass-subtle p-3.5 space-y-2.5">
             <div className="px-1 flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2 text-xs text-white/75 font-semibold">
                 <span>Role Hierarchy</span>
@@ -428,7 +428,7 @@ export function RolesSettingsTab({
           {selectedRole && previewPresentation && (
             <div className="grid grid-cols-1 xl:grid-cols-[1fr_280px] gap-6 items-start">
               {/* Left: Organized Sectioned Role Editor */}
-              <div className="rounded-xl border border-white/10 bg-black/25 overflow-hidden min-w-0">
+              <div className="rounded-xl mac-glass-subtle overflow-hidden min-w-0">
                 {/* Active Role Summary Header */}
                 <div className="px-3.5 sm:px-5 py-3.5 border-b border-white/10 bg-white/[0.02] flex flex-wrap items-center justify-between gap-3">
                   <div className="flex items-center gap-2.5 min-w-0">
@@ -549,7 +549,7 @@ export function RolesSettingsTab({
                             updateSelectedRole({ name: e.target.value })
                           }
                           placeholder="Moderator"
-                          className="w-full h-11 sm:h-10 px-3 rounded-lg bg-black/45 border border-white/15 text-[16px] sm:text-sm text-white placeholder:text-white/35 focus:outline-none focus:border-white/45 transition-colors"
+                          className="w-full h-11 sm:h-10 px-3 rounded-lg discord-glass-input text-[16px] sm:text-sm text-white placeholder:text-white/35 focus:outline-none focus:border-white/45 transition-colors"
                         />
                       </div>
 
@@ -800,10 +800,10 @@ export function RolesSettingsTab({
                               onChange={(e) =>
                                 updateSelectedRole({ font: e.target.value })
                               }
-                              className="w-full h-9 px-3 rounded-lg bg-black/45 border border-white/15 text-sm text-white focus:outline-none focus:border-white/45"
+                              className="w-full h-9 px-3 rounded-lg discord-glass-input text-sm text-white focus:outline-none focus:border-white/45"
                             >
                               {SERVER_FONTS.map((f) => (
-                                <option key={f.id} value={f.id} className="bg-[#121212]">
+                                <option key={f.id} value={f.id} className="bg-[#12161f]">
                                   {f.label}
                                 </option>
                               ))}
@@ -970,7 +970,7 @@ export function RolesSettingsTab({
                           value={memberSearch}
                           onChange={(e) => setMemberSearch(e.target.value)}
                           placeholder="Search members by name..."
-                          className="w-full h-11 sm:h-9 pl-9 pr-3 rounded-lg bg-black/45 border border-white/15 text-[16px] sm:text-xs text-white placeholder:text-white/35 focus:outline-none focus:border-white/45"
+                          className="w-full h-11 sm:h-9 pl-9 pr-3 rounded-lg discord-glass-input text-[16px] sm:text-xs text-white placeholder:text-white/35 focus:outline-none focus:border-white/45"
                         />
                       </div>
 
@@ -1063,7 +1063,7 @@ export function RolesSettingsTab({
               </div>
 
               {/* Right Column: Sticky Live Online Member List Preview */}
-              <div className="xl:sticky xl:top-6 rounded-xl border border-white/12 bg-[#111214]/95 overflow-hidden shadow-2xl">
+              <div className="xl:sticky xl:top-6 rounded-xl mac-glass-subtle overflow-hidden shadow-2xl">
                 <div className="px-4 py-2.5 border-b border-white/[0.08] flex items-center justify-between">
                   <span className="text-xs font-semibold text-white/65">
                     Online List Preview

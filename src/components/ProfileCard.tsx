@@ -243,7 +243,7 @@ export function ProfileCard({
                 : undefined
             }
             className={`-mt-11 mb-3.5 w-[88px] h-[88px] rounded-full ${
-              profileTheme ? '' : 'ring-[6px] ring-[#141414]'
+              profileTheme ? '' : 'ring-[6px] ring-[#131722]'
             } relative z-20 overflow-visible shrink-0 ${
               interactiveMedia ? 'group cursor-pointer' : ''
             }`}
@@ -370,7 +370,7 @@ export function ProfileCard({
                         {roleDropdownOpen && (
                           <div
                             role="menu"
-                            className="absolute left-0 top-full mt-1.5 z-40 w-60 rounded-xl bg-[#101218]/98 backdrop-blur-xl border border-white/15 shadow-[0_18px_48px_rgba(0,0,0,0.85)] p-1.5 space-y-1"
+                            className="discord-glass-popover absolute left-0 top-full mt-1.5 z-40 w-60 rounded-xl p-1.5 space-y-1"
                           >
                             {assignableRoles.length > 5 && (
                               <input
@@ -379,7 +379,7 @@ export function ProfileCard({
                                 onChange={(e) => setRoleSearch(e.target.value)}
                                 placeholder="Search roles..."
                                 autoFocus
-                                className="w-full h-7 px-2 rounded-md bg-black/50 border border-white/12 text-xs text-white placeholder:text-white/35 focus:outline-none focus:border-white/35"
+                                className="w-full h-7 px-2 rounded-md discord-glass-input border text-xs text-white placeholder:text-white/35"
                               />
                             )}
                             <div className="max-h-52 overflow-y-auto space-y-0.5 pr-0.5">

@@ -141,7 +141,7 @@ export function AdminUsersTab({ actingUser, globalBadges }: AdminUsersTabProps) 
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search by email, username, display name, or ID..."
-            className="w-full h-10 sm:h-9 pl-9 pr-3 rounded-lg bg-black/35 border border-white/15 text-[16px] sm:text-xs text-white placeholder:text-white/35 focus:outline-none focus:border-white/45 transition-colors"
+            className="w-full h-10 sm:h-9 pl-9 pr-3 rounded-lg discord-glass-input text-[16px] sm:text-xs text-white placeholder:text-white/35 focus:outline-none focus:border-white/45 transition-colors"
           />
         </div>
         <span className="text-[11px] font-bold uppercase tracking-wider text-white/50 tabular-nums">
@@ -767,7 +767,7 @@ export function AdminBadgesTab({
                 value={badgeName}
                 onChange={(e) => setBadgeName(e.target.value)}
                 placeholder="e.g. Founder, Early Tester, Verified Dev"
-                className="w-full h-11 sm:h-9 px-3 rounded-lg bg-black/35 border border-white/15 text-[16px] sm:text-sm text-white placeholder:text-white/35 focus:outline-none focus:border-white/45 transition-colors"
+                className="w-full h-11 sm:h-9 px-3 rounded-lg discord-glass-input text-[16px] sm:text-sm text-white placeholder:text-white/35 focus:outline-none focus:border-white/45 transition-colors"
               />
             </div>
 
@@ -827,7 +827,7 @@ export function AdminBadgesTab({
               value={recipientSearch}
               onChange={(e) => setRecipientSearch(e.target.value)}
               placeholder="Filter users to assign..."
-              className="w-full h-10 sm:h-8 pl-8 pr-3 rounded-lg bg-black/35 border border-white/12 text-[16px] sm:text-xs text-white placeholder:text-white/35 focus:outline-none focus:border-white/40"
+              className="w-full h-10 sm:h-8 pl-8 pr-3 rounded-lg discord-glass-input text-[16px] sm:text-xs text-white placeholder:text-white/35 focus:outline-none focus:border-white/40"
             />
           </div>
 
@@ -958,7 +958,7 @@ export function AdminBadgesTab({
                           onClick={() => handleToggleEquip(badge)}
                           className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50 ${
                             isEquipped
-                              ? 'bg-neutral-700 hover:bg-neutral-600 text-white border border-white/20'
+                              ? 'bg-white/[0.16] hover:bg-white/[0.22] text-white border border-white/30'
                               : 'mac-glass-button glass-sheen-layer text-white'
                           }`}
                         >
@@ -1245,7 +1245,7 @@ export function AdminStaffApplicationsTab({ actingUser }: AdminStaffApplications
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search by applicant name, @username, or email..."
-            className="w-full h-11 pl-9 pr-3 rounded-lg bg-black/40 border border-white/12 text-[16px] md:text-sm text-white placeholder-white/40 focus:outline-none focus:border-white/40"
+            className="w-full h-11 pl-9 pr-3 rounded-lg discord-glass-input text-[16px] md:text-sm text-white placeholder-white/40 focus:outline-none focus:border-white/40"
           />
         </div>
 
@@ -1436,7 +1436,7 @@ export function AdminStaffApplicationsTab({ actingUser }: AdminStaffApplications
                             setDraftNotes((prev) => ({ ...prev, [app.id]: e.target.value }))
                           }
                           placeholder="Optional feedback or next steps for this applicant..."
-                          className="w-full rounded-lg bg-black/45 border border-white/12 px-3 py-2 text-[16px] md:text-sm text-white placeholder-white/35 focus:outline-none focus:border-white/40 resize-y"
+                          className="w-full rounded-lg discord-glass-input px-3 py-2 text-[16px] md:text-sm text-white placeholder-white/35 focus:outline-none focus:border-white/40 resize-y"
                         />
                       </div>
 

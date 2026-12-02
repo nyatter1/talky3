@@ -124,7 +124,7 @@ export function CreateServerModal({
         }}
       />
 
-      <div className="mac-glass w-full max-w-[440px] max-h-[92dvh] overflow-y-auto rounded-2xl border border-white/20 shadow-2xl">
+      <div className="discord-glass-popover w-full max-w-[440px] max-h-[92dvh] overflow-y-auto rounded-2xl shadow-2xl">
         <div className="px-4 sm:px-6 pt-4 sm:pt-5 pb-3.5 sm:pb-4 border-b border-white/10 flex items-center justify-between gap-3">
           <div>
             <h2
@@ -212,7 +212,7 @@ export function CreateServerModal({
                 if (error) setError('');
               }}
               placeholder="My Awesome Server"
-              className="w-full h-11 sm:h-10 px-3 rounded-lg bg-black/40 border border-white/15 text-[16px] sm:text-sm text-white placeholder:text-white/35 focus:outline-none focus:border-white/45 transition-colors"
+              className="w-full h-11 sm:h-10 px-3 rounded-lg discord-glass-input border text-[16px] sm:text-sm text-white placeholder:text-white/35 transition-colors"
             />
           </div>
 
@@ -226,8 +226,8 @@ export function CreateServerModal({
                 onClick={() => setIsPrivate(false)}
                 className={`flex items-start gap-2 rounded-xl border px-3 py-2.5 text-left transition-colors cursor-pointer ${
                   !isPrivate
-                    ? 'bg-white/[0.1] border-white/45 text-white'
-                    : 'bg-black/30 border-white/10 text-white/60 hover:text-white'
+                    ? 'bg-white/[0.13] border-white/40 text-white'
+                    : 'bg-white/[0.04] border-white/12 text-white/65 hover:text-white hover:bg-white/[0.08]'
                 }`}
               >
                 <Globe className="w-4 h-4 shrink-0 mt-0.5" />
@@ -241,8 +241,8 @@ export function CreateServerModal({
                 onClick={() => setIsPrivate(true)}
                 className={`flex items-start gap-2 rounded-xl border px-3 py-2.5 text-left transition-colors cursor-pointer ${
                   isPrivate
-                    ? 'bg-white/[0.1] border-white/45 text-white'
-                    : 'bg-black/30 border-white/10 text-white/60 hover:text-white'
+                    ? 'bg-white/[0.13] border-white/40 text-white'
+                    : 'bg-white/[0.04] border-white/12 text-white/65 hover:text-white hover:bg-white/[0.08]'
                 }`}
               >
                 <Lock className="w-4 h-4 shrink-0 mt-0.5" />
@@ -267,7 +267,7 @@ export function CreateServerModal({
             <button
               type="submit"
               disabled={creating || !name.trim()}
-              className="px-5 py-2 rounded-lg text-xs font-semibold text-white bg-neutral-600 hover:bg-neutral-500 border border-white/15 transition-colors cursor-pointer disabled:opacity-50"
+              className="px-5 py-2 rounded-lg text-xs font-semibold text-white bg-[#5865F2]/85 hover:bg-[#5865F2] border border-indigo-300/35 shadow-[0_4px_16px_rgba(88,101,242,0.3)] transition-colors cursor-pointer disabled:opacity-50"
             >
               {creating ? 'Creating...' : 'Create'}
             </button>

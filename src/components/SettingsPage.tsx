@@ -637,7 +637,7 @@ export function SettingsPage({
   }
 
   return (
-    <div className="h-dvh w-full overflow-hidden flex flex-col md:flex-row bg-[#0a0b0e] select-none">
+    <div className="h-dvh w-full overflow-hidden flex flex-col md:flex-row discord-glass-backdrop select-none">
       {/* Hidden file inputs supporting PNG, JPG, WEBP, and GIF */}
       <input
         ref={avatarInputRef}
@@ -674,10 +674,10 @@ export function SettingsPage({
       <aside
         className={`${
           mobileShowNav ? 'flex flex-1 min-h-0' : 'hidden md:flex'
-        } md:flex-none md:w-[230px] lg:w-[260px] shrink-0 h-full bg-[#101116] border-r border-white/[0.08] flex-col md:flex-row md:justify-end overflow-y-auto`}
+        } md:flex-none md:w-[232px] lg:w-[260px] shrink-0 h-full discord-glass-sidebar flex-col md:flex-row md:justify-end overflow-y-auto`}
       >
         {/* Mobile Top Bar for Settings Menu */}
-        <div className="md:hidden h-12 shrink-0 px-4 pt-[env(safe-area-inset-top)] border-b border-white/[0.08] flex items-center justify-between bg-[#0e0e0e]/95 sticky top-0 z-10">
+        <div className="md:hidden h-12 shrink-0 px-4 pt-[env(safe-area-inset-top)] flex items-center justify-between discord-glass-header sticky top-0 z-10">
           <span
             className="text-sm font-bold text-white"
             style={{ fontFamily: 'var(--font-display)' }}
@@ -694,17 +694,17 @@ export function SettingsPage({
           </button>
         </div>
 
-        <div className="w-full md:max-w-[210px] py-5 md:py-10 px-4 space-y-1">
-          <p className="px-2 pb-1 text-[11px] font-bold uppercase tracking-wider text-white/45">
+        <div className="w-full md:max-w-[208px] py-5 md:py-12 px-3 space-y-0.5">
+          <p className="px-2.5 pb-1.5 text-[11px] font-bold uppercase tracking-wider text-white/45">
             User Settings
           </p>
           <button
             type="button"
             onClick={() => selectTab('profiles')}
-            className={`w-full text-left px-2.5 md:px-2 py-2.5 md:py-1.5 rounded-lg md:rounded-none text-[15px] flex items-center justify-between transition-colors cursor-pointer ${
+            className={`w-full text-left px-2.5 py-2 md:py-1.5 rounded-[6px] text-[15px] flex items-center justify-between transition-colors cursor-pointer ${
               activeTab === 'profiles'
-                ? 'font-semibold text-white bg-white/[0.06] md:bg-transparent'
-                : 'font-medium text-white/60 md:text-white/45 hover:text-white/80'
+                ? 'font-semibold text-white bg-white/[0.13] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
+                : 'font-medium text-white/60 hover:text-white/90 hover:bg-white/[0.06]'
             }`}
           >
             <span>Profiles</span>
@@ -713,10 +713,10 @@ export function SettingsPage({
           <button
             type="button"
             onClick={() => selectTab('switch-accounts')}
-            className={`w-full text-left px-2.5 md:px-2 py-2.5 md:py-1.5 rounded-lg md:rounded-none text-[15px] flex items-center justify-between transition-colors cursor-pointer ${
+            className={`w-full text-left px-2.5 py-2 md:py-1.5 rounded-[6px] text-[15px] flex items-center justify-between transition-colors cursor-pointer ${
               activeTab === 'switch-accounts'
-                ? 'font-semibold text-white bg-white/[0.06] md:bg-transparent'
-                : 'font-medium text-white/60 md:text-white/45 hover:text-white/80'
+                ? 'font-semibold text-white bg-white/[0.13] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
+                : 'font-medium text-white/60 hover:text-white/90 hover:bg-white/[0.06]'
             }`}
           >
             <span>Switch Accounts</span>
@@ -732,10 +732,10 @@ export function SettingsPage({
           <button
             type="button"
             onClick={() => selectTab('install-app')}
-            className={`w-full text-left px-2.5 md:px-2 py-2.5 md:py-1.5 rounded-lg md:rounded-none text-[15px] flex items-center justify-between transition-colors cursor-pointer ${
+            className={`w-full text-left px-2.5 py-2 md:py-1.5 rounded-[6px] text-[15px] flex items-center justify-between transition-colors cursor-pointer ${
               activeTab === 'install-app'
-                ? 'font-semibold text-white bg-white/[0.06] md:bg-transparent'
-                : 'font-medium text-white/60 md:text-white/45 hover:text-white/80'
+                ? 'font-semibold text-white bg-white/[0.13] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
+                : 'font-medium text-white/60 hover:text-white/90 hover:bg-white/[0.06]'
             }`}
           >
             <span>Install App</span>
@@ -749,17 +749,17 @@ export function SettingsPage({
             </div>
           </button>
 
-          <div className="border-t border-white/[0.08] pt-3 mt-3 space-y-1">
-            <p className="px-2 pb-1 text-[11px] font-bold uppercase tracking-wider text-white/45">
-              Vitro
+          <div className="border-t border-white/[0.08] pt-3 mt-3 space-y-0.5">
+            <p className="px-2.5 pb-1.5 text-[11px] font-bold uppercase tracking-wider text-white/45">
+              Vitro Collectibles
             </p>
             <button
               type="button"
               onClick={() => selectTab('avatar-decorations')}
-              className={`w-full text-left px-2.5 md:px-2 py-2.5 md:py-1.5 rounded-lg md:rounded-none text-[15px] flex items-center justify-between transition-colors cursor-pointer ${
+              className={`w-full text-left px-2.5 py-2 md:py-1.5 rounded-[6px] text-[15px] flex items-center justify-between transition-colors cursor-pointer ${
                 activeTab === 'avatar-decorations'
-                  ? 'font-semibold text-white bg-white/[0.06] md:bg-transparent'
-                  : 'font-medium text-white/60 md:text-white/45 hover:text-white/80'
+                  ? 'font-semibold text-white bg-white/[0.13] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
+                  : 'font-medium text-white/60 hover:text-white/90 hover:bg-white/[0.06]'
               }`}
             >
               <span>Avatar Decorations</span>
@@ -768,10 +768,10 @@ export function SettingsPage({
             <button
               type="button"
               onClick={() => selectTab('profile-effects')}
-              className={`w-full text-left px-2.5 md:px-2 py-2.5 md:py-1.5 rounded-lg md:rounded-none text-[15px] flex items-center justify-between transition-colors cursor-pointer ${
+              className={`w-full text-left px-2.5 py-2 md:py-1.5 rounded-[6px] text-[15px] flex items-center justify-between transition-colors cursor-pointer ${
                 activeTab === 'profile-effects'
-                  ? 'font-semibold text-white bg-white/[0.06] md:bg-transparent'
-                  : 'font-medium text-white/60 md:text-white/45 hover:text-white/80'
+                  ? 'font-semibold text-white bg-white/[0.13] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
+                  : 'font-medium text-white/60 hover:text-white/90 hover:bg-white/[0.06]'
               }`}
             >
               <span>Profile Effects</span>
@@ -780,10 +780,10 @@ export function SettingsPage({
             <button
               type="button"
               onClick={() => selectTab('profile-frames')}
-              className={`w-full text-left px-2.5 md:px-2 py-2.5 md:py-1.5 rounded-lg md:rounded-none text-[15px] flex items-center justify-between transition-colors cursor-pointer ${
+              className={`w-full text-left px-2.5 py-2 md:py-1.5 rounded-[6px] text-[15px] flex items-center justify-between transition-colors cursor-pointer ${
                 activeTab === 'profile-frames'
-                  ? 'font-semibold text-white bg-white/[0.06] md:bg-transparent'
-                  : 'font-medium text-white/60 md:text-white/45 hover:text-white/80'
+                  ? 'font-semibold text-white bg-white/[0.13] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
+                  : 'font-medium text-white/60 hover:text-white/90 hover:bg-white/[0.06]'
               }`}
             >
               <span>Profile Frames</span>
@@ -792,10 +792,10 @@ export function SettingsPage({
             <button
               type="button"
               onClick={() => selectTab('profile-animations')}
-              className={`w-full text-left px-2.5 md:px-2 py-2.5 md:py-1.5 rounded-lg md:rounded-none text-[15px] flex items-center justify-between transition-colors cursor-pointer ${
+              className={`w-full text-left px-2.5 py-2 md:py-1.5 rounded-[6px] text-[15px] flex items-center justify-between transition-colors cursor-pointer ${
                 activeTab === 'profile-animations'
-                  ? 'font-semibold text-white bg-white/[0.06] md:bg-transparent'
-                  : 'font-medium text-white/60 md:text-white/45 hover:text-white/80'
+                  ? 'font-semibold text-white bg-white/[0.13] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
+                  : 'font-medium text-white/60 hover:text-white/90 hover:bg-white/[0.06]'
               }`}
             >
               <span>Profile Animations</span>
@@ -803,53 +803,41 @@ export function SettingsPage({
             </button>
           </div>
 
-          <div className="border-t border-white/[0.08] pt-3 mt-3 space-y-1">
-            <p className="px-2 pb-1 text-[11px] font-bold uppercase tracking-wider text-white/45">
-              Applications
+          <div className="border-t border-white/[0.08] pt-3 mt-3 space-y-0.5">
+            <p className="px-2.5 pb-1.5 text-[11px] font-bold uppercase tracking-wider text-white/45">
+              Community &amp; App
             </p>
             <button
               type="button"
               onClick={() => selectTab('staff-applications')}
-              className={`w-full text-left px-2.5 md:px-2 py-2.5 md:py-1.5 rounded-lg md:rounded-none text-[15px] flex items-center justify-between transition-colors cursor-pointer ${
+              className={`w-full text-left px-2.5 py-2 md:py-1.5 rounded-[6px] text-[15px] flex items-center justify-between transition-colors cursor-pointer ${
                 activeTab === 'staff-applications'
-                  ? 'font-semibold text-white bg-white/[0.06] md:bg-transparent'
-                  : 'font-medium text-white/60 md:text-white/45 hover:text-white/80'
+                  ? 'font-semibold text-white bg-white/[0.13] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
+                  : 'font-medium text-white/60 hover:text-white/90 hover:bg-white/[0.06]'
               }`}
             >
               <span>Staff Applications</span>
               <ChevronRight className="w-4 h-4 text-white/35 md:hidden" />
             </button>
-          </div>
-
-          <div className="border-t border-white/[0.08] pt-3 mt-3 space-y-1">
-            <p className="px-2 pb-1 text-[11px] font-bold uppercase tracking-wider text-white/45">
-              Changelog
-            </p>
             <button
               type="button"
               onClick={() => selectTab('update-log')}
-              className={`w-full text-left px-2.5 md:px-2 py-2.5 md:py-1.5 rounded-lg md:rounded-none text-[15px] flex items-center justify-between transition-colors cursor-pointer ${
+              className={`w-full text-left px-2.5 py-2 md:py-1.5 rounded-[6px] text-[15px] flex items-center justify-between transition-colors cursor-pointer ${
                 activeTab === 'update-log'
-                  ? 'font-semibold text-white bg-white/[0.06] md:bg-transparent'
-                  : 'font-medium text-white/60 md:text-white/45 hover:text-white/80'
+                  ? 'font-semibold text-white bg-white/[0.13] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
+                  : 'font-medium text-white/60 hover:text-white/90 hover:bg-white/[0.06]'
               }`}
             >
               <span>Update Log</span>
               <ChevronRight className="w-4 h-4 text-white/35 md:hidden" />
             </button>
-          </div>
-
-          <div className="border-t border-white/[0.08] pt-3 mt-3 space-y-1">
-            <p className="px-2 pb-1 text-[11px] font-bold uppercase tracking-wider text-white/45">
-              Advanced
-            </p>
             <button
               type="button"
               onClick={() => selectTab('bot-auth')}
-              className={`w-full text-left px-2.5 md:px-2 py-2.5 md:py-1.5 rounded-lg md:rounded-none text-[15px] flex items-center justify-between transition-colors cursor-pointer ${
+              className={`w-full text-left px-2.5 py-2 md:py-1.5 rounded-[6px] text-[15px] flex items-center justify-between transition-colors cursor-pointer ${
                 activeTab === 'bot-auth'
-                  ? 'font-semibold text-white bg-white/[0.06] md:bg-transparent'
-                  : 'font-medium text-white/60 md:text-white/45 hover:text-white/80'
+                  ? 'font-semibold text-white bg-white/[0.13] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
+                  : 'font-medium text-white/60 hover:text-white/90 hover:bg-white/[0.06]'
               }`}
             >
               <span>BotAUTH</span>
@@ -858,17 +846,17 @@ export function SettingsPage({
           </div>
 
           {isAdmin && (
-            <div className="border-t border-white/[0.08] pt-3 mt-3 space-y-1 pb-8 md:pb-0">
-              <p className="px-2 pb-1 text-[11px] font-bold uppercase tracking-wider text-emerald-400/80">
+            <div className="border-t border-white/[0.08] pt-3 mt-3 space-y-0.5 pb-8 md:pb-0">
+              <p className="px-2.5 pb-1.5 text-[11px] font-bold uppercase tracking-wider text-emerald-400/80">
                 Admin
               </p>
               <button
                 type="button"
                 onClick={() => selectTab('admin-users')}
-                className={`w-full text-left px-2.5 md:px-2 py-2.5 md:py-1.5 rounded-lg md:rounded-none text-[15px] flex items-center justify-between transition-colors cursor-pointer ${
+                className={`w-full text-left px-2.5 py-2 md:py-1.5 rounded-[6px] text-[15px] flex items-center justify-between transition-colors cursor-pointer ${
                   activeTab === 'admin-users'
-                    ? 'font-semibold text-white bg-white/[0.06] md:bg-transparent'
-                    : 'font-medium text-white/60 md:text-white/45 hover:text-white/80'
+                    ? 'font-semibold text-white bg-white/[0.13] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
+                    : 'font-medium text-white/60 hover:text-white/90 hover:bg-white/[0.06]'
                 }`}
               >
                 <span>User Data</span>
@@ -877,10 +865,10 @@ export function SettingsPage({
               <button
                 type="button"
                 onClick={() => selectTab('admin-badges')}
-                className={`w-full text-left px-2.5 md:px-2 py-2.5 md:py-1.5 rounded-lg md:rounded-none text-[15px] flex items-center justify-between transition-colors cursor-pointer ${
+                className={`w-full text-left px-2.5 py-2 md:py-1.5 rounded-[6px] text-[15px] flex items-center justify-between transition-colors cursor-pointer ${
                   activeTab === 'admin-badges'
-                    ? 'font-semibold text-white bg-white/[0.06] md:bg-transparent'
-                    : 'font-medium text-white/60 md:text-white/45 hover:text-white/80'
+                    ? 'font-semibold text-white bg-white/[0.13] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
+                    : 'font-medium text-white/60 hover:text-white/90 hover:bg-white/[0.06]'
                 }`}
               >
                 <span>Badges</span>
@@ -889,10 +877,10 @@ export function SettingsPage({
               <button
                 type="button"
                 onClick={() => selectTab('admin-staff-apps')}
-                className={`w-full text-left px-2.5 md:px-2 py-2.5 md:py-1.5 rounded-lg md:rounded-none text-[15px] flex items-center justify-between transition-colors cursor-pointer ${
+                className={`w-full text-left px-2.5 py-2 md:py-1.5 rounded-[6px] text-[15px] flex items-center justify-between transition-colors cursor-pointer ${
                   activeTab === 'admin-staff-apps'
-                    ? 'font-semibold text-white bg-white/[0.06] md:bg-transparent'
-                    : 'font-medium text-white/60 md:text-white/45 hover:text-white/80'
+                    ? 'font-semibold text-white bg-white/[0.13] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
+                    : 'font-medium text-white/60 hover:text-white/90 hover:bg-white/[0.06]'
                 }`}
               >
                 <span>Staff Applications</span>
@@ -914,10 +902,10 @@ export function SettingsPage({
       <main
         className={`${
           mobileShowNav ? 'hidden md:block' : 'flex-1 min-h-0 flex flex-col md:block'
-        } md:flex-1 h-full overflow-y-auto bg-[#16171d] relative`}
+        } md:flex-1 h-full overflow-y-auto discord-glass-chat relative`}
       >
         {/* Mobile Active Section Header */}
-        <div className="md:hidden sticky top-0 z-20 min-h-12 px-3 pt-[env(safe-area-inset-top)] bg-[#14151b] border-b border-white/[0.08] flex items-center justify-between gap-2 shrink-0">
+        <div className="md:hidden sticky top-0 z-20 min-h-12 px-3 pt-[env(safe-area-inset-top)] discord-glass-header flex items-center justify-between gap-2 shrink-0">
           <button
             type="button"
             onClick={() => setMobileShowNav(true)}
@@ -969,7 +957,7 @@ export function SettingsPage({
                         value={draft.displayName}
                         onChange={(e) => setDraft({ ...draft, displayName: e.target.value })}
                         placeholder={draft.username || 'Display Name'}
-                        className="w-full h-10 sm:h-9 px-3 rounded-lg bg-black/35 border border-white/15 text-[16px] sm:text-sm text-white placeholder:text-white/35 focus:outline-none focus:border-white/45 transition-colors"
+                        className="w-full h-10 sm:h-9 px-3 rounded-lg discord-glass-input text-[16px] sm:text-sm text-white placeholder:text-white/35 focus:outline-none focus:border-white/45 transition-colors"
                       />
                     </div>
 
@@ -987,7 +975,7 @@ export function SettingsPage({
                         value={draft.username}
                         onChange={(e) => setDraft({ ...draft, username: e.target.value })}
                         placeholder="username"
-                        className="w-full h-10 sm:h-9 px-3 rounded-lg bg-black/35 border border-white/15 text-[16px] sm:text-sm text-white placeholder:text-white/35 focus:outline-none focus:border-white/45 transition-colors"
+                        className="w-full h-10 sm:h-9 px-3 rounded-lg discord-glass-input text-[16px] sm:text-sm text-white placeholder:text-white/35 focus:outline-none focus:border-white/45 transition-colors"
                       />
                     </div>
 
@@ -1005,7 +993,7 @@ export function SettingsPage({
                         value={draft.pronouns}
                         onChange={(e) => setDraft({ ...draft, pronouns: e.target.value })}
                         placeholder="Add your pronouns"
-                        className="w-full h-10 sm:h-9 px-3 rounded-lg bg-black/35 border border-white/15 text-[16px] sm:text-sm text-white placeholder:text-white/35 focus:outline-none focus:border-white/45 transition-colors"
+                        className="w-full h-10 sm:h-9 px-3 rounded-lg discord-glass-input text-[16px] sm:text-sm text-white placeholder:text-white/35 focus:outline-none focus:border-white/45 transition-colors"
                       />
                     </div>
 
@@ -1256,7 +1244,7 @@ export function SettingsPage({
                               )}
                             </div>
 
-                            <div className="rounded-xl bg-black/45 border border-white/10 px-4 py-3 flex items-center justify-between gap-3">
+                            <div className="mac-glass-subtle rounded-xl px-4 py-3 flex items-center justify-between gap-3">
                               <span className="text-[11px] font-semibold uppercase tracking-wider text-white/45">
                                 Live Name
                               </span>
@@ -1415,7 +1403,7 @@ export function SettingsPage({
                           value={draft.aboutMe}
                           onChange={(e) => setDraft({ ...draft, aboutMe: e.target.value })}
                           placeholder="You can use this space to share a little about yourself."
-                          className="w-full p-3 pb-7 rounded-lg bg-black/35 border border-white/15 text-[16px] sm:text-sm text-white placeholder:text-white/35 focus:outline-none focus:border-white/45 transition-colors resize-none"
+                          className="w-full p-3 pb-7 rounded-lg discord-glass-input text-[16px] sm:text-sm text-white placeholder:text-white/35 focus:outline-none focus:border-white/45 transition-colors resize-none"
                         />
                         <span className="absolute right-3 bottom-2 text-[11px] text-white/45 tabular-nums">
                           {190 - draft.aboutMe.length}
@@ -1690,7 +1678,7 @@ export function SettingsPage({
                     }
                     className={`min-w-[132px] h-10 px-6 rounded-xl text-sm font-semibold transition-colors cursor-pointer ${
                       isDecoSelected
-                        ? 'bg-neutral-600 text-white border border-white/25'
+                        ? 'bg-white/[0.18] text-white border border-white/35 shadow-[inset_0_1px_0_rgba(255,255,255,0.2)]'
                         : 'mac-glass-button glass-sheen-layer text-white'
                     }`}
                   >
@@ -1834,7 +1822,7 @@ export function SettingsPage({
                     }
                     className={`min-w-[132px] h-10 px-6 rounded-xl text-sm font-semibold transition-colors cursor-pointer ${
                       isEffectSelected
-                        ? 'bg-neutral-600 text-white border border-white/25'
+                        ? 'bg-white/[0.18] text-white border border-white/35 shadow-[inset_0_1px_0_rgba(255,255,255,0.2)]'
                         : 'mac-glass-button glass-sheen-layer text-white'
                     }`}
                   >
@@ -2009,7 +1997,7 @@ export function SettingsPage({
                     }
                     className={`min-w-[132px] h-10 px-6 rounded-xl text-sm font-semibold transition-colors cursor-pointer ${
                       isFrameSelected
-                        ? 'bg-neutral-600 text-white border border-white/25'
+                        ? 'bg-white/[0.18] text-white border border-white/35 shadow-[inset_0_1px_0_rgba(255,255,255,0.2)]'
                         : 'mac-glass-button glass-sheen-layer text-white'
                     }`}
                   >
@@ -2095,10 +2083,10 @@ export function SettingsPage({
                                 order="back"
                                 targetWidth={104}
                               />
-                              <div className="w-full h-full rounded-lg bg-[#161616] border border-white/15 relative z-10 overflow-hidden">
+                              <div className="w-full h-full rounded-lg bg-[#141923] border border-white/15 relative z-10 overflow-hidden">
                                 <div className="h-8 bg-white/10" />
                                 <div className="px-2">
-                                  <div className="-mt-3.5 w-7 h-7 rounded-full bg-neutral-700 border-2 border-[#161616]" />
+                                  <div className="-mt-3.5 w-7 h-7 rounded-full bg-neutral-700 border-2 border-[#141923]" />
                                   <div className="mt-2 h-2 w-12 rounded bg-white/15" />
                                   <div className="mt-1.5 h-1.5 w-16 rounded bg-white/10" />
                                 </div>
@@ -2244,7 +2232,7 @@ export function SettingsPage({
                         }}
                         className={`min-w-[132px] h-10 px-6 rounded-xl text-sm font-semibold transition-colors cursor-pointer ${
                           isAnimationSelected
-                            ? 'bg-neutral-600 text-white border border-white/25'
+                            ? 'bg-white/[0.18] text-white border border-white/35 shadow-[inset_0_1px_0_rgba(255,255,255,0.2)]'
                             : 'mac-glass-button glass-sheen-layer text-white'
                         }`}
                       >
@@ -2342,7 +2330,7 @@ export function SettingsPage({
                                   initial={isHovered ? anim.initial : false}
                                   animate={anim.animate}
                                   transition={anim.transition}
-                                  className="w-[86px] h-[124px] rounded-lg bg-[#161616] border border-white/15 overflow-hidden shadow-lg"
+                                  className="w-[86px] h-[124px] rounded-lg bg-[#141923] border border-white/15 overflow-hidden shadow-lg"
                                 >
                                   <div
                                     className="h-7"
@@ -2350,7 +2338,7 @@ export function SettingsPage({
                                   />
                                   <div className="px-2">
                                     <div
-                                      className="-mt-3 w-6 h-6 rounded-full border-2 border-[#161616]"
+                                      className="-mt-3 w-6 h-6 rounded-full border-2 border-[#141923]"
                                       style={{ backgroundColor: draft.avatarColor || '#5865F2' }}
                                     />
                                     <div className="mt-2 h-2 w-11 rounded bg-white/25" />
@@ -2429,7 +2417,7 @@ export function SettingsPage({
                         }}
                         className={`min-w-[132px] h-10 px-6 rounded-xl text-sm font-semibold transition-colors cursor-pointer ${
                           isCloseAnimationSelected
-                            ? 'bg-neutral-600 text-white border border-white/25'
+                            ? 'bg-white/[0.18] text-white border border-white/35 shadow-[inset_0_1px_0_rgba(255,255,255,0.2)]'
                             : 'mac-glass-button glass-sheen-layer text-white'
                         }`}
                       >
@@ -2526,7 +2514,7 @@ export function SettingsPage({
                                   initial={false}
                                   animate={isHovered ? anim.exit : anim.animate}
                                   transition={anim.transition}
-                                  className="w-[86px] h-[124px] rounded-lg bg-[#161616] border border-white/15 overflow-hidden shadow-lg"
+                                  className="w-[86px] h-[124px] rounded-lg bg-[#141923] border border-white/15 overflow-hidden shadow-lg"
                                 >
                                   <div
                                     className="h-7"
@@ -2534,7 +2522,7 @@ export function SettingsPage({
                                   />
                                   <div className="px-2">
                                     <div
-                                      className="-mt-3 w-6 h-6 rounded-full border-2 border-[#161616]"
+                                      className="-mt-3 w-6 h-6 rounded-full border-2 border-[#141923]"
                                       style={{ backgroundColor: draft.avatarColor || '#5865F2' }}
                                     />
                                     <div className="mt-2 h-2 w-11 rounded bg-white/25" />
@@ -2681,7 +2669,7 @@ export function SettingsPage({
               type="button"
               onClick={onClose}
               aria-label="Close Settings"
-              className="w-9 h-9 rounded-full border-2 border-white/35 hover:border-white/80 text-white/70 hover:text-white bg-black/30 backdrop-blur-xl flex items-center justify-center transition-colors cursor-pointer"
+              className="w-9 h-9 rounded-full border-2 border-white/35 hover:border-white/80 text-white/70 hover:text-white discord-glass-input flex items-center justify-center transition-colors cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>
@@ -2703,7 +2691,7 @@ export function SettingsPage({
                 transition={{ type: 'spring', stiffness: 420, damping: 28 }}
                 className="fixed bottom-[max(1rem,env(safe-area-inset-bottom))] sm:bottom-5 inset-x-0 z-40 px-3 sm:px-4 flex justify-center pointer-events-none"
               >
-                <div className="pointer-events-auto mac-glass w-full max-w-[660px] rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 border border-white/20 shadow-2xl">
+                <div className="pointer-events-auto discord-glass-popover w-full max-w-[660px] rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
                   <div className="space-y-0.5">
                     <p className="text-sm font-medium text-white">
                       Careful — you have unsaved changes!
@@ -2725,7 +2713,7 @@ export function SettingsPage({
                       type="button"
                       onClick={handleSave}
                       disabled={saving}
-                      className="px-4 py-1.5 rounded-lg text-xs font-semibold text-white bg-neutral-600 hover:bg-neutral-500 border border-white/15 transition-colors shadow-sm cursor-pointer disabled:opacity-60 whitespace-nowrap"
+                      className="px-4 py-1.5 rounded-lg text-xs font-semibold text-white bg-emerald-600/85 hover:bg-emerald-500/90 border border-emerald-300/35 transition-colors shadow-sm cursor-pointer disabled:opacity-60 whitespace-nowrap"
                     >
                       {saving ? 'Saving...' : 'Save Changes'}
                     </button>

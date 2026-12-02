@@ -134,7 +134,7 @@ export function PollModal({ channelName, onCancel, onSubmit }: PollModalProps) {
         exit={{ opacity: 0, scale: 0.96, y: 6 }}
         transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-md rounded-2xl bg-[#111318] border border-white/15 shadow-2xl overflow-hidden flex flex-col max-h-[90dvh]"
+        className="discord-glass-popover w-full max-w-md rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90dvh]"
       >
         <div className="px-5 py-3.5 border-b border-white/10 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
@@ -176,7 +176,7 @@ export function PollModal({ channelName, onCancel, onSubmit }: PollModalProps) {
                 if (error) setError('');
               }}
               placeholder="Ask something..."
-              className="w-full h-10 rounded-xl bg-black/45 border border-white/15 focus:border-indigo-400/60 px-3 text-sm text-white placeholder:text-white/35 focus:outline-none"
+              className="w-full h-10 rounded-xl discord-glass-input border px-3 text-[16px] sm:text-sm text-white placeholder:text-white/35"
             />
           </div>
 
@@ -209,7 +209,7 @@ export function PollModal({ channelName, onCancel, onSubmit }: PollModalProps) {
                       placeholder={QUICK_OPTION_EMOJIS[idx] || '🙂'}
                       title="Optional emoji"
                       aria-label={`Choice ${idx + 1} emoji`}
-                      className="w-11 h-10 rounded-xl bg-black/45 border border-white/15 focus:border-indigo-400/60 text-center text-sm text-white placeholder:text-white/25 focus:outline-none"
+                      className="w-11 h-10 rounded-xl discord-glass-input border text-center text-[16px] sm:text-sm text-white placeholder:text-white/25"
                     />
                   </div>
                   <input
@@ -219,7 +219,7 @@ export function PollModal({ channelName, onCancel, onSubmit }: PollModalProps) {
                     onChange={(e) => updateOption(opt.id, { text: e.target.value })}
                     placeholder={`Choice ${idx + 1}`}
                     aria-label={`Choice ${idx + 1}`}
-                    className="flex-1 min-w-0 h-10 rounded-xl bg-black/45 border border-white/15 focus:border-indigo-400/60 px-3 text-sm text-white placeholder:text-white/35 focus:outline-none"
+                    className="flex-1 min-w-0 h-10 rounded-xl discord-glass-input border px-3 text-[16px] sm:text-sm text-white placeholder:text-white/35"
                   />
                   {options.length > 2 && (
                     <button
@@ -265,10 +265,10 @@ export function PollModal({ channelName, onCancel, onSubmit }: PollModalProps) {
                 id="poll-duration-select"
                 value={durationIdx}
                 onChange={(e) => setDurationIdx(Number(e.target.value))}
-                className="w-full h-9 rounded-xl bg-black/50 border border-white/15 px-2.5 text-xs text-white focus:outline-none focus:border-indigo-400/60"
+                className="w-full h-9 rounded-xl discord-glass-input border px-2.5 text-xs text-white cursor-pointer"
               >
                 {DURATION_OPTIONS.map((d, idx) => (
-                  <option key={d.label} value={idx} className="bg-[#111318] text-white">
+                  <option key={d.label} value={idx} className="bg-[#12161f] text-white">
                     {d.label}
                   </option>
                 ))}
@@ -302,7 +302,7 @@ export function PollModal({ channelName, onCancel, onSubmit }: PollModalProps) {
           {error && <p className="text-xs font-medium text-rose-300">{error}</p>}
         </div>
 
-        <div className="px-5 py-3.5 border-t border-white/10 bg-black/25 flex items-center justify-end gap-2">
+        <div className="px-5 py-3.5 border-t border-white/10 discord-glass-dock flex items-center justify-end gap-2">
           <button
             type="button"
             disabled={submitting}
@@ -314,7 +314,7 @@ export function PollModal({ channelName, onCancel, onSubmit }: PollModalProps) {
           <button
             type="submit"
             disabled={submitting}
-            className="h-9 px-4 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-xs font-bold text-white shadow-lg transition-colors cursor-pointer disabled:opacity-50"
+            className="h-9 px-4 rounded-xl bg-[#5865F2]/85 hover:bg-[#5865F2] border border-indigo-300/35 text-xs font-bold text-white shadow-lg transition-colors cursor-pointer disabled:opacity-50"
           >
             {submitting ? 'Posting...' : 'Post Poll'}
           </button>

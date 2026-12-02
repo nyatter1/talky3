@@ -1501,14 +1501,14 @@ export function ChannelChatView({
       <div
         ref={scrollContainerRef}
         onScroll={handleScroll}
-        className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden px-3 sm:px-6 pt-4 sm:pt-6 pb-3 sm:pb-4"
+        className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden px-3 sm:px-5 pt-4 sm:pt-6 pb-3 sm:pb-4"
       >
         <div
           ref={streamContentRef}
-          className="min-h-full flex flex-col justify-end space-y-5"
+          className="min-h-full flex flex-col justify-end space-y-4"
         >
           {/* Classic Discord Welcome Banner */}
-          <div className="max-w-xl space-y-2 pb-4 border-b border-white/[0.08]">
+          <div className="max-w-xl space-y-2.5 pb-4 px-1 border-b border-white/[0.08]">
             <div
               className="w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-white/[0.08] border border-white/15 flex items-center justify-center text-white/80 overflow-hidden"
               style={
@@ -1599,13 +1599,13 @@ export function ChannelChatView({
       </div>
 
       {/* Bottom Message Composer */}
-      <div className="shrink-0 relative px-3 sm:px-6 pt-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] md:pb-1.5">
+      <div className="shrink-0 relative px-3 sm:px-4 pt-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] md:pb-1">
         {isScrolledUp && messages.length > 0 && (
           <div className="absolute left-1/2 -translate-x-1/2 bottom-full mb-2.5 z-30">
             <button
               type="button"
               onClick={() => scrollToBottom('smooth')}
-              className="px-3.5 py-1.5 rounded-full bg-[#14151a]/95 hover:bg-[#1b1d24] border border-white/20 shadow-xl text-xs font-semibold text-white inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+              className="px-3.5 py-1.5 rounded-full discord-glass-popover hover:bg-white/[0.14] text-xs font-semibold text-white inline-flex items-center gap-1.5 transition-colors cursor-pointer"
             >
               <span>Jump to latest messages</span>
               <ArrowDown className="w-3.5 h-3.5 text-emerald-300" />
@@ -1648,7 +1648,7 @@ export function ChannelChatView({
 
         {!canSpeak ? (
           <div className="space-y-0.5">
-            <div className="rounded-lg bg-[#22242c] px-4 py-3 flex items-center gap-2.5 border border-white/[0.08] text-xs text-white/55">
+            <div className="rounded-lg discord-glass-input px-4 py-3 flex items-center gap-2.5 text-xs text-white/55">
               <Lock className="w-4 h-4 text-white/50 shrink-0" />
               <span>
                 {channel.locked && !canSpeakInLocked
@@ -1662,7 +1662,7 @@ export function ChannelChatView({
           <div className="relative">
             {/* Slash Command Palette (/poll, /shrug, /tableflip, /unflip, /lenny, /ear) */}
             {showSlashCommandsMenu && (
-              <div className="mb-1.5 rounded-xl bg-[#12141a] border border-white/15 shadow-2xl overflow-hidden divide-y divide-white/[0.06]">
+              <div className="mb-1.5 rounded-xl discord-glass-popover overflow-hidden divide-y divide-white/[0.06]">
                 {isDeveloper && '/ear'.startsWith(composerText.trim().toLowerCase()) && (
                   <button
                     type="button"
@@ -1778,7 +1778,7 @@ export function ChannelChatView({
               }}
             />
 
-            <div className="rounded-lg bg-[#22242c] border border-white/[0.08] focus-within:border-white/25 transition-colors overflow-hidden shadow-lg">
+            <div className="rounded-lg discord-glass-input focus-within:border-white/25 transition-colors overflow-hidden">
               {replyingTo && (
                 <div className="px-3.5 py-2 bg-white/[0.05] border-b border-white/[0.08] flex items-center justify-between gap-3">
                   <div className="flex items-center gap-2 min-w-0 text-xs">
@@ -1915,7 +1915,7 @@ export function ChannelChatView({
                     >
                       {channel.locked
                         ? `Message #${channel.name} (staff only)`
-                        : `Message #${channel.name} • @mention or /poll`}
+                        : `Message #${channel.name}`}
                     </span>
                   )}
                   <div

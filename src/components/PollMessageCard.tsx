@@ -116,7 +116,7 @@ export function PollMessageCard({
   }
 
   return (
-    <div className="mt-1.5 max-w-md rounded-xl bg-[#111319]/95 border border-white/15 p-3.5 space-y-3 shadow-lg">
+    <div className="mt-1.5 max-w-md rounded-xl mac-glass-subtle p-3.5 space-y-3">
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0 space-y-0.5">
           <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-indigo-300">

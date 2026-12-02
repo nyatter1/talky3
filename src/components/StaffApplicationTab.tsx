@@ -296,7 +296,7 @@ export function StaffApplicationTab({ user }: StaffApplicationTabProps) {
             rows={3}
             onChange={(e) => setSingleValue(q.id, e.target.value)}
             placeholder={q.placeholder || 'Write your answer...'}
-            className="w-full rounded-lg bg-black/40 border border-white/12 px-3 py-2.5 text-[16px] md:text-sm text-white placeholder-white/35 focus:outline-none focus:border-white/40 resize-y min-h-[84px]"
+            className="w-full rounded-lg discord-glass-input px-3 py-2.5 text-[16px] md:text-sm text-white placeholder-white/35 focus:outline-none focus:border-white/40 resize-y min-h-[84px]"
           />
           <div className="flex justify-end">
             <span className="text-[11px] text-white/40 tabular-nums">
@@ -316,7 +316,7 @@ export function StaffApplicationTab({ user }: StaffApplicationTabProps) {
           maxLength={q.maxLength ?? 200}
           onChange={(e) => setSingleValue(q.id, e.target.value)}
           placeholder={q.placeholder || 'Fill out your answer...'}
-          className="w-full h-11 rounded-lg bg-black/40 border border-white/12 px-3 text-[16px] md:text-sm text-white placeholder-white/35 focus:outline-none focus:border-white/40"
+          className="w-full h-11 rounded-lg discord-glass-input px-3 text-[16px] md:text-sm text-white placeholder-white/35 focus:outline-none focus:border-white/40"
         />
       </div>
     );

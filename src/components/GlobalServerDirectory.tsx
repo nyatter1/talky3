@@ -76,9 +76,9 @@ export function GlobalServerDirectory({
   }
 
   return (
-    <div className="h-full w-full overflow-y-auto bg-[#16171d] flex flex-col">
+    <div className="h-full w-full overflow-y-auto discord-glass-chat flex flex-col">
       {onOpenMobileNav && (
-        <div className="md:hidden h-12 shrink-0 px-3 border-b border-white/[0.08] bg-[#111113]/95 flex items-center justify-between gap-2 pt-[env(safe-area-inset-top)]">
+        <div className="md:hidden h-12 shrink-0 px-3 discord-glass-header flex items-center justify-between gap-2 pt-[env(safe-area-inset-top)]">
           <button
             type="button"
             onClick={onOpenMobileNav}
@@ -98,7 +98,7 @@ export function GlobalServerDirectory({
       <div className="flex-1 overflow-y-auto">
         <div className="max-w-[1060px] mx-auto px-4 sm:px-8 py-5 sm:py-7 space-y-5 sm:space-y-6">
           {/* Classic Discord Discovery Hero + Search */}
-          <div className="rounded-2xl border border-white/12 bg-gradient-to-br from-white/[0.06] via-black/40 to-black/60 p-4 sm:p-6 space-y-4">
+          <div className="mac-glass-subtle rounded-2xl border border-white/15 p-4 sm:p-6 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3 sm:gap-4">
               <div className="space-y-1">
                 <div className="flex items-center gap-2.5">
@@ -177,7 +177,7 @@ export function GlobalServerDirectory({
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Search servers by name or topic..."
                 aria-label="Search public servers"
-                className="w-full h-11 sm:h-10 pl-10 pr-3 rounded-lg bg-black/45 border border-white/15 text-[16px] sm:text-sm text-white placeholder:text-white/35 focus:outline-none focus:border-white/45 transition-colors"
+                className="w-full h-11 sm:h-10 pl-10 pr-3 rounded-lg discord-glass-input border text-[16px] sm:text-sm text-white placeholder:text-white/40 transition-colors"
               />
             </div>
 
@@ -190,7 +190,7 @@ export function GlobalServerDirectory({
 
         {/* Classic Discord Server Cards Grid */}
         {filtered.length === 0 ? (
-          <div className="rounded-2xl border border-white/10 bg-black/25 py-14 px-6 text-center space-y-2">
+          <div className="mac-glass-subtle rounded-2xl border border-white/12 py-14 px-6 text-center space-y-2">
             <p className="text-sm font-semibold text-white/80">
               {query.trim()
                 ? 'No matching servers found'
@@ -225,10 +225,10 @@ export function GlobalServerDirectory({
               return (
                 <article
                   key={server.id}
-                  className="group rounded-2xl border border-white/12 bg-[#121214]/90 hover:border-white/25 overflow-hidden flex flex-col transition-all duration-150 shadow-xl"
+                  className="group mac-glass-subtle rounded-2xl border border-white/14 hover:border-white/28 overflow-hidden flex flex-col transition-all duration-150 shadow-xl"
                 >
                   {/* Banner + Overlapping Icon */}
-                  <div className="relative h-28 bg-black/50 shrink-0">
+                  <div className="relative h-28 bg-black/40 shrink-0">
                     {server.bannerUrl ? (
                       <img
                         src={server.bannerUrl}
@@ -245,14 +245,14 @@ export function GlobalServerDirectory({
                       <div
                         className="w-full h-full"
                         style={{
-                          background: `linear-gradient(135deg, ${hexToRgba(accent, 0.28)} 0%, ${server.theme?.sidebarColor || '#131313'} 65%, #0c0c0e 100%)`,
+                          background: `linear-gradient(135deg, ${hexToRgba(accent, 0.28)} 0%, ${server.theme?.sidebarColor || '#131722'} 65%, #0c1018 100%)`,
                         }}
                       />
                     )}
-                    <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#121214] via-transparent to-black/25" />
+                    <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#121722] via-transparent to-black/25" />
 
                     {/* Server Icon */}
-                    <div className="absolute left-4 -bottom-5 w-12 h-12 rounded-2xl border-[3px] border-[#121214] bg-[#1a1b1e] overflow-hidden flex items-center justify-center shadow-lg">
+                    <div className="absolute left-4 -bottom-5 w-12 h-12 rounded-2xl border-[3px] border-[#121722] bg-[#141925] overflow-hidden flex items-center justify-center shadow-lg">
                       {server.iconUrl ? (
                         <img
                           src={server.iconUrl}

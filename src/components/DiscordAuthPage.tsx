@@ -8,7 +8,6 @@ import {
   subscribeToBetaAccountCount,
   type UserProfile,
 } from '../lib/storage';
-import { ChristmasLightsBar } from './ChristmasLightsBar';
 
 export type AuthMode = 'login' | 'register';
 
@@ -113,18 +112,15 @@ export function DiscordAuthPage({
   }
 
   return (
-    <div className="relative min-h-dvh w-full flex flex-col items-center justify-center px-3.5 sm:px-4 py-8 sm:py-16">
-      {/* Classic single-column Discord auth card styled in dark macOS glass (no QR, no quick sign-in) */}
+    <div className="discord-glass-backdrop relative min-h-dvh w-full flex flex-col items-center justify-center px-3.5 sm:px-4 py-8 sm:py-16">
+      {/* Classic single-column Discord auth card styled in dark macOS glass */}
       <motion.div
         key={mode}
         initial={{ opacity: 0, y: 12, scale: 0.985 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
         transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
-        className="mac-glass relative w-full max-w-[480px] rounded-2xl p-5 sm:p-8 pt-8 sm:pt-9 shadow-2xl overflow-hidden"
+        className="discord-glass-popover relative w-full max-w-[480px] rounded-2xl p-5 sm:p-8 shadow-2xl overflow-hidden"
       >
-        <div className="absolute inset-x-0 top-0 pointer-events-none">
-          <ChristmasLightsBar bulbCount={12} />
-        </div>
         {mode === 'login' ? (
           <form onSubmit={handleSubmit} className="space-y-5" noValidate>
             <div className="text-center space-y-1.5 pb-1">
@@ -140,8 +136,8 @@ export function DiscordAuthPage({
               >
                 Welcome back!
               </h1>
-              <p className="text-sm text-sky-100/70">
-                Happy Holidays — we&apos;re so excited to see you again!
+              <p className="text-sm text-white/60">
+                We&apos;re so excited to see you again!
               </p>
             </div>
 
@@ -162,7 +158,7 @@ export function DiscordAuthPage({
                   if (error) setError('');
                 }}
                 autoComplete="username"
-                className="w-full h-11 sm:h-10 px-3 rounded-lg bg-black/35 border border-white/15 text-[16px] sm:text-sm text-white placeholder:text-white/30 focus:outline-none focus:border-white/45 focus:bg-black/45 transition-colors"
+                className="w-full h-11 sm:h-10 px-3 rounded-lg discord-glass-input border text-[16px] sm:text-sm text-white placeholder:text-white/35 transition-colors"
               />
             </div>
 
@@ -183,7 +179,7 @@ export function DiscordAuthPage({
                   if (error) setError('');
                 }}
                 autoComplete="current-password"
-                className="w-full h-11 sm:h-10 px-3 rounded-lg bg-black/35 border border-white/15 text-[16px] sm:text-sm text-white placeholder:text-white/30 focus:outline-none focus:border-white/45 focus:bg-black/45 transition-colors"
+                className="w-full h-11 sm:h-10 px-3 rounded-lg discord-glass-input border text-[16px] sm:text-sm text-white placeholder:text-white/35 transition-colors"
               />
               <div>
                 <button
@@ -209,7 +205,7 @@ export function DiscordAuthPage({
               whileHover={{ scale: 1.015 }}
               whileTap={{ scale: 0.985 }}
               transition={{ type: 'spring', stiffness: 450, damping: 26 }}
-              className="w-full h-11 mac-glass-button glass-sheen-layer rounded-lg text-sm font-semibold text-white cursor-pointer mt-1 disabled:opacity-60"
+              className="w-full h-11 rounded-lg bg-[#5865F2]/85 hover:bg-[#5865F2] border border-indigo-300/35 shadow-[0_6px_20px_rgba(88,101,242,0.35)] text-sm font-semibold text-white transition-colors cursor-pointer mt-1 disabled:opacity-60"
             >
               {submitting ? 'Logging In...' : 'Log In'}
             </motion.button>
@@ -294,7 +290,7 @@ export function DiscordAuthPage({
                   if (error) setError('');
                 }}
                 autoComplete="email"
-                className="w-full h-11 sm:h-10 px-3 rounded-lg bg-black/35 border border-white/15 text-[16px] sm:text-sm text-white focus:outline-none focus:border-white/45 focus:bg-black/45 transition-colors disabled:opacity-45"
+                className="w-full h-11 sm:h-10 px-3 rounded-lg discord-glass-input border text-[16px] sm:text-sm text-white transition-colors disabled:opacity-45"
               />
             </div>
 
@@ -312,7 +308,7 @@ export function DiscordAuthPage({
                 disabled={isBetaFull}
                 value={regDisplayName}
                 onChange={(e) => setRegDisplayName(e.target.value)}
-                className="w-full h-11 sm:h-10 px-3 rounded-lg bg-black/35 border border-white/15 text-[16px] sm:text-sm text-white focus:outline-none focus:border-white/45 focus:bg-black/45 transition-colors disabled:opacity-45"
+                className="w-full h-11 sm:h-10 px-3 rounded-lg discord-glass-input border text-[16px] sm:text-sm text-white transition-colors disabled:opacity-45"
               />
             </div>
 
@@ -334,7 +330,7 @@ export function DiscordAuthPage({
                   if (error) setError('');
                 }}
                 autoComplete="username"
-                className="w-full h-11 sm:h-10 px-3 rounded-lg bg-black/35 border border-white/15 text-[16px] sm:text-sm text-white focus:outline-none focus:border-white/45 focus:bg-black/45 transition-colors disabled:opacity-45"
+                className="w-full h-11 sm:h-10 px-3 rounded-lg discord-glass-input border text-[16px] sm:text-sm text-white transition-colors disabled:opacity-45"
               />
             </div>
 
@@ -356,7 +352,7 @@ export function DiscordAuthPage({
                   if (error) setError('');
                 }}
                 autoComplete="new-password"
-                className="w-full h-11 sm:h-10 px-3 rounded-lg bg-black/35 border border-white/15 text-[16px] sm:text-sm text-white focus:outline-none focus:border-white/45 focus:bg-black/45 transition-colors disabled:opacity-45"
+                className="w-full h-11 sm:h-10 px-3 rounded-lg discord-glass-input border text-[16px] sm:text-sm text-white transition-colors disabled:opacity-45"
               />
             </div>
 
@@ -371,13 +367,13 @@ export function DiscordAuthPage({
                     aria-label="Birth month"
                     value={birthMonth}
                     onChange={(e) => setBirthMonth(e.target.value)}
-                    className="w-full h-11 sm:h-10 px-2.5 sm:px-3 pr-7 sm:pr-8 rounded-lg bg-black/35 border border-white/15 text-[16px] sm:text-sm text-white appearance-none focus:outline-none focus:border-white/45 cursor-pointer"
+                    className="w-full h-11 sm:h-10 px-2.5 sm:px-3 pr-7 sm:pr-8 rounded-lg discord-glass-input border text-[16px] sm:text-sm text-white appearance-none cursor-pointer"
                   >
-                    <option value="" className="bg-[#111111] text-white/60">
+                    <option value="" className="bg-[#12161f] text-white/60">
                       Month
                     </option>
                     {MONTHS.map((m) => (
-                      <option key={m} value={m} className="bg-[#111111] text-white">
+                      <option key={m} value={m} className="bg-[#12161f] text-white">
                         {m}
                       </option>
                     ))}
@@ -390,13 +386,13 @@ export function DiscordAuthPage({
                     aria-label="Birth day"
                     value={birthDay}
                     onChange={(e) => setBirthDay(e.target.value)}
-                    className="w-full h-11 sm:h-10 px-2.5 sm:px-3 pr-7 sm:pr-8 rounded-lg bg-black/35 border border-white/15 text-[16px] sm:text-sm text-white appearance-none focus:outline-none focus:border-white/45 cursor-pointer"
+                    className="w-full h-11 sm:h-10 px-2.5 sm:px-3 pr-7 sm:pr-8 rounded-lg discord-glass-input border text-[16px] sm:text-sm text-white appearance-none cursor-pointer"
                   >
-                    <option value="" className="bg-[#111111] text-white/60">
+                    <option value="" className="bg-[#12161f] text-white/60">
                       Day
                     </option>
                     {DAYS.map((d) => (
-                      <option key={d} value={d} className="bg-[#111111] text-white">
+                      <option key={d} value={d} className="bg-[#12161f] text-white">
                         {d}
                       </option>
                     ))}
@@ -409,13 +405,13 @@ export function DiscordAuthPage({
                     aria-label="Birth year"
                     value={birthYear}
                     onChange={(e) => setBirthYear(e.target.value)}
-                    className="w-full h-11 sm:h-10 px-2.5 sm:px-3 pr-7 sm:pr-8 rounded-lg bg-black/35 border border-white/15 text-[16px] sm:text-sm text-white appearance-none focus:outline-none focus:border-white/45 cursor-pointer"
+                    className="w-full h-11 sm:h-10 px-2.5 sm:px-3 pr-7 sm:pr-8 rounded-lg discord-glass-input border text-[16px] sm:text-sm text-white appearance-none cursor-pointer"
                   >
-                    <option value="" className="bg-[#111111] text-white/60">
+                    <option value="" className="bg-[#12161f] text-white/60">
                       Year
                     </option>
                     {YEARS.map((y) => (
-                      <option key={y} value={y} className="bg-[#111111] text-white">
+                      <option key={y} value={y} className="bg-[#12161f] text-white">
                         {y}
                       </option>
                     ))}
@@ -434,8 +430,8 @@ export function DiscordAuthPage({
                 onClick={() => setOptInUpdates((v) => !v)}
                 className={`mt-0.5 w-5 h-5 rounded-md border flex items-center justify-center shrink-0 transition-colors cursor-pointer ${
                   optInUpdates
-                    ? 'bg-white/25 border-white/50 text-white'
-                    : 'bg-black/35 border-white/25 text-transparent'
+                    ? 'bg-[#5865F2] border-indigo-300/60 text-white'
+                    : 'bg-white/[0.06] border-white/25 text-transparent'
                 }`}
               >
                 <Check className="w-3.5 h-3.5" />
@@ -461,7 +457,7 @@ export function DiscordAuthPage({
               className={`w-full h-11 rounded-lg text-sm font-semibold text-white transition-colors ${
                 isBetaFull
                   ? 'bg-white/[0.06] border border-white/10 text-white/45 cursor-not-allowed'
-                  : 'mac-glass-button glass-sheen-layer cursor-pointer disabled:opacity-60'
+                  : 'bg-[#5865F2]/85 hover:bg-[#5865F2] border border-indigo-300/35 shadow-[0_6px_20px_rgba(88,101,242,0.35)] cursor-pointer disabled:opacity-60'
               }`}
             >
               {isBetaFull

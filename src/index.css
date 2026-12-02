@@ -127,6 +127,82 @@
     0 0 24px rgba(125, 211, 252, 0.18);
 }
 
+/* Classic Discord x macOS Dark Frosted Glass Surfaces */
+.discord-glass-backdrop {
+  background-color: #04090c;
+  background-image:
+    radial-gradient(ellipse 75% 55% at 12% 10%, rgba(56, 189, 248, 0.11), transparent 62%),
+    radial-gradient(ellipse 65% 55% at 88% 85%, rgba(88, 101, 242, 0.12), transparent 60%),
+    radial-gradient(ellipse 50% 45% at 50% 50%, rgba(16, 185, 129, 0.05), transparent 68%);
+}
+
+.discord-glass-rail {
+  background: rgba(10, 14, 21, 0.78);
+  backdrop-filter: blur(18px) saturate(135%);
+  -webkit-backdrop-filter: blur(18px) saturate(135%);
+  border-right: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.discord-glass-sidebar {
+  background: rgba(17, 21, 30, 0.68);
+  backdrop-filter: blur(18px) saturate(135%);
+  -webkit-backdrop-filter: blur(18px) saturate(135%);
+  border-right: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.discord-glass-chat {
+  background: rgba(24, 29, 40, 0.56);
+  backdrop-filter: blur(16px) saturate(130%);
+  -webkit-backdrop-filter: blur(16px) saturate(130%);
+}
+
+.discord-glass-memberlist {
+  background: rgba(17, 21, 30, 0.64);
+  backdrop-filter: blur(18px) saturate(135%);
+  -webkit-backdrop-filter: blur(18px) saturate(135%);
+  border-left: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.discord-glass-header {
+  background: rgba(18, 22, 31, 0.42);
+  backdrop-filter: blur(14px) saturate(130%);
+  -webkit-backdrop-filter: blur(14px) saturate(130%);
+  box-shadow:
+    0 1px 0 rgba(4, 9, 12, 0.55),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.05);
+}
+
+.discord-glass-dock {
+  background: rgba(11, 14, 21, 0.84);
+  backdrop-filter: blur(16px) saturate(135%);
+  -webkit-backdrop-filter: blur(16px) saturate(135%);
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.discord-glass-input {
+  background: rgba(36, 42, 56, 0.62);
+  backdrop-filter: blur(12px) saturate(130%);
+  -webkit-backdrop-filter: blur(12px) saturate(130%);
+  border: 1px solid rgba(186, 230, 253, 0.13);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 8px 24px -10px rgba(0, 0, 0, 0.45);
+}
+
+.discord-glass-popover {
+  background: linear-gradient(
+    180deg,
+    rgba(20, 25, 35, 0.92) 0%,
+    rgba(12, 16, 24, 0.95) 100%
+  );
+  backdrop-filter: blur(18px) saturate(145%);
+  -webkit-backdrop-filter: blur(18px) saturate(145%);
+  border: 1px solid rgba(186, 230, 253, 0.18);
+  box-shadow:
+    inset 0 1px 0 rgba(224, 242, 254, 0.18),
+    0 20px 50px -12px rgba(0, 0, 0, 0.78);
+}
+
 /* Specular light sweep on hover */
 @keyframes glass-sheen {
   0% {

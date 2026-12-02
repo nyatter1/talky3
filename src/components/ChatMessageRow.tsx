@@ -109,7 +109,7 @@ function RichFormattedText({
               className={`px-1 rounded transition-colors cursor-pointer ${
                 isOpen
                   ? 'bg-white/10 text-white/90'
-                  : 'bg-[#202229] text-transparent hover:bg-[#2a2d36] select-none'
+                  : 'bg-white/[0.12] border border-white/[0.06] text-transparent hover:bg-white/[0.18] select-none'
               }`}
             >
               <TwemojiText text={tok.value} emojiClassName={emojiSize} />
@@ -331,7 +331,7 @@ export const ChatMessageRow = memo(function ChatMessageRow({
         if (sel && sel.length > 0) return;
         onTapMessage(msg.id);
       }}
-      className={`group relative rounded-md px-2.5 sm:px-3 mx-0 transition-colors ${
+      className={`group relative rounded-md px-2.5 sm:px-4 mx-0 transition-colors ${
         isHighlighted
           ? 'bg-emerald-500/15 py-1.5 ring-1 ring-emerald-400/35'
           : isEditing
@@ -343,13 +343,13 @@ export const ChatMessageRow = memo(function ChatMessageRow({
                 : isTapped
                   ? 'bg-white/[0.05]'
                   : 'hover:bg-white/[0.04]'
-      } ${isGrouped ? 'py-0.5' : 'mt-3.5 pt-1 pb-0.5'}`}
+      } ${isGrouped ? 'py-[2px]' : 'mt-[17px] pt-0.5 pb-[2px]'}`}
     >
       {/* Floating hover / tap toolbar */}
       {!isEditing && (canReact || canReply || canEdit || canDelete || canPin || msg.content) && (
         <div
           data-reaction-picker="true"
-          className={`transition-opacity absolute -top-4 right-1 sm:right-2 z-20 flex items-center gap-0.5 rounded-lg bg-[#0e0f11]/95 border border-white/15 p-0.5 shadow-xl ${
+          className={`transition-opacity absolute -top-4 right-2 sm:right-3 z-20 flex items-center gap-0.5 rounded-lg discord-glass-popover p-0.5 ${
             pickerOpen || isTapped
               ? 'opacity-100 pointer-events-auto'
               : 'opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto focus-within:opacity-100 focus-within:pointer-events-auto'
@@ -549,7 +549,7 @@ export const ChatMessageRow = memo(function ChatMessageRow({
                     onCommitEdit(msg);
                   }
                 }}
-                className="w-full rounded-lg bg-black/50 border border-white/25 px-3 py-2 text-[16px] md:text-[14.5px] leading-[1.4] text-white focus:outline-none focus:border-white/50 resize-none no-scrollbar select-text"
+                className="w-full rounded-lg discord-glass-input px-3 py-2 text-[16px] md:text-[14.5px] leading-[1.4] text-white focus:outline-none focus:border-white/40 resize-none no-scrollbar select-text"
               />
               <div className="flex items-center gap-1.5 text-[11px] text-white/55">
                 <button

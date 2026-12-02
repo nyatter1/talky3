@@ -27,8 +27,7 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import { getChristmasCountdown, useSnowMode } from '../lib/snowfall';
-import { ChristmasLightsBar } from './ChristmasLightsBar';
+import { useSnowMode } from '../lib/snowfall';
 import { DEFAULT_CROP, type UserProfile } from '../lib/storage';
 import {
   DEFAULT_SERVER_ID,
@@ -237,7 +236,6 @@ export function AppShellPage({
   );
 
   const [snowMode, , cycleSnowMode] = useSnowMode();
-  const countdown = useMemo(() => getChristmasCountdown(), []);
 
   const owner = isServerOwner(user, server);
   const canEditServer = canAccessServerSettings(user, server);
@@ -1065,7 +1063,7 @@ export function AppShellPage({
     <div
       onTouchStart={handleTouchStart}
       onTouchEnd={handleTouchEnd}
-      className="h-dvh w-full overflow-hidden flex flex-col md:flex-row select-none bg-[#0a0b0e]"
+      className="h-dvh w-full overflow-hidden flex flex-col md:flex-row select-none discord-glass-backdrop"
     >
       {/* Browse Column Pair: 72px Server Rail + 240px (or flex-1 on mobile) Channel/DM Sidebar */}
       <div
@@ -1076,7 +1074,7 @@ export function AppShellPage({
       {/* Far-left classic Discord 72px rail */}
       <nav
         aria-label="Servers and Direct Messages"
-        className="w-[72px] shrink-0 h-full bg-[#0d0e12] border-r border-white/[0.08] flex flex-col items-center pt-[max(0.75rem,env(safe-area-inset-top))] md:pt-3 gap-2"
+        className="w-[72px] shrink-0 h-full discord-glass-rail flex flex-col items-center pt-[max(0.75rem,env(safe-area-inset-top))] md:pt-3 gap-2"
       >
         {/* Direct Messages button */}
         <div className="relative w-full flex items-center justify-center group">
@@ -1112,19 +1110,11 @@ export function AppShellPage({
           </button>
         </div>
 
-        {/* Classic Discord horizontal separator + online count + Christmas countdown */}
-        <div className="w-8 h-[2px] bg-white/[0.1]" />
-        <div className="flex flex-col items-center gap-0.5 text-center leading-tight px-1">
-          <span className="text-[10px] font-bold tracking-wider uppercase text-white/50 tabular-nums">
-            {onlineMembers.length} Online
-          </span>
-          <span className="text-[9px] font-semibold tracking-wide text-emerald-300/80 tabular-nums">
-            {countdown.isChristmasDay ? 'Xmas Day!' : `${countdown.days}d Xmas`}
-          </span>
-        </div>
+        {/* Classic Discord horizontal separator */}
+        <div className="w-8 h-[2px] rounded-full bg-white/[0.12] shrink-0" />
 
         {/* Joined & Personal Servers */}
-        <div className="w-full flex-1 overflow-y-auto no-scrollbar flex flex-col items-center gap-2 pb-3">
+        <div className="w-full flex-1 min-h-0 overflow-y-auto no-scrollbar flex flex-col items-center gap-2 pb-2">
           {servers.map((srv) => {
             const isActiveSrv = activeSpace === 'server' && srv.id === server.id;
             const srvMentions = unreadMentionsByServer[srv.id] ?? 0;
@@ -1214,7 +1204,7 @@ export function AppShellPage({
                   {srvMentions > 0 && (
                     <span
                       aria-label={`${srvMentions} unread mention${srvMentions === 1 ? '' : 's'} in ${srv.name}`}
-                      className="pointer-events-none absolute -right-0.5 -bottom-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 border-2 border-[#0d0e12] text-white text-[10px] font-bold flex items-center justify-center tabular-nums shadow-[0_0_8px_rgba(244,63,94,0.6)]"
+                      className="pointer-events-none absolute -right-0.5 -bottom-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 border-2 border-[#0a0e15] text-white text-[10px] font-bold flex items-center justify-center tabular-nums shadow-[0_0_8px_rgba(244,63,94,0.6)]"
                     >
                       {srvMentions > 99 ? '99+' : srvMentions}
                     </span>
@@ -1266,57 +1256,46 @@ export function AppShellPage({
               <Compass className="w-5 h-5" />
             </button>
           </div>
-
-          {/* Download / Install Mobile & Desktop App Button (under Global) */}
-          {!isInstalled && (
-            <div className="relative w-full flex items-center justify-center group shrink-0">
-              <button
-                type="button"
-                onClick={async () => {
-                  if (isInIframe || !isInstallable || installState === 'installing') {
-                    setInstallModalOpen(true);
-                    return;
-                  }
-                  const accepted = await triggerPWAInstall();
-                  if (!accepted) {
-                    setInstallModalOpen(true);
-                  }
-                }}
-                title={
-                  installState === 'installing'
-                    ? 'Confirming app install...'
-                    : 'Download / Install App'
-                }
-                aria-label="Download / Install App"
-                className="relative w-12 h-12 rounded-[24px] hover:rounded-[16px] bg-white/[0.06] hover:bg-sky-500/20 border border-white/[0.1] hover:border-sky-400/45 text-sky-300/90 hover:text-sky-100 flex items-center justify-center transition-all duration-150 cursor-pointer"
-              >
-                <Download className="w-5 h-5" />
-                {installState === 'installing' ? (
-                  <span
-                    aria-hidden="true"
-                    className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-amber-400 animate-pulse shadow-[0_0_8px_rgba(251,191,36,0.9)]"
-                  />
-                ) : isInstallable ? (
-                  <span
-                    aria-hidden="true"
-                    className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.9)]"
-                  />
-                ) : null}
-              </button>
-            </div>
-          )}
         </div>
+
+        {/* Download / Install App pinned cleanly to bottom of rail */}
+        {!isInstalled && (
+          <div className="w-full pt-1 pb-3 flex flex-col items-center gap-2 border-t border-white/[0.06] shrink-0">
+            <button
+              type="button"
+              onClick={async () => {
+                if (isInIframe || !isInstallable || installState === 'installing') {
+                  setInstallModalOpen(true);
+                  return;
+                }
+                const accepted = await triggerPWAInstall();
+                if (!accepted) {
+                  setInstallModalOpen(true);
+                }
+              }}
+              title={
+                installState === 'installing'
+                  ? 'Confirming app install...'
+                  : 'Download / Install App'
+              }
+              aria-label="Download / Install App"
+              className="relative w-11 h-11 rounded-[22px] hover:rounded-[14px] bg-white/[0.05] hover:bg-sky-500/20 border border-white/[0.08] hover:border-sky-400/40 text-sky-300/90 hover:text-sky-100 flex items-center justify-center transition-all duration-150 cursor-pointer"
+            >
+              <Download className="w-4 h-4" />
+            </button>
+          </div>
+        )}
       </nav>
 
       {/* Classic Discord 240px left sidebar (expands to fill remaining width on mobile browse mode) */}
       <aside
         style={{
           backgroundColor:
-            activeSpace === 'server'
-              ? hexToRgba(theme.sidebarColor, Math.max(0.88, theme.surfaceOpacity))
+            activeSpace === 'server' && theme.sidebarColor !== '#121318'
+              ? hexToRgba(theme.sidebarColor, Math.min(0.82, Math.max(0.55, theme.surfaceOpacity)))
               : undefined,
         }}
-        className="flex-1 min-w-0 md:flex-none md:w-[240px] shrink-0 h-full bg-[#121318] border-r border-white/[0.08] flex flex-col relative pt-[env(safe-area-inset-top)] md:pt-0"
+        className="flex-1 min-w-0 md:flex-none md:w-[240px] shrink-0 h-full discord-glass-sidebar flex flex-col relative pt-[env(safe-area-inset-top)] md:pt-0"
       >
         {activeSpace === 'dms' ? (
           <>
@@ -1398,7 +1377,7 @@ export function AppShellPage({
                     }}
                   />
                   <div className="pointer-events-none absolute inset-x-0 top-0 h-16 bg-gradient-to-b from-black/70 via-black/30 to-transparent" />
-                  <div className="pointer-events-none absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-[#131313] via-[#131313]/45 to-transparent" />
+                  <div className="pointer-events-none absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-[#11151e]/95 via-[#11151e]/45 to-transparent" />
                   <button
                     type="button"
                     onClick={() => setServerMenuOpen((prev) => !prev)}
@@ -1447,9 +1426,9 @@ export function AppShellPage({
                 </div>
               )}
 
-              {/* Solid high-contrast Server Options Dropdown */}
+              {/* Frosted Glass Server Options Dropdown */}
               {serverMenuOpen && (
-                <div className="absolute left-2.5 right-2.5 top-[52px] z-50 bg-[#0e0f13]/98 backdrop-blur-md rounded-xl p-1.5 border border-white/20 shadow-[0_16px_40px_rgba(0,0,0,0.9)] space-y-1">
+                <div className="absolute left-2.5 right-2.5 top-[52px] z-50 discord-glass-popover rounded-xl p-1.5 space-y-1">
                   {canEditServer && (
                     <button
                       type="button"
@@ -1635,7 +1614,7 @@ export function AppShellPage({
         <div
           onMouseEnter={() => setUserBarHovered(true)}
           onMouseLeave={() => setUserBarHovered(false)}
-          className="relative h-[52px] shrink-0 px-2.5 bg-[#0e0e0e]/95 border-t border-white/[0.08] hidden md:flex items-center justify-between gap-2"
+          className="relative h-[52px] shrink-0 px-2.5 discord-glass-dock hidden md:flex items-center justify-between gap-2"
         >
           <button
             ref={userBarBtnRef}
@@ -1729,7 +1708,7 @@ export function AppShellPage({
       {mobilePanel === 'browse' && (
         <nav
           aria-label="Mobile Navigation"
-          className="md:hidden shrink-0 bg-[#0d0d0f]/98 border-t border-white/[0.1] px-2 pt-1.5 pb-[max(0.4rem,env(safe-area-inset-bottom))] grid grid-cols-4 gap-1 z-30"
+          className="md:hidden shrink-0 discord-glass-dock px-2 pt-1.5 pb-[max(0.4rem,env(safe-area-inset-bottom))] grid grid-cols-4 gap-1 z-30"
         >
           <button
             type="button"
@@ -1806,13 +1785,13 @@ export function AppShellPage({
       <section
         style={{
           backgroundColor:
-            activeSpace === 'server'
-              ? hexToRgba(theme.chatColor, Math.max(0.88, theme.surfaceOpacity))
+            activeSpace === 'server' && theme.chatColor !== '#16171d'
+              ? hexToRgba(theme.chatColor, Math.min(0.8, Math.max(0.48, theme.surfaceOpacity)))
               : undefined,
         }}
         className={`${
           mobilePanel === 'chat' ? 'flex' : 'hidden md:flex'
-        } flex-1 h-full bg-[#16171d] flex-col min-w-0 relative overflow-hidden`}
+        } flex-1 h-full discord-glass-chat flex-col min-w-0 relative overflow-hidden`}
       >
         {activeSpace === 'discover' ? (
           <GlobalServerDirectory
@@ -1831,10 +1810,7 @@ export function AppShellPage({
           />
         ) : (
           <>
-            {/* Draped Holiday Lights Bar & Atmospheric Server Theme Backdrop Effect */}
-            <div className="pointer-events-none absolute inset-x-0 top-0 z-20 opacity-85">
-              <ChristmasLightsBar bulbCount={16} />
-            </div>
+            {/* Atmospheric Server Theme Backdrop Effect */}
             {activeSpace === 'server' && theme.backgroundEffect === 'snowflakes' && (
               <div
                 aria-hidden="true"
@@ -1879,7 +1855,7 @@ export function AppShellPage({
                 />
               )}
 
-            <div className="relative z-10 min-h-12 shrink-0 px-2.5 sm:px-4 pt-[env(safe-area-inset-top)] border-b border-black/50 shadow-[0_1px_0_rgba(255,255,255,0.05)] flex items-center justify-between gap-2 sm:gap-3">
+            <div className="relative z-10 min-h-12 shrink-0 px-2.5 sm:px-4 pt-[env(safe-area-inset-top)] discord-glass-header flex items-center justify-between gap-2 sm:gap-3">
               <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0 flex-1">
                 <button
                   type="button"
@@ -1986,13 +1962,36 @@ export function AppShellPage({
                           }}
                           aria-label="Search Messages"
                           title="Search Messages (Ctrl+F)"
-                          className={`w-9 h-9 md:w-8 md:h-8 rounded-lg md:rounded-md flex items-center justify-center transition-colors shrink-0 cursor-pointer ${
+                          className={`sm:hidden w-9 h-9 rounded-lg flex items-center justify-center transition-colors shrink-0 cursor-pointer ${
                             searchDrawerOpen
                               ? 'text-sky-200 bg-sky-500/20'
                               : 'text-white/65 hover:text-white hover:bg-white/[0.08]'
                           }`}
                         >
                           <Search className="w-4 h-4" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setPinnedDrawerOpen(false);
+                            setSearchDrawerOpen((v) => {
+                              const next = !v;
+                              if (next) {
+                                requestAnimationFrame(() => searchInputRef.current?.focus());
+                              }
+                              return next;
+                            });
+                          }}
+                          aria-label="Search Messages"
+                          title="Search Messages (Ctrl+F)"
+                          className={`hidden sm:flex items-center justify-between w-36 h-6 px-2 mx-0.5 rounded bg-black/35 hover:bg-black/45 border text-xs transition-colors shrink-0 cursor-pointer ${
+                            searchDrawerOpen
+                              ? 'border-sky-400/50 text-sky-200'
+                              : 'border-white/[0.08] text-white/45 hover:text-white/75'
+                          }`}
+                        >
+                          <span className="truncate">Search</span>
+                          <Search className="w-3.5 h-3.5 shrink-0" />
                         </button>
                       </>
                     )}
@@ -2058,7 +2057,7 @@ export function AppShellPage({
             <div className="flex-1 min-h-0 relative flex flex-col">
               {/* Pinned Messages Popover Drawer */}
               {activeSpace === 'server' && activeChannel && pinnedDrawerOpen && (
-                <div className="absolute top-2 right-2 sm:right-4 z-40 w-[min(420px,calc(100vw-1rem))] max-h-[70dvh] rounded-2xl bg-[#111319] border border-white/15 shadow-2xl flex flex-col overflow-hidden">
+                <div className="absolute top-2 right-2 sm:right-4 z-40 w-[min(420px,calc(100vw-1rem))] max-h-[70dvh] rounded-2xl discord-glass-popover flex flex-col overflow-hidden">
                   <div className="px-4 py-3 border-b border-white/10 flex items-center justify-between">
                     <div className="flex items-center gap-2">
                       <Pin className="w-4 h-4 text-amber-300" />
@@ -2176,7 +2175,7 @@ export function AppShellPage({
 
               {/* In-Channel Search Popover Drawer */}
               {activeSpace === 'server' && activeChannel && searchDrawerOpen && (
-                <div className="absolute top-2 right-2 sm:right-4 z-40 w-[min(440px,calc(100vw-1rem))] max-h-[72dvh] rounded-2xl bg-[#111319] border border-white/15 shadow-2xl flex flex-col overflow-hidden">
+                <div className="absolute top-2 right-2 sm:right-4 z-40 w-[min(440px,calc(100vw-1rem))] max-h-[72dvh] rounded-2xl discord-glass-popover flex flex-col overflow-hidden">
                   <div className="p-3 border-b border-white/10 space-y-2">
                     <div className="flex items-center gap-2">
                       <div className="flex-1 flex items-center gap-2 rounded-xl bg-black/50 border border-white/15 focus-within:border-sky-400/60 px-3 h-9">
@@ -2419,7 +2418,7 @@ export function AppShellPage({
                               if (!showModActions) return null;
 
                               return (
-                                <div className="mt-2 rounded-xl bg-[#101116]/95 border border-white/15 p-2.5 space-y-2 shadow-xl">
+                                <div className="mt-2 rounded-xl discord-glass-popover p-2.5 space-y-2">
                                   {memberActionError && (
                                     <p className="text-xs font-medium text-rose-300">
                                       {memberActionError}
@@ -2545,18 +2544,21 @@ export function AppShellPage({
         <aside
           aria-label="Members"
           style={{
-            backgroundColor: hexToRgba(
-              theme.memberListColor,
-              Math.max(0.88, theme.surfaceOpacity),
-            ),
+            backgroundColor:
+              theme.memberListColor !== '#121318'
+                ? hexToRgba(
+                    theme.memberListColor,
+                    Math.min(0.82, Math.max(0.54, theme.surfaceOpacity)),
+                  )
+                : undefined,
           }}
           className={`${
             mobilePanel === 'members'
-              ? 'fixed inset-0 z-40 flex flex-col bg-[#121318] md:static md:w-[240px]'
+              ? 'fixed inset-0 z-40 flex flex-col discord-glass-memberlist md:static md:w-[240px]'
               : 'hidden md:block md:w-[240px]'
-          } shrink-0 h-full bg-[#121318] border-l border-white/[0.08] overflow-y-auto px-3 md:px-2 pt-[env(safe-area-inset-top)] md:pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] md:pb-4 space-y-5`}
+          } shrink-0 h-full discord-glass-memberlist overflow-y-auto px-3 md:px-2 pt-[env(safe-area-inset-top)] md:pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] md:pb-4 space-y-5`}
         >
-          <div className="md:hidden h-12 -mx-3 px-3 border-b border-white/[0.08] flex items-center justify-between shrink-0 bg-[#111113]/95">
+          <div className="md:hidden h-12 -mx-3 px-3 border-b border-white/[0.08] flex items-center justify-between shrink-0 discord-glass-header">
             <button
               type="button"
               onClick={() => setMobilePanel('chat')}
@@ -2633,6 +2635,10 @@ export function AppShellPage({
                           logoClass="w-6 h-6"
                           decorationAsset={memberDecoAsset}
                           decorationAnimate={isHovered}
+                        />
+                        <span
+                          aria-hidden="true"
+                          className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-400 border-2 border-[#0f131c]"
                         />
                       </div>
                       <div className="min-w-0 flex-1">
@@ -2724,6 +2730,10 @@ export function AppShellPage({
                         logoClass="w-6 h-6"
                         decorationAsset={memberDecoAsset}
                         decorationAnimate={isHovered}
+                      />
+                      <span
+                        aria-hidden="true"
+                        className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-400 border-2 border-[#0f131c]"
                       />
                     </div>
                     <div className="min-w-0 flex-1">
@@ -2952,7 +2962,7 @@ export function AppShellPage({
                       }
                     />
 
-                    <div className="mt-2 rounded-xl bg-[#101116]/95 border border-white/15 p-1.5 flex items-center gap-1.5 shadow-xl">
+                    <div className="mt-2 rounded-xl discord-glass-popover p-1.5 flex items-center gap-1.5">
                       <button
                         type="button"
                         onClick={() => {
@@ -3050,7 +3060,7 @@ export function AppShellPage({
                   animate={{ opacity: 1, y: 0, scale: 1 }}
                   exit={{ opacity: 0, y: -8, scale: 0.96 }}
                   transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
-                  className="pointer-events-auto mac-glass rounded-xl p-3 border border-amber-400/35 bg-[#101216]/95 shadow-2xl flex items-start gap-2.5"
+                  className="pointer-events-auto discord-glass-popover rounded-xl p-3 border border-amber-400/35 flex items-start gap-2.5"
                 >
                   <button
                     type="button"

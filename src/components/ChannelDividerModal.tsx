@@ -311,7 +311,7 @@ export function ChannelDividerModal({
         animate={{ opacity: 1, scale: 1, y: 0 }}
         transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
         onClick={(e) => e.stopPropagation()}
-        className="mac-glass w-full max-w-[980px] h-dvh sm:h-[86dvh] sm:max-h-[760px] rounded-none sm:rounded-2xl overflow-hidden flex flex-col border-0 sm:border sm:border-white/15 shadow-2xl"
+        className="discord-glass-popover w-full max-w-[980px] h-dvh sm:h-[86dvh] sm:max-h-[760px] rounded-none sm:rounded-2xl overflow-hidden flex flex-col border-0 sm:border shadow-2xl"
       >
         <input
           ref={emojiInputRef}
@@ -328,7 +328,7 @@ export function ChannelDividerModal({
         {/* Modal Body: Left Navigation Sidebar + Main Section Content */}
         <div className="flex-1 min-h-0 flex flex-col md:flex-row">
           {/* Left Navigation Sidebar (Mirrors ServerSettingsPage) */}
-          <aside className="w-full md:w-[250px] shrink-0 bg-[#0e0e0e]/90 border-b md:border-b-0 md:border-r border-white/[0.08] flex flex-col justify-between px-3.5 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] md:p-4 gap-3 md:gap-4 overflow-y-auto">
+          <aside className="w-full md:w-[250px] shrink-0 discord-glass-sidebar border-b md:border-b-0 flex flex-col justify-between px-3.5 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] md:p-4 gap-3 md:gap-4 overflow-y-auto">
             <div className="space-y-3 md:space-y-4">
               <div className="px-1 md:px-2 pt-0.5 flex items-start justify-between gap-2">
                 <div className="min-w-0">
@@ -370,10 +370,10 @@ export function ChannelDividerModal({
                           key={tab.id}
                           type="button"
                           onClick={() => setChannelSection(tab.id)}
-                          className={`px-2.5 py-2 rounded-lg text-[13.5px] flex items-center justify-between gap-2 transition-colors cursor-pointer shrink-0 ${
+                          className={`px-2.5 py-2 rounded-[6px] text-[13.5px] flex items-center justify-between gap-2 transition-colors cursor-pointer shrink-0 ${
                             active
-                              ? 'bg-white/[0.1] font-semibold text-white'
-                              : 'font-medium text-white/50 hover:text-white/85 hover:bg-white/[0.04]'
+                              ? 'bg-white/[0.13] font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
+                              : 'font-medium text-white/60 hover:text-white/90 hover:bg-white/[0.06]'
                           }`}
                         >
                           <span className="flex items-center gap-2 truncate">
@@ -401,10 +401,10 @@ export function ChannelDividerModal({
                           key={tab.id}
                           type="button"
                           onClick={() => setDividerSection(tab.id)}
-                          className={`px-2.5 py-2 rounded-lg text-[13.5px] flex items-center gap-2 transition-colors cursor-pointer shrink-0 ${
+                          className={`px-2.5 py-2 rounded-[6px] text-[13.5px] flex items-center gap-2 transition-colors cursor-pointer shrink-0 ${
                             active
-                              ? 'bg-white/[0.1] font-semibold text-white'
-                              : 'font-medium text-white/50 hover:text-white/85 hover:bg-white/[0.04]'
+                              ? 'bg-white/[0.13] font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
+                              : 'font-medium text-white/60 hover:text-white/90 hover:bg-white/[0.06]'
                           }`}
                         >
                           <Icon className="w-3.5 h-3.5 shrink-0" />
@@ -420,7 +420,7 @@ export function ChannelDividerModal({
               <span className="block px-1 text-[10px] font-bold uppercase tracking-wider text-white/45">
                 Live Preview
               </span>
-              <div className="w-full rounded-xl bg-[#131313] border border-white/12 overflow-hidden shadow-xl">
+              <div className="mac-glass-subtle w-full rounded-xl border border-white/12 overflow-hidden shadow-xl">
                 <div className="py-2.5 px-1 space-y-0.5">
                   {mode === 'channel' ? (
                     <>
@@ -457,10 +457,10 @@ export function ChannelDividerModal({
           </aside>
 
           {/* Right Scrollable Main Settings Pane */}
-          <main className="flex-1 min-w-0 min-h-0 overflow-y-auto bg-[#161616]/85 p-4 sm:p-8">
+          <main className="flex-1 min-w-0 min-h-0 overflow-y-auto discord-glass-chat p-4 sm:p-8">
             <div className="max-w-[640px] mx-auto space-y-5 sm:space-y-6">
               {/* Mobile Live Preview */}
-              <div className="md:hidden rounded-xl bg-[#131313] border border-white/12 p-2">
+              <div className="md:hidden mac-glass-subtle rounded-xl border border-white/12 p-2">
                 {mode === 'channel' ? (
                   <ChannelRowView item={previewChannel} active />
                 ) : (
@@ -511,7 +511,7 @@ export function ChannelDividerModal({
                   type="button"
                   onClick={onCancel}
                   aria-label="Close"
-                  className="hidden md:flex w-8 h-8 rounded-full border border-white/25 hover:border-white/70 text-white/70 hover:text-white bg-black/30 items-center justify-center transition-colors cursor-pointer shrink-0"
+                  className="hidden md:flex w-8 h-8 rounded-full discord-glass-input border text-white/70 hover:text-white items-center justify-center transition-colors cursor-pointer shrink-0"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -575,7 +575,7 @@ export function ChannelDividerModal({
                             if (error) setError('');
                           }}
                           placeholder="new-channel"
-                          className="w-full h-11 sm:h-10 px-3 rounded-lg bg-black/35 border border-white/15 text-[16px] sm:text-sm text-white placeholder:text-white/35 focus:outline-none focus:border-white/45"
+                          className="w-full h-11 sm:h-10 px-3 rounded-lg discord-glass-input border text-[16px] sm:text-sm text-white placeholder:text-white/35"
                         />
                       </div>
 
@@ -598,13 +598,13 @@ export function ChannelDividerModal({
                             }))
                           }
                           placeholder="» or ⚡"
-                          className="w-full h-11 sm:h-10 px-3 rounded-lg bg-black/35 border border-white/15 text-[16px] sm:text-sm text-white placeholder:text-white/35 focus:outline-none focus:border-white/45"
+                          className="w-full h-11 sm:h-10 px-3 rounded-lg discord-glass-input border text-[16px] sm:text-sm text-white placeholder:text-white/35"
                         />
                       </div>
                     </div>
 
                     {/* Channel Icon & Custom Emoji */}
-                    <div className="space-y-3 rounded-xl bg-black/30 border border-white/10 p-4">
+                    <div className="space-y-3 mac-glass-subtle rounded-xl border border-white/12 p-4">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <span className="text-[11px] font-bold uppercase tracking-wider text-white/70">
                           Channel Icon & Custom Emoji
@@ -717,7 +717,7 @@ export function ChannelDividerModal({
                             setChannelDraft((prev) => ({ ...prev, topic: e.target.value }))
                           }
                           placeholder="Share what happens in this channel"
-                          className="w-full h-11 sm:h-10 px-3 rounded-lg bg-black/35 border border-white/15 text-[16px] sm:text-sm text-white placeholder:text-white/35 focus:outline-none focus:border-white/45"
+                          className="w-full h-11 sm:h-10 px-3 rounded-lg discord-glass-input border text-[16px] sm:text-sm text-white placeholder:text-white/35"
                         />
                       </div>
 
@@ -740,7 +740,7 @@ export function ChannelDividerModal({
                             }))
                           }
                           placeholder="Shown at the top of this channel's chat history."
-                          className="w-full h-11 sm:h-10 px-3 rounded-lg bg-black/35 border border-white/15 text-[16px] sm:text-sm text-white placeholder:text-white/35 focus:outline-none focus:border-white/45"
+                          className="w-full h-11 sm:h-10 px-3 rounded-lg discord-glass-input border text-[16px] sm:text-sm text-white placeholder:text-white/35"
                         />
                       </div>
                     </div>
@@ -794,10 +794,10 @@ export function ChannelDividerModal({
                           onChange={(e) =>
                             setChannelDraft((prev) => ({ ...prev, font: e.target.value }))
                           }
-                          className="w-full h-10 px-3 rounded-lg bg-[#0d0e10] border border-white/15 text-sm text-white focus:outline-none focus:border-white/45 cursor-pointer"
+                          className="w-full h-10 px-3 rounded-lg discord-glass-input border text-sm text-white cursor-pointer"
                         >
                           {SERVER_FONTS.map((f) => (
-                            <option key={f.id} value={f.id} className="bg-[#111111]">
+                            <option key={f.id} value={f.id} className="bg-[#12161f]">
                               {f.label}
                             </option>
                           ))}
@@ -818,12 +818,12 @@ export function ChannelDividerModal({
                                 textTransform: e.target.value as ServerChannelItem['textTransform'],
                               }))
                             }
-                            className="flex-1 h-10 px-2.5 rounded-lg bg-[#0d0e10] border border-white/15 text-xs text-white focus:outline-none focus:border-white/45 cursor-pointer"
+                            className="flex-1 h-10 px-2.5 rounded-lg discord-glass-input border text-xs text-white cursor-pointer"
                           >
-                            <option value="none" className="bg-[#111]">Normal</option>
-                            <option value="uppercase" className="bg-[#111]">UPPERCASE</option>
-                            <option value="lowercase" className="bg-[#111]">lowercase</option>
-                            <option value="capitalize" className="bg-[#111]">Capitalize</option>
+                            <option value="none" className="bg-[#12161f]">Normal</option>
+                            <option value="uppercase" className="bg-[#12161f]">UPPERCASE</option>
+                            <option value="lowercase" className="bg-[#12161f]">lowercase</option>
+                            <option value="capitalize" className="bg-[#12161f]">Capitalize</option>
                           </select>
                           <button
                             type="button"
@@ -833,7 +833,7 @@ export function ChannelDividerModal({
                             className={`h-10 px-3 rounded-lg border text-xs font-serif italic cursor-pointer transition-colors ${
                               channelDraft.italic
                                 ? 'bg-white/[0.14] border-white/45 text-white'
-                                : 'bg-black/35 border-white/15 text-white/60 hover:text-white'
+                                : 'bg-white/[0.04] border-white/15 text-white/60 hover:text-white'
                             }`}
                           >
                             Italic
@@ -844,12 +844,12 @@ export function ChannelDividerModal({
 
                     {/* Color Fill & Glow */}
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      <div className="rounded-xl bg-black/30 border border-white/10 p-3.5 space-y-3">
+                      <div className="mac-glass-subtle rounded-xl border border-white/12 p-3.5 space-y-3">
                         <div className="flex items-center justify-between">
                           <span className="text-[11px] font-bold uppercase tracking-wider text-white/70">
                             Color Fill
                           </span>
-                          <div className="flex items-center gap-1 bg-black/45 p-0.5 rounded-lg border border-white/10">
+                          <div className="flex items-center gap-1 bg-black/35 p-0.5 rounded-lg border border-white/10">
                             {(['solid', 'gradient'] as const).map((m) => (
                               <button
                                 key={m}
@@ -864,7 +864,7 @@ export function ChannelDividerModal({
                                 }
                                 className={`px-2.5 py-1 rounded text-[11px] font-semibold capitalize cursor-pointer ${
                                   (channelDraft.fillMode || 'solid') === m
-                                    ? 'bg-neutral-600 text-white'
+                                    ? 'bg-white/[0.18] border border-white/25 text-white'
                                     : 'text-white/55 hover:text-white'
                                 }`}
                               >
@@ -941,7 +941,7 @@ export function ChannelDividerModal({
                                 }
                                 className={`px-2.5 py-0.5 rounded text-[11px] font-semibold cursor-pointer ${
                                   channelDraft.animated
-                                    ? 'bg-neutral-600 text-white'
+                                    ? 'bg-white/[0.18] border border-white/25 text-white'
                                     : 'bg-white/10 text-white/55'
                                 }`}
                               >
@@ -952,7 +952,7 @@ export function ChannelDividerModal({
                         )}
                       </div>
 
-                      <div className="rounded-xl bg-black/30 border border-white/10 p-3.5 space-y-3">
+                      <div className="mac-glass-subtle rounded-xl border border-white/12 p-3.5 space-y-3">
                         <div className="flex items-center justify-between">
                           <span className="text-[11px] font-bold uppercase tracking-wider text-white/70">
                             Text Glow
@@ -967,7 +967,7 @@ export function ChannelDividerModal({
                             }
                             className={`px-2.5 py-0.5 rounded text-[11px] font-semibold cursor-pointer ${
                               channelDraft.glowEnabled
-                                ? 'bg-neutral-600 text-white'
+                                ? 'bg-white/[0.18] border border-white/25 text-white'
                                 : 'bg-white/10 text-white/55'
                             }`}
                           >
@@ -1020,7 +1020,7 @@ export function ChannelDividerModal({
                     </div>
 
                     {/* Row Card, Border & Right Badge */}
-                    <div className="rounded-xl bg-black/30 border border-white/10 p-4 space-y-3">
+                    <div className="mac-glass-subtle rounded-xl border border-white/12 p-4 space-y-3">
                       <span className="block text-[11px] font-bold uppercase tracking-wider text-white/70">
                         Row Card, Border & Right Badge
                       </span>
@@ -1036,10 +1036,10 @@ export function ChannelDividerModal({
                                 borderStyle: e.target.value as ChannelBorderStyle,
                               }))
                             }
-                            className="w-full h-9 px-2.5 rounded-lg bg-[#0d0e10] border border-white/15 text-xs text-white cursor-pointer"
+                            className="w-full h-9 px-2.5 rounded-lg discord-glass-input border text-xs text-white cursor-pointer"
                           >
                             {BORDER_STYLE_OPTIONS.map((opt) => (
-                              <option key={opt.id} value={opt.id} className="bg-[#111]">
+                              <option key={opt.id} value={opt.id} className="bg-[#12161f]">
                                 {opt.label}
                               </option>
                             ))}
@@ -1104,7 +1104,7 @@ export function ChannelDividerModal({
                                 }))
                               }
                               placeholder="NEW"
-                              className="h-10 sm:h-9 px-2.5 rounded-lg bg-black/40 border border-white/15 text-[16px] sm:text-xs text-white placeholder:text-white/30"
+                              className="h-10 sm:h-9 px-2.5 rounded-lg discord-glass-input border text-[16px] sm:text-xs text-white placeholder:text-white/30"
                             />
                             <CustomColorPicker
                               ariaLabel="Badge color"
@@ -1125,7 +1125,7 @@ export function ChannelDividerModal({
                 ) : channelSection === 'permissions' ? (
                   <div className="space-y-4">
                     {/* Read-Only Lock */}
-                    <div className="flex items-center justify-between rounded-xl bg-black/30 border border-white/10 px-4 py-3">
+                    <div className="mac-glass-subtle flex items-center justify-between rounded-xl border border-white/12 px-4 py-3">
                       <div className="flex items-center gap-2.5">
                         <Lock className="w-4 h-4 text-white/65 shrink-0" />
                         <div>
@@ -1144,7 +1144,7 @@ export function ChannelDividerModal({
                         }
                         className={`px-3 py-1 rounded-md text-xs font-semibold cursor-pointer transition-colors shrink-0 ${
                           channelDraft.locked
-                            ? 'bg-neutral-600 text-white'
+                            ? 'bg-white/[0.18] border border-white/25 text-white'
                             : 'bg-white/10 text-white/55'
                         }`}
                       >
@@ -1153,7 +1153,7 @@ export function ChannelDividerModal({
                     </div>
 
                     {/* Who Can See This Channel */}
-                    <div className="rounded-xl bg-black/30 border border-white/10 p-4 space-y-4">
+                    <div className="mac-glass-subtle rounded-xl border border-white/12 p-4 space-y-4">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex items-center gap-2.5">
                           {channelDraft.isPrivate ? (
@@ -1173,7 +1173,7 @@ export function ChannelDividerModal({
                           </div>
                         </div>
 
-                        <div className="flex items-center gap-1 bg-black/45 p-0.5 rounded-lg border border-white/10">
+                        <div className="flex items-center gap-1 bg-black/35 p-0.5 rounded-lg border border-white/10">
                           <button
                             type="button"
                             onClick={() =>
@@ -1181,7 +1181,7 @@ export function ChannelDividerModal({
                             }
                             className={`px-2.5 py-1 rounded text-[11px] font-semibold cursor-pointer transition-colors ${
                               !channelDraft.isPrivate
-                                ? 'bg-neutral-600 text-white'
+                                ? 'bg-white/[0.18] border border-white/25 text-white'
                                 : 'text-white/55 hover:text-white'
                             }`}
                           >
@@ -1194,7 +1194,7 @@ export function ChannelDividerModal({
                             }
                             className={`px-2.5 py-1 rounded text-[11px] font-semibold cursor-pointer transition-colors ${
                               channelDraft.isPrivate
-                                ? 'bg-neutral-600 text-white'
+                                ? 'bg-white/[0.18] border border-white/25 text-white'
                                 : 'text-white/55 hover:text-white'
                             }`}
                           >
@@ -1276,7 +1276,7 @@ export function ChannelDividerModal({
                                     value={memberSearch}
                                     onChange={(e) => setMemberSearch(e.target.value)}
                                     placeholder="Search members who can see this channel..."
-                                    className="w-full h-10 sm:h-8 pl-8 pr-3 rounded-lg bg-black/45 border border-white/12 text-[16px] sm:text-xs text-white placeholder:text-white/35 focus:outline-none focus:border-white/40"
+                                    className="w-full h-10 sm:h-8 pl-8 pr-3 rounded-lg discord-glass-input border text-[16px] sm:text-xs text-white placeholder:text-white/35"
                                   />
                                 </div>
                                 <div className="max-h-40 overflow-y-auto space-y-1 pr-0.5">
@@ -1342,7 +1342,7 @@ export function ChannelDividerModal({
                     </div>
 
                     {/* Roles Who Can't See This Channel */}
-                    <div className="rounded-xl bg-black/30 border border-white/10 p-4 space-y-2.5">
+                    <div className="mac-glass-subtle rounded-xl border border-white/12 p-4 space-y-2.5">
                       <div>
                         <span className="block text-xs font-semibold text-white">
                           Roles Who Can&apos;t See This Channel
@@ -1403,7 +1403,7 @@ export function ChannelDividerModal({
                 ) : (
                   /* Slowmode Section */
                   <div className="space-y-4">
-                    <div className="rounded-xl bg-black/30 border border-white/10 p-4 space-y-4">
+                    <div className="mac-glass-subtle rounded-xl border border-white/12 p-4 space-y-4">
                       <div className="flex items-center justify-between gap-2">
                         <div className="flex items-center gap-2.5">
                           <div className="w-8 h-8 rounded-lg bg-sky-500/15 border border-sky-400/25 flex items-center justify-center text-sky-300 shrink-0">
@@ -1532,7 +1532,7 @@ export function ChannelDividerModal({
                           setDividerDraft((prev) => ({ ...prev, label: e.target.value }))
                         }
                         placeholder="e.g. Community or leave blank"
-                        className="w-full h-11 sm:h-10 px-3 rounded-lg bg-black/35 border border-white/15 text-[16px] sm:text-sm text-white placeholder:text-white/35 focus:outline-none focus:border-white/45"
+                        className="w-full h-11 sm:h-10 px-3 rounded-lg discord-glass-input border text-[16px] sm:text-sm text-white placeholder:text-white/35"
                       />
                     </div>
 
@@ -1636,10 +1636,10 @@ export function ChannelDividerModal({
                         onChange={(e) =>
                           setDividerDraft((prev) => ({ ...prev, font: e.target.value }))
                         }
-                        className="w-full h-10 px-3 rounded-lg bg-[#0d0e10] border border-white/15 text-sm text-white focus:outline-none focus:border-white/45 cursor-pointer"
+                        className="w-full h-10 px-3 rounded-lg discord-glass-input border text-sm text-white cursor-pointer"
                       >
                         {SERVER_FONTS.map((f) => (
-                          <option key={f.id} value={f.id} className="bg-[#111111]">
+                          <option key={f.id} value={f.id} className="bg-[#12161f]">
                             {f.label}
                           </option>
                         ))}
@@ -1761,7 +1761,7 @@ export function ChannelDividerModal({
                   </div>
 
                   {/* Line Thickness, Opacity & Tracking */}
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 rounded-xl bg-black/30 border border-white/10 p-3.5">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mac-glass-subtle rounded-xl border border-white/12 p-3.5">
                     <CustomSlider
                       label="Line Thickness"
                       min={1}
@@ -1797,7 +1797,7 @@ export function ChannelDividerModal({
                   </div>
 
                   {/* Glow & Shimmer Controls */}
-                  <div className="rounded-xl bg-black/30 border border-white/10 p-3.5 space-y-3">
+                  <div className="mac-glass-subtle rounded-xl border border-white/12 p-3.5 space-y-3">
                     <div className="flex flex-wrap items-center justify-between gap-3">
                       <div className="flex items-center gap-2 text-xs font-semibold text-white">
                         <Sparkles className="w-3.5 h-3.5 text-white/75" />
@@ -1814,7 +1814,7 @@ export function ChannelDividerModal({
                           }
                           className={`px-3 py-1 rounded-md text-xs font-semibold cursor-pointer transition-colors ${
                             dividerDraft.animated
-                              ? 'bg-neutral-600 text-white'
+                              ? 'bg-white/[0.18] border border-white/25 text-white'
                               : 'bg-white/10 text-white/55'
                           }`}
                         >
@@ -1830,7 +1830,7 @@ export function ChannelDividerModal({
                           }
                           className={`px-3 py-1 rounded-md text-xs font-semibold cursor-pointer transition-colors ${
                             dividerDraft.glowEnabled
-                              ? 'bg-neutral-600 text-white'
+                              ? 'bg-white/[0.18] border border-white/25 text-white'
                               : 'bg-white/10 text-white/55'
                           }`}
                         >
@@ -1874,7 +1874,7 @@ export function ChannelDividerModal({
         </div>
 
         {/* Anchored Bottom Footer */}
-        <div className="px-4 sm:px-6 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:py-3.5 bg-black/35 border-t border-white/10 flex items-center justify-end gap-2.5 shrink-0">
+        <div className="px-4 sm:px-6 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:py-3.5 discord-glass-dock border-t border-white/10 flex items-center justify-end gap-2.5 shrink-0">
           <button
             type="button"
             onClick={onCancel}
@@ -1886,7 +1886,11 @@ export function ChannelDividerModal({
             type="button"
             onClick={handleConfirm}
             disabled={saving}
-            className="px-5 py-2.5 sm:py-2 rounded-lg text-sm font-semibold text-white bg-neutral-600 hover:bg-neutral-500 border border-white/15 transition-colors cursor-pointer disabled:opacity-60"
+            className={`px-5 py-2.5 sm:py-2 rounded-lg text-sm font-semibold text-white border transition-colors cursor-pointer disabled:opacity-60 ${
+              isEditing
+                ? 'bg-emerald-600/85 hover:bg-emerald-500/90 border-emerald-300/35'
+                : 'bg-[#5865F2]/85 hover:bg-[#5865F2] border-indigo-300/35'
+            }`}
           >
             {saving ? 'Saving...' : isEditing ? 'Save Changes' : 'Create'}
           </button>

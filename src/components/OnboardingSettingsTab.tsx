@@ -256,7 +256,7 @@ export function OnboardingSettingsTab({
       </div>
 
       {/* Master Enable Toggle & Welcome Copy */}
-      <div className="rounded-2xl bg-[#111217] border border-white/12 p-4 sm:p-5 space-y-5">
+      <div className="rounded-2xl mac-glass-subtle p-4 sm:p-5 space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <p className="text-sm font-semibold text-white">Enable Server Onboarding</p>
@@ -310,7 +310,7 @@ export function OnboardingSettingsTab({
                 })
               }
               placeholder={`Welcome to ${serverName || 'the server'}!`}
-              className="w-full h-10 px-3 rounded-lg bg-black/40 border border-white/15 text-sm text-white placeholder:text-white/35 focus:outline-none focus:border-white/40"
+              className="w-full h-10 px-3 rounded-lg discord-glass-input text-[16px] sm:text-sm text-white placeholder:text-white/35 focus:outline-none focus:border-white/40"
             />
           </div>
 
@@ -333,7 +333,7 @@ export function OnboardingSettingsTab({
                 })
               }
               placeholder="Pick your roles and customize your channels."
-              className="w-full h-10 px-3 rounded-lg bg-black/40 border border-white/15 text-sm text-white placeholder:text-white/35 focus:outline-none focus:border-white/40"
+              className="w-full h-10 px-3 rounded-lg discord-glass-input text-[16px] sm:text-sm text-white placeholder:text-white/35 focus:outline-none focus:border-white/40"
             />
           </div>
         </div>
@@ -454,7 +454,7 @@ export function OnboardingSettingsTab({
             {onboarding.prompts.map((prompt, pIdx) => (
               <div
                 key={prompt.id}
-                className="rounded-2xl bg-[#111217] border border-white/12 p-4 sm:p-5 space-y-4"
+                className="rounded-2xl mac-glass-subtle p-4 sm:p-5 space-y-4"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-white/[0.08]">
                   <div className="flex items-center gap-2">
@@ -535,7 +535,7 @@ export function OnboardingSettingsTab({
                         updatePrompt(prompt.id, { title: e.target.value })
                       }
                       placeholder="What do you want to do here?"
-                      className="w-full h-9 px-3 rounded-lg bg-black/40 border border-white/15 text-sm text-white placeholder:text-white/35 focus:outline-none focus:border-white/40"
+                      className="w-full h-9 px-3 rounded-lg discord-glass-input text-[16px] sm:text-sm text-white placeholder:text-white/35 focus:outline-none focus:border-white/40"
                     />
                   </div>
                   <div className="space-y-1">
@@ -550,7 +550,7 @@ export function OnboardingSettingsTab({
                         updatePrompt(prompt.id, { subtitle: e.target.value })
                       }
                       placeholder="Select any options that fit you."
-                      className="w-full h-9 px-3 rounded-lg bg-black/40 border border-white/15 text-sm text-white placeholder:text-white/35 focus:outline-none focus:border-white/40"
+                      className="w-full h-9 px-3 rounded-lg discord-glass-input text-[16px] sm:text-sm text-white placeholder:text-white/35 focus:outline-none focus:border-white/40"
                     />
                   </div>
                 </div>
@@ -601,7 +601,7 @@ export function OnboardingSettingsTab({
                                     })
                                   }
                                   aria-label="Option emoji"
-                                  className="w-12 h-9 px-2 rounded-lg bg-black/45 border border-white/15 text-center text-sm text-white focus:outline-none focus:border-white/40"
+                                  className="w-12 h-9 px-2 rounded-lg discord-glass-input text-center text-[16px] sm:text-sm text-white focus:outline-none focus:border-white/40"
                                 />
                               </div>
                             </div>
@@ -620,7 +620,7 @@ export function OnboardingSettingsTab({
                                   })
                                 }
                                 placeholder="e.g. Gamer"
-                                className="w-full h-9 px-2.5 rounded-lg bg-black/45 border border-white/15 text-xs text-white placeholder:text-white/35 focus:outline-none focus:border-white/40"
+                                className="w-full h-9 px-2.5 rounded-lg discord-glass-input text-[16px] sm:text-xs text-white placeholder:text-white/35 focus:outline-none focus:border-white/40"
                               />
                             </div>
 
@@ -638,7 +638,7 @@ export function OnboardingSettingsTab({
                                   })
                                 }
                                 placeholder="Optional details shown on the card"
-                                className="w-full h-9 px-2.5 rounded-lg bg-black/45 border border-white/15 text-xs text-white placeholder:text-white/35 focus:outline-none focus:border-white/40"
+                                className="w-full h-9 px-2.5 rounded-lg discord-glass-input text-[16px] sm:text-xs text-white placeholder:text-white/35 focus:outline-none focus:border-white/40"
                               />
                             </div>
 

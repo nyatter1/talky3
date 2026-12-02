@@ -126,7 +126,7 @@ export function AccountSwitcherModal({
         exit={{ opacity: 0, scale: 0.96, y: 8 }}
         transition={{ duration: 0.14, ease: [0.16, 1, 0.3, 1] }}
         onClick={(e) => e.stopPropagation()}
-        className="mac-glass w-full max-w-[420px] rounded-2xl border border-white/15 p-5 shadow-2xl space-y-4"
+        className="discord-glass-popover w-full max-w-[420px] rounded-2xl p-5 shadow-2xl space-y-4"
       >
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
@@ -259,7 +259,7 @@ export function AccountSwitcherModal({
           </>
         ) : (
           <form onSubmit={handleSubmitAdd} className="space-y-3.5" noValidate>
-            <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-black/40 border border-white/12">
+            <div className="mac-glass-subtle grid grid-cols-2 gap-1 p-1 rounded-xl border border-white/12">
               <button
                 type="button"
                 onClick={() => {
@@ -309,7 +309,7 @@ export function AccountSwitcherModal({
                     }}
                     autoComplete="username"
                     autoFocus
-                    className="w-full h-10 px-3 rounded-lg bg-black/35 border border-white/15 text-sm text-white placeholder:text-white/30 focus:outline-none focus:border-white/45"
+                    className="w-full h-10 px-3 rounded-lg discord-glass-input border text-[16px] sm:text-sm text-white placeholder:text-white/30"
                   />
                 </div>
                 <div className="space-y-1.5">
@@ -328,7 +328,7 @@ export function AccountSwitcherModal({
                       if (error) setError('');
                     }}
                     autoComplete="current-password"
-                    className="w-full h-10 px-3 rounded-lg bg-black/35 border border-white/15 text-sm text-white placeholder:text-white/30 focus:outline-none focus:border-white/45"
+                    className="w-full h-10 px-3 rounded-lg discord-glass-input border text-[16px] sm:text-sm text-white placeholder:text-white/30"
                   />
                 </div>
               </>
@@ -358,7 +358,7 @@ export function AccountSwitcherModal({
                       setRegEmail(e.target.value);
                       if (error) setError('');
                     }}
-                    className="w-full h-10 px-3 rounded-lg bg-black/35 border border-white/15 text-sm text-white focus:outline-none focus:border-white/45 disabled:opacity-45"
+                    className="w-full h-10 px-3 rounded-lg discord-glass-input border text-[16px] sm:text-sm text-white disabled:opacity-45"
                   />
                 </div>
                 <div className="grid grid-cols-2 gap-2.5">
@@ -375,7 +375,7 @@ export function AccountSwitcherModal({
                       disabled={isBetaFull}
                       value={regDisplayName}
                       onChange={(e) => setRegDisplayName(e.target.value)}
-                      className="w-full h-10 px-3 rounded-lg bg-black/35 border border-white/15 text-sm text-white focus:outline-none focus:border-white/45 disabled:opacity-45"
+                      className="w-full h-10 px-3 rounded-lg discord-glass-input border text-[16px] sm:text-sm text-white disabled:opacity-45"
                     />
                   </div>
                   <div className="space-y-1.5">
@@ -394,7 +394,7 @@ export function AccountSwitcherModal({
                         setRegUsername(e.target.value);
                         if (error) setError('');
                       }}
-                      className="w-full h-10 px-3 rounded-lg bg-black/35 border border-white/15 text-sm text-white focus:outline-none focus:border-white/45 disabled:opacity-45"
+                      className="w-full h-10 px-3 rounded-lg discord-glass-input border text-[16px] sm:text-sm text-white disabled:opacity-45"
                     />
                   </div>
                 </div>
@@ -414,7 +414,7 @@ export function AccountSwitcherModal({
                       setRegPassword(e.target.value);
                       if (error) setError('');
                     }}
-                    className="w-full h-10 px-3 rounded-lg bg-black/35 border border-white/15 text-sm text-white focus:outline-none focus:border-white/45 disabled:opacity-45"
+                    className="w-full h-10 px-3 rounded-lg discord-glass-input border text-[16px] sm:text-sm text-white disabled:opacity-45"
                   />
                 </div>
               </>
@@ -429,7 +429,7 @@ export function AccountSwitcherModal({
             <button
               type="submit"
               disabled={submitting || (addMode === 'register' && isBetaFull)}
-              className="w-full h-10 mac-glass-button glass-sheen-layer rounded-xl text-xs font-semibold text-white cursor-pointer disabled:opacity-50"
+              className="w-full h-10 bg-[#5865F2]/85 hover:bg-[#5865F2] border border-indigo-300/35 rounded-xl text-xs font-semibold text-white transition-colors cursor-pointer disabled:opacity-50"
             >
               {submitting
                 ? addMode === 'login'

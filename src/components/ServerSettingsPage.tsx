@@ -545,7 +545,7 @@ export function ServerSettingsPage({
   }
 
   return (
-    <div className="h-dvh w-full overflow-hidden flex flex-col md:flex-row bg-[#0a0b0e] select-none">
+    <div className="h-dvh w-full overflow-hidden flex flex-col md:flex-row discord-glass-backdrop select-none">
       {/* Hidden file inputs */}
       <input
         ref={iconInputRef}
@@ -572,9 +572,9 @@ export function ServerSettingsPage({
       <aside
         className={`${
           mobileShowNav ? 'flex flex-1 min-h-0' : 'hidden md:flex'
-        } md:flex-none md:w-[230px] lg:w-[260px] shrink-0 h-full bg-[#101116] border-r border-white/[0.08] flex-col md:flex-row md:justify-end overflow-y-auto`}
+        } md:flex-none md:w-[232px] lg:w-[260px] shrink-0 h-full discord-glass-sidebar flex-col md:flex-row md:justify-end overflow-y-auto`}
       >
-        <div className="md:hidden h-12 shrink-0 px-4 pt-[env(safe-area-inset-top)] border-b border-white/[0.08] flex items-center justify-between bg-[#0e0e0e]/95 sticky top-0 z-10">
+        <div className="md:hidden h-12 shrink-0 px-4 pt-[env(safe-area-inset-top)] flex items-center justify-between discord-glass-header sticky top-0 z-10">
           <span
             className="text-sm font-bold text-white truncate"
             style={{ fontFamily: 'var(--font-display)' }}
@@ -591,19 +591,19 @@ export function ServerSettingsPage({
           </button>
         </div>
 
-        <div className="w-full md:max-w-[210px] py-5 md:py-10 px-4 space-y-1">
-          <p className="px-2 pb-1 text-[11px] font-bold uppercase tracking-wider text-white/45 truncate">
-            {draft.name || 'Talky HQ'}
-          </p>
+        <div className="w-full md:max-w-[208px] py-5 md:py-12 px-3 space-y-0.5">
           {canEditOverview && (
             <>
+              <p className="px-2.5 pb-1.5 text-[11px] font-bold uppercase tracking-wider text-white/45 truncate">
+                {draft.name || 'Server Settings'}
+              </p>
               <button
                 type="button"
                 onClick={() => selectServerTab('overview')}
-                className={`w-full text-left px-2.5 md:px-2 py-2.5 md:py-1.5 rounded-lg md:rounded-none text-[15px] flex items-center justify-between transition-colors cursor-pointer ${
+                className={`w-full text-left px-2.5 py-2 md:py-1.5 rounded-[6px] text-[15px] flex items-center justify-between transition-colors cursor-pointer ${
                   activeTab === 'overview'
-                    ? 'font-semibold text-white bg-white/[0.06] md:bg-transparent'
-                    : 'font-medium text-white/60 md:text-white/45 hover:text-white/80'
+                    ? 'font-semibold text-white bg-white/[0.13] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
+                    : 'font-medium text-white/60 hover:text-white/90 hover:bg-white/[0.06]'
                 }`}
               >
                 <span>Overview</span>
@@ -612,10 +612,10 @@ export function ServerSettingsPage({
               <button
                 type="button"
                 onClick={() => selectServerTab('name-style')}
-                className={`w-full text-left px-2.5 md:px-2 py-2.5 md:py-1.5 rounded-lg md:rounded-none text-[15px] flex items-center justify-between transition-colors cursor-pointer ${
+                className={`w-full text-left px-2.5 py-2 md:py-1.5 rounded-[6px] text-[15px] flex items-center justify-between transition-colors cursor-pointer ${
                   activeTab === 'name-style'
-                    ? 'font-semibold text-white bg-white/[0.06] md:bg-transparent'
-                    : 'font-medium text-white/60 md:text-white/45 hover:text-white/80'
+                    ? 'font-semibold text-white bg-white/[0.13] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
+                    : 'font-medium text-white/60 hover:text-white/90 hover:bg-white/[0.06]'
                 }`}
               >
                 <span>Server Name</span>
@@ -624,10 +624,10 @@ export function ServerSettingsPage({
               <button
                 type="button"
                 onClick={() => selectServerTab('theme')}
-                className={`w-full text-left px-2.5 md:px-2 py-2.5 md:py-1.5 rounded-lg md:rounded-none text-[15px] flex items-center justify-between transition-colors cursor-pointer ${
+                className={`w-full text-left px-2.5 py-2 md:py-1.5 rounded-[6px] text-[15px] flex items-center justify-between transition-colors cursor-pointer ${
                   activeTab === 'theme'
-                    ? 'font-semibold text-white bg-white/[0.06] md:bg-transparent'
-                    : 'font-medium text-white/60 md:text-white/45 hover:text-white/80'
+                    ? 'font-semibold text-white bg-white/[0.13] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
+                    : 'font-medium text-white/60 hover:text-white/90 hover:bg-white/[0.06]'
                 }`}
               >
                 <span>Appearance &amp; Theme</span>
@@ -635,61 +635,77 @@ export function ServerSettingsPage({
               </button>
             </>
           )}
-          {canEditChannels && (
-            <button
-              type="button"
-              onClick={() => selectServerTab('channels')}
-              className={`w-full text-left px-2.5 md:px-2 py-2.5 md:py-1.5 rounded-lg md:rounded-none text-[15px] flex items-center justify-between transition-colors cursor-pointer ${
-                activeTab === 'channels'
-                  ? 'font-semibold text-white bg-white/[0.06] md:bg-transparent'
-                  : 'font-medium text-white/60 md:text-white/45 hover:text-white/80'
-              }`}
-            >
-              <span>Channels &amp; Dividers</span>
-              <ChevronRight className="w-4 h-4 text-white/35 md:hidden" />
-            </button>
+
+          {(canEditChannels || canEditRoles) && (
+            <div className={canEditOverview ? 'border-t border-white/[0.08] pt-3 mt-3 space-y-0.5' : 'space-y-0.5'}>
+              <p className="px-2.5 pb-1.5 text-[11px] font-bold uppercase tracking-wider text-white/45">
+                Channels &amp; Roles
+              </p>
+              {canEditChannels && (
+                <button
+                  type="button"
+                  onClick={() => selectServerTab('channels')}
+                  className={`w-full text-left px-2.5 py-2 md:py-1.5 rounded-[6px] text-[15px] flex items-center justify-between transition-colors cursor-pointer ${
+                    activeTab === 'channels'
+                      ? 'font-semibold text-white bg-white/[0.13] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
+                      : 'font-medium text-white/60 hover:text-white/90 hover:bg-white/[0.06]'
+                  }`}
+                >
+                  <span>Channels &amp; Dividers</span>
+                  <ChevronRight className="w-4 h-4 text-white/35 md:hidden" />
+                </button>
+              )}
+              {canEditRoles && (
+                <button
+                  type="button"
+                  onClick={() => selectServerTab('roles')}
+                  className={`w-full text-left px-2.5 py-2 md:py-1.5 rounded-[6px] text-[15px] flex items-center justify-between transition-colors cursor-pointer ${
+                    activeTab === 'roles'
+                      ? 'font-semibold text-white bg-white/[0.13] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
+                      : 'font-medium text-white/60 hover:text-white/90 hover:bg-white/[0.06]'
+                  }`}
+                >
+                  <span>Roles</span>
+                  <ChevronRight className="w-4 h-4 text-white/35 md:hidden" />
+                </button>
+              )}
+            </div>
           )}
-          {canEditRoles && (
-            <button
-              type="button"
-              onClick={() => selectServerTab('roles')}
-              className={`w-full text-left px-2.5 md:px-2 py-2.5 md:py-1.5 rounded-lg md:rounded-none text-[15px] flex items-center justify-between transition-colors cursor-pointer ${
-                activeTab === 'roles'
-                  ? 'font-semibold text-white bg-white/[0.06] md:bg-transparent'
-                  : 'font-medium text-white/60 md:text-white/45 hover:text-white/80'
-              }`}
-            >
-              <span>Roles</span>
-              <ChevronRight className="w-4 h-4 text-white/35 md:hidden" />
-            </button>
-          )}
-          {canEditOnboarding && (
-            <button
-              type="button"
-              onClick={() => selectServerTab('onboarding')}
-              className={`w-full text-left px-2.5 md:px-2 py-2.5 md:py-1.5 rounded-lg md:rounded-none text-[15px] flex items-center justify-between transition-colors cursor-pointer ${
-                activeTab === 'onboarding'
-                  ? 'font-semibold text-white bg-white/[0.06] md:bg-transparent'
-                  : 'font-medium text-white/60 md:text-white/45 hover:text-white/80'
-              }`}
-            >
-              <span>Onboarding</span>
-              <ChevronRight className="w-4 h-4 text-white/35 md:hidden" />
-            </button>
-          )}
-          {canEditAutoMod && (
-            <button
-              type="button"
-              onClick={() => selectServerTab('automod')}
-              className={`w-full text-left px-2.5 md:px-2 py-2.5 md:py-1.5 rounded-lg md:rounded-none text-[15px] flex items-center justify-between transition-colors cursor-pointer ${
-                activeTab === 'automod'
-                  ? 'font-semibold text-white bg-white/[0.06] md:bg-transparent'
-                  : 'font-medium text-white/60 md:text-white/45 hover:text-white/80'
-              }`}
-            >
-              <span>AutoMod</span>
-              <ChevronRight className="w-4 h-4 text-white/35 md:hidden" />
-            </button>
+
+          {(canEditOnboarding || canEditAutoMod) && (
+            <div className={(canEditOverview || canEditChannels || canEditRoles) ? 'border-t border-white/[0.08] pt-3 mt-3 space-y-0.5' : 'space-y-0.5'}>
+              <p className="px-2.5 pb-1.5 text-[11px] font-bold uppercase tracking-wider text-white/45">
+                Community &amp; Moderation
+              </p>
+              {canEditOnboarding && (
+                <button
+                  type="button"
+                  onClick={() => selectServerTab('onboarding')}
+                  className={`w-full text-left px-2.5 py-2 md:py-1.5 rounded-[6px] text-[15px] flex items-center justify-between transition-colors cursor-pointer ${
+                    activeTab === 'onboarding'
+                      ? 'font-semibold text-white bg-white/[0.13] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
+                      : 'font-medium text-white/60 hover:text-white/90 hover:bg-white/[0.06]'
+                  }`}
+                >
+                  <span>Onboarding</span>
+                  <ChevronRight className="w-4 h-4 text-white/35 md:hidden" />
+                </button>
+              )}
+              {canEditAutoMod && (
+                <button
+                  type="button"
+                  onClick={() => selectServerTab('automod')}
+                  className={`w-full text-left px-2.5 py-2 md:py-1.5 rounded-[6px] text-[15px] flex items-center justify-between transition-colors cursor-pointer ${
+                    activeTab === 'automod'
+                      ? 'font-semibold text-white bg-white/[0.13] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
+                      : 'font-medium text-white/60 hover:text-white/90 hover:bg-white/[0.06]'
+                  }`}
+                >
+                  <span>AutoMod</span>
+                  <ChevronRight className="w-4 h-4 text-white/35 md:hidden" />
+                </button>
+              )}
+            </div>
           )}
         </div>
       </aside>
@@ -698,10 +714,10 @@ export function ServerSettingsPage({
       <main
         className={`${
           mobileShowNav ? 'hidden md:block' : 'flex-1 min-h-0 flex flex-col md:block'
-        } md:flex-1 h-full overflow-y-auto bg-[#16171d] relative`}
+        } md:flex-1 h-full overflow-y-auto discord-glass-chat relative`}
       >
         {/* Mobile Active Section Top Bar */}
-        <div className="md:hidden sticky top-0 z-20 min-h-12 px-3 pt-[env(safe-area-inset-top)] bg-[#14151b] border-b border-white/[0.08] flex items-center justify-between gap-2 shrink-0">
+        <div className="md:hidden sticky top-0 z-20 min-h-12 px-3 pt-[env(safe-area-inset-top)] discord-glass-header flex items-center justify-between gap-2 shrink-0">
           <button
             type="button"
             onClick={() => setMobileShowNav(true)}
@@ -837,7 +853,7 @@ export function ServerSettingsPage({
                         value={draft.name}
                         onChange={(e) => setDraft({ ...draft, name: e.target.value })}
                         placeholder="Talky HQ"
-                        className="w-full h-11 sm:h-10 px-3 rounded-lg bg-black/35 border border-white/15 text-[16px] sm:text-sm text-white placeholder:text-white/35 focus:outline-none focus:border-white/45 transition-colors"
+                        className="w-full h-11 sm:h-10 px-3 rounded-lg discord-glass-input text-[16px] sm:text-sm text-white placeholder:text-white/35 focus:outline-none focus:border-white/45 transition-colors"
                       />
                     </div>
 
@@ -858,7 +874,7 @@ export function ServerSettingsPage({
                             setDraft({ ...draft, description: e.target.value })
                           }
                           placeholder="Tell members what this server is about."
-                          className="w-full p-3 pb-7 rounded-lg bg-black/35 border border-white/15 text-[16px] sm:text-sm text-white placeholder:text-white/35 focus:outline-none focus:border-white/45 transition-colors resize-none"
+                          className="w-full p-3 pb-7 rounded-lg discord-glass-input text-[16px] sm:text-sm text-white placeholder:text-white/35 focus:outline-none focus:border-white/45 transition-colors resize-none"
                         />
                         <span className="absolute right-3 bottom-2 text-[11px] text-white/45 tabular-nums">
                           {240 - draft.description.length}
@@ -911,7 +927,7 @@ export function ServerSettingsPage({
                     <button
                       type="button"
                       onClick={() => bannerInputRef.current?.click()}
-                      className="group relative w-full max-w-[240px] h-[135px] rounded-xl overflow-hidden bg-[#131313] border border-white/15 text-left cursor-pointer"
+                      className="group relative w-full max-w-[240px] h-[135px] rounded-xl overflow-hidden mac-glass-subtle text-left cursor-pointer"
                       title="Click to upload server banner"
                     >
                       {draft.bannerUrl ? (
@@ -938,7 +954,7 @@ export function ServerSettingsPage({
                         </span>
                         <ChevronDown className="w-4 h-4 text-white/80 shrink-0" />
                       </div>
-                      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-[#131313] via-[#131313]/45 to-transparent" />
+                      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-[#10141e] via-[#10141e]/45 to-transparent" />
                       <div className="absolute inset-0 bg-black/45 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-white">
                         <Camera className="w-3.5 h-3.5" />
                         <span>Change Banner</span>
@@ -960,13 +976,13 @@ export function ServerSettingsPage({
                           : 'Public — anyone can discover and join from the Global Server List.'}
                       </p>
                     </div>
-                    <div className="flex items-center gap-1 bg-black/45 p-1 rounded-lg border border-white/12">
+                    <div className="flex items-center gap-1 discord-glass-input p-1 rounded-lg">
                       <button
                         type="button"
                         onClick={() => setDraft((prev) => ({ ...prev, isPrivate: false }))}
                         className={`px-3 py-1 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
                           !draft.isPrivate
-                            ? 'bg-neutral-600 text-white'
+                            ? 'bg-white/[0.18] text-white border border-white/25'
                             : 'text-white/55 hover:text-white'
                         }`}
                       >
@@ -977,7 +993,7 @@ export function ServerSettingsPage({
                         onClick={() => setDraft((prev) => ({ ...prev, isPrivate: true }))}
                         className={`px-3 py-1 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
                           draft.isPrivate
-                            ? 'bg-neutral-600 text-white'
+                            ? 'bg-white/[0.18] text-white border border-white/25'
                             : 'text-white/55 hover:text-white'
                         }`}
                       >
@@ -1069,7 +1085,7 @@ export function ServerSettingsPage({
                 </div>
 
                 {/* Minimalistic Live Header Preview */}
-                <div className="rounded-xl bg-[#111214] border border-white/12 overflow-hidden">
+                <div className="rounded-xl mac-glass-subtle overflow-hidden">
                   <div className="px-5 py-4 flex items-center justify-between gap-4">
                     <div className="flex items-center gap-3 min-w-0">
                       <div className="w-8 h-8 rounded-full bg-white/[0.08] border border-white/12 overflow-hidden flex items-center justify-center shrink-0">
@@ -1107,7 +1123,7 @@ export function ServerSettingsPage({
                       value={draft.name}
                       onChange={(e) => setDraft({ ...draft, name: e.target.value })}
                       placeholder="Talky HQ"
-                      className="w-full h-11 sm:h-10 px-3 rounded-lg bg-black/35 border border-white/12 text-[16px] sm:text-sm text-white placeholder:text-white/35 focus:outline-none focus:border-white/40 transition-colors"
+                      className="w-full h-11 sm:h-10 px-3 rounded-lg discord-glass-input text-[16px] sm:text-sm text-white placeholder:text-white/35 focus:outline-none focus:border-white/40 transition-colors"
                     />
                   </div>
 
@@ -1202,12 +1218,12 @@ export function ServerSettingsPage({
                             },
                           }))
                         }
-                        className="w-full h-9 px-2.5 rounded-lg bg-[#0d0e10] border border-white/15 text-xs text-white cursor-pointer"
+                        className="w-full h-9 px-2.5 rounded-lg discord-glass-input text-xs text-white cursor-pointer"
                       >
-                        <option value="none" className="bg-[#111]">Normal</option>
-                        <option value="uppercase" className="bg-[#111]">UPPERCASE</option>
-                        <option value="lowercase" className="bg-[#111]">lowercase</option>
-                        <option value="capitalize" className="bg-[#111]">Capitalize</option>
+                        <option value="none" className="bg-[#12161f]">Normal</option>
+                        <option value="uppercase" className="bg-[#12161f]">UPPERCASE</option>
+                        <option value="lowercase" className="bg-[#12161f]">lowercase</option>
+                        <option value="capitalize" className="bg-[#12161f]">Capitalize</option>
                       </select>
                     </div>
 
@@ -1238,12 +1254,12 @@ export function ServerSettingsPage({
 
                 {/* Fill & Glow Two-Column Minimal Controls */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2 border-t border-white/10">
-                  <div className="rounded-xl bg-black/25 border border-white/10 p-4 space-y-3.5">
+                  <div className="rounded-xl mac-glass-subtle p-4 space-y-3.5">
                     <div className="flex items-center justify-between">
                       <span className="text-[11px] font-bold uppercase tracking-wider text-white/70">
                         Color Fill
                       </span>
-                      <div className="flex items-center gap-1 bg-black/45 p-0.5 rounded-lg border border-white/10">
+                      <div className="flex items-center gap-1 discord-glass-input p-0.5 rounded-lg">
                         {(['solid', 'gradient'] as const).map((modeOpt) => (
                           <button
                             key={modeOpt}
@@ -1256,7 +1272,7 @@ export function ServerSettingsPage({
                             }
                             className={`px-2.5 py-1 rounded-md text-xs font-semibold capitalize cursor-pointer transition-colors ${
                               draft.nameStyle.fillMode === modeOpt
-                                ? 'bg-neutral-600 text-white'
+                                ? 'bg-white/[0.18] text-white border border-white/25'
                                 : 'text-white/55 hover:text-white'
                             }`}
                           >
@@ -1358,7 +1374,7 @@ export function ServerSettingsPage({
                             }
                             className={`px-3 py-1 rounded-md text-xs font-semibold cursor-pointer ${
                               draft.nameStyle.animated
-                                ? 'bg-neutral-600 text-white'
+                                ? 'bg-white/[0.18] text-white border border-white/25'
                                 : 'bg-white/10 text-white/55'
                             }`}
                           >
@@ -1369,7 +1385,7 @@ export function ServerSettingsPage({
                     )}
                   </div>
 
-                  <div className="rounded-xl bg-black/25 border border-white/10 p-4 space-y-3.5">
+                  <div className="rounded-xl mac-glass-subtle p-4 space-y-3.5">
                     <div className="flex items-center justify-between">
                       <span className="text-[11px] font-bold uppercase tracking-wider text-white/70">
                         Glow
@@ -1387,7 +1403,7 @@ export function ServerSettingsPage({
                         }
                         className={`px-3 py-1 rounded-md text-xs font-semibold cursor-pointer ${
                           draft.nameStyle.glowEnabled
-                            ? 'bg-neutral-600 text-white'
+                            ? 'bg-white/[0.18] text-white border border-white/25'
                             : 'bg-white/10 text-white/55'
                         }`}
                       >
@@ -1725,13 +1741,13 @@ export function ServerSettingsPage({
                                 },
                               }))
                             }
-                            className="w-full h-9 px-2.5 rounded-lg bg-[#0d0e10] border border-white/15 text-xs text-white cursor-pointer"
+                            className="w-full h-9 px-2.5 rounded-lg discord-glass-input text-xs text-white cursor-pointer"
                           >
-                            <option value="classic" className="bg-[#111]">Classic</option>
-                            <option value="pill" className="bg-[#111]">Pill</option>
-                            <option value="glass" className="bg-[#111]">Glass</option>
-                            <option value="left-accent" className="bg-[#111]">Left Accent</option>
-                            <option value="minimal" className="bg-[#111]">Minimal</option>
+                            <option value="classic" className="bg-[#12161f]">Classic</option>
+                            <option value="pill" className="bg-[#12161f]">Pill</option>
+                            <option value="glass" className="bg-[#12161f]">Glass</option>
+                            <option value="left-accent" className="bg-[#12161f]">Left Accent</option>
+                            <option value="minimal" className="bg-[#12161f]">Minimal</option>
                           </select>
                         </div>
 
@@ -1754,12 +1770,12 @@ export function ServerSettingsPage({
                                 },
                               }))
                             }
-                            className="w-full h-9 px-2.5 rounded-lg bg-[#0d0e10] border border-white/15 text-xs text-white cursor-pointer"
+                            className="w-full h-9 px-2.5 rounded-lg discord-glass-input text-xs text-white cursor-pointer"
                           >
-                            <option value="default" className="bg-[#111]">Default</option>
-                            <option value="ring" className="bg-[#111]">Accent Ring</option>
-                            <option value="glow" className="bg-[#111]">Accent Glow</option>
-                            <option value="square" className="bg-[#111]">Square</option>
+                            <option value="default" className="bg-[#12161f]">Default</option>
+                            <option value="ring" className="bg-[#12161f]">Accent Ring</option>
+                            <option value="glow" className="bg-[#12161f]">Accent Glow</option>
+                            <option value="square" className="bg-[#12161f]">Square</option>
                           </select>
                         </div>
 
@@ -1782,11 +1798,11 @@ export function ServerSettingsPage({
                                 },
                               }))
                             }
-                            className="w-full h-9 px-2.5 rounded-lg bg-[#0d0e10] border border-white/15 text-xs text-white cursor-pointer"
+                            className="w-full h-9 px-2.5 rounded-lg discord-glass-input text-xs text-white cursor-pointer"
                           >
-                            <option value="compact" className="bg-[#111]">Compact</option>
-                            <option value="standard" className="bg-[#111]">Standard</option>
-                            <option value="tall" className="bg-[#111]">Tall</option>
+                            <option value="compact" className="bg-[#12161f]">Compact</option>
+                            <option value="standard" className="bg-[#12161f]">Standard</option>
+                            <option value="tall" className="bg-[#12161f]">Tall</option>
                           </select>
                         </div>
                       </div>
@@ -1823,7 +1839,7 @@ export function ServerSettingsPage({
                             }
                             className={`px-3 py-1 rounded-md text-xs font-semibold cursor-pointer ${
                               draft.theme.compactMode
-                                ? 'bg-neutral-600 text-white'
+                                ? 'bg-white/[0.18] text-white border border-white/25'
                                 : 'bg-white/10 text-white/55'
                             }`}
                           >
@@ -1846,7 +1862,7 @@ export function ServerSettingsPage({
                             }
                             className={`px-3 py-1 rounded-md text-xs font-semibold cursor-pointer ${
                               draft.theme.showDescriptionBanner
-                                ? 'bg-neutral-600 text-white'
+                                ? 'bg-white/[0.18] text-white border border-white/25'
                                 : 'bg-white/10 text-white/55'
                             }`}
                           >
@@ -1863,7 +1879,7 @@ export function ServerSettingsPage({
                       Live Preview
                     </p>
 
-                    <div className="rounded-xl border border-white/15 overflow-hidden shadow-2xl h-[360px] flex bg-[#0a0a0a]">
+                    <div className="rounded-xl border border-white/15 overflow-hidden shadow-2xl h-[360px] flex discord-glass-backdrop">
                       {/* Mini Server Rail */}
                       <div className="w-11 shrink-0 bg-black/55 border-r border-white/10 py-3 flex flex-col items-center gap-2">
                         <div
@@ -2085,7 +2101,7 @@ export function ServerSettingsPage({
 
                 {/* Live Interactive 240px Sidebar Builder Preview */}
                 <div className="grid grid-cols-1 md:grid-cols-[260px_1fr] gap-6 items-start">
-                  <div className="w-full max-w-[280px] md:w-[260px] mx-auto md:mx-0 rounded-2xl bg-[#131313] border border-white/15 overflow-hidden shadow-2xl">
+                  <div className="w-full max-w-[280px] md:w-[260px] mx-auto md:mx-0 rounded-2xl mac-glass-subtle overflow-hidden shadow-2xl">
                     <div className="h-12 px-4 border-b border-white/10 flex items-center justify-between">
                       <span
                         className={`text-[15px] font-bold truncate ${namePresentation.className}`}
@@ -2250,7 +2266,7 @@ export function ServerSettingsPage({
               type="button"
               onClick={onClose}
               aria-label="Close Server Settings"
-              className="w-9 h-9 rounded-full border-2 border-white/35 hover:border-white/80 text-white/70 hover:text-white bg-black/30 backdrop-blur-xl flex items-center justify-center transition-colors cursor-pointer"
+              className="w-9 h-9 rounded-full border-2 border-white/35 hover:border-white/80 text-white/70 hover:text-white discord-glass-input flex items-center justify-center transition-colors cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>
@@ -2272,7 +2288,7 @@ export function ServerSettingsPage({
                 transition={{ type: 'spring', stiffness: 420, damping: 28 }}
                 className="fixed bottom-[max(1rem,env(safe-area-inset-bottom))] sm:bottom-5 inset-x-0 z-40 px-3 sm:px-4 flex justify-center pointer-events-none"
               >
-                <div className="pointer-events-auto mac-glass w-full max-w-[660px] rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 border border-white/20 shadow-2xl">
+                <div className="pointer-events-auto discord-glass-popover w-full max-w-[660px] rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
                   <div className="space-y-0.5">
                     <p className="text-sm font-medium text-white">
                       Careful — you have unsaved changes!
@@ -2294,7 +2310,7 @@ export function ServerSettingsPage({
                       type="button"
                       onClick={handleSave}
                       disabled={saving}
-                      className="px-4 py-1.5 rounded-lg text-xs font-semibold text-white bg-neutral-600 hover:bg-neutral-500 border border-white/15 transition-colors shadow-sm cursor-pointer disabled:opacity-60 whitespace-nowrap"
+                      className="px-4 py-1.5 rounded-lg text-xs font-semibold text-white bg-emerald-600/85 hover:bg-emerald-500/90 border border-emerald-300/35 transition-colors shadow-sm cursor-pointer disabled:opacity-60 whitespace-nowrap"
                     >
                       {saving ? 'Saving...' : 'Save Changes'}
                     </button>
