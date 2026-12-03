@@ -13,13 +13,13 @@ export default defineConfig(() => {
       VitePWA({
         registerType: 'autoUpdate',
         includeAssets: [
-          'favicon.ico',
-          'favicon-32x32.png',
+          'favicon-v2.ico',
+          'favicon-32x32-v2.png',
           'logo.png',
-          'apple-touch-icon.png',
-          'pwa-192x192.png',
-          'pwa-512x512.png',
-          'pwa-maskable-512x512.png',
+          'apple-touch-icon-v2.png',
+          'app-icon-192-v2.png',
+          'app-icon-512-v2.png',
+          'app-icon-maskable-512-v2.png',
         ],
         manifest: {
           id: '/',
@@ -36,19 +36,19 @@ export default defineConfig(() => {
           scope: '/',
           icons: [
             {
-              src: '/pwa-192x192.png',
+              src: '/app-icon-192-v2.png',
               sizes: '192x192',
               type: 'image/png',
               purpose: 'any',
             },
             {
-              src: '/pwa-512x512.png',
+              src: '/app-icon-512-v2.png',
               sizes: '512x512',
               type: 'image/png',
               purpose: 'any',
             },
             {
-              src: '/pwa-maskable-512x512.png',
+              src: '/app-icon-maskable-512-v2.png',
               sizes: '512x512',
               type: 'image/png',
               purpose: 'maskable',
@@ -60,11 +60,12 @@ export default defineConfig(() => {
           // lazy chunks & fonts are cached automatically on first use via runtimeCaching.
           globPatterns: [
             'index.html',
-            'favicon.ico',
+            'favicon*.ico',
             'favicon-*.png',
+            'app-icon-*.png',
             'pwa-*.png',
             'logo.png',
-            'apple-touch-icon.png',
+            'apple-touch-icon*.png',
             'assets/index-*.{js,css}',
             'assets/workbox-*.js',
           ],

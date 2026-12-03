@@ -1257,7 +1257,7 @@ export function AppShellPage({
               const notif = new Notification(`${authorName} ${titleAction} in #${ch.name}`, {
                 body: previewText.slice(0, 140),
                 silent: true,
-                icon: '/pwa-192x192.png',
+                icon: '/app-icon-192-v2.png',
                 tag: msg.id,
               });
               notif.onclick = () => {
@@ -1346,7 +1346,7 @@ export function AppShellPage({
           const notif = new Notification(`${authorName} sent you a Direct Message`, {
             body: previewText,
             silent: true,
-            icon: '/pwa-192x192.png',
+            icon: '/app-icon-192-v2.png',
             tag: toastId,
           });
           notif.onclick = () => {
