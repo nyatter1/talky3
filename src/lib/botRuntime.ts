@@ -38,6 +38,28 @@ import {
   recordDmMessageActivity,
 } from './social';
 import { searchGifs } from './mediaSearch';
+import {
+  buildCustomReactionKey,
+  getCustomEmojiByShortcode,
+  parseCustomReactionKey,
+} from './emojis';
+
+export interface BotReactionRoleRule {
+  id: string;
+  emoji: string;
+  roleId?: string;
+  roleName: string;
+}
+
+export interface BotReactionRoleConfig {
+  botId: string;
+  ownerId: string;
+  enabled: boolean;
+  mode: 'panels' | 'all';
+  panelMessageIds?: Record<string, boolean>;
+  rules: BotReactionRoleRule[];
+  updatedAt: number;
+}
 
 export interface BotCommandMeta {
   name: string;
@@ -322,10 +344,16 @@ const REACTION_ROLE_MAP = {
   '🔔': 'Announcements',
 };
 
-bot.command('reactionrole', { description: 'Post a Reaction Roles panel in this channel' }, async (ctx) => {
-  const lines = ['**✨ Pick Your Roles!** React below to get or remove a role:', ''];
+function findMappedRole(ctx) {
   for (const [emoji, roleName] of Object.entries(REACTION_ROLE_MAP)) {
-    // Auto-create the role if it does not exist yet
+    if (ctx.emojiMatches(emoji)) return roleName;
+  }
+  return null;
+}
+
+bot.command('reactionrole', { description: 'Post a Reaction Roles panel in this channel' }, async (ctx) => {
+  const lines = ['**Pick Your Roles** — React below to get or remove a role:', ''];
+  for (const [emoji, roleName] of Object.entries(REACTION_ROLE_MAP)) {
     if (!ctx.findRole(roleName)) {
       await ctx.createRole({ name: roleName, hoist: false, showTag: true });
     }
@@ -343,11 +371,12 @@ bot.command('reactionrole', { description: 'Post a Reaction Roles panel in this 
 
 bot.on('reactionAdd', async (ctx) => {
   if (!ctx.emoji || !ctx.user || ctx.user.isBot) return;
-  const roleName = REACTION_ROLE_MAP[ctx.emoji];
+  const roleName = findMappedRole(ctx);
   if (!roleName) return;
 
-  // Optional: only trigger on reaction-role panel messages (remove check to apply to all messages)
-  const isPanel = await ctx.db.get('rr_panel_msg_' + ctx.message?.id, false);
+  const isPanel =
+    (await ctx.db.get('rr_panel_msg_' + ctx.message?.id, false)) ||
+    ctx.message?.authorId === ctx.bot.id;
   if (!isPanel) return;
 
   const res = await ctx.addRole(roleName, ctx.user);
@@ -358,10 +387,12 @@ bot.on('reactionAdd', async (ctx) => {
 
 bot.on('reactionRemove', async (ctx) => {
   if (!ctx.emoji || !ctx.user || ctx.user.isBot) return;
-  const roleName = REACTION_ROLE_MAP[ctx.emoji];
+  const roleName = findMappedRole(ctx);
   if (!roleName) return;
 
-  const isPanel = await ctx.db.get('rr_panel_msg_' + ctx.message?.id, false);
+  const isPanel =
+    (await ctx.db.get('rr_panel_msg_' + ctx.message?.id, false)) ||
+    ctx.message?.authorId === ctx.bot.id;
   if (!isPanel) return;
 
   const res = await ctx.removeRole(roleName, ctx.user);
@@ -1014,6 +1045,335 @@ function resolveRoleFromServer(
   );
 }
 
+function resolveReactionEmojiKey(
+  server: ServerProfile | null,
+  rawEmoji: string,
+): string {
+  const trimmed = (rawEmoji || '').trim();
+  if (!trimmed) return '';
+  if (trimmed.startsWith('ce:')) return trimmed;
+  if (server?.customEmojis?.length) {
+    const shortcode = trimmed.replace(/^:+|:+$/g, '');
+    if (trimmed.startsWith(':') && trimmed.endsWith(':') && shortcode) {
+      const found = getCustomEmojiByShortcode(shortcode, server.customEmojis);
+      if (found) return buildCustomReactionKey(found.id);
+    }
+    const byId = server.customEmojis.find((e) => e.id === trimmed);
+    if (byId) return buildCustomReactionKey(byId.id);
+  }
+  return trimmed;
+}
+
+function doesReactionEmojiMatch(
+  actualEmoji: string | null | undefined,
+  candidate: string,
+  server?: ServerProfile | null,
+): boolean {
+  const actual = (actualEmoji || '').trim();
+  const cand = (candidate || '').trim();
+  if (!actual || !cand) return false;
+  if (normalizeEmojiValue(actual) === normalizeEmojiValue(cand)) return true;
+
+  if (actual.startsWith('ce:')) {
+    const parsed = parseCustomReactionKey(actual, server?.customEmojis);
+    if (parsed) {
+      if (cand === actual || cand === parsed.id) return true;
+      const candShort = cand.replace(/^:+|:+$/g, '').toLowerCase();
+      if (parsed.emoji && candShort === parsed.emoji.name.toLowerCase()) return true;
+    }
+  }
+  if (server?.customEmojis?.length) {
+    const resolvedCand = resolveReactionEmojiKey(server, cand);
+    if (resolvedCand && normalizeEmojiValue(resolvedCand) === normalizeEmojiValue(actual)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+async function applyMemberRoleChange(params: {
+  serverId: string;
+  targetUserId: string;
+  roleId: string;
+  action: 'add' | 'remove';
+}): Promise<{ ok: boolean; nextIds: string[]; changed: boolean }> {
+  const ref = dbRef(`servers/${params.serverId}/memberRoles/${params.targetUserId}`);
+  let changed = false;
+  let finalIds: string[] = [];
+
+  const tx = await dbRunTransaction(ref, (cur) => {
+    const existing: string[] = Array.isArray(cur)
+      ? cur.filter((v): v is string => typeof v === 'string' && v.length > 0)
+      : cur && typeof cur === 'object'
+        ? Object.entries(cur as Record<string, unknown>)
+            .filter(([, enabled]) => Boolean(enabled))
+            .map(([rid]) => rid)
+        : [];
+    const set = new Set(existing);
+    if (params.action === 'add') {
+      if (!set.has(params.roleId)) {
+        set.add(params.roleId);
+        changed = true;
+      }
+    } else {
+      if (set.has(params.roleId)) {
+        set.delete(params.roleId);
+        changed = true;
+      }
+    }
+    finalIds = Array.from(set);
+    return finalIds.length > 0 ? finalIds : null;
+  });
+
+  if (tx.committed && changed) {
+    await dbUpdate(dbRef(`servers/${params.serverId}`), {
+      updatedAt: Date.now(),
+    }).catch(() => {});
+  }
+  return { ok: tx.committed, nextIds: finalIds, changed };
+}
+
+async function ensureRoleInServer(params: {
+  server: ServerProfile;
+  roleIdOrName: string;
+  createIfMissing?: boolean;
+}): Promise<{ role: ServerRole | null; server: ServerProfile }> {
+  let srv = (await fetchLatestServer(params.server.id)) || params.server;
+  const existing = resolveRoleFromServer(srv, params.roleIdOrName);
+  if (existing || !params.createIfMissing) {
+    return { role: existing, server: srv };
+  }
+
+  const cleanName = params.roleIdOrName.trim().replace(/^@/, '').slice(0, 32) || 'New Role';
+  let createdRole: ServerRole | null = null;
+  await dbRunTransaction(dbRef(`servers/${srv.id}/roles`), (cur) => {
+    const map: Record<string, ServerRole> =
+      cur && typeof cur === 'object' && !Array.isArray(cur)
+        ? { ...(cur as Record<string, ServerRole>) }
+        : {};
+    if (Array.isArray(cur)) {
+      cur.forEach((r) => {
+        if (r && typeof r === 'object' && (r as ServerRole).id) {
+          map[(r as ServerRole).id] = r as ServerRole;
+        }
+      });
+    }
+    const lower = cleanName.toLowerCase();
+    const already = Object.values(map).find(
+      (r) => r?.name?.trim().toLowerCase() === lower,
+    );
+    if (already) {
+      createdRole = already;
+      return undefined;
+    }
+    const newRole = createDefaultRole(Object.keys(map).length, {
+      id: `role_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+      name: cleanName,
+      hoist: false,
+      showTag: true,
+      position: Object.keys(map).length,
+    });
+    createdRole = newRole;
+    map[newRole.id] = newRole;
+    return map;
+  });
+
+  const refreshed = (await fetchLatestServer(srv.id)) || srv;
+  return {
+    role: resolveRoleFromServer(refreshed, cleanName) || createdRole,
+    server: refreshed,
+  };
+}
+
+function normalizeReactionRoleConfig(
+  botId: string,
+  raw: Partial<BotReactionRoleConfig> | null | undefined,
+): BotReactionRoleConfig {
+  const rulesRaw = Array.isArray(raw?.rules) ? raw!.rules : [];
+  const rules: BotReactionRoleRule[] = rulesRaw
+    .filter((r): r is BotReactionRoleRule => Boolean(r && typeof r === 'object' && r.emoji && (r.roleName || r.roleId)))
+    .map((r, idx) => ({
+      id: r.id || `rr_${idx}_${Date.now()}`,
+      emoji: String(r.emoji).trim(),
+      ...(r.roleId ? { roleId: String(r.roleId).trim() } : {}),
+      roleName: String(r.roleName || r.roleId || '').trim(),
+    }));
+
+  const panelMap: Record<string, boolean> = {};
+  if (raw?.panelMessageIds && typeof raw.panelMessageIds === 'object') {
+    for (const [msgId, val] of Object.entries(raw.panelMessageIds)) {
+      if (val === true && msgId) panelMap[msgId] = true;
+    }
+  }
+
+  return {
+    botId: raw?.botId || botId,
+    ownerId: raw?.ownerId || '',
+    enabled: raw?.enabled !== false,
+    mode: raw?.mode === 'all' ? 'all' : 'panels',
+    panelMessageIds: panelMap,
+    rules,
+    updatedAt: Number(raw?.updatedAt) || Date.now(),
+  };
+}
+
+export async function fetchBotReactionRoles(
+  botId: string,
+): Promise<BotReactionRoleConfig | null> {
+  if (!botId) return null;
+  const snap = await dbGet(dbRef(`botReactionRoles/${botId}`));
+  if (!snap.exists()) return null;
+  return normalizeReactionRoleConfig(botId, snap.val() as Partial<BotReactionRoleConfig>);
+}
+
+export async function saveBotReactionRoles(params: {
+  owner: UserProfile;
+  bot: UserProfile;
+  enabled: boolean;
+  mode: 'panels' | 'all';
+  rules: BotReactionRoleRule[];
+  panelMessageIds?: Record<string, boolean>;
+}): Promise<{ ok: boolean; config?: BotReactionRoleConfig; error?: string }> {
+  if (!params.bot.isBot || params.bot.botOwnerId !== params.owner.id) {
+    return { ok: false, error: 'You do not own this bot.' };
+  }
+  const existing = await fetchBotReactionRoles(params.bot.id).catch(() => null);
+  const cleanRules = params.rules
+    .map((r, idx) => ({
+      id: r.id || `rr_${idx}_${Date.now()}`,
+      emoji: r.emoji.trim(),
+      ...(r.roleId ? { roleId: r.roleId.trim() } : {}),
+      roleName: r.roleName.trim(),
+    }))
+    .filter((r) => Boolean(r.emoji) && Boolean(r.roleName || r.roleId));
+
+  const record: BotReactionRoleConfig = {
+    botId: params.bot.id,
+    ownerId: params.owner.id,
+    enabled: Boolean(params.enabled),
+    mode: params.mode === 'all' ? 'all' : 'panels',
+    panelMessageIds: params.panelMessageIds ?? existing?.panelMessageIds ?? {},
+    rules: cleanRules,
+    updatedAt: Date.now(),
+  };
+  try {
+    await dbSet(dbRef(`botReactionRoles/${params.bot.id}`), record);
+    emitBotLog(
+      params.bot.id,
+      'info',
+      `Saved ${cleanRules.length} reaction ${cleanRules.length === 1 ? 'role' : 'roles'} (${record.enabled ? 'active' : 'paused'}).`,
+    );
+    return { ok: true, config: record };
+  } catch (err) {
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : 'Failed to save reaction roles.',
+    };
+  }
+}
+
+export async function postReactionRolePanel(params: {
+  owner: UserProfile;
+  bot: UserProfile;
+  server: ServerProfile;
+  channel: ServerChannelItem;
+  titleText: string;
+  rules: BotReactionRoleRule[];
+  mode: 'panels' | 'all';
+}): Promise<{ ok: boolean; messageId?: string; config?: BotReactionRoleConfig; error?: string }> {
+  if (!params.bot.isBot || params.bot.botOwnerId !== params.owner.id) {
+    return { ok: false, error: 'You do not own this bot.' };
+  }
+  const cleanRules = params.rules.filter((r) => r.emoji.trim() && (r.roleName.trim() || r.roleId));
+  if (cleanRules.length === 0) {
+    return { ok: false, error: 'Add at least one emoji and role first.' };
+  }
+
+  try {
+    let workingServer = (await fetchLatestServer(params.server.id)) || params.server;
+    const resolvedRules: BotReactionRoleRule[] = [];
+    const lines: string[] = [
+      params.titleText.trim() || 'React below to get or remove a role:',
+      '',
+    ];
+
+    for (const rule of cleanRules) {
+      const emojiKey = resolveReactionEmojiKey(workingServer, rule.emoji);
+      const ensured = await ensureRoleInServer({
+        server: workingServer,
+        roleIdOrName: rule.roleId || rule.roleName,
+        createIfMissing: true,
+      });
+      workingServer = ensured.server;
+      const role = ensured.role;
+      const resolvedRule: BotReactionRoleRule = {
+        id: rule.id,
+        emoji: emojiKey,
+        ...(role?.id ? { roleId: role.id } : rule.roleId ? { roleId: rule.roleId } : {}),
+        roleName: role?.name || rule.roleName,
+      };
+      resolvedRules.push(resolvedRule);
+
+      const parsedCustom = parseCustomReactionKey(emojiKey, workingServer.customEmojis);
+      const displayEmoji = parsedCustom?.emoji
+        ? `<:${parsedCustom.emoji.name}:${parsedCustom.emoji.id}>`
+        : emojiKey;
+      lines.push(`${displayEmoji} — **${resolvedRule.roleName}**`);
+    }
+
+    const sent = await sendChannelMessage(
+      workingServer.id,
+      params.channel.id,
+      params.bot,
+      lines.join('\n'),
+      null,
+    );
+    if (!sent.ok || !sent.messageId) {
+      return { ok: false, error: sent.error || 'Failed to post panel message.' };
+    }
+
+    const existing = await fetchBotReactionRoles(params.bot.id).catch(() => null);
+    const nextPanels = {
+      ...(existing?.panelMessageIds || {}),
+      [sent.messageId]: true,
+    };
+
+    const saveRes = await saveBotReactionRoles({
+      owner: params.owner,
+      bot: params.bot,
+      enabled: true,
+      mode: params.mode,
+      rules: resolvedRules,
+      panelMessageIds: nextPanels,
+    });
+
+    for (const rule of resolvedRules) {
+      await dbSet(
+        dbRef(
+          `messages/${workingServer.id}/${params.channel.id}/${sent.messageId}/reactions/${rule.emoji}/${params.bot.id}`,
+        ),
+        true,
+      );
+    }
+
+    emitBotLog(
+      params.bot.id,
+      'info',
+      `Posted reaction role panel in #${params.channel.name} (${resolvedRules.length} emojis).`,
+    );
+    return {
+      ok: true,
+      messageId: sent.messageId,
+      config: saveRes.config,
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : 'Failed to post reaction role panel.',
+    };
+  }
+}
+
 export async function createBotContext(params: {
   event: BotEventName;
   bot: UserProfile;
@@ -1164,9 +1524,7 @@ export async function createBotContext(params: {
     member: params.user,
     emoji: params.emoji ?? null,
     emojiMatches(...candidates: string[]) {
-      const actual = normalizeEmojiValue(params.emoji);
-      if (!actual) return false;
-      return candidates.some((c) => normalizeEmojiValue(c) === actual);
+      return candidates.some((c) => doesReactionEmojiMatch(params.emoji, c, currentServer));
     },
     command: params.command ?? null,
     prefix,
@@ -1372,7 +1730,7 @@ export async function createBotContext(params: {
         ? resolveChannelFromServer(srv, channelIdOrName)
         : params.channel;
       const targetMsgId = messageId || params.message?.id;
-      const cleanEmoji = emoji.trim();
+      const cleanEmoji = resolveReactionEmojiKey(srv, emoji);
       if (!srv?.id || !ch?.id || !targetMsgId || !cleanEmoji) {
         return { ok: false, error: 'Missing message or emoji.' };
       }
@@ -1389,7 +1747,7 @@ export async function createBotContext(params: {
         ? resolveChannelFromServer(srv, channelIdOrName)
         : params.channel;
       const targetMsgId = messageId || params.message?.id;
-      const cleanEmoji = emoji.trim();
+      const cleanEmoji = resolveReactionEmojiKey(srv, emoji);
       if (!srv?.id || !ch?.id || !targetMsgId || !cleanEmoji) {
         return { ok: false, error: 'Missing message or emoji.' };
       }
@@ -1426,18 +1784,16 @@ export async function createBotContext(params: {
       if (!srv || !target) return { ok: false, error: 'Server or member not found.' };
       const role = resolveRoleFromServer(srv, roleIdOrName);
       if (!role) return { ok: false, error: `Role "${roleIdOrName}" not found.` };
-      const currentIds = srv.memberRoles?.[target.id] || [];
-      if (currentIds.includes(role.id)) {
-        return { ok: true, role };
-      }
-      const nextIds = Array.from(new Set([...currentIds, role.id]));
-      await dbUpdate(dbRef(`servers/${srv.id}`), {
-        [`memberRoles/${target.id}`]: nextIds,
-        updatedAt: Date.now(),
+      const res = await applyMemberRoleChange({
+        serverId: srv.id,
+        targetUserId: target.id,
+        roleId: role.id,
+        action: 'add',
       });
+      if (!res.ok) return { ok: false, error: 'Could not assign role.' };
       currentServer = {
         ...srv,
-        memberRoles: { ...srv.memberRoles, [target.id]: nextIds },
+        memberRoles: { ...srv.memberRoles, [target.id]: res.nextIds },
       };
       return { ok: true, role };
     },
@@ -1448,15 +1804,16 @@ export async function createBotContext(params: {
       if (!srv || !target) return { ok: false, error: 'Server or member not found.' };
       const role = resolveRoleFromServer(srv, roleIdOrName);
       if (!role) return { ok: false, error: `Role "${roleIdOrName}" not found.` };
-      const currentIds = srv.memberRoles?.[target.id] || [];
-      const nextIds = currentIds.filter((id) => id !== role.id);
-      await dbUpdate(dbRef(`servers/${srv.id}`), {
-        [`memberRoles/${target.id}`]: nextIds.length > 0 ? nextIds : null,
-        updatedAt: Date.now(),
+      const res = await applyMemberRoleChange({
+        serverId: srv.id,
+        targetUserId: target.id,
+        roleId: role.id,
+        action: 'remove',
       });
+      if (!res.ok) return { ok: false, error: 'Could not remove role.' };
       currentServer = {
         ...srv,
-        memberRoles: { ...srv.memberRoles, [target.id]: nextIds },
+        memberRoles: { ...srv.memberRoles, [target.id]: res.nextIds },
       };
       return { ok: true, role };
     },
@@ -1491,21 +1848,40 @@ export async function createBotContext(params: {
     async createRole(input) {
       const srv = await refreshServer();
       if (!srv) return { ok: false, error: 'Server not found.' };
-      const newRole = createDefaultRole(srv.roles.length, {
-        ...input,
-        ...(input.color ? { colorStart: input.color, colorEnd: input.color } : {}),
-        name: input.name.trim().slice(0, 32) || 'New Role',
-        position: srv.roles.length,
+      const cleanName = input.name.trim().slice(0, 32) || 'New Role';
+      let createdRole: ServerRole | null = null;
+      await dbRunTransaction(dbRef(`servers/${srv.id}/roles`), (cur) => {
+        const map: Record<string, ServerRole> =
+          cur && typeof cur === 'object' && !Array.isArray(cur)
+            ? { ...(cur as Record<string, ServerRole>) }
+            : {};
+        if (Array.isArray(cur)) {
+          cur.forEach((r) => {
+            if (r && typeof r === 'object' && (r as ServerRole).id) {
+              map[(r as ServerRole).id] = r as ServerRole;
+            }
+          });
+        }
+        const newRole = createDefaultRole(Object.keys(map).length, {
+          ...input,
+          id: input.id || `role_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+          ...(input.color ? { colorStart: input.color, colorEnd: input.color } : {}),
+          name: cleanName,
+          position: Object.keys(map).length,
+        });
+        createdRole = newRole;
+        map[newRole.id] = newRole;
+        return map;
       });
-      const nextRoles = [...srv.roles, newRole];
-      const indexed: Record<string, ServerRole> = {};
-      for (const r of nextRoles) indexed[r.id] = r;
-      await dbUpdate(dbRef(`servers/${srv.id}`), {
-        roles: indexed,
-        updatedAt: Date.now(),
-      });
-      currentServer = { ...srv, roles: nextRoles };
-      return { ok: true, role: newRole };
+      await dbUpdate(dbRef(`servers/${srv.id}`), { updatedAt: Date.now() }).catch(() => {});
+      const updatedSrv = await refreshServer();
+      return {
+        ok: Boolean(createdRole),
+        role:
+          (updatedSrv ? resolveRoleFromServer(updatedSrv, cleanName) : null) ||
+          createdRole ||
+          undefined,
+      };
     },
 
     async kick(targetUser) {
@@ -1725,6 +2101,38 @@ export async function testRunBotCommand(params: {
   }
 
   const trimmed = params.input.trim();
+  const reactionMatch = /^(?:([+-])|(react|unreact)\s+)(.+)$/i.exec(trimmed);
+  if (reactionMatch) {
+    const isRemove = reactionMatch[1] === '-' || /^unreact$/i.test(reactionMatch[2] || '');
+    const emojiArg = resolveReactionEmojiKey(params.server, reactionMatch[3] || '');
+    if (emojiArg) {
+      const eventName: BotEventName = isRemove ? 'reactionRemove' : 'reactionAdd';
+      const syntheticMsg: ChannelMessage = {
+        id: `test_${Date.now()}`,
+        serverId: params.server?.id || 'test',
+        channelId: params.channel?.id || 'test',
+        authorId: params.bot.id,
+        authorName: params.bot.displayName || params.bot.username,
+        authorUsername: params.bot.username,
+        content: '[Test reaction message]',
+        createdAt: Date.now(),
+      };
+      const ctx = await createBotContext({
+        event: eventName,
+        bot: params.bot,
+        prefix: compiled.prefix,
+        server: params.server,
+        channel: params.channel,
+        message: syntheticMsg,
+        user: params.actingUser,
+        emoji: emojiArg,
+      });
+      emitBotLog(params.bot.id, 'info', `Testing ${eventName} with ${emojiArg}`);
+      await runCompiledHandlers(params.bot.id, compiled, eventName, ctx);
+      return { ok: true };
+    }
+  }
+
   const isSlash = trimmed.startsWith('/');
   const isPrefixed = !isSlash && trimmed.startsWith(compiled.prefix);
   const cmdString = isSlash
@@ -1801,6 +2209,7 @@ export function startBotRuntimeEngine(initialOptions: BotRuntimeEngineOptions): 
   const userCache = new Map<string, UserProfile>();
   const botsById = new Map<string, UserProfile>();
   const scriptsByBotId = new Map<string, BotScriptRecord>();
+  const reactionRolesByBotId = new Map<string, BotReactionRoleConfig>();
   const compiledByBotId = new Map<string, { signature: string; program: CompiledBotProgram }>();
   const serverMembersByServerId = new Map<string, Set<string>>();
 
@@ -1828,23 +2237,28 @@ export function startBotRuntimeEngine(initialOptions: BotRuntimeEngineOptions): 
     return program;
   }
 
-  function shouldThisClientAttemptBot(bot: UserProfile): boolean {
-    if (bot.botOwnerId === currentUser.id) return true;
+  async function waitForOwnerPriorityIfNeeded(bot: UserProfile): Promise<void> {
+    if (bot.botOwnerId === currentUser.id) return;
     const ownerPresence = bot.botOwnerId ? presence[bot.botOwnerId] : undefined;
     if (ownerPresence?.online) {
-      return false;
+      await new Promise<void>((resolve) => setTimeout(resolve, 650));
     }
-    return true;
+  }
+
+  async function clearEventLock(botId: string, eventKey: string): Promise<void> {
+    const localKey = `${botId}:${eventKey}`;
+    localClaimedEvents.delete(localKey);
+    const safeEventKey = sanitizeDbKey(eventKey);
+    try {
+      await dbRemove(dbRef(`botLocks/${botId}/${safeEventKey}`));
+    } catch {
+      // Ignore cleanup errors
+    }
   }
 
   async function claimEventLock(botId: string, eventKey: string): Promise<boolean> {
     const localKey = `${botId}:${eventKey}`;
     if (localClaimedEvents.has(localKey)) return false;
-    localClaimedEvents.add(localKey);
-    if (localClaimedEvents.size > 400) {
-      const first = localClaimedEvents.values().next().value;
-      if (first) localClaimedEvents.delete(first);
-    }
 
     const safeEventKey = sanitizeDbKey(eventKey);
     try {
@@ -1857,24 +2271,54 @@ export function startBotRuntimeEngine(initialOptions: BotRuntimeEngineOptions): 
           at: Date.now(),
         };
       });
+      if (res.committed) {
+        localClaimedEvents.add(localKey);
+        if (localClaimedEvents.size > 400) {
+          const first = localClaimedEvents.values().next().value;
+          if (first) localClaimedEvents.delete(first);
+        }
+      }
       return res.committed;
     } catch {
       return false;
     }
   }
 
-  function getActiveBotsForServer(serverId: string): Array<{ bot: UserProfile; script: BotScriptRecord; program: CompiledBotProgram }> {
+  function getActiveBotsForServer(serverId: string): Array<{
+    bot: UserProfile;
+    script: BotScriptRecord | null;
+    program: CompiledBotProgram | null;
+    reactionConfig: BotReactionRoleConfig | null;
+  }> {
     const memberSet = serverMembersByServerId.get(serverId);
     if (!memberSet) return [];
-    const list: Array<{ bot: UserProfile; script: BotScriptRecord; program: CompiledBotProgram }> = [];
+    const list: Array<{
+      bot: UserProfile;
+      script: BotScriptRecord | null;
+      program: CompiledBotProgram | null;
+      reactionConfig: BotReactionRoleConfig | null;
+    }> = [];
     for (const botId of memberSet) {
       const bot = botsById.get(botId);
-      const script = scriptsByBotId.get(botId);
-      if (!bot || !script || !script.enabled) continue;
-      if (!shouldThisClientAttemptBot(bot)) continue;
-      const program = getCompiled(bot, script);
-      if (program.compileError) continue;
-      list.push({ bot, script, program });
+      if (!bot) continue;
+      const script = scriptsByBotId.get(botId) ?? null;
+      const reactionConfig = reactionRolesByBotId.get(botId) ?? null;
+
+      const scriptActive = Boolean(script && script.enabled);
+      const reactionConfigActive = Boolean(
+        reactionConfig && reactionConfig.enabled && reactionConfig.rules.length > 0,
+      );
+      if (!scriptActive && !reactionConfigActive) continue;
+
+      let program: CompiledBotProgram | null = null;
+      if (scriptActive && script) {
+        const compiled = getCompiled(bot, script);
+        if (!compiled.compileError) {
+          program = compiled;
+        }
+      }
+      if (!program && !reactionConfigActive) continue;
+      list.push({ bot, script, program, reactionConfig });
     }
     return list;
   }
@@ -1888,7 +2332,7 @@ export function startBotRuntimeEngine(initialOptions: BotRuntimeEngineOptions): 
         srv.items.find((i): i is ServerChannelItem => i.type === 'channel') ?? null;
 
       for (const { bot, script, program } of activeBots) {
-        if (bot.botOwnerId !== currentUser.id) continue;
+        if (bot.botOwnerId !== currentUser.id || !script || !program) continue;
 
         const readySig = `${bot.id}:${srv.id}:${script.updatedAt}`;
         if (!readyEmittedForSig.has(readySig)) {
@@ -1956,7 +2400,10 @@ export function startBotRuntimeEngine(initialOptions: BotRuntimeEngineOptions): 
   ): Promise<void> {
     if (msg.createdAt > 0 && msg.createdAt < engineStartedAt - 5000) return;
 
-    const activeBots = getActiveBotsForServer(srv.id);
+    const activeBots = getActiveBotsForServer(srv.id).filter(
+      (entry): entry is { bot: UserProfile; script: BotScriptRecord; program: CompiledBotProgram; reactionConfig: BotReactionRoleConfig | null } =>
+        Boolean(entry.script && entry.program),
+    );
     if (activeBots.length === 0) return;
 
     const author = await fetchUserProfileFast(msg.authorId, userCache);
@@ -1965,59 +2412,62 @@ export function startBotRuntimeEngine(initialOptions: BotRuntimeEngineOptions): 
       // Never react to the bot's own messages to avoid infinite loops
       if (msg.authorId === bot.id) continue;
 
-      const claimed = await claimEventLock(bot.id, `msg_${srv.id}_${ch.id}_${msg.id}`);
-      if (!claimed) continue;
+      void (async () => {
+        await waitForOwnerPriorityIfNeeded(bot);
+        const claimed = await claimEventLock(bot.id, `msg_${srv.id}_${ch.id}_${msg.id}`);
+        if (!claimed) return;
 
-      const text = (msg.content || '').trim();
-      let matchedCmd: RegisteredCommand | undefined;
-      let rawArgs = '';
+        const text = (msg.content || '').trim();
+        let matchedCmd: RegisteredCommand | undefined;
+        let rawArgs = '';
 
-      if (text.startsWith('/') || text.startsWith(program.prefix)) {
-        const body = text.startsWith('/')
-          ? text.slice(1)
-          : text.slice(program.prefix.length);
-        const spaceIdx = body.search(/\s/);
-        const token = normalizeCommandName(spaceIdx === -1 ? body : body.slice(0, spaceIdx));
-        matchedCmd = program.commands.get(token);
+        if (text.startsWith('/') || text.startsWith(program.prefix)) {
+          const body = text.startsWith('/')
+            ? text.slice(1)
+            : text.slice(program.prefix.length);
+          const spaceIdx = body.search(/\s/);
+          const token = normalizeCommandName(spaceIdx === -1 ? body : body.slice(0, spaceIdx));
+          matchedCmd = program.commands.get(token);
+          if (matchedCmd) {
+            rawArgs = spaceIdx === -1 ? '' : body.slice(spaceIdx + 1).trim();
+          }
+        }
+
+        const args = rawArgs ? parseCommandArgs(rawArgs) : [];
+        const ctx = await createBotContext({
+          event: matchedCmd ? 'command' : 'message',
+          bot,
+          prefix: program.prefix,
+          server: srv,
+          channel: ch,
+          message: msg,
+          user: author,
+          command: matchedCmd ? matchedCmd.name : null,
+          args,
+          rawArgs,
+          userCache,
+        });
+
         if (matchedCmd) {
-          rawArgs = spaceIdx === -1 ? '' : body.slice(spaceIdx + 1).trim();
+          try {
+            await matchedCmd.handler(ctx);
+            await dbUpdate(dbRef(`botScripts/${bot.id}`), {
+              lastRunAt: Date.now(),
+              lastError: null,
+            }).catch(() => {});
+          } catch (err) {
+            const errMsg = err instanceof Error ? err.message : String(err);
+            emitBotLog(bot.id, 'error', `[/${matchedCmd.name}] ${errMsg}`);
+            await dbUpdate(dbRef(`botScripts/${bot.id}`), {
+              lastError: `[/${matchedCmd.name}] ${errMsg}`,
+            }).catch(() => {});
+          }
+          await runCompiledHandlers(bot.id, program, 'command', ctx);
         }
-      }
 
-      const args = rawArgs ? parseCommandArgs(rawArgs) : [];
-      const ctx = await createBotContext({
-        event: matchedCmd ? 'command' : 'message',
-        bot,
-        prefix: program.prefix,
-        server: srv,
-        channel: ch,
-        message: msg,
-        user: author,
-        command: matchedCmd ? matchedCmd.name : null,
-        args,
-        rawArgs,
-        userCache,
-      });
-
-      if (matchedCmd) {
-        try {
-          await matchedCmd.handler(ctx);
-          await dbUpdate(dbRef(`botScripts/${bot.id}`), {
-            lastRunAt: Date.now(),
-            lastError: null,
-          }).catch(() => {});
-        } catch (err) {
-          const errMsg = err instanceof Error ? err.message : String(err);
-          emitBotLog(bot.id, 'error', `[/${matchedCmd.name}] ${errMsg}`);
-          await dbUpdate(dbRef(`botScripts/${bot.id}`), {
-            lastError: `[/${matchedCmd.name}] ${errMsg}`,
-          }).catch(() => {});
-        }
-        await runCompiledHandlers(bot.id, program, 'command', ctx);
-      }
-
-      await runCompiledHandlers(bot.id, program, 'message', ctx);
-      await runCompiledHandlers(bot.id, program, 'messageCreate', ctx);
+        await runCompiledHandlers(bot.id, program, 'message', ctx);
+        await runCompiledHandlers(bot.id, program, 'messageCreate', ctx);
+      })();
     }
   }
 
@@ -2027,27 +2477,83 @@ export function startBotRuntimeEngine(initialOptions: BotRuntimeEngineOptions): 
     msg: ChannelMessage,
   ): Promise<void> {
     const activeBots = getActiveBotsForServer(srv.id).filter(
-      ({ program }) => (program.events.get('messageDelete')?.length || 0) > 0,
+      (entry): entry is { bot: UserProfile; script: BotScriptRecord; program: CompiledBotProgram; reactionConfig: BotReactionRoleConfig | null } =>
+        Boolean(entry.program && (entry.program.events.get('messageDelete')?.length || 0) > 0),
     );
     if (activeBots.length === 0) return;
 
     const author = await fetchUserProfileFast(msg.authorId, userCache);
     for (const { bot, program } of activeBots) {
       if (msg.authorId === bot.id) continue;
-      const claimed = await claimEventLock(bot.id, `del_${srv.id}_${ch.id}_${msg.id}`);
-      if (!claimed) continue;
+      void (async () => {
+        await waitForOwnerPriorityIfNeeded(bot);
+        const claimed = await claimEventLock(bot.id, `del_${srv.id}_${ch.id}_${msg.id}`);
+        if (!claimed) return;
 
-      const ctx = await createBotContext({
-        event: 'messageDelete',
-        bot,
-        prefix: program.prefix,
-        server: srv,
-        channel: ch,
-        message: msg,
-        user: author,
-        userCache,
+        const ctx = await createBotContext({
+          event: 'messageDelete',
+          bot,
+          prefix: program.prefix,
+          server: srv,
+          channel: ch,
+          message: msg,
+          user: author,
+          userCache,
+        });
+        await runCompiledHandlers(bot.id, program, 'messageDelete', ctx);
+      })();
+    }
+  }
+
+  async function applyBuiltInReactionRole(params: {
+    bot: UserProfile;
+    config: BotReactionRoleConfig;
+    server: ServerProfile;
+    message: ChannelMessage;
+    reactor: UserProfile;
+    emoji: string;
+    eventName: 'reactionAdd' | 'reactionRemove';
+  }): Promise<void> {
+    const { bot, config, server, message, reactor, emoji, eventName } = params;
+    if (!config.enabled || config.rules.length === 0 || reactor.isBot) return;
+
+    const matchesScope =
+      config.mode === 'all' ||
+      Boolean(config.panelMessageIds?.[message.id]) ||
+      message.authorId === bot.id;
+    if (!matchesScope) return;
+
+    const matchingRules = config.rules.filter((rule) =>
+      doesReactionEmojiMatch(emoji, rule.emoji, server),
+    );
+    if (matchingRules.length === 0) return;
+
+    const latestSrv = (await fetchLatestServer(server.id)) || server;
+    for (const rule of matchingRules) {
+      const targetRole =
+        (rule.roleId ? latestSrv.roles.find((r) => r.id === rule.roleId) : null) ||
+        resolveRoleFromServer(latestSrv, rule.roleName);
+      if (!targetRole) {
+        emitBotLog(
+          bot.id,
+          'warn',
+          `Reaction role "${rule.roleName}" not found in ${latestSrv.name}.`,
+        );
+        continue;
+      }
+      const res = await applyMemberRoleChange({
+        serverId: latestSrv.id,
+        targetUserId: reactor.id,
+        roleId: targetRole.id,
+        action: eventName === 'reactionAdd' ? 'add' : 'remove',
       });
-      await runCompiledHandlers(bot.id, program, 'messageDelete', ctx);
+      if (res.ok && res.changed) {
+        emitBotLog(
+          bot.id,
+          'info',
+          `${eventName === 'reactionAdd' ? 'Added' : 'Removed'} role "${targetRole.name}" ${eventName === 'reactionAdd' ? 'to' : 'from'} @${reactor.username}`,
+        );
+      }
     }
   }
 
@@ -2057,11 +2563,17 @@ export function startBotRuntimeEngine(initialOptions: BotRuntimeEngineOptions): 
     prevMsg: ChannelMessage,
     nextMsg: ChannelMessage,
   ): Promise<void> {
-    const activeBots = getActiveBotsForServer(srv.id).filter(
-      ({ program }) =>
-        (program.events.get('reactionAdd')?.length || 0) > 0 ||
-        (program.events.get('reactionRemove')?.length || 0) > 0,
-    );
+    const activeBots = getActiveBotsForServer(srv.id).filter(({ program, reactionConfig }) => {
+      const hasScriptReaction = Boolean(
+        program &&
+          ((program.events.get('reactionAdd')?.length || 0) > 0 ||
+            (program.events.get('reactionRemove')?.length || 0) > 0),
+      );
+      const hasConfigReaction = Boolean(
+        reactionConfig && reactionConfig.enabled && reactionConfig.rules.length > 0,
+      );
+      return hasScriptReaction || hasConfigReaction;
+    });
     if (activeBots.length === 0) return;
 
     const prevReacts = prevMsg.reactions || {};
@@ -2078,29 +2590,57 @@ export function startBotRuntimeEngine(initialOptions: BotRuntimeEngineOptions): 
         const isOn = Boolean(nextUsers[uid]);
         if (wasOn === isOn) continue;
 
-        const eventName: BotEventName = isOn ? 'reactionAdd' : 'reactionRemove';
+        const eventName: 'reactionAdd' | 'reactionRemove' = isOn
+          ? 'reactionAdd'
+          : 'reactionRemove';
         const reactor = await fetchUserProfileFast(uid, userCache);
 
-        for (const { bot, program } of activeBots) {
+        for (const { bot, program, reactionConfig } of activeBots) {
           if (uid === bot.id) continue;
-          if ((program.events.get(eventName)?.length || 0) === 0) continue;
+          const wantsScript = Boolean(
+            program && (program.events.get(eventName)?.length || 0) > 0,
+          );
+          const wantsConfig = Boolean(
+            reactionConfig && reactionConfig.enabled && reactionConfig.rules.length > 0,
+          );
+          if (!wantsScript && !wantsConfig) continue;
 
-          const eventKey = `react_${eventName}_${ch.id}_${nextMsg.id}_${emoji}_${uid}_${Date.now().toString().slice(0, -3)}`;
-          const claimed = await claimEventLock(bot.id, eventKey);
-          if (!claimed) continue;
+          void (async () => {
+            const eventKey = `react_${eventName === 'reactionAdd' ? 'add' : 'rem'}_${ch.id}_${nextMsg.id}_${emoji}_${uid}`;
+            const oppositeKey = `react_${eventName === 'reactionAdd' ? 'rem' : 'add'}_${ch.id}_${nextMsg.id}_${emoji}_${uid}`;
 
-          const ctx = await createBotContext({
-            event: eventName,
-            bot,
-            prefix: program.prefix,
-            server: srv,
-            channel: ch,
-            message: nextMsg,
-            user: reactor,
-            emoji,
-            userCache,
-          });
-          await runCompiledHandlers(bot.id, program, eventName, ctx);
+            await waitForOwnerPriorityIfNeeded(bot);
+            await clearEventLock(bot.id, oppositeKey);
+            const claimed = await claimEventLock(bot.id, eventKey);
+            if (!claimed) return;
+
+            if (wantsConfig && reactionConfig && reactor) {
+              await applyBuiltInReactionRole({
+                bot,
+                config: reactionConfig,
+                server: srv,
+                message: nextMsg,
+                reactor,
+                emoji,
+                eventName,
+              });
+            }
+
+            if (wantsScript && program) {
+              const ctx = await createBotContext({
+                event: eventName,
+                bot,
+                prefix: program.prefix,
+                server: srv,
+                channel: ch,
+                message: nextMsg,
+                user: reactor,
+                emoji,
+                userCache,
+              });
+              await runCompiledHandlers(bot.id, program, eventName, ctx);
+            }
+          })();
         }
       }
     }
@@ -2138,9 +2678,10 @@ export function startBotRuntimeEngine(initialOptions: BotRuntimeEngineOptions): 
           for (const uid of nextIds) {
             if (!prevIds.has(uid)) {
               for (const { bot, program } of activeBots) {
-                if (uid === bot.id) continue;
+                if (uid === bot.id || !program) continue;
                 if ((program.events.get('memberJoin')?.length || 0) === 0) continue;
                 void (async () => {
+                  await waitForOwnerPriorityIfNeeded(bot);
                   const claimed = await claimEventLock(bot.id, `join_${srv.id}_${uid}`);
                   if (!claimed) return;
                   const member = await fetchUserProfileFast(uid, userCache);
@@ -2164,9 +2705,10 @@ export function startBotRuntimeEngine(initialOptions: BotRuntimeEngineOptions): 
           for (const uid of prevIds) {
             if (!nextIds.has(uid)) {
               for (const { bot, program } of activeBots) {
-                if (uid === bot.id) continue;
+                if (uid === bot.id || !program) continue;
                 if ((program.events.get('memberLeave')?.length || 0) === 0) continue;
                 void (async () => {
+                  await waitForOwnerPriorityIfNeeded(bot);
                   const claimed = await claimEventLock(bot.id, `leave_${srv.id}_${uid}`);
                   if (!claimed) return;
                   const member = await fetchUserProfileFast(uid, userCache);
@@ -2200,7 +2742,7 @@ export function startBotRuntimeEngine(initialOptions: BotRuntimeEngineOptions): 
         if (!channelUnsubs.has(chKey)) {
           const msgQuery = dbQuery(
             dbRef(`messages/${srv.id}/${item.id}`),
-            dbLimitToLast(25),
+            dbLimitToLast(200),
           );
           const unsub = dbOnValue(msgQuery, (snap) => {
             const raw = snap.exists()
@@ -2322,6 +2864,18 @@ export function startBotRuntimeEngine(initialOptions: BotRuntimeEngineOptions): 
     syncTimersAndReady();
   });
 
+  const unsubReactionRoles = dbOnValue(dbRef('botReactionRoles'), (snap) => {
+    reactionRolesByBotId.clear();
+    if (snap.exists()) {
+      const rawMap = snap.val() as Record<string, Partial<BotReactionRoleConfig> | undefined>;
+      for (const [botId, raw] of Object.entries(rawMap || {})) {
+        if (!raw) continue;
+        reactionRolesByBotId.set(botId, normalizeReactionRoleConfig(botId, raw));
+      }
+    }
+    syncTimersAndReady();
+  });
+
   syncServerSubscriptions();
 
   return {
@@ -2334,6 +2888,7 @@ export function startBotRuntimeEngine(initialOptions: BotRuntimeEngineOptions): 
     stop() {
       unsubUsers();
       unsubScripts();
+      unsubReactionRoles();
       for (const unsub of channelUnsubs.values()) unsub();
       for (const unsub of memberUnsubs.values()) unsub();
       for (const timer of timerIntervals.values()) clearInterval(timer);

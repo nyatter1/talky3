@@ -386,6 +386,7 @@ export async function deleteBotAccount(params: {
       [`presence/${params.bot.id}`]: null,
       [`index/byUsername/${usernameKey}`]: null,
       [`botScripts/${params.bot.id}`]: null,
+      [`botReactionRoles/${params.bot.id}`]: null,
       [`botStorage/${params.bot.id}`]: null,
       [`botLocks/${params.bot.id}`]: null,
     };

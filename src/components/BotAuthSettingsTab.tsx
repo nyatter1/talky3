@@ -12,7 +12,9 @@ import {
   Plus,
   Power,
   Save,
+  Send,
   Server as ServerIcon,
+  SmilePlus,
   Trash2,
   X,
 } from 'lucide-react';
@@ -39,6 +41,8 @@ import {
 } from '../lib/cloudinary';
 import { AvatarMedia, BannerMedia } from './ProfileMedia';
 import { BotBadgeInline } from './BadgeStrip';
+import { EmojiBoard } from './EmojiBoard';
+import { CustomEmojiImg, TwemojiImg } from './Twemoji';
 import { ImageSearchModal } from './ImageSearchModal';
 import { MediaCropModal, type CropApplyResult } from './MediaCropModal';
 import {
@@ -46,12 +50,17 @@ import {
   DEFAULT_BOT_CODE,
   clearBotLogs,
   compileBotScript,
+  fetchBotReactionRoles,
   fetchBotScript,
+  postReactionRolePanel,
+  saveBotReactionRoles,
   saveBotScript,
   subscribeToBotLogs,
   testRunBotCommand,
   type BotLogEntry,
+  type BotReactionRoleRule,
 } from '../lib/botRuntime';
+import { buildCustomReactionKey, parseCustomReactionKey } from '../lib/emojis';
 import type { ServerChannelItem } from '../lib/serverStyles';
 
 interface BotAuthSettingsTabProps {
@@ -106,7 +115,7 @@ function createEmptyDraftBot(): DraftBotForm {
 
 export function BotAuthSettingsTab({ user, servers }: BotAuthSettingsTabProps) {
   const [bots, setBots] = useState<UserProfile[]>([]);
-  const [mode, setMode] = useState<'list' | 'create' | 'edit-bot' | 'edit-code'>('list');
+  const [mode, setMode] = useState<'list' | 'create' | 'edit-bot' | 'edit-code' | 'reaction-roles'>('list');
   const [draftForm, setDraftForm] = useState<DraftBotForm>(createEmptyDraftBot);
   const [showAdvancedCreate, setShowAdvancedCreate] = useState(false);
   const [editingBotId, setEditingBotId] = useState<string | null>(null);
@@ -137,6 +146,20 @@ export function BotAuthSettingsTab({ user, servers }: BotAuthSettingsTabProps) {
   const [testServerId, setTestServerId] = useState<string>('');
   const [botLogs, setBotLogs] = useState<BotLogEntry[]>([]);
   const [showDocs, setShowDocs] = useState<boolean>(false);
+
+  // Reaction roles editor state
+  const [rrEnabled, setRrEnabled] = useState<boolean>(true);
+  const [rrMode, setRrMode] = useState<'panels' | 'all'>('panels');
+  const [rrRules, setRrRules] = useState<BotReactionRoleRule[]>([]);
+  const [rrPanelMessageIds, setRrPanelMessageIds] = useState<Record<string, boolean>>({});
+  const [rrServerId, setRrServerId] = useState<string>('');
+  const [rrChannelId, setRrChannelId] = useState<string>('');
+  const [rrPanelTitle, setRrPanelTitle] = useState<string>('React below to get or remove a role:');
+  const [rrLoading, setRrLoading] = useState<boolean>(false);
+  const [rrSaving, setRrSaving] = useState<boolean>(false);
+  const [rrPosting, setRrPosting] = useState<boolean>(false);
+  const [rrEmojiPickerRuleId, setRrEmojiPickerRuleId] = useState<string | null>(null);
+  const [rrCustomNewRoleIds, setRrCustomNewRoleIds] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
     return subscribeToOwnerBots(user.id, setBots);
@@ -169,8 +192,29 @@ export function BotAuthSettingsTab({ user, servers }: BotAuthSettingsTabProps) {
     [scriptCode, editingBot],
   );
 
+  const selectedRrServer = useMemo(
+    () => servers.find((s) => s.id === rrServerId) || servers[0] || null,
+    [servers, rrServerId],
+  );
+
+  const selectedRrChannels = useMemo(
+    () =>
+      (selectedRrServer?.items || []).filter(
+        (item): item is ServerChannelItem => item.type === 'channel' && item.kind !== 'voice',
+      ),
+    [selectedRrServer],
+  );
+
+  const selectedRrChannel = useMemo(
+    () =>
+      selectedRrChannels.find((ch) => ch.id === rrChannelId) ||
+      selectedRrChannels[0] ||
+      null,
+    [selectedRrChannels, rrChannelId],
+  );
+
   useEffect(() => {
-    if (mode !== 'edit-code' || !editingBotId) return;
+    if ((mode !== 'edit-code' && mode !== 'reaction-roles') || !editingBotId) return;
     return subscribeToBotLogs(editingBotId, setBotLogs);
   }, [mode, editingBotId]);
 
@@ -218,6 +262,7 @@ export function BotAuthSettingsTab({ user, servers }: BotAuthSettingsTabProps) {
     setEditingBotId(bot.id);
     setErrorMsg('');
     setStatusMsg('');
+    setRrEmojiPickerRuleId(null);
     setMode('edit-code');
     setLoadingScript(true);
     const botServers = servers.filter((s) =>
@@ -237,6 +282,159 @@ export function BotAuthSettingsTab({ user, servers }: BotAuthSettingsTabProps) {
       .finally(() => {
         setLoadingScript(false);
       });
+  }
+
+  function makeNewReactionRoleRule(existing: BotReactionRoleRule[]): BotReactionRoleRule {
+    const starterEmojis = ['👍', '🎮', '🎨', '🔔', '⭐', '💬', '🎵', '🛡️'];
+    const used = new Set(existing.map((r) => r.emoji));
+    const nextEmoji = starterEmojis.find((e) => !used.has(e)) || '✨';
+    return {
+      id: `rr_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      emoji: nextEmoji,
+      roleName: '',
+    };
+  }
+
+  function openReactionRoles(bot: UserProfile) {
+    setEditingBotId(bot.id);
+    setErrorMsg('');
+    setStatusMsg('');
+    setRrEmojiPickerRuleId(null);
+    setRrCustomNewRoleIds({});
+    setMode('reaction-roles');
+    setRrLoading(true);
+
+    const botServers = servers.filter((s) =>
+      (serverMemberIdsMap[s.id] || []).includes(bot.id),
+    );
+    const defaultSrv = botServers[0] || invitableServers[0] || servers[0] || null;
+    const defaultCh =
+      defaultSrv?.items.find(
+        (i): i is ServerChannelItem => i.type === 'channel' && i.kind !== 'voice',
+      ) || null;
+    setRrServerId(defaultSrv?.id || '');
+    setRrChannelId(defaultCh?.id || '');
+
+    void fetchBotReactionRoles(bot.id)
+      .then((cfg) => {
+        if (cfg) {
+          setRrEnabled(cfg.enabled);
+          setRrMode(cfg.mode);
+          setRrPanelMessageIds(cfg.panelMessageIds || {});
+          setRrRules(
+            cfg.rules.length > 0 ? cfg.rules : [makeNewReactionRoleRule([])],
+          );
+        } else {
+          setRrEnabled(true);
+          setRrMode('panels');
+          setRrPanelMessageIds({});
+          setRrRules([makeNewReactionRoleRule([])]);
+        }
+      })
+      .finally(() => {
+        setRrLoading(false);
+      });
+  }
+
+  async function handleSaveReactionRoles(nextEnabled?: boolean, nextPanelIds?: Record<string, boolean>) {
+    if (!editingBot || rrSaving) return;
+    const enabledVal = nextEnabled !== undefined ? nextEnabled : rrEnabled;
+    if (nextEnabled !== undefined) setRrEnabled(nextEnabled);
+    if (nextPanelIds !== undefined) setRrPanelMessageIds(nextPanelIds);
+
+    setRrSaving(true);
+    setErrorMsg('');
+    setStatusMsg('');
+    try {
+      const res = await saveBotReactionRoles({
+        owner: user,
+        bot: editingBot,
+        enabled: enabledVal,
+        mode: rrMode,
+        rules: rrRules,
+        panelMessageIds: nextPanelIds ?? rrPanelMessageIds,
+      });
+      if (!res.ok) {
+        setErrorMsg(res.error || 'Could not save reaction roles.');
+        return;
+      }
+      if (res.config) {
+        setRrPanelMessageIds(res.config.panelMessageIds || {});
+      }
+      setStatusMsg(
+        enabledVal
+          ? `Saved ${res.config?.rules.length ?? 0} reaction ${
+              (res.config?.rules.length ?? 0) === 1 ? 'role' : 'roles'
+            }.`
+          : 'Reaction roles paused.',
+      );
+    } finally {
+      setRrSaving(false);
+    }
+  }
+
+  async function handlePostReactionPanel() {
+    if (!editingBot || rrPosting) return;
+    if (!selectedRrServer || !selectedRrChannel) {
+      setErrorMsg('Choose a server and text channel first.');
+      return;
+    }
+    const validRules = rrRules.filter(
+      (r) => r.emoji.trim() && (r.roleName.trim() || r.roleId),
+    );
+    if (validRules.length === 0) {
+      setErrorMsg('Add at least one emoji and role first.');
+      return;
+    }
+
+    setRrPosting(true);
+    setErrorMsg('');
+    setStatusMsg('');
+    try {
+      const botInServer = (serverMemberIdsMap[selectedRrServer.id] || []).includes(
+        editingBot.id,
+      );
+      if (!botInServer) {
+        if (!canInviteBotToServer(user, selectedRrServer)) {
+          setErrorMsg(`Add ${editingBot.displayName} to ${selectedRrServer.name} first.`);
+          return;
+        }
+        const inv = await inviteBotToServer({
+          owner: user,
+          bot: editingBot,
+          serverId: selectedRrServer.id,
+        });
+        if (!inv.ok) {
+          setErrorMsg(inv.error || `Could not add bot to ${selectedRrServer.name}.`);
+          return;
+        }
+      }
+
+      const res = await postReactionRolePanel({
+        owner: user,
+        bot: editingBot,
+        server: selectedRrServer,
+        channel: selectedRrChannel,
+        titleText: rrPanelTitle,
+        rules: validRules,
+        mode: rrMode,
+      });
+      if (!res.ok) {
+        setErrorMsg(res.error || 'Could not post reaction panel.');
+        return;
+      }
+      setRrEnabled(true);
+      if (res.config) {
+        setRrPanelMessageIds(res.config.panelMessageIds || {});
+        if (res.config.rules.length > 0) {
+          setRrRules(res.config.rules);
+        }
+        setRrCustomNewRoleIds({});
+      }
+      setStatusMsg(`Posted reaction panel in #${selectedRrChannel.name}.`);
+    } finally {
+      setRrPosting(false);
+    }
   }
 
   async function handleSaveBotScript(nextEnabled?: boolean) {
@@ -649,6 +847,14 @@ export function BotAuthSettingsTab({ user, servers }: BotAuthSettingsTabProps) {
                       </button>
                       <button
                         type="button"
+                        onClick={() => openReactionRoles(bot)}
+                        className="h-8 px-3 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-xs font-medium text-white/90 inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                      >
+                        <SmilePlus className="w-3.5 h-3.5 text-white/70" />
+                        <span>Roles</span>
+                      </button>
+                      <button
+                        type="button"
                         onClick={() => openEditBotCode(bot)}
                         className="h-8 px-3 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-xs font-medium text-white/90 inline-flex items-center gap-1.5 cursor-pointer transition-colors"
                       >
@@ -959,14 +1165,24 @@ export function BotAuthSettingsTab({ user, servers }: BotAuthSettingsTabProps) {
               </h2>
               <p className="text-xs text-white/50">@{editingBot.username}</p>
             </div>
-            <button
-              type="button"
-              onClick={() => openEditBotCode(editingBot)}
-              className="h-8 px-3 rounded-lg bg-white/[0.07] hover:bg-white/[0.13] border border-white/12 text-xs font-medium text-white inline-flex items-center gap-1.5 cursor-pointer transition-colors"
-            >
-              <Code2 className="w-3.5 h-3.5 text-white/75" />
-              <span>Edit Code</span>
-            </button>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => openReactionRoles(editingBot)}
+                className="h-8 px-3 rounded-lg bg-white/[0.07] hover:bg-white/[0.13] border border-white/12 text-xs font-medium text-white inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+              >
+                <SmilePlus className="w-3.5 h-3.5 text-white/75" />
+                <span>Reaction Roles</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => openEditBotCode(editingBot)}
+                className="h-8 px-3 rounded-lg bg-white/[0.07] hover:bg-white/[0.13] border border-white/12 text-xs font-medium text-white inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+              >
+                <Code2 className="w-3.5 h-3.5 text-white/75" />
+                <span>Edit Code</span>
+              </button>
+            </div>
           </div>
 
           <div className="space-y-5">
@@ -1210,6 +1426,14 @@ export function BotAuthSettingsTab({ user, servers }: BotAuthSettingsTabProps) {
               </button>
               <button
                 type="button"
+                onClick={() => openReactionRoles(editingBot)}
+                className="h-8 px-3 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-xs font-medium text-white/85 inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <SmilePlus className="w-3.5 h-3.5 text-white/70" />
+                <span>Reaction Roles</span>
+              </button>
+              <button
+                type="button"
                 disabled={savingScript}
                 onClick={() => void handleSaveBotScript(!scriptEnabled)}
                 className={`h-8 px-3 rounded-lg border text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
@@ -1362,7 +1586,7 @@ export function BotAuthSettingsTab({ user, servers }: BotAuthSettingsTabProps) {
                     void handleRunBotTest();
                   }
                 }}
-                placeholder="Test command (e.g. /ping)"
+                placeholder="Test command or reaction (e.g. /ping or +👍)"
                 className="flex-1 min-w-0 h-9 px-3 rounded-lg discord-glass-input font-mono text-xs text-white focus:outline-none"
               />
               <button
@@ -1416,6 +1640,445 @@ export function BotAuthSettingsTab({ user, servers }: BotAuthSettingsTabProps) {
               </div>
             </div>
           </div>
+        </div>
+      )}
+
+      {/* REACTION ROLES MODE */}
+      {mode === 'reaction-roles' && editingBot && (
+        <div className="space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-3.5">
+            <div className="min-w-0">
+              <h2 className="text-sm font-semibold text-white truncate">
+                {editingBot.displayName} — Reaction Roles
+              </h2>
+              <p className="text-xs text-white/50 mt-0.5 tabular-nums">
+                {rrRules.filter((r) => r.emoji.trim() && (r.roleId || r.roleName.trim())).length}{' '}
+                configured
+                {Object.keys(rrPanelMessageIds).length > 0
+                  ? ` · ${Object.keys(rrPanelMessageIds).length} ${
+                      Object.keys(rrPanelMessageIds).length === 1 ? 'panel' : 'panels'
+                    }`
+                  : ''}
+              </p>
+            </div>
+
+            <div className="flex items-center gap-2 flex-wrap">
+              <button
+                type="button"
+                onClick={() => openEditBotProfile(editingBot)}
+                className="h-8 px-3 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-xs font-medium text-white/85 cursor-pointer"
+              >
+                Profile
+              </button>
+              <button
+                type="button"
+                onClick={() => openEditBotCode(editingBot)}
+                className="h-8 px-3 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-xs font-medium text-white/85 cursor-pointer"
+              >
+                Script
+              </button>
+              <button
+                type="button"
+                disabled={rrSaving || rrLoading}
+                onClick={() => void handleSaveReactionRoles(!rrEnabled)}
+                className={`h-8 px-3 rounded-lg border text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+                  rrEnabled
+                    ? 'bg-white/[0.1] border-white/25 text-white'
+                    : 'bg-white/[0.03] border-white/10 text-white/55 hover:text-white'
+                }`}
+              >
+                <Power className="w-3.5 h-3.5" />
+                <span>{rrEnabled ? 'Active' : 'Paused'}</span>
+              </button>
+              <button
+                type="button"
+                disabled={rrSaving || rrLoading}
+                onClick={() => void handleSaveReactionRoles()}
+                className="h-8 px-4 rounded-lg bg-white text-black hover:bg-neutral-200 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-55"
+              >
+                {rrSaving ? (
+                  <>
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    <span>Saving...</span>
+                  </>
+                ) : (
+                  <>
+                    <Save className="w-3.5 h-3.5" />
+                    <span>Save</span>
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+
+          {rrLoading ? (
+            <div className="h-44 rounded-lg bg-white/[0.02] border border-white/10 flex items-center justify-center gap-2 text-xs text-white/55">
+              <Loader2 className="w-4 h-4 animate-spin" />
+              <span>Loading reaction roles...</span>
+            </div>
+          ) : (
+            <>
+              {/* Scope & Server Context */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <label
+                    htmlFor="rr-server-select"
+                    className="block text-xs font-medium text-white/75"
+                  >
+                    Server
+                  </label>
+                  <select
+                    id="rr-server-select"
+                    value={selectedRrServer?.id || ''}
+                    onChange={(e) => {
+                      const nextSrv = servers.find((s) => s.id === e.target.value) || null;
+                      setRrServerId(e.target.value);
+                      const firstCh =
+                        nextSrv?.items.find(
+                          (i): i is ServerChannelItem =>
+                            i.type === 'channel' && i.kind !== 'voice',
+                        ) || null;
+                      setRrChannelId(firstCh?.id || '');
+                    }}
+                    className="w-full h-9 px-2.5 rounded-lg discord-glass-input text-xs text-white focus:outline-none cursor-pointer"
+                  >
+                    {servers.length === 0 ? (
+                      <option value="" className="bg-[#111]">
+                        No servers available
+                      </option>
+                    ) : (
+                      servers.map((srv) => (
+                        <option key={srv.id} value={srv.id} className="bg-[#111]">
+                          {srv.name}
+                        </option>
+                      ))
+                    )}
+                  </select>
+                </div>
+
+                <div className="space-y-1.5">
+                  <span className="block text-xs font-medium text-white/75">
+                    Apply reactions on
+                  </span>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setRrMode('panels')}
+                      className={`h-9 px-2.5 rounded-lg border text-xs font-medium cursor-pointer transition-colors ${
+                        rrMode === 'panels'
+                          ? 'bg-white/[0.12] border-white/40 text-white'
+                          : 'bg-white/[0.02] border-white/10 text-white/65 hover:text-white'
+                      }`}
+                    >
+                      Panel messages
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setRrMode('all')}
+                      className={`h-9 px-2.5 rounded-lg border text-xs font-medium cursor-pointer transition-colors ${
+                        rrMode === 'all'
+                          ? 'bg-white/[0.12] border-white/40 text-white'
+                          : 'bg-white/[0.02] border-white/10 text-white/65 hover:text-white'
+                      }`}
+                    >
+                      Any message
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              {/* Emoji -> Role Rules */}
+              <div className="space-y-2 border-t border-white/[0.08] pt-4">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-medium text-white/75">
+                    Emoji to Role rules
+                  </span>
+                  {Object.keys(rrPanelMessageIds).length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => void handleSaveReactionRoles(rrEnabled, {})}
+                      className="text-[11px] text-white/50 hover:text-white cursor-pointer"
+                    >
+                      Clear posted panel links
+                    </button>
+                  )}
+                </div>
+
+                <div className="divide-y divide-white/[0.08] border-y border-white/[0.08]">
+                  {rrRules.map((rule) => {
+                    const parsedCustom = parseCustomReactionKey(
+                      rule.emoji,
+                      selectedRrServer?.customEmojis,
+                    );
+                    const matchedRole =
+                      selectedRrServer?.roles.find(
+                        (r) =>
+                          (rule.roleId && r.id === rule.roleId) ||
+                          (rule.roleName &&
+                            r.name.trim().toLowerCase() ===
+                              rule.roleName.trim().toLowerCase()),
+                      ) || null;
+                    const isCustomNew =
+                      Boolean(rrCustomNewRoleIds[rule.id]) ||
+                      (!matchedRole && Boolean(rule.roleName.trim()));
+
+                    return (
+                      <div
+                        key={rule.id}
+                        className="py-2.5 flex items-center gap-2.5"
+                      >
+                        <button
+                          type="button"
+                          onClick={() => setRrEmojiPickerRuleId(rule.id)}
+                          aria-label="Pick reaction emoji"
+                          className="h-9 w-12 rounded-lg bg-white/[0.06] hover:bg-white/[0.13] border border-white/12 flex items-center justify-center shrink-0 cursor-pointer transition-colors"
+                        >
+                          {parsedCustom ? (
+                            <CustomEmojiImg
+                              name={parsedCustom.emoji?.name || 'emoji'}
+                              url={parsedCustom.emoji?.url || null}
+                              className="w-5 h-5"
+                            />
+                          ) : (
+                            <TwemojiImg
+                              emoji={rule.emoji || '👍'}
+                              className="w-5 h-5"
+                            />
+                          )}
+                        </button>
+
+                        <span className="text-xs text-white/35 hidden sm:inline">→</span>
+
+                        {isCustomNew ? (
+                          <div className="flex-1 min-w-0 flex items-center gap-1.5">
+                            <input
+                              type="text"
+                              maxLength={32}
+                              value={rule.roleName}
+                              onChange={(e) => {
+                                const val = e.target.value;
+                                setRrRules((prev) =>
+                                  prev.map((item) =>
+                                    item.id === rule.id
+                                      ? { ...item, roleId: undefined, roleName: val }
+                                      : item,
+                                  ),
+                                );
+                              }}
+                              placeholder="New role name (e.g. Gamer)"
+                              className="flex-1 min-w-0 h-9 px-3 rounded-lg discord-glass-input text-[16px] sm:text-xs text-white placeholder:text-white/35 focus:outline-none focus:border-white/45"
+                            />
+                            {(selectedRrServer?.roles.length || 0) > 0 && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setRrCustomNewRoleIds((prev) => {
+                                    const next = { ...prev };
+                                    delete next[rule.id];
+                                    return next;
+                                  });
+                                  setRrRules((prev) =>
+                                    prev.map((item) =>
+                                      item.id === rule.id
+                                        ? { ...item, roleId: undefined, roleName: '' }
+                                        : item,
+                                    ),
+                                  );
+                                }}
+                                aria-label="Choose existing role"
+                                className="h-9 px-2.5 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-[11px] text-white/70 hover:text-white shrink-0 cursor-pointer"
+                              >
+                                List
+                              </button>
+                            )}
+                          </div>
+                        ) : (
+                          <select
+                            value={matchedRole?.id || ''}
+                            onChange={(e) => {
+                              const val = e.target.value;
+                              if (val === '__new__') {
+                                setRrCustomNewRoleIds((prev) => ({
+                                  ...prev,
+                                  [rule.id]: true,
+                                }));
+                                setRrRules((prev) =>
+                                  prev.map((item) =>
+                                    item.id === rule.id
+                                      ? { ...item, roleId: undefined, roleName: '' }
+                                      : item,
+                                  ),
+                                );
+                                return;
+                              }
+                              const picked = selectedRrServer?.roles.find(
+                                (r) => r.id === val,
+                              );
+                              setRrRules((prev) =>
+                                prev.map((item) =>
+                                  item.id === rule.id
+                                    ? {
+                                        ...item,
+                                        roleId: picked?.id,
+                                        roleName: picked?.name || '',
+                                      }
+                                    : item,
+                                ),
+                              );
+                            }}
+                            aria-label="Target role"
+                            className="flex-1 min-w-0 h-9 px-2.5 rounded-lg discord-glass-input text-xs text-white focus:outline-none cursor-pointer"
+                          >
+                            <option value="" className="bg-[#111]">
+                              Choose role...
+                            </option>
+                            {(selectedRrServer?.roles || []).map((role) => (
+                              <option key={role.id} value={role.id} className="bg-[#111]">
+                                {role.name}
+                              </option>
+                            ))}
+                            <option value="__new__" className="bg-[#111]">
+                              + Create new role...
+                            </option>
+                          </select>
+                        )}
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setRrRules((prev) => {
+                              const next = prev.filter((item) => item.id !== rule.id);
+                              return next.length > 0 ? next : [makeNewReactionRoleRule([])];
+                            });
+                          }}
+                          aria-label="Remove rule"
+                          className="w-8 h-8 rounded-lg text-white/45 hover:text-rose-300 hover:bg-rose-500/15 flex items-center justify-center shrink-0 cursor-pointer transition-colors"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() =>
+                    setRrRules((prev) => [...prev, makeNewReactionRoleRule(prev)])
+                  }
+                  className="h-8 px-3 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-xs font-medium text-white/90 inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Add rule</span>
+                </button>
+              </div>
+
+              {/* Post Reaction Role Panel */}
+              <div className="space-y-3 border-t border-white/[0.08] pt-4">
+                <div className="space-y-0.5">
+                  <h3 className="text-xs font-semibold text-white">
+                    Post reaction panel
+                  </h3>
+                  <p className="text-xs text-white/50">
+                    Sends a message with bot reactions ready for members to click. Missing roles are created automatically.
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-[180px_1fr] gap-2.5">
+                  <select
+                    value={selectedRrChannel?.id || ''}
+                    onChange={(e) => setRrChannelId(e.target.value)}
+                    aria-label="Target channel for reaction panel"
+                    className="h-9 px-2.5 rounded-lg discord-glass-input text-xs text-white focus:outline-none cursor-pointer"
+                  >
+                    {selectedRrChannels.length === 0 ? (
+                      <option value="" className="bg-[#111]">
+                        No text channels
+                      </option>
+                    ) : (
+                      selectedRrChannels.map((ch) => (
+                        <option key={ch.id} value={ch.id} className="bg-[#111]">
+                          # {ch.name}
+                        </option>
+                      ))
+                    )}
+                  </select>
+
+                  <input
+                    type="text"
+                    maxLength={140}
+                    value={rrPanelTitle}
+                    onChange={(e) => setRrPanelTitle(e.target.value)}
+                    placeholder="Panel message header"
+                    className="h-9 px-3 rounded-lg discord-glass-input text-[16px] sm:text-xs text-white placeholder:text-white/35 focus:outline-none focus:border-white/45"
+                  />
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-[11px] text-white/45">
+                    Custom reaction scripts also run alongside these rules.
+                  </span>
+                  <button
+                    type="button"
+                    disabled={rrPosting || !selectedRrServer || !selectedRrChannel}
+                    onClick={() => void handlePostReactionPanel()}
+                    className="h-9 px-4 rounded-lg bg-white text-black hover:bg-neutral-200 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                  >
+                    {rrPosting ? (
+                      <>
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        <span>Posting...</span>
+                      </>
+                    ) : (
+                      <>
+                        <Send className="w-3.5 h-3.5" />
+                        <span>
+                          Post to #{selectedRrChannel?.name || 'channel'}
+                        </span>
+                      </>
+                    )}
+                  </button>
+                </div>
+              </div>
+
+              {/* Activity Log */}
+              <div className="rounded-lg bg-black/50 border border-white/10 p-3">
+                <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-white/[0.08]">
+                  <span className="text-xs font-medium text-white/60">Output</span>
+                  <button
+                    type="button"
+                    onClick={() => clearBotLogs(editingBot.id)}
+                    className="text-[11px] text-white/45 hover:text-white cursor-pointer"
+                  >
+                    Clear
+                  </button>
+                </div>
+                <div className="mt-2 h-24 overflow-y-auto space-y-1 font-mono text-[11px] pr-1">
+                  {botLogs.length === 0 ? (
+                    <p className="text-white/35">No output yet.</p>
+                  ) : (
+                    botLogs.map((log) => (
+                      <div
+                        key={log.id}
+                        className={
+                          log.level === 'error'
+                            ? 'text-rose-300'
+                            : log.level === 'warn'
+                              ? 'text-amber-200'
+                              : 'text-white/80'
+                        }
+                      >
+                        <span className="text-white/35 mr-1.5 tabular-nums">
+                          [{new Date(log.timestamp).toLocaleTimeString()}]
+                        </span>
+                        <span>{log.message}</span>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+            </>
+          )}
         </div>
       )}
 
@@ -1519,6 +2182,47 @@ export function BotAuthSettingsTab({ user, servers }: BotAuthSettingsTabProps) {
           onApply={handleCropApplied}
         />
       )}
+
+      {/* Reaction Role Emoji Picker Portal */}
+      {typeof document !== 'undefined' &&
+        rrEmojiPickerRuleId &&
+        createPortal(
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Choose reaction emoji"
+            onClick={() => setRrEmojiPickerRuleId(null)}
+            className="fixed inset-0 z-[120] bg-black/65 backdrop-blur-[2px] flex items-center justify-center p-4"
+          >
+            <div onClick={(e) => e.stopPropagation()}>
+              <EmojiBoard
+                title="Pick Reaction Emoji"
+                customEmojis={selectedRrServer?.customEmojis}
+                serverName={selectedRrServer?.name}
+                onSelect={(emojiChar) => {
+                  const targetRuleId = rrEmojiPickerRuleId;
+                  setRrRules((prev) =>
+                    prev.map((item) =>
+                      item.id === targetRuleId ? { ...item, emoji: emojiChar } : item,
+                    ),
+                  );
+                  setRrEmojiPickerRuleId(null);
+                }}
+                onSelectCustomEmoji={(customEmoji) => {
+                  const targetRuleId = rrEmojiPickerRuleId;
+                  const key = buildCustomReactionKey(customEmoji.id);
+                  setRrRules((prev) =>
+                    prev.map((item) =>
+                      item.id === targetRuleId ? { ...item, emoji: key } : item,
+                    ),
+                  );
+                  setRrEmojiPickerRuleId(null);
+                }}
+              />
+            </div>
+          </div>,
+          document.body,
+        )}
 
       {/* Web Image Search Modal */}
       <ImageSearchModal
