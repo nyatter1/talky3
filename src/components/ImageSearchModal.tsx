@@ -2,16 +2,13 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import { Globe, Loader2, Search, X } from 'lucide-react';
+import {
+  fetchImageBlobWithFallback,
+  searchWebImages,
+  type WebImageSearchResult,
+} from '../lib/mediaSearch';
 
-export interface WebImageSearchResult {
-  id: string;
-  url: string;
-  thumbnailUrl: string;
-  width?: number;
-  height?: number;
-  title: string;
-  source: string;
-}
+export type { WebImageSearchResult };
 
 interface ImageSearchModalProps {
   open: boolean;
@@ -83,15 +80,8 @@ export function ImageSearchModal({
     setError('');
     setHasSearched(true);
     try {
-      const res = await fetch(`/api/image-search?q=${encodeURIComponent(clean)}`);
-      const data = (await res.json()) as {
-        results?: WebImageSearchResult[];
-        error?: string;
-      };
-      if (!res.ok) {
-        throw new Error(data.error || 'Could not search images.');
-      }
-      setResults(data.results || []);
+      const items = await searchWebImages(clean);
+      setResults(items);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Image search failed.');
       setResults([]);
@@ -105,15 +95,7 @@ export function ImageSearchModal({
     setPickingId(item.id);
     setError('');
     try {
-      const proxyUrl = `/api/proxy-image?url=${encodeURIComponent(
-        item.url,
-      )}&fallback=${encodeURIComponent(item.thumbnailUrl)}`;
-      const res = await fetch(proxyUrl);
-      if (!res.ok) {
-        const errBody = (await res.json().catch(() => ({}))) as { error?: string };
-        throw new Error(errBody.error || 'Could not download selected image.');
-      }
-      const blob = await res.blob();
+      const blob = await fetchImageBlobWithFallback(item.url, item.thumbnailUrl);
       const mimeType =
         blob.type && blob.type.startsWith('image/') ? blob.type : 'image/jpeg';
       const ext = mimeToExt(mimeType);

@@ -1,5 +1,6 @@
 import 'dotenv/config';
 import dns from 'node:dns/promises';
+import fs from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -9,7 +10,10 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const PORT = Number(process.env.PORT || 3000);
-const IS_PROD = process.env.NODE_ENV === 'production';
+const IS_PROD =
+  process.env.NODE_ENV === 'production' ||
+  (process.env.npm_lifecycle_event === 'start' &&
+    fs.existsSync(path.resolve(__dirname, 'dist', 'index.html')));
 
 export interface ImageSearchResult {
   id: string;

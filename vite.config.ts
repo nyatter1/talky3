@@ -65,8 +65,13 @@ export default defineConfig(() => {
             'assets/workbox-*.js',
           ],
           globIgnores: ['**/assets/aistudio/**'],
+          navigateFallbackDenylist: [/^\/api\//],
           maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
           runtimeCaching: [
+            {
+              urlPattern: /^\/api\/.*/i,
+              handler: 'NetworkOnly',
+            },
             {
               urlPattern: /\/assets\/.*\.(js|css)$/i,
               handler: 'StaleWhileRevalidate',

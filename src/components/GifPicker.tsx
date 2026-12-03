@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Loader2, Search, Sparkles, X } from 'lucide-react';
+import { searchGifs } from '../lib/mediaSearch';
 
 export interface GiphyGifResult {
   id: string;
@@ -48,20 +49,9 @@ export function GifPicker({ onSelectGif, onClose }: GifPickerProps) {
     const timer = window.setTimeout(
       async () => {
         try {
-          const endpoint =
-            clean && clean.toLowerCase() !== 'trending'
-              ? `/api/giphy/search?q=${encodeURIComponent(clean)}&limit=24`
-              : '/api/giphy/trending?limit=24';
-          const res = await fetch(endpoint);
-          const data = (await res.json()) as {
-            results?: GiphyGifResult[];
-            error?: string;
-          };
-          if (!res.ok) {
-            throw new Error(data.error || 'Could not load GIFs.');
-          }
+          const results = await searchGifs(clean, 24);
           if (!cancelled) {
-            setGifs(data.results || []);
+            setGifs(results);
           }
         } catch (err) {
           if (!cancelled) {
