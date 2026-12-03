@@ -741,8 +741,8 @@ export function SettingsPage({
       }
 
       const cleanUsername =
-        draftRef.current.username.trim().replace(/^@+/, '') || user.username;
-      const cleanDisplayName = draftRef.current.displayName.trim() || cleanUsername;
+        String(draftRef.current.username ?? '').trim().replace(/^@+/, '') || String(user.username ?? 'user');
+      const cleanDisplayName = String(draftRef.current.displayName ?? '').trim() || cleanUsername;
       const nextUser: UserProfile = {
         ...draftRef.current,
         username: cleanUsername,

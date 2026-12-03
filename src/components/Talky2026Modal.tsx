@@ -478,7 +478,7 @@ export function Talky2026Modal({
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       const handleSlug =
-        user.username.trim().replace(/[^a-zA-Z0-9_-]+/g, '') || 'user';
+        String(user.username ?? '').trim().replace(/[^a-zA-Z0-9_-]+/g, '') || 'user';
       a.href = url;
       a.download = `talky-2026-${handleSlug}.png`;
       document.body.appendChild(a);
@@ -504,7 +504,7 @@ export function Talky2026Modal({
     try {
       const blob = await ensurePngBlob();
       const handleSlug =
-        user.username.trim().replace(/[^a-zA-Z0-9_-]+/g, '') || 'user';
+        String(user.username ?? '').trim().replace(/[^a-zA-Z0-9_-]+/g, '') || 'user';
       const file = new File([blob], `talky-2026-${handleSlug}.png`, {
         type: 'image/png',
       });

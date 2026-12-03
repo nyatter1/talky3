@@ -166,12 +166,14 @@ export function FriendsView({
       .filter((u) => {
         if (!searchQ) return true;
         return (
-          u.username.toLowerCase().includes(searchQ) ||
-          (u.displayName || '').toLowerCase().includes(searchQ)
+          String(u.username ?? '').toLowerCase().includes(searchQ) ||
+          String(u.displayName ?? '').toLowerCase().includes(searchQ)
         );
       })
       .sort((a, b) =>
-        (a.displayName || a.username).localeCompare(b.displayName || b.username),
+        String(a.displayName || a.username || '').localeCompare(
+          String(b.displayName || b.username || ''),
+        ),
       );
   }, [allUsers, user.id, social.blockedIds, addUsername]);
 
@@ -210,12 +212,12 @@ export function FriendsView({
       setAddFeedback({ type: 'error', text: 'Enter a username to add as a friend.' });
       return;
     }
-    if (cleaned === user.username.trim().toLowerCase()) {
+    if (cleaned === String(user.username ?? '').trim().toLowerCase()) {
       setAddFeedback({ type: 'error', text: 'You cannot add yourself as a friend.' });
       return;
     }
     const exactMatch = allUsers.find(
-      (u) => u.id !== user.id && u.username.trim().toLowerCase() === cleaned,
+      (u) => u.id !== user.id && String(u.username ?? '').trim().toLowerCase() === cleaned,
     );
     if (!exactMatch) {
       setAddFeedback({

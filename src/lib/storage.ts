@@ -156,8 +156,8 @@ const SAVED_ACCOUNTS_KEY = 'talky_v3_saved_accounts_v1';
 let memorySavedAccounts: UserProfile[] | null = null;
 let memoryCurrentUser: UserProfile | null | undefined = undefined;
 
-function toSafeRtdbKey(value: string): string {
-  return value
+function toSafeRtdbKey(value: unknown): string {
+  return String(value ?? '')
     .trim()
     .toLowerCase()
     .replace(/%/g, '_25')
@@ -239,11 +239,17 @@ export function safeMediaUrl(url: unknown): string | null {
 
 export function normalizeUserProfile(raw: Partial<UserProfile> & { id: string }): UserProfile {
   return {
-    id: raw.id,
-    email: raw.email ?? '',
-    displayName: raw.displayName ?? raw.username ?? 'user',
-    username: raw.username ?? 'user',
-    pronouns: raw.pronouns ?? '',
+    id: String(raw.id),
+    email: raw.email !== undefined && raw.email !== null ? String(raw.email) : '',
+    displayName:
+      raw.displayName !== undefined && raw.displayName !== null
+        ? String(raw.displayName)
+        : raw.username !== undefined && raw.username !== null
+          ? String(raw.username)
+          : 'user',
+    username:
+      raw.username !== undefined && raw.username !== null ? String(raw.username) : 'user',
+    pronouns: raw.pronouns !== undefined && raw.pronouns !== null ? String(raw.pronouns) : '',
     aboutMe: typeof raw.aboutMe === 'string' ? raw.aboutMe.slice(0, 280) : '',
     status: normalizeUserStatus(raw.status),
     customStatusText:
@@ -785,9 +791,12 @@ export async function updateUserProfile(
   updated: UserProfile,
 ): Promise<{ ok: boolean; user?: UserProfile; error?: string }> {
   try {
-    const cleanUsername = updated.username.trim().replace(/^@+/, '') || previousUser.username;
-    const cleanDisplayName = updated.displayName.trim() || cleanUsername;
-    const oldKey = toSafeRtdbKey(previousUser.username);
+    const prevUsername = String(previousUser.username ?? '').trim() || 'user';
+    const cleanUsername =
+      String(updated.username ?? '').trim().replace(/^@+/, '') || prevUsername;
+    const cleanDisplayName =
+      String(updated.displayName ?? '').trim() || cleanUsername;
+    const oldKey = toSafeRtdbKey(prevUsername);
     const newKey = toSafeRtdbKey(cleanUsername);
 
     const updates: Record<string, unknown> = {};
@@ -969,8 +978,18 @@ export async function fetchAllAdminUserRecords(
       const profile = normalizeUserProfile({
         ...rawUser,
         id: uid,
-        email: rawUser.email || rawAuth?.email || '',
-        username: rawUser.username || rawAuth?.username || 'user',
+        email:
+          rawUser.email != null
+            ? String(rawUser.email)
+            : rawAuth?.email != null
+              ? String(rawAuth.email)
+              : '',
+        username:
+          rawUser.username != null
+            ? String(rawUser.username)
+            : rawAuth?.username != null
+              ? String(rawAuth.username)
+              : 'user',
       });
 
       return {
@@ -978,8 +997,8 @@ export async function fetchAllAdminUserRecords(
         auth: rawAuth
           ? {
               userId: rawAuth.userId || uid,
-              email: rawAuth.email || profile.email,
-              username: rawAuth.username || profile.username,
+              email: rawAuth.email != null ? String(rawAuth.email) : profile.email,
+              username: rawAuth.username != null ? String(rawAuth.username) : profile.username,
               passwordHash: rawAuth.passwordHash || '',
               passwordSalt: rawAuth.passwordSalt || '',
               createdAt: rawAuth.createdAt,
@@ -1025,8 +1044,8 @@ export async function adminUpdateUserPassword(
       ? (existingAuthSnap.val() as Partial<AuthRecord>)
       : null;
 
-    const cleanEmail = (targetUser.email || existingAuth?.email || '').trim().toLowerCase();
-    const cleanUsername = (targetUser.username || existingAuth?.username || 'user')
+    const cleanEmail = String(targetUser.email ?? existingAuth?.email ?? '').trim().toLowerCase();
+    const cleanUsername = String(targetUser.username ?? existingAuth?.username ?? 'user')
       .trim()
       .replace(/^@+/, '');
 

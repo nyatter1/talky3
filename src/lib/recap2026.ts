@@ -968,7 +968,7 @@ export async function renderTalky2026RecapPngBlob(
     ctx.beginPath();
     ctx.arc(avatarCx, avatarCy, avatarR, 0, Math.PI * 2);
     ctx.fill();
-    const initial = (recap.user.displayName || recap.user.username || 'U')
+    const initial = String(recap.user.displayName || recap.user.username || 'U')
       .trim()
       .charAt(0)
       .toUpperCase();
@@ -981,8 +981,11 @@ export async function renderTalky2026RecapPngBlob(
 
   const textX = padX + 144;
   const textMaxW = width - padX - textX;
-  const displayName = recap.user.displayName.trim() || recap.user.username.trim() || 'User';
-  const username = `@${recap.user.username.trim().replace(/^@+/, '') || 'user'}`;
+  const displayName =
+    String(recap.user.displayName ?? '').trim() ||
+    String(recap.user.username ?? '').trim() ||
+    'User';
+  const username = `@${String(recap.user.username ?? '').trim().replace(/^@+/, '') || 'user'}`;
 
   ctx.textAlign = 'left';
   ctx.textBaseline = 'alphabetic';

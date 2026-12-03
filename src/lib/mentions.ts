@@ -66,7 +66,7 @@ export function searchChannelMentionCandidates(
   channels: ServerChannelItem[],
   limit = 10,
 ): ServerChannelItem[] {
-  const q = query.trim().toLowerCase();
+  const q = String(query ?? '').trim().toLowerCase();
   if (!q) return channels.slice(0, limit);
 
   const exact: ServerChannelItem[] = [];
@@ -74,7 +74,7 @@ export function searchChannelMentionCandidates(
   const contains: ServerChannelItem[] = [];
 
   for (const ch of channels) {
-    const name = (ch.name || '').toLowerCase();
+    const name = String(ch?.name ?? '').toLowerCase();
     if (name === q) exact.push(ch);
     else if (name.startsWith(q)) prefix.push(ch);
     else if (name.includes(q)) contains.push(ch);
@@ -90,7 +90,7 @@ export function searchMentionCandidates(
   limit = 10,
   allowEveryone = true,
 ): MentionCandidate[] {
-  const q = query.trim().toLowerCase();
+  const q = String(query ?? '').trim().toLowerCase();
   const specials: MentionCandidate[] = allowEveryone
     ? [
         {
@@ -124,8 +124,8 @@ export function searchMentionCandidates(
   const contains: UserProfile[] = [];
 
   for (const m of deduped.values()) {
-    const uname = (m.username || '').toLowerCase();
-    const dname = (m.displayName || '').toLowerCase();
+    const uname = String(m?.username ?? '').toLowerCase();
+    const dname = String(m?.displayName ?? '').toLowerCase();
     if (!q) {
       if (m.id !== currentUserId) {
         prefix.push(m);
@@ -144,13 +144,17 @@ export function searchMentionCandidates(
   }
 
   const userCandidates: MentionCandidate[] = [...exact, ...prefix, ...contains].map(
-    (u) => ({
-      kind: 'user',
-      id: u.id,
-      handle: u.username,
-      label: u.displayName || u.username,
-      user: u,
-    }),
+    (u) => {
+      const uname = String(u.username ?? '');
+      const dname = String(u.displayName ?? '');
+      return {
+        kind: 'user',
+        id: u.id,
+        handle: uname,
+        label: dname || uname,
+        user: u,
+      };
+    },
   );
 
   return [...matchedSpecials, ...userCandidates].slice(0, limit);
@@ -168,8 +172,9 @@ export function extractMessageMentions(
 
   const byUsername = new Map<string, UserProfile>();
   for (const m of members) {
-    if (m.username) {
-      byUsername.set(m.username.trim().toLowerCase(), m);
+    const uname = String(m?.username ?? '').trim().toLowerCase();
+    if (uname) {
+      byUsername.set(uname, m);
     }
   }
 
@@ -206,7 +211,7 @@ export function classifyMessageNotification(
   if (allowEveryone && msg.mentions?.everyone) return 'mention';
   if (msg.mentions?.userIds?.includes(targetUser.id)) return 'mention';
 
-  const targetUsername = (targetUser.username || '').trim().toLowerCase();
+  const targetUsername = String(targetUser.username ?? '').trim().toLowerCase();
   const hasStoredMentions = msg.mentions !== undefined;
   MENTION_TOKEN_REGEX.lastIndex = 0;
   let match: RegExpExecArray | null;
@@ -248,8 +253,9 @@ export function buildMemberUsernameMap(
 ): Map<string, UserProfile> {
   const byUsername = new Map<string, UserProfile>();
   for (const m of members) {
-    if (m.username) {
-      byUsername.set(m.username.trim().toLowerCase(), m);
+    const uname = String(m?.username ?? '').trim().toLowerCase();
+    if (uname) {
+      byUsername.set(uname, m);
     }
   }
   return byUsername;
@@ -260,8 +266,9 @@ export function buildChannelNameMap(
 ): Map<string, ServerChannelItem> {
   const byName = new Map<string, ServerChannelItem>();
   for (const ch of channels) {
-    if (ch.name) {
-      byName.set(ch.name.trim().toLowerCase(), ch);
+    const name = String(ch?.name ?? '').trim().toLowerCase();
+    if (name) {
+      byName.set(name, ch);
     }
   }
   return byName;

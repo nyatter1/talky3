@@ -774,7 +774,7 @@ export function ProfileCard({
                           className={`text-[15px] font-bold text-white leading-tight break-words ${namePres.className}`}
                           style={namePres.style}
                         >
-                          {profile.displayName.trim() || profile.username.trim() || 'user'}
+                          {String(profile.displayName ?? '').trim() || String(profile.username ?? '').trim() || 'user'}
                         </p>
                         <BotBadgeInline isBot={profile.isBot} />
                         <VerifiedBadgeInline verified={profile.verified} size="sm" />
@@ -787,8 +787,8 @@ export function ProfileCard({
                         )}
                       </div>
                       <p className="text-[11px] text-white/65 mt-0.5 break-words">
-                        @{profile.username.trim().replace(/^@+/, '') || 'user'}
-                        {profile.pronouns.trim() ? ` · ${profile.pronouns.trim()}` : ''}
+                        @{String(profile.username ?? '').trim().replace(/^@+/, '') || 'user'}
+                        {String(profile.pronouns ?? '').trim() ? ` · ${String(profile.pronouns ?? '').trim()}` : ''}
                       </p>
                       {!isFull &&
                         ((resolvedCustomText || resolvedCustomEmoji) ? (

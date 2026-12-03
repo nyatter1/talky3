@@ -50,7 +50,7 @@ export function NameStyleSettingsTab({
 
   const activeStyle: UserNameStyle = draft.nameStyle ?? DEFAULT_USER_NAME_STYLE;
   const namePresentation = buildUserNamePresentation(draft.nameStyle);
-  const displayName = draft.displayName.trim() || draft.username.trim() || 'Display Name';
+  const displayName = String(draft.displayName ?? '').trim() || String(draft.username ?? '').trim() || 'Display Name';
   const deco = getAvatarDecorationById(draft.avatarDecorationId);
   const decoAsset = deco?.items?.[0]?.asset ?? null;
 

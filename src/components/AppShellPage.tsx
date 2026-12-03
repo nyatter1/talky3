@@ -1710,8 +1710,8 @@ export function AppShellPage({
       .filter((u) => {
         if (!q) return socialState.friendIds.has(u.id);
         return (
-          u.username.toLowerCase().includes(q) ||
-          (u.displayName || '').toLowerCase().includes(q)
+          String(u.username ?? '').toLowerCase().includes(q) ||
+          String(u.displayName ?? '').toLowerCase().includes(q)
         );
       })
       .slice(0, 10);
@@ -5901,7 +5901,7 @@ export function AppShellPage({
                               className={`text-[15px] font-bold text-white leading-tight break-words ${selfNamePres.className}`}
                               style={selfNamePres.style}
                             >
-                              {user.displayName.trim() || user.username.trim() || 'user'}
+                              {String(user.displayName ?? '').trim() || String(user.username ?? '').trim() || 'user'}
                             </p>
                             <VerifiedBadgeInline verified={user.verified} size="sm" />
                             <GuildTagInline guildTag={selfGuildTag} />
@@ -5913,7 +5913,7 @@ export function AppShellPage({
                             )}
                           </div>
                           <p className="text-[11px] text-white/60 mt-0.5 truncate">
-                            @{user.username.trim().replace(/^@+/, '') || 'user'}
+                            @{String(user.username ?? '').trim().replace(/^@+/, '') || 'user'}
                           </p>
                         </div>
 
