@@ -67,9 +67,9 @@ export function InstallAppContent({ compact = false }: InstallAppContentProps) {
       <div className="mac-glass-subtle rounded-2xl p-4 sm:p-5 border border-white/15 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-center gap-3.5 min-w-0">
           <img
-            src="/logo.png?v=5"
+            src="/logo.png?v=6"
             alt="Talky v3 App Icon"
-            className="w-14 h-14 rounded-2xl border border-white/20 bg-black/40 object-contain p-1 shadow-lg shrink-0"
+            className="w-14 h-14 rounded-2xl border border-white/20 bg-[#0b0e16] object-contain p-0.5 shadow-lg shrink-0"
           />
           <div className="min-w-0">
             <div className="flex items-center gap-2 flex-wrap">

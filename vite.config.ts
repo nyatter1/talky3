@@ -1,5 +1,6 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
+import {execFileSync} from 'child_process';
 import fs from 'fs';
 import path from 'path';
 import {defineConfig} from 'vite';
@@ -12,7 +13,14 @@ export default defineConfig(() => {
       tailwindcss(),
       VitePWA({
         registerType: 'autoUpdate',
-        includeAssets: ['logo.png'],
+        includeAssets: [
+          'logo.png',
+          'icons/icon-192.png',
+          'icons/icon-64.png',
+          'icons/maskable-192.png',
+          'icons/maskable-512.png',
+          'icons/apple-touch-icon.png',
+        ],
         manifest: {
           id: '/',
           name: 'Talky v3',
@@ -28,10 +36,28 @@ export default defineConfig(() => {
           scope: '/',
           icons: [
             {
-              src: '/logo.png?v=5',
+              src: '/icons/icon-192.png?v=6',
+              sizes: '192x192',
+              type: 'image/png',
+              purpose: 'any',
+            },
+            {
+              src: '/logo.png?v=6',
               sizes: '512x512',
               type: 'image/png',
               purpose: 'any',
+            },
+            {
+              src: '/icons/maskable-192.png?v=6',
+              sizes: '192x192',
+              type: 'image/png',
+              purpose: 'maskable',
+            },
+            {
+              src: '/icons/maskable-512.png?v=6',
+              sizes: '512x512',
+              type: 'image/png',
+              purpose: 'maskable',
             },
           ],
         },
@@ -42,6 +68,7 @@ export default defineConfig(() => {
           globPatterns: [
             'index.html',
             'logo.png',
+            'icons/*.png',
             'assets/index-*.{js,css}',
             'assets/workbox-*.js',
           ],
@@ -137,11 +164,125 @@ export default defineConfig(() => {
         buildStart(): void {
           const rootLogo = path.resolve(__dirname, 'logo.png');
           const publicLogo = path.resolve(__dirname, 'public', 'logo.png');
+          const iconsDir = path.resolve(__dirname, 'public', 'icons');
           if (!fs.existsSync(rootLogo)) return;
           const rootStat = fs.statSync(rootLogo);
           const publicStat = fs.existsSync(publicLogo) ? fs.statSync(publicLogo) : null;
-          if (!publicStat || rootStat.mtimeMs > publicStat.mtimeMs + 1000) {
-            fs.copyFileSync(rootLogo, publicLogo);
+          const hasAllIcons = fs.existsSync(path.join(iconsDir, 'maskable-512.png'));
+          if (!publicStat || !hasAllIcons || rootStat.mtimeMs > publicStat.mtimeMs + 1000) {
+            fs.mkdirSync(iconsDir, {recursive: true});
+            try {
+              execFileSync('convert', [
+                rootLogo,
+                '-fuzz',
+                '1%',
+                '-trim',
+                '+repage',
+                '-resize',
+                '506x506',
+                '-background',
+                'none',
+                '-gravity',
+                'center',
+                '-extent',
+                '512x512',
+                publicLogo,
+              ]);
+              execFileSync('convert', [
+                rootLogo,
+                '-fuzz',
+                '1%',
+                '-trim',
+                '+repage',
+                '-resize',
+                '188x188',
+                '-background',
+                'none',
+                '-gravity',
+                'center',
+                '-extent',
+                '192x192',
+                path.join(iconsDir, 'icon-192.png'),
+              ]);
+              execFileSync('convert', [
+                rootLogo,
+                '-fuzz',
+                '1%',
+                '-trim',
+                '+repage',
+                '-resize',
+                '62x62',
+                '-background',
+                'none',
+                '-gravity',
+                'center',
+                '-extent',
+                '64x64',
+                path.join(iconsDir, 'icon-64.png'),
+              ]);
+              execFileSync('convert', [
+                rootLogo,
+                '-fuzz',
+                '1%',
+                '-trim',
+                '+repage',
+                '-resize',
+                '392x392',
+                '-background',
+                '#0b0e16',
+                '-gravity',
+                'center',
+                '-extent',
+                '512x512',
+                '-alpha',
+                'remove',
+                '-alpha',
+                'off',
+                path.join(iconsDir, 'maskable-512.png'),
+              ]);
+              execFileSync('convert', [
+                rootLogo,
+                '-fuzz',
+                '1%',
+                '-trim',
+                '+repage',
+                '-resize',
+                '148x148',
+                '-background',
+                '#0b0e16',
+                '-gravity',
+                'center',
+                '-extent',
+                '192x192',
+                '-alpha',
+                'remove',
+                '-alpha',
+                'off',
+                path.join(iconsDir, 'maskable-192.png'),
+              ]);
+              execFileSync('convert', [
+                rootLogo,
+                '-fuzz',
+                '1%',
+                '-trim',
+                '+repage',
+                '-resize',
+                '144x144',
+                '-background',
+                '#0b0e16',
+                '-gravity',
+                'center',
+                '-extent',
+                '180x180',
+                '-alpha',
+                'remove',
+                '-alpha',
+                'off',
+                path.join(iconsDir, 'apple-touch-icon.png'),
+              ]);
+            } catch {
+              fs.copyFileSync(rootLogo, publicLogo);
+            }
           }
         },
       },

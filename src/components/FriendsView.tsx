@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import {
+  Award,
   Ban,
   Check,
   ChevronLeft,
@@ -52,6 +53,7 @@ interface FriendsViewProps {
   onOpenMobileNav?: () => void;
   onOpenDm: (peer: UserProfile) => void;
   onInspectProfile: (peerId: string) => void;
+  onOpenRecap2026?: () => void;
 }
 
 export function FriendsView({
@@ -64,6 +66,7 @@ export function FriendsView({
   onOpenMobileNav,
   onOpenDm,
   onInspectProfile,
+  onOpenRecap2026,
 }: FriendsViewProps) {
   const [activeTab, setActiveTab] = useState<FriendsTab>(() =>
     social.friends.length === 0 && social.incomingRequests.length === 0
@@ -311,6 +314,17 @@ export function FriendsView({
             <span>Add Friend</span>
           </button>
         </div>
+
+        {onOpenRecap2026 && (
+          <button
+            type="button"
+            onClick={onOpenRecap2026}
+            className="ml-auto h-7 px-2.5 rounded-md border border-white/20 bg-white/[0.08] hover:bg-white/[0.16] text-xs font-semibold text-white inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            <Award className="w-3.5 h-3.5 shrink-0" />
+            <span>Talky 2026</span>
+          </button>
+        )}
       </div>
 
       {/* Main Friends Content */}
