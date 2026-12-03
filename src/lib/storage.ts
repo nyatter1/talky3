@@ -105,6 +105,11 @@ export interface UserProfile {
   profileBgUrl: string | null;
   profileBgCrop: MediaCrop;
   profileBgOpacity?: number;
+  profileMusicUrl?: string | null;
+  profileMusicTitle?: string;
+  profileMusicArtist?: string;
+  profileMusicAutoplay?: boolean;
+  profileMusicVolume?: number;
   profileTheme?: UserProfileTheme | null;
   nameStyle?: UserNameStyle | null;
   profileEffectId: string | null;
@@ -114,6 +119,7 @@ export interface UserProfile {
   profileAnimationId: string | null;
   profileCloseAnimationId?: string | null;
   equippedBadgeIds?: string[];
+  ownedAccessoryIds?: string[];
   equippedGuildTagServerId?: string | null;
   profileLinks?: ProfileLinkItem[];
   profileWidgets?: ProfileWidgetItem[];
@@ -237,6 +243,34 @@ export function safeMediaUrl(url: unknown): string | null {
   return null;
 }
 
+export function safeAudioUrl(url: unknown): string | null {
+  if (typeof url !== 'string' || !url) return null;
+  const trimmed = url.trim();
+  if (
+    trimmed.startsWith('https://') ||
+    trimmed.startsWith('http://') ||
+    trimmed.startsWith('blob:') ||
+    trimmed.startsWith('data:audio/')
+  ) {
+    return trimmed;
+  }
+  return null;
+}
+
+function normalizeIdList(raw: unknown, maxCount?: number): string[] {
+  const list = Array.isArray(raw)
+    ? raw
+    : raw && typeof raw === 'object'
+      ? Object.values(raw as Record<string, unknown>)
+      : [];
+  const unique = Array.from(
+    new Set(
+      list.filter((id): id is string => typeof id === 'string' && id.trim().length > 0),
+    ),
+  );
+  return typeof maxCount === 'number' ? unique.slice(0, maxCount) : unique;
+}
+
 export function normalizeUserProfile(raw: Partial<UserProfile> & { id: string }): UserProfile {
   return {
     id: String(raw.id),
@@ -290,6 +324,20 @@ export function normalizeUserProfile(raw: Partial<UserProfile> & { id: string })
       typeof raw.profileBgOpacity === 'number' && Number.isFinite(raw.profileBgOpacity)
         ? Math.max(0.15, Math.min(1, Number(raw.profileBgOpacity.toFixed(2))))
         : 1,
+    profileMusicUrl: safeAudioUrl(raw.profileMusicUrl),
+    profileMusicTitle:
+      typeof raw.profileMusicTitle === 'string'
+        ? raw.profileMusicTitle.slice(0, 80)
+        : '',
+    profileMusicArtist:
+      typeof raw.profileMusicArtist === 'string'
+        ? raw.profileMusicArtist.slice(0, 80)
+        : '',
+    profileMusicAutoplay: Boolean(raw.profileMusicAutoplay),
+    profileMusicVolume:
+      typeof raw.profileMusicVolume === 'number' && Number.isFinite(raw.profileMusicVolume)
+        ? Math.max(0.05, Math.min(1, Number(raw.profileMusicVolume.toFixed(2))))
+        : 0.6,
     profileTheme: normalizeUserProfileTheme(raw.profileTheme),
     nameStyle: normalizeUserNameStyle(raw.nameStyle),
     profileEffectId: raw.profileEffectId ?? null,
@@ -308,23 +356,8 @@ export function normalizeUserProfile(raw: Partial<UserProfile> & { id: string })
       raw.profileCloseAnimationId.trim()
         ? raw.profileCloseAnimationId.trim()
         : null,
-    equippedBadgeIds: Array.isArray(raw.equippedBadgeIds)
-      ? Array.from(
-          new Set(
-            raw.equippedBadgeIds.filter(
-              (id): id is string => typeof id === 'string' && id.trim().length > 0,
-            ),
-          ),
-        ).slice(0, 7)
-      : raw.equippedBadgeIds && typeof raw.equippedBadgeIds === 'object'
-        ? Array.from(
-            new Set(
-              Object.values(raw.equippedBadgeIds as Record<string, unknown>).filter(
-                (id): id is string => typeof id === 'string' && id.trim().length > 0,
-              ),
-            ),
-          ).slice(0, 7)
-        : [],
+    equippedBadgeIds: normalizeIdList(raw.equippedBadgeIds, 7),
+    ownedAccessoryIds: normalizeIdList(raw.ownedAccessoryIds),
     equippedGuildTagServerId:
       typeof raw.equippedGuildTagServerId === 'string' &&
       raw.equippedGuildTagServerId.trim()
@@ -643,6 +676,11 @@ export async function createAccount(params: {
       profileBgUrl: null,
       profileBgCrop: { ...DEFAULT_CROP },
       profileBgOpacity: 1,
+      profileMusicUrl: null,
+      profileMusicTitle: '',
+      profileMusicArtist: '',
+      profileMusicAutoplay: false,
+      profileMusicVolume: 0.6,
       profileTheme: null,
       nameStyle: null,
       profileEffectId: null,
@@ -651,6 +689,7 @@ export async function createAccount(params: {
       nameplateId: null,
       profileAnimationId: null,
       profileCloseAnimationId: null,
+      ownedAccessoryIds: [],
       privacy: { ...DEFAULT_PRIVACY_SETTINGS },
       createdAt: now,
       updatedAt: now,
@@ -839,10 +878,22 @@ export async function updateUserProfile(
         typeof updated.profileBgOpacity === 'number' && Number.isFinite(updated.profileBgOpacity)
           ? Math.max(0.15, Math.min(1, Number(updated.profileBgOpacity.toFixed(2))))
           : 1,
+      profileMusicUrl: safeAudioUrl(updated.profileMusicUrl),
+      profileMusicTitle: (updated.profileMusicTitle ?? '').trim().slice(0, 80),
+      profileMusicArtist: (updated.profileMusicArtist ?? '').trim().slice(0, 80),
+      profileMusicAutoplay: Boolean(updated.profileMusicAutoplay),
+      profileMusicVolume:
+        typeof updated.profileMusicVolume === 'number' &&
+        Number.isFinite(updated.profileMusicVolume)
+          ? Math.max(0.05, Math.min(1, Number(updated.profileMusicVolume.toFixed(2))))
+          : 0.6,
       profileTheme: updated.profileTheme ?? null,
       nameStyle: updated.nameStyle ?? null,
       profileCloseAnimationId: updated.profileCloseAnimationId ?? null,
       equippedBadgeIds: cleanBadges,
+      ownedAccessoryIds: normalizeIdList(
+        updated.ownedAccessoryIds ?? previousUser.ownedAccessoryIds,
+      ),
       equippedGuildTagServerId:
         typeof updated.equippedGuildTagServerId === 'string' &&
         updated.equippedGuildTagServerId.trim()
@@ -882,6 +933,13 @@ export async function updateUserProfile(
       previousUser.profileBgUrl !== finalUser.profileBgUrl
     ) {
       removeMediaFromRegistryAndCloudinary(previousUser.profileBgUrl).catch(() => {});
+    }
+    if (
+      previousUser.profileMusicUrl &&
+      previousUser.profileMusicUrl !== finalUser.profileMusicUrl &&
+      previousUser.profileMusicUrl.includes('res.cloudinary.com')
+    ) {
+      removeMediaFromRegistryAndCloudinary(previousUser.profileMusicUrl).catch(() => {});
     }
 
     return { ok: true, user: finalUser };

@@ -338,6 +338,9 @@ export interface ServerThemeConfig {
   chatColor: string;
   memberListColor: string;
   surfaceOpacity: number;
+  backgroundUrl?: string | null;
+  backgroundOpacity?: number;
+  backgroundBlur?: number;
   backgroundEffect: ServerBackgroundEffect;
   backgroundEffectColor: string;
   backgroundPatternOpacity: number;
@@ -355,6 +358,9 @@ export const DEFAULT_SERVER_THEME: ServerThemeConfig = {
   chatColor: '#060606',
   memberListColor: '#090909',
   surfaceOpacity: 0.9,
+  backgroundUrl: null,
+  backgroundOpacity: 0.34,
+  backgroundBlur: 0,
   backgroundEffect: 'none',
   backgroundEffectColor: '#ffffff',
   backgroundPatternOpacity: 0.16,
@@ -803,6 +809,22 @@ export function normalizeServerTheme(
       typeof raw?.surfaceOpacity === 'number' && !Number.isNaN(raw.surfaceOpacity)
         ? Math.max(0.45, Math.min(0.98, raw.surfaceOpacity))
         : DEFAULT_SERVER_THEME.surfaceOpacity,
+    backgroundUrl:
+      typeof raw?.backgroundUrl === 'string' &&
+      (raw.backgroundUrl.startsWith('https://') ||
+        raw.backgroundUrl.startsWith('http://') ||
+        raw.backgroundUrl.startsWith('blob:') ||
+        raw.backgroundUrl.startsWith('data:image/'))
+        ? raw.backgroundUrl
+        : null,
+    backgroundOpacity:
+      typeof raw?.backgroundOpacity === 'number' && !Number.isNaN(raw.backgroundOpacity)
+        ? Math.max(0.08, Math.min(0.85, Number(raw.backgroundOpacity.toFixed(2))))
+        : DEFAULT_SERVER_THEME.backgroundOpacity,
+    backgroundBlur:
+      typeof raw?.backgroundBlur === 'number' && !Number.isNaN(raw.backgroundBlur)
+        ? Math.max(0, Math.min(24, raw.backgroundBlur))
+        : 0,
     backgroundEffect: validEffects.includes(raw?.backgroundEffect as ServerBackgroundEffect)
       ? (raw?.backgroundEffect as ServerBackgroundEffect)
       : 'none',

@@ -1,5 +1,10 @@
 import rawDecorations from '../data/yapperAvatarDecorations.json';
 import rawFrames from '../data/yapperProfileFrames.json';
+import {
+  getCachedCustomAccessoryById,
+  isDirectAssetUrl,
+  type CustomAccessoryRecord,
+} from './customAccessoryRegistry';
 
 export interface RawAvatarDecorationItem {
   type: number;
@@ -209,14 +214,73 @@ export function isChristmasCollectible(
   );
 }
 
+export function customAccessoryToDecorationProduct(
+  rec: CustomAccessoryRecord,
+): RawAvatarDecorationProduct {
+  return {
+    sku_id: rec.id,
+    product_id: rec.id,
+    name: rec.name,
+    category_name: rec.category || 'Community',
+    summary: rec.description || '',
+    type: 0,
+    items: [
+      {
+        type: 0,
+        sku_id: rec.id,
+        asset: rec.assetUrl,
+        label: rec.name,
+      },
+    ],
+  };
+}
+
+export function customAccessoryToFrameProduct(
+  rec: CustomAccessoryRecord,
+): RawProfileFrameProduct {
+  return {
+    sku_id: rec.id,
+    product_id: rec.id,
+    name: rec.name,
+    category_name: rec.category || 'Community',
+    summary: rec.description || '',
+    type: 3,
+    items: [
+      {
+        type: 3,
+        sku_id: rec.id,
+        inner_width: 340,
+        overflow_top: 6,
+        overflow_bottom: 6,
+        overflow_horizontal: 6,
+        layers: [
+          {
+            id: rec.assetUrl,
+            type: 'border',
+            order: 'front',
+            anchor: 'center',
+          },
+        ],
+      },
+    ],
+  };
+}
+
 export function getAvatarDecorationById(
   skuId: string | null | undefined,
 ): RawAvatarDecorationProduct | null {
   if (!skuId) return null;
-  return AVATAR_DECORATIONS.find((d) => d.sku_id === skuId) ?? null;
+  const staticFound = AVATAR_DECORATIONS.find((d) => d.sku_id === skuId);
+  if (staticFound) return staticFound;
+  const custom = getCachedCustomAccessoryById(skuId);
+  if (custom && custom.kind === 'avatar-decoration' && custom.status === 'approved') {
+    return customAccessoryToDecorationProduct(custom);
+  }
+  return null;
 }
 
 export function getAvatarDecorationUrl(asset: string, animated: boolean): string {
+  if (isDirectAssetUrl(asset)) return asset;
   return `https://cdn.discordapp.com/avatar-decoration-presets/${asset}.png?size=240&passthrough=${animated ? 'true' : 'false'}`;
 }
 
@@ -224,9 +288,16 @@ export function getProfileFrameById(
   skuId: string | null | undefined,
 ): RawProfileFrameProduct | null {
   if (!skuId) return null;
-  return PROFILE_FRAMES.find((f) => f.sku_id === skuId) ?? null;
+  const staticFound = PROFILE_FRAMES.find((f) => f.sku_id === skuId);
+  if (staticFound) return staticFound;
+  const custom = getCachedCustomAccessoryById(skuId);
+  if (custom && custom.kind === 'profile-frame' && custom.status === 'approved') {
+    return customAccessoryToFrameProduct(custom);
+  }
+  return null;
 }
 
 export function getProfileFrameLayerUrl(skuId: string, layerId: string): string {
+  if (isDirectAssetUrl(layerId)) return layerId;
   return `https://cdn.discordapp.com/media/v1/collectibles-shop/${skuId}/${layerId}/static`;
 }

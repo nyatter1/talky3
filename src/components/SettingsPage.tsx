@@ -14,11 +14,13 @@ import {
   Globe,
   Lightbulb,
   LogOut,
+  Music2,
   Palette,
   RotateCcw,
   Search,
   Shield,
   Snowflake,
+  Upload,
   UserPlus,
   X,
 } from 'lucide-react';
@@ -54,7 +56,20 @@ import {
 import {
   removeMediaFromRegistryAndCloudinary,
   uploadMediaToCloudinary,
+  uploadProfileMusicToCloudinary,
 } from '../lib/cloudinary';
+import {
+  getEquippedSlotField,
+  isStaffOrAdminForAccessories,
+  subscribeToCustomAccessories,
+  userOwnsCustomAccessory,
+  type CustomAccessoryKind,
+  type CustomAccessoryRecord,
+} from '../lib/customAccessories';
+import { VitroMarketplaceView } from './VitroMarketplaceView';
+import { ProfileAccessoriesTab } from './ProfileAccessoriesTab';
+import { OwnedMarketplaceAccessoriesTab } from './OwnedMarketplaceAccessoriesTab';
+import { AdminAccessoryApprovalsTab } from './AdminAccessoryApprovalsTab';
 import { PROFILE_EFFECTS } from '../lib/profileEffects';
 import { NAMEPLATES } from '../lib/nameplates';
 import {
@@ -140,6 +155,7 @@ interface SettingsPageProps {
   savedAccounts?: UserProfile[];
   globalBadges?: GlobalBadge[];
   globalRanks?: GlobalRank[];
+  customAccessories?: CustomAccessoryRecord[];
   onUserUpdated: (updated: UserProfile) => void;
   onSwitchAccount?: (userId: string) => void;
   onAccountAdded?: (user: UserProfile) => void;
@@ -155,6 +171,9 @@ type SettingsTab =
   | 'privacy'
   | 'switch-accounts'
   | 'install-app'
+  | 'vitro-marketplace'
+  | 'profile-accessories'
+  | 'owned-marketplace-accessories'
   | 'avatar-decorations'
   | 'profile-effects'
   | 'nameplates'
@@ -168,6 +187,7 @@ type SettingsTab =
   | 'update-log'
   | 'bot-auth'
   | 'developer'
+  | 'staff-accessory-approvals'
   | 'review-suggestions'
   | 'review-bugs'
   | 'admin-logs'
@@ -193,6 +213,7 @@ export function SettingsPage({
   savedAccounts = [user],
   globalBadges = [],
   globalRanks,
+  customAccessories: propCustomAccessories,
   onUserUpdated,
   onSwitchAccount,
   onAccountAdded,
@@ -201,6 +222,12 @@ export function SettingsPage({
 }: SettingsPageProps) {
   const isAdmin = isAdminUser(user);
   const resolvedGlobalRanks = globalRanks ?? getCachedGlobalRanks();
+  const canReviewAccessories = isStaffOrAdminForAccessories(user, resolvedGlobalRanks);
+  const [fallbackCustomAccessories, setFallbackCustomAccessories] = useState<
+    CustomAccessoryRecord[]
+  >([]);
+  const customAccessories = propCustomAccessories ?? fallbackCustomAccessories;
+
   const openBadgesCount = useMemo(
     () => globalBadges.filter((b) => b.allowApplications).length,
     [globalBadges],
@@ -220,6 +247,8 @@ export function SettingsPage({
   const [pendingCrop, setPendingCrop] = useState<PendingCrop | null>(null);
   const [profileImageSearchKind, setProfileImageSearchKind] =
     useState<UserMediaKind | null>(null);
+  const [musicUploading, setMusicUploading] = useState(false);
+  const [musicUploadProgress, setMusicUploadProgress] = useState(0);
   const [saveError, setSaveError] = useState('');
   const [pendingStaffAppsCount, setPendingStaffAppsCount] = useState(0);
   const [pendingVerificationCount, setPendingVerificationCount] = useState(0);
@@ -234,6 +263,15 @@ export function SettingsPage({
 
   const canReviewSuggestions = canViewSuggestionsInbox(user, feedbackConfig);
   const canReviewBugs = canViewBugReportsInbox(user, feedbackConfig);
+
+  const pendingAccessoriesCount = useMemo(
+    () => customAccessories.filter((item) => item.status === 'pending').length,
+    [customAccessories],
+  );
+  const ownedCustomAccessoriesCount = useMemo(
+    () => customAccessories.filter((item) => userOwnsCustomAccessory(user, item)).length,
+    [customAccessories, user],
+  );
 
   const pendingSuggestionsCount = useMemo(
     () => allSuggestions.filter((s) => s.status === 'pending').length,
@@ -254,6 +292,11 @@ export function SettingsPage({
   useEffect(() => {
     return subscribeToFeedbackConfig(setFeedbackConfig);
   }, []);
+
+  useEffect(() => {
+    if (propCustomAccessories !== undefined) return;
+    return subscribeToCustomAccessories(setFallbackCustomAccessories);
+  }, [propCustomAccessories]);
 
   useEffect(() => {
     return subscribeToAllSuggestions(setAllSuggestions);
@@ -361,6 +404,7 @@ export function SettingsPage({
   const avatarInputRef = useRef<HTMLInputElement>(null);
   const bannerInputRef = useRef<HTMLInputElement>(null);
   const profileBgInputRef = useRef<HTMLInputElement>(null);
+  const musicInputRef = useRef<HTMLInputElement>(null);
   const mainScrollRef = useRef<HTMLElement>(null);
   const draftRef = useRef<UserProfile>(draft);
   draftRef.current = draft;
@@ -419,6 +463,13 @@ export function SettingsPage({
   }, [user.id]);
 
   useEffect(() => {
+    setDraft((prev) => ({
+      ...prev,
+      ownedAccessoryIds: user.ownedAccessoryIds,
+    }));
+  }, [user.ownedAccessoryIds]);
+
+  useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
       if (e.key !== 'Escape' || pendingCrop || profileImageSearchKind) return;
       if (logoutConfirmOpen) {
@@ -443,9 +494,15 @@ export function SettingsPage({
       draft.avatarUrl !== user.avatarUrl ||
       draft.bannerUrl !== user.bannerUrl ||
       draft.bannerColor !== user.bannerColor ||
-      draft.profileBgUrl !== user.profileBgUrl ||
+      (draft.profileBgUrl !== user.profileBgUrl) ||
       Number((draft.profileBgOpacity ?? 1).toFixed(2)) !==
         Number((user.profileBgOpacity ?? 1).toFixed(2)) ||
+      (draft.profileMusicUrl ?? null) !== (user.profileMusicUrl ?? null) ||
+      (draft.profileMusicTitle ?? '') !== (user.profileMusicTitle ?? '') ||
+      (draft.profileMusicArtist ?? '') !== (user.profileMusicArtist ?? '') ||
+      Boolean(draft.profileMusicAutoplay) !== Boolean(user.profileMusicAutoplay) ||
+      Number((draft.profileMusicVolume ?? 0.6).toFixed(2)) !==
+        Number((user.profileMusicVolume ?? 0.6).toFixed(2)) ||
       JSON.stringify(draft.profileTheme ?? null) !==
         JSON.stringify(user.profileTheme ?? null) ||
       JSON.stringify(draft.nameStyle ?? null) !==
@@ -750,6 +807,7 @@ export function SettingsPage({
         avatarUrl: resolvedAvatarUrl,
         bannerUrl: resolvedBannerUrl,
         profileBgUrl: resolvedProfileBgUrl,
+        ownedAccessoryIds: user.ownedAccessoryIds ?? draftRef.current.ownedAccessoryIds,
       };
 
       const res = await updateUserProfile(user, nextUser);
@@ -965,6 +1023,9 @@ export function SettingsPage({
     privacy: 'Privacy & Safety',
     'switch-accounts': 'Switch Accounts',
     'install-app': 'Install App',
+    'vitro-marketplace': 'Vitro Marketplace',
+    'profile-accessories': 'Profile Accessories',
+    'owned-marketplace-accessories': 'Owned Marketplace Accessories',
     'avatar-decorations': 'Avatar Decorations',
     'profile-effects': 'Profile Effects',
     nameplates: 'Nameplates',
@@ -978,6 +1039,7 @@ export function SettingsPage({
     'update-log': 'Update Log',
     'bot-auth': 'Bots',
     developer: 'Developer Mode',
+    'staff-accessory-approvals': 'Accessory Approvals',
     'review-suggestions': 'Suggestions Inbox',
     'review-bugs': 'Bug Reports Inbox',
     'admin-logs': 'Admin Logs',
@@ -988,6 +1050,39 @@ export function SettingsPage({
     'admin-verification': 'Verification',
     'admin-staff-apps': 'Staff Applications',
   };
+
+  function syncEquippedAccessoryInDraft(kind: CustomAccessoryKind, id: string | null) {
+    const field = getEquippedSlotField(kind);
+    setDraft((prev) => ({
+      ...prev,
+      [field]: id,
+    }));
+  }
+
+  async function handlePickProfileMusic(file: File | undefined) {
+    if (!file) return;
+    setSaveError('');
+    setMusicUploading(true);
+    setMusicUploadProgress(0);
+    try {
+      const uploadedUrl = await uploadProfileMusicToCloudinary(
+        file,
+        setMusicUploadProgress,
+      );
+      const fallbackTitle = file.name.replace(/\.[^/.]+$/, '').slice(0, 60);
+      setDraft((prev) => ({
+        ...prev,
+        profileMusicUrl: uploadedUrl,
+        profileMusicTitle: prev.profileMusicTitle?.trim() || fallbackTitle,
+      }));
+    } catch (err) {
+      setSaveError(
+        err instanceof Error ? err.message : 'Could not upload audio file.',
+      );
+    } finally {
+      setMusicUploading(false);
+    }
+  }
 
   function selectTab(next: SettingsTab) {
     setHoveredSku(null);
@@ -1063,6 +1158,23 @@ export function SettingsPage({
       {
         title: 'Vitro Collectibles',
         items: [
+          {
+            id: 'vitro-marketplace',
+            label: 'Vitro Marketplace',
+            keywords: 'marketplace shop store buy accessories community custom',
+          },
+          {
+            id: 'profile-accessories',
+            label: 'Profile Accessories',
+            keywords: 'upload custom accessory decoration effect nameplate frame',
+          },
+          {
+            id: 'owned-marketplace-accessories',
+            label: 'Owned Marketplace Accessories',
+            keywords: 'owned bought inventory accessories equip',
+            badge: ownedCustomAccessoriesCount > 0 ? ownedCustomAccessoriesCount : null,
+            badgeTone: 'neutral',
+          },
           {
             id: 'avatar-decorations',
             label: 'Avatar Decorations',
@@ -1147,8 +1259,16 @@ export function SettingsPage({
       },
     ];
 
-    if (!isAdmin && (canReviewSuggestions || canReviewBugs)) {
+    if (!isAdmin && (canReviewSuggestions || canReviewBugs || canReviewAccessories)) {
       const reviewItems: NavItem[] = [];
+      if (canReviewAccessories) {
+        reviewItems.push({
+          id: 'staff-accessory-approvals',
+          label: 'Accessory Approvals',
+          badge: pendingAccessoriesCount > 0 ? pendingAccessoriesCount : null,
+          badgeTone: 'amber',
+        });
+      }
       if (canReviewSuggestions) {
         reviewItems.push({
           id: 'review-suggestions',
@@ -1176,6 +1296,12 @@ export function SettingsPage({
           { id: 'admin-access', label: 'Admin Access' },
           { id: 'admin-users', label: 'User Data' },
           { id: 'admin-ranks', label: 'Staff Ranks' },
+          {
+            id: 'staff-accessory-approvals',
+            label: 'Accessory Approvals',
+            badge: pendingAccessoriesCount > 0 ? pendingAccessoriesCount : null,
+            badgeTone: 'amber',
+          },
           {
             id: 'admin-badges',
             label: 'Badges',
@@ -1217,6 +1343,9 @@ export function SettingsPage({
     user.verified,
     openBadgesCount,
     acceptedSuggestionsCount,
+    ownedCustomAccessoriesCount,
+    pendingAccessoriesCount,
+    canReviewAccessories,
     isAdmin,
     canReviewSuggestions,
     canReviewBugs,
@@ -1542,6 +1671,7 @@ export function SettingsPage({
                           globalBadges={globalBadges}
                           globalRanks={resolvedGlobalRanks}
                           guildTag={previewGuildTag}
+                          disableMusicAutoplay
                           effectiveStatus={(() => {
                             const normalized = normalizeUserStatus(draft.status);
                             return normalized === 'invisible' ? 'offline' : normalized;
@@ -1989,6 +2119,180 @@ export function SettingsPage({
                           </div>
                         </section>
 
+                        {/* Profile Music */}
+                        <section className="border-t border-white/[0.08] pt-5 space-y-3">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-xs font-medium text-white/60 inline-flex items-center gap-1.5">
+                              <Music2 className="w-3.5 h-3.5 text-white/75" />
+                              <span>Profile Music</span>
+                            </span>
+                            {draft.profileMusicUrl && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setDraft((prev) => ({
+                                    ...prev,
+                                    profileMusicUrl: null,
+                                    profileMusicTitle: '',
+                                    profileMusicArtist: '',
+                                  }))
+                                }
+                                className="text-xs text-white/55 hover:text-white cursor-pointer"
+                              >
+                                Remove Track
+                              </button>
+                            )}
+                          </div>
+
+                          <div className="rounded-xl border border-white/10 bg-white/[0.02] p-3.5 space-y-3">
+                            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                              <div className="min-w-0">
+                                <p className="text-sm font-medium text-white truncate">
+                                  {draft.profileMusicTitle?.trim() ||
+                                    (draft.profileMusicUrl ? 'Profile Track Ready' : 'No track selected')}
+                                </p>
+                                <p className="text-xs text-white/45">
+                                  MP3, WAV, OGG, M4A, or WebM audio (plays on your profile card)
+                                </p>
+                              </div>
+
+                              <div className="flex items-center gap-2 shrink-0">
+                                <input
+                                  ref={musicInputRef}
+                                  type="file"
+                                  accept="audio/*,.mp3,.wav,.ogg,.m4a,.aac,.flac,.webm"
+                                  className="hidden"
+                                  onChange={(e) => {
+                                    void handlePickProfileMusic(e.target.files?.[0]);
+                                    e.currentTarget.value = '';
+                                  }}
+                                />
+                                <button
+                                  type="button"
+                                  disabled={musicUploading}
+                                  onClick={() => musicInputRef.current?.click()}
+                                  className="h-8 px-3 rounded-lg bg-white/[0.08] hover:bg-white/[0.14] border border-white/10 text-xs font-medium text-white inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                                >
+                                  <Upload className="w-3.5 h-3.5" />
+                                  <span>
+                                    {musicUploading
+                                      ? `Uploading ${musicUploadProgress}%`
+                                      : 'Upload Audio'}
+                                  </span>
+                                </button>
+                              </div>
+                            </div>
+
+                            <div className="space-y-1.5">
+                              <label
+                                htmlFor="profile-music-url"
+                                className="block text-[11px] text-white/55"
+                              >
+                                Direct Audio URL
+                              </label>
+                              <input
+                                id="profile-music-url"
+                                type="url"
+                                value={draft.profileMusicUrl ?? ''}
+                                onChange={(e) =>
+                                  setDraft((prev) => ({
+                                    ...prev,
+                                    profileMusicUrl: e.target.value.trim() || null,
+                                  }))
+                                }
+                                placeholder="https://.../track.mp3"
+                                className="w-full h-9 px-3 rounded-lg discord-glass-input border text-xs text-white placeholder:text-white/35 focus:outline-none focus:border-white/40"
+                              />
+                            </div>
+
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                              <div className="space-y-1.5">
+                                <label
+                                  htmlFor="profile-music-title"
+                                  className="block text-[11px] text-white/55"
+                                >
+                                  Track Title
+                                </label>
+                                <input
+                                  id="profile-music-title"
+                                  type="text"
+                                  maxLength={60}
+                                  value={draft.profileMusicTitle ?? ''}
+                                  onChange={(e) =>
+                                    setDraft((prev) => ({
+                                      ...prev,
+                                      profileMusicTitle: e.target.value,
+                                    }))
+                                  }
+                                  placeholder="Song title"
+                                  className="w-full h-9 px-3 rounded-lg discord-glass-input border text-xs text-white placeholder:text-white/35 focus:outline-none focus:border-white/40"
+                                />
+                              </div>
+
+                              <div className="space-y-1.5">
+                                <label
+                                  htmlFor="profile-music-artist"
+                                  className="block text-[11px] text-white/55"
+                                >
+                                  Artist
+                                </label>
+                                <input
+                                  id="profile-music-artist"
+                                  type="text"
+                                  maxLength={60}
+                                  value={draft.profileMusicArtist ?? ''}
+                                  onChange={(e) =>
+                                    setDraft((prev) => ({
+                                      ...prev,
+                                      profileMusicArtist: e.target.value,
+                                    }))
+                                  }
+                                  placeholder="Artist name"
+                                  className="w-full h-9 px-3 rounded-lg discord-glass-input border text-xs text-white placeholder:text-white/35 focus:outline-none focus:border-white/40"
+                                />
+                              </div>
+                            </div>
+
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center pt-1">
+                              <CustomSlider
+                                label="Default Volume"
+                                min={0}
+                                max={100}
+                                unit="%"
+                                value={Math.round((draft.profileMusicVolume ?? 0.6) * 100)}
+                                onChange={(pct) =>
+                                  setDraft((prev) => ({
+                                    ...prev,
+                                    profileMusicVolume: Number((pct / 100).toFixed(2)),
+                                  }))
+                                }
+                              />
+
+                              <div className="flex items-center justify-between gap-2 sm:pt-4">
+                                <span className="text-xs text-white/75">
+                                  Autoplay on Profile Open
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setDraft((prev) => ({
+                                      ...prev,
+                                      profileMusicAutoplay: !prev.profileMusicAutoplay,
+                                    }))
+                                  }
+                                  className={`px-3 py-1 rounded-md text-xs font-semibold cursor-pointer ${
+                                    draft.profileMusicAutoplay
+                                      ? 'bg-white text-black'
+                                      : 'bg-white/10 text-white/60 hover:text-white'
+                                  }`}
+                                >
+                                  {draft.profileMusicAutoplay ? 'On' : 'Off'}
+                                </button>
+                              </div>
+                            </div>
+                          </div>
+                        </section>
+
                         {/* Two-Tone Profile Theme */}
                         <section className="border-t border-white/[0.08] pt-5 space-y-3">
                           <div className="flex items-center justify-between gap-2">
@@ -2279,6 +2583,7 @@ export function SettingsPage({
                       globalBadges={globalBadges}
                       globalRanks={resolvedGlobalRanks}
                       guildTag={previewGuildTag}
+                      disableMusicAutoplay
                       effectiveStatus={(() => {
                         const normalized = normalizeUserStatus(draft.status);
                         return normalized === 'invisible' ? 'offline' : normalized;
@@ -2741,6 +3046,7 @@ export function SettingsPage({
                     profile={draft}
                     globalBadges={globalBadges}
                     globalRanks={resolvedGlobalRanks}
+                    disableMusicAutoplay
                     decorationIdOverride={previewedDeco.sku_id}
                   />
                 </div>
@@ -2900,6 +3206,7 @@ export function SettingsPage({
                     profile={draft}
                     globalBadges={globalBadges}
                     globalRanks={resolvedGlobalRanks}
+                    disableMusicAutoplay
                     effectIdOverride={previewedEffect.sku_id}
                   />
                 </div>
@@ -3472,6 +3779,7 @@ export function SettingsPage({
                     profile={draft}
                     globalBadges={globalBadges}
                     globalRanks={resolvedGlobalRanks}
+                    disableMusicAutoplay
                     frameIdOverride={previewedFrame.sku_id}
                   />
                 </div>
@@ -3705,6 +4013,7 @@ export function SettingsPage({
                           profile={draft}
                           globalBadges={globalBadges}
                           globalRanks={resolvedGlobalRanks}
+                          disableMusicAutoplay
                         />
                       </motion.div>
                     </div>
@@ -3893,6 +4202,7 @@ export function SettingsPage({
                               profile={draft}
                               globalBadges={globalBadges}
                               globalRanks={resolvedGlobalRanks}
+                              disableMusicAutoplay
                             />
                           </motion.div>
                         )}
@@ -4166,6 +4476,52 @@ export function SettingsPage({
                 bugReports={allBugReports}
                 globalBadges={globalBadges}
                 feedbackConfig={feedbackConfig}
+              />
+            )}
+
+            {activeTab === 'vitro-marketplace' && (
+              <VitroMarketplaceView
+                user={user}
+                customAccessories={customAccessories}
+                globalBadges={globalBadges}
+                globalRanks={resolvedGlobalRanks}
+                guildTag={previewGuildTag}
+                onUserUpdated={onUserUpdated}
+                onEquipInDraft={syncEquippedAccessoryInDraft}
+                onOpenMyAccessories={() => selectTab('profile-accessories')}
+              />
+            )}
+
+            {activeTab === 'profile-accessories' && (
+              <ProfileAccessoriesTab
+                user={user}
+                customAccessories={customAccessories}
+                globalBadges={globalBadges}
+                globalRanks={resolvedGlobalRanks}
+                guildTag={previewGuildTag}
+                onUserUpdated={onUserUpdated}
+                onEquipInDraft={syncEquippedAccessoryInDraft}
+              />
+            )}
+
+            {activeTab === 'owned-marketplace-accessories' && (
+              <OwnedMarketplaceAccessoriesTab
+                user={user}
+                customAccessories={customAccessories}
+                globalBadges={globalBadges}
+                globalRanks={resolvedGlobalRanks}
+                guildTag={previewGuildTag}
+                onUserUpdated={onUserUpdated}
+                onEquipInDraft={syncEquippedAccessoryInDraft}
+                onOpenMarketplace={() => selectTab('vitro-marketplace')}
+              />
+            )}
+
+            {activeTab === 'staff-accessory-approvals' && canReviewAccessories && (
+              <AdminAccessoryApprovalsTab
+                actingUser={user}
+                customAccessories={customAccessories}
+                globalRanks={resolvedGlobalRanks}
               />
             )}
 

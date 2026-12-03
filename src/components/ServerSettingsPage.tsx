@@ -135,6 +135,7 @@ export function ServerSettingsPage({
   const iconInputRef = useRef<HTMLInputElement>(null);
   const bannerInputRef = useRef<HTMLInputElement>(null);
   const guildIconInputRef = useRef<HTMLInputElement>(null);
+  const serverBgInputRef = useRef<HTMLInputElement>(null);
   const [guildIconFilter, setGuildIconFilter] = useState<'all' | 'discord-guilds' | 'discord-badges'>('all');
   const draftRef = useRef<ServerProfile>(draft);
   draftRef.current = draft;
@@ -145,6 +146,7 @@ export function ServerSettingsPage({
     'server-icon'?: { previewUrl: string; promise: Promise<string> };
     banner?: { previewUrl: string; promise: Promise<string> };
     'guild-icon'?: { previewUrl: string; promise: Promise<string> };
+    'server-bg'?: { previewUrl: string; promise: Promise<string> };
   }>({});
   const uploadedEmojiUrlsRef = useRef<Set<string>>(new Set());
 
@@ -192,6 +194,7 @@ export function ServerSettingsPage({
       revokeBlobUrl(pendingUploadsRef.current['server-icon']?.previewUrl);
       revokeBlobUrl(pendingUploadsRef.current.banner?.previewUrl);
       revokeBlobUrl(pendingUploadsRef.current['guild-icon']?.previewUrl);
+      revokeBlobUrl(pendingUploadsRef.current['server-bg']?.previewUrl);
       for (const url of uploadedEmojiUrlsRef.current) {
         removeMediaFromRegistryAndCloudinary(url).catch(() => {});
       }
@@ -207,7 +210,7 @@ export function ServerSettingsPage({
   }, [server]);
 
   const [serverImageSearchKind, setServerImageSearchKind] = useState<
-    'server-icon' | 'banner' | 'badge' | null
+    'server-icon' | 'banner' | 'badge' | 'server-bg' | null
   >(null);
 
   useEffect(() => {
@@ -243,7 +246,10 @@ export function ServerSettingsPage({
   }, [draft, server]);
   hasUnsavedChangesRef.current = hasUnsavedChanges;
 
-  function handleFilePicked(kind: 'server-icon' | 'banner' | 'badge', file: File | undefined) {
+  function handleFilePicked(
+    kind: 'server-icon' | 'banner' | 'badge' | 'server-bg',
+    file: File | undefined,
+  ) {
     if (!file) return;
     const isGif = file.type === 'image/gif' || file.name.toLowerCase().endsWith('.gif');
     if (!file.type.startsWith('image/') && !isGif) {
@@ -266,7 +272,7 @@ export function ServerSettingsPage({
   }
 
   function startBackgroundUpload(
-    kind: 'server-icon' | 'banner' | 'badge',
+    kind: 'server-icon' | 'banner' | 'badge' | 'server-bg',
     result: CropApplyResult,
     fileName: string,
   ) {
@@ -277,6 +283,65 @@ export function ServerSettingsPage({
       prevPending.promise
         .then((oldUrl) => removeMediaFromRegistryAndCloudinary(oldUrl))
         .catch(() => {});
+    }
+
+    if (kind === 'server-bg') {
+      setDraft((prev) => ({
+        ...prev,
+        theme: {
+          ...prev.theme,
+          backgroundUrl: result.previewUrl,
+        },
+      }));
+
+      const uploadPromise = uploadMediaToCloudinary(
+        result.blob,
+        'server-bg',
+        result.isGif,
+        fileName,
+      ).then((cloudUrl) => {
+        const preload = new Image();
+        preload.referrerPolicy = 'no-referrer';
+        const commitUrl = () => {
+          setDraft((prev) => {
+            if (prev.theme.backgroundUrl !== result.previewUrl) return prev;
+            return {
+              ...prev,
+              theme: { ...prev.theme, backgroundUrl: cloudUrl },
+            };
+          });
+          revokeBlobUrl(result.previewUrl);
+        };
+        preload.onload = commitUrl;
+        preload.onerror = commitUrl;
+        preload.src = cloudUrl;
+        return cloudUrl;
+      });
+
+      uploadPromise.catch((err) => {
+        const currentPending = pendingUploadsRef.current['server-bg'];
+        if (currentPending?.promise !== uploadPromise) return;
+        delete pendingUploadsRef.current['server-bg'];
+        revokeBlobUrl(result.previewUrl);
+        setDraft((prev) => {
+          if (prev.theme.backgroundUrl !== result.previewUrl) return prev;
+          return {
+            ...prev,
+            theme: { ...prev.theme, backgroundUrl: server.theme.backgroundUrl ?? null },
+          };
+        });
+        setSaveError(
+          err instanceof Error
+            ? err.message
+            : 'Could not upload server background. Please try again.',
+        );
+      });
+
+      pendingUploadsRef.current['server-bg'] = {
+        previewUrl: result.previewUrl,
+        promise: uploadPromise,
+      };
+      return;
     }
 
     if (kind === 'badge') {
@@ -423,6 +488,12 @@ export function ServerSettingsPage({
         .then((oldUrl) => removeMediaFromRegistryAndCloudinary(oldUrl))
         .catch(() => {});
     }
+    if (pendingUploadsRef.current['server-bg']) {
+      revokeBlobUrl(pendingUploadsRef.current['server-bg'].previewUrl);
+      pendingUploadsRef.current['server-bg'].promise
+        .then((oldUrl) => removeMediaFromRegistryAndCloudinary(oldUrl))
+        .catch(() => {});
+    }
     for (const url of uploadedEmojiUrlsRef.current) {
       removeMediaFromRegistryAndCloudinary(url).catch(() => {});
     }
@@ -445,6 +516,7 @@ export function ServerSettingsPage({
       let resolvedIconUrl = draftSnapshot.iconUrl;
       let resolvedBannerUrl = draftSnapshot.bannerUrl;
       let resolvedGuildIconUrl = draftSnapshot.guildTag?.iconUrl ?? null;
+      let resolvedServerBgUrl = draftSnapshot.theme.backgroundUrl ?? null;
 
       const pendingIcon = pendingUploadsRef.current['server-icon'];
       if (pendingIcon && resolvedIconUrl && resolvedIconUrl === pendingIcon.previewUrl) {
@@ -469,10 +541,20 @@ export function ServerSettingsPage({
         resolvedGuildIconUrl = await pendingGuildIcon.promise;
       }
 
+      const pendingServerBg = pendingUploadsRef.current['server-bg'];
+      if (
+        pendingServerBg &&
+        resolvedServerBgUrl &&
+        resolvedServerBgUrl === pendingServerBg.previewUrl
+      ) {
+        resolvedServerBgUrl = await pendingServerBg.promise;
+      }
+
       if (
         resolvedIconUrl?.startsWith('blob:') ||
         resolvedBannerUrl?.startsWith('blob:') ||
-        resolvedGuildIconUrl?.startsWith('blob:')
+        resolvedGuildIconUrl?.startsWith('blob:') ||
+        resolvedServerBgUrl?.startsWith('blob:')
       ) {
         throw new Error(
           'Media upload did not complete. Please re-upload your image and try again.',
@@ -490,6 +572,10 @@ export function ServerSettingsPage({
           description: draftSnapshot.description.trim(),
           iconUrl: resolvedIconUrl,
           bannerUrl: resolvedBannerUrl,
+          theme: {
+            ...draftSnapshot.theme,
+            backgroundUrl: resolvedServerBgUrl,
+          },
           guildTag: draftSnapshot.guildTag
             ? {
                 ...draftSnapshot.guildTag,
@@ -751,6 +837,16 @@ export function ServerSettingsPage({
         className="hidden"
         onChange={(e) => {
           handleFilePicked('badge', e.target.files?.[0]);
+          e.currentTarget.value = '';
+        }}
+      />
+      <input
+        ref={serverBgInputRef}
+        type="file"
+        accept="image/png,image/jpeg,image/webp,image/gif,.gif"
+        className="hidden"
+        onChange={(e) => {
+          handleFilePicked('server-bg', e.target.files?.[0]);
           e.currentTarget.value = '';
         }}
       />
@@ -2104,6 +2200,131 @@ export function ServerSettingsPage({
                       </div>
                     </div>
 
+                    {/* Server Custom Background Image / GIF */}
+                    <div className="border-t border-white/10 pt-5 space-y-3.5">
+                      <span className="block text-[11px] font-bold uppercase tracking-wider text-white/65">
+                        Server Background
+                      </span>
+
+                      <div className="rounded-xl border border-white/10 bg-black/30 p-3.5 space-y-3">
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                          <div className="flex items-center gap-3 min-w-0">
+                            <div
+                              className="w-16 h-10 rounded-md border border-white/12 bg-black/55 overflow-hidden shrink-0"
+                              style={
+                                draft.theme.backgroundUrl
+                                  ? {
+                                      backgroundImage: `url("${draft.theme.backgroundUrl}")`,
+                                      backgroundSize: 'cover',
+                                      backgroundPosition: 'center',
+                                    }
+                                  : undefined
+                              }
+                            />
+                            <div className="min-w-0">
+                              <p className="text-xs font-semibold text-white">
+                                Chat Wallpaper
+                              </p>
+                              <p className="text-[11px] text-white/45 truncate">
+                                Displayed behind chat messages across this server
+                              </p>
+                            </div>
+                          </div>
+
+                          <div className="flex flex-wrap items-center gap-2 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => serverBgInputRef.current?.click()}
+                              className="h-8 px-3 rounded-lg bg-white/[0.08] hover:bg-white/[0.14] border border-white/10 text-xs font-medium text-white cursor-pointer"
+                            >
+                              Upload
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setServerImageSearchKind('server-bg')}
+                              className="h-8 px-3 rounded-lg bg-white/[0.04] hover:bg-white/[0.1] border border-white/10 text-xs font-medium text-white/85 inline-flex items-center gap-1.5 cursor-pointer"
+                            >
+                              <Globe className="w-3.5 h-3.5 text-white/65" />
+                              <span>Search</span>
+                            </button>
+                            {draft.theme.backgroundUrl && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setDraft((prev) => ({
+                                    ...prev,
+                                    theme: { ...prev.theme, backgroundUrl: null },
+                                  }))
+                                }
+                                className="h-8 px-2.5 rounded-lg text-xs text-white/55 hover:text-white cursor-pointer"
+                              >
+                                Remove
+                              </button>
+                            )}
+                          </div>
+                        </div>
+
+                        <div className="space-y-1.5">
+                          <label
+                            htmlFor="server-bg-url"
+                            className="block text-[11px] text-white/55"
+                          >
+                            Or paste image / GIF URL
+                          </label>
+                          <input
+                            id="server-bg-url"
+                            type="url"
+                            value={draft.theme.backgroundUrl ?? ''}
+                            onChange={(e) =>
+                              setDraft((prev) => ({
+                                ...prev,
+                                theme: {
+                                  ...prev.theme,
+                                  backgroundUrl: e.target.value.trim() || null,
+                                },
+                              }))
+                            }
+                            placeholder="https://..."
+                            className="w-full h-9 px-3 rounded-lg discord-glass-input border text-xs text-white placeholder:text-white/35 focus:outline-none focus:border-white/40"
+                          />
+                        </div>
+
+                        {draft.theme.backgroundUrl && (
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
+                            <CustomSlider
+                              label="Background Opacity"
+                              min={8}
+                              max={85}
+                              unit="%"
+                              value={Math.round((draft.theme.backgroundOpacity ?? 0.34) * 100)}
+                              onChange={(val) =>
+                                setDraft((prev) => ({
+                                  ...prev,
+                                  theme: {
+                                    ...prev.theme,
+                                    backgroundOpacity: Number((val / 100).toFixed(2)),
+                                  },
+                                }))
+                              }
+                            />
+                            <CustomSlider
+                              label="Background Blur"
+                              min={0}
+                              max={24}
+                              unit="px"
+                              value={draft.theme.backgroundBlur ?? 0}
+                              onChange={(val) =>
+                                setDraft((prev) => ({
+                                  ...prev,
+                                  theme: { ...prev.theme, backgroundBlur: val },
+                                }))
+                              }
+                            />
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
                     {/* Background Effect with Visual Previews */}
                     <div className="border-t border-white/10 pt-5 space-y-4">
                       <span className="block text-[11px] font-bold uppercase tracking-wider text-white/65">
@@ -2515,10 +2736,29 @@ export function ServerSettingsPage({
                         style={{
                           backgroundColor: hexToRgba(
                             draft.theme.chatColor,
-                            draft.theme.surfaceOpacity,
+                            draft.theme.backgroundUrl
+                              ? Math.min(0.62, draft.theme.surfaceOpacity * 0.65)
+                              : draft.theme.surfaceOpacity,
                           ),
                         }}
                       >
+                        {draft.theme.backgroundUrl && (
+                          <img
+                            src={draft.theme.backgroundUrl}
+                            alt=""
+                            aria-hidden="true"
+                            referrerPolicy="no-referrer"
+                            draggable={false}
+                            className="pointer-events-none absolute inset-0 w-full h-full object-cover"
+                            style={{
+                              opacity: draft.theme.backgroundOpacity ?? 0.34,
+                              filter:
+                                (draft.theme.backgroundBlur ?? 0) > 0
+                                  ? `blur(${draft.theme.backgroundBlur}px)`
+                                  : undefined,
+                            }}
+                          />
+                        )}
                         {draft.theme.backgroundEffect === 'snowflakes' && (
                           <div
                             className="pointer-events-none absolute inset-0 server-bg-snowflakes"
@@ -2877,12 +3117,14 @@ export function ServerSettingsPage({
           isGif={pendingCrop.isGif}
           onCancel={() => setPendingCrop(null)}
           onApply={(result) => {
-            const cropKind: 'server-icon' | 'banner' | 'badge' =
+            const cropKind: 'server-icon' | 'banner' | 'badge' | 'server-bg' =
               pendingCrop.kind === 'server-icon'
                 ? 'server-icon'
                 : pendingCrop.kind === 'badge'
                   ? 'badge'
-                  : 'banner';
+                  : pendingCrop.kind === 'server-bg'
+                    ? 'server-bg'
+                    : 'banner';
             const fileName = pendingCrop.fileName;
             setPendingCrop(null);
             startBackgroundUpload(cropKind, result, fileName);
@@ -2930,7 +3172,9 @@ export function ServerSettingsPage({
             ? 'Search Server Banner'
             : serverImageSearchKind === 'badge'
               ? 'Search Guild Tag Icon'
-              : 'Search Server Icon'
+              : serverImageSearchKind === 'server-bg'
+                ? 'Search Server Background'
+                : 'Search Server Icon'
         }
         onSelectFile={(file) => {
           if (!serverImageSearchKind) return;

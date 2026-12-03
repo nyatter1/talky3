@@ -61,6 +61,10 @@ import {
   type GlobalBadge,
 } from './lib/badges';
 import { subscribeToGlobalRanks, type GlobalRank } from './lib/ranks';
+import {
+  subscribeToCustomAccessories,
+  type CustomAccessoryRecord,
+} from './lib/customAccessories';
 
 type Route = 'home' | 'login' | 'register' | 'app' | 'settings' | 'server-settings';
 
@@ -84,6 +88,7 @@ export default function App() {
   const [presence, setPresence] = useState<Record<string, PresenceRecord>>({});
   const [globalBadges, setGlobalBadges] = useState<GlobalBadge[]>([]);
   const [globalRanks, setGlobalRanks] = useState<GlobalRank[]>([]);
+  const [customAccessories, setCustomAccessories] = useState<CustomAccessoryRecord[]>([]);
   const [, setPlatformAdminIds] = useState<string[]>([]);
   const [betaAccountCount, setBetaAccountCount] = useState<number | null>(null);
   const [serverSettingsInitialTab, setServerSettingsInitialTab] =
@@ -208,6 +213,10 @@ export default function App() {
       if (!active) return;
       setPlatformAdminIds(ids);
     });
+    const unsubCustomAccessories = subscribeToCustomAccessories((items) => {
+      if (!active) return;
+      setCustomAccessories(items);
+    });
     const disconnectPresence = connectUserPresence(sessionId, () => presenceMetaRef.current);
 
     return () => {
@@ -218,6 +227,7 @@ export default function App() {
       unsubBadges();
       unsubRanks();
       unsubPlatformAdmins();
+      unsubCustomAccessories();
       disconnectPresence();
     };
   }, [currentUser?.id, currentUser?.email]);
@@ -554,6 +564,7 @@ export default function App() {
                 presence={presence}
                 globalBadges={globalBadges}
                 globalRanks={globalRanks}
+                customAccessories={customAccessories}
                 onSelectServer={(serverId) => setActiveServerId(serverId)}
                 onServerCreated={(created) => {
                   setServers((prev) =>
@@ -590,6 +601,7 @@ export default function App() {
                       savedAccounts={savedAccounts}
                       globalBadges={globalBadges}
                       globalRanks={globalRanks}
+                      customAccessories={customAccessories}
                       onUserUpdated={(updated) => {
                         setCurrentUser(updated);
                         setSavedAccounts(getSavedAccounts());

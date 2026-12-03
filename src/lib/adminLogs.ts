@@ -15,7 +15,8 @@ export type AdminLogCategory =
   | 'ranks'
   | 'applications'
   | 'verification'
-  | 'feedback';
+  | 'feedback'
+  | 'accessories';
 
 export interface AdminLogEntry {
   id: string;

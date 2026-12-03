@@ -1,4 +1,9 @@
 import rawNameplates from '../data/yapperNameplates.json';
+import {
+  getCachedCustomAccessoryById,
+  isDirectAssetUrl,
+  type CustomAccessoryRecord,
+} from './customAccessoryRegistry';
 
 export interface RawNameplateItem {
   type: number;
@@ -45,19 +50,49 @@ const NAMEPLATE_BY_ID = new Map<string, RawNameplateProduct>(
   NAMEPLATES.map((n) => [n.sku_id, n]),
 );
 
+export function customAccessoryToNameplateProduct(
+  rec: CustomAccessoryRecord,
+): RawNameplateProduct {
+  return {
+    sku_id: rec.id,
+    product_id: rec.id,
+    name: rec.name,
+    category_name: rec.category || 'Community',
+    summary: rec.description || '',
+    type: 2,
+    items: [
+      {
+        type: 2,
+        sku_id: rec.id,
+        asset: rec.assetUrl,
+        label: rec.name,
+        palette: rec.palette || 'white',
+      },
+    ],
+  };
+}
+
 export function getNameplateById(
   skuId: string | null | undefined,
 ): RawNameplateProduct | null {
   if (!skuId) return null;
-  return NAMEPLATE_BY_ID.get(skuId) ?? null;
+  const staticFound = NAMEPLATE_BY_ID.get(skuId);
+  if (staticFound) return staticFound;
+  const custom = getCachedCustomAccessoryById(skuId);
+  if (custom && custom.kind === 'nameplate' && custom.status === 'approved') {
+    return customAccessoryToNameplateProduct(custom);
+  }
+  return null;
 }
 
 export function getNameplateStaticUrl(asset: string): string {
+  if (isDirectAssetUrl(asset)) return asset;
   const normalized = asset.endsWith('/') ? asset : `${asset}/`;
   return `https://cdn.discordapp.com/assets/collectibles/${normalized}static.png`;
 }
 
 export function getNameplateVideoUrl(asset: string): string {
+  if (isDirectAssetUrl(asset)) return asset;
   const normalized = asset.endsWith('/') ? asset : `${asset}/`;
   return `https://cdn.discordapp.com/assets/collectibles/${normalized}asset.webm`;
 }

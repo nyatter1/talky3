@@ -270,6 +270,47 @@ export function ProfileFrameOverlay({
     return <ChristmasFrameLayer skuId={frame.sku_id} order={order} scale={scale} />;
   }
 
+  if (frame.sku_id.startsWith('custom_')) {
+    if (order !== 'front') return null;
+    const customUrl = frame.items?.[0]?.layers?.[0]?.id;
+    if (!customUrl) return null;
+    const clean = customUrl.split('?')[0].toLowerCase();
+    const isVideo =
+      clean.endsWith('.webm') ||
+      clean.endsWith('.mp4') ||
+      customUrl.includes('/video/upload/');
+    const insetPx = scale < 0.55 ? 2 : 5;
+    return (
+      <div
+        className="pointer-events-none absolute overflow-hidden rounded-xl z-30"
+        style={{
+          inset: `-${insetPx}px`,
+        }}
+        aria-hidden="true"
+      >
+        {isVideo ? (
+          <video
+            src={customUrl}
+            autoPlay
+            loop
+            muted
+            playsInline
+            disablePictureInPicture
+            className="w-full h-full object-fill pointer-events-none select-none"
+          />
+        ) : (
+          <img
+            src={customUrl}
+            alt=""
+            referrerPolicy="no-referrer"
+            draggable={false}
+            className="w-full h-full object-fill pointer-events-none select-none"
+          />
+        )}
+      </div>
+    );
+  }
+
   const layers = item.layers.filter((l) => l.order === order);
   if (layers.length === 0) return null;
 

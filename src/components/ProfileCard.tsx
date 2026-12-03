@@ -24,11 +24,15 @@ import {
   Lock,
   MessageSquare,
   Music2,
+  Pause,
+  Play,
   Plus,
   Tv,
   UserCheck,
   UserMinus,
   UserPlus,
+  Volume2,
+  VolumeX,
   X,
   Youtube,
 } from 'lucide-react';
@@ -115,6 +119,15 @@ interface ProfileCardProps {
   socialActions?: ProfileSocialActions;
   footerContent?: ReactNode;
   belowCenterContent?: ReactNode;
+  disableMusicAutoplay?: boolean;
+}
+
+function formatMusicTime(sec: number): string {
+  if (!Number.isFinite(sec) || sec < 0) return '0:00';
+  const total = Math.floor(sec);
+  const mins = Math.floor(total / 60);
+  const secs = total % 60;
+  return `${mins}:${secs.toString().padStart(2, '0')}`;
 }
 
 function getCleanLinkHost(url: string): string {
@@ -181,6 +194,7 @@ export function ProfileCard({
   socialActions,
   footerContent,
   belowCenterContent,
+  disableMusicAutoplay = false,
 }: ProfileCardProps) {
   const [roleDropdownOpen, setRoleDropdownOpen] = useState(false);
   const [roleSearch, setRoleSearch] = useState('');
@@ -196,6 +210,11 @@ export function ProfileCard({
   const roleTriggerRef = useRef<HTMLButtonElement>(null);
   const roleMenuRef = useRef<HTMLDivElement>(null);
   const cardRef = useRef<HTMLDivElement>(null);
+  const musicAudioRef = useRef<HTMLAudioElement>(null);
+  const [musicPlaying, setMusicPlaying] = useState(false);
+  const [musicMuted, setMusicMuted] = useState(false);
+  const [musicTime, setMusicTime] = useState(0);
+  const [musicDuration, setMusicDuration] = useState(0);
 
   const { cleanText: bioText, embeds: bioSpotifyEmbeds } = useMemo(
     () => extractSpotifyEmbedsFromBio(profile.aboutMe, 2),
@@ -220,6 +239,55 @@ export function ProfileCard({
     setRoleDropdownOpen(false);
     setRoleSearch('');
   }, [profile.id]);
+
+  useEffect(() => {
+    const audio = musicAudioRef.current;
+    if (!audio) return;
+    audio.volume = Math.max(0, Math.min(1, profile.profileMusicVolume ?? 0.6));
+    audio.muted = musicMuted;
+  }, [profile.profileMusicVolume, musicMuted, profile.profileMusicUrl]);
+
+  useEffect(() => {
+    const audio = musicAudioRef.current;
+    setMusicPlaying(false);
+    setMusicTime(0);
+    setMusicDuration(0);
+    if (!audio || !profile.profileMusicUrl) return;
+
+    audio.currentTime = 0;
+    audio.volume = Math.max(0, Math.min(1, profile.profileMusicVolume ?? 0.6));
+    audio.muted = musicMuted;
+
+    if (profile.profileMusicAutoplay && !disableMusicAutoplay) {
+      audio
+        .play()
+        .then(() => setMusicPlaying(true))
+        .catch(() => setMusicPlaying(false));
+    }
+
+    return () => {
+      audio.pause();
+    };
+  }, [
+    profile.id,
+    profile.profileMusicUrl,
+    profile.profileMusicAutoplay,
+    disableMusicAutoplay,
+  ]);
+
+  function toggleProfileMusic() {
+    const audio = musicAudioRef.current;
+    if (!audio || !profile.profileMusicUrl) return;
+    if (audio.paused) {
+      audio
+        .play()
+        .then(() => setMusicPlaying(true))
+        .catch(() => setMusicPlaying(false));
+    } else {
+      audio.pause();
+      setMusicPlaying(false);
+    }
+  }
 
   const updateRoleMenuPosition = useCallback(() => {
     const btn = roleTriggerRef.current;
@@ -812,6 +880,76 @@ export function ProfileCard({
                           </div>
                         ))}
                     </div>
+
+              {profile.profileMusicUrl && (
+                <div className="rounded-lg bg-black/45 border border-white/12 px-2.5 py-2 space-y-1.5">
+                  <audio
+                    ref={musicAudioRef}
+                    src={profile.profileMusicUrl}
+                    loop
+                    preload="metadata"
+                    onTimeUpdate={(e) => setMusicTime(e.currentTarget.currentTime)}
+                    onLoadedMetadata={(e) => setMusicDuration(e.currentTarget.duration || 0)}
+                    onPlay={() => setMusicPlaying(true)}
+                    onPause={() => setMusicPlaying(false)}
+                  />
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={toggleProfileMusic}
+                      aria-label={musicPlaying ? 'Pause profile music' : 'Play profile music'}
+                      className="w-7 h-7 rounded-full bg-white text-black hover:bg-neutral-200 flex items-center justify-center shrink-0 transition-colors cursor-pointer"
+                    >
+                      {musicPlaying ? (
+                        <Pause className="w-3.5 h-3.5 fill-current" />
+                      ) : (
+                        <Play className="w-3.5 h-3.5 fill-current ml-0.5" />
+                      )}
+                    </button>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-[11px] font-semibold text-white truncate leading-tight">
+                        {profile.profileMusicTitle?.trim() || 'Profile Theme'}
+                      </p>
+                      <p className="text-[10px] text-white/50 truncate leading-tight mt-0.5">
+                        {profile.profileMusicArtist?.trim() || 'Profile Music'}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setMusicMuted((m) => !m)}
+                      aria-label={musicMuted ? 'Unmute music' : 'Mute music'}
+                      className="w-6 h-6 rounded-md text-white/60 hover:text-white hover:bg-white/[0.08] flex items-center justify-center shrink-0 transition-colors cursor-pointer"
+                    >
+                      {musicMuted ? (
+                        <VolumeX className="w-3.5 h-3.5" />
+                      ) : (
+                        <Volume2 className="w-3.5 h-3.5" />
+                      )}
+                    </button>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="range"
+                      min={0}
+                      max={musicDuration > 0 ? musicDuration : 1}
+                      step={0.1}
+                      value={Math.min(musicTime, musicDuration || 0)}
+                      aria-label="Seek profile music"
+                      onChange={(e) => {
+                        const next = Number(e.target.value);
+                        setMusicTime(next);
+                        if (musicAudioRef.current) {
+                          musicAudioRef.current.currentTime = next;
+                        }
+                      }}
+                      className="flex-1 h-1 accent-white bg-white/15 rounded-full cursor-pointer"
+                    />
+                    <span className="text-[9.5px] text-white/45 tabular-nums shrink-0">
+                      {formatMusicTime(musicTime)} / {formatMusicTime(musicDuration)}
+                    </span>
+                  </div>
+                </div>
+              )}
 
               {socialActions && (
                 <div className="space-y-2 pt-1">

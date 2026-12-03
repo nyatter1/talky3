@@ -50,20 +50,46 @@ export function AvatarMedia({
         )}
       </div>
 
-      {decorationAsset && (
-        <img
-          src={getAvatarDecorationUrl(decorationAsset, decorationAnimate)}
-          alt=""
-          aria-hidden="true"
-          referrerPolicy="no-referrer"
-          draggable={false}
-          className="pointer-events-none absolute inset-0 w-full h-full object-contain z-20"
-          style={{
-            transform: 'scale(1.2)',
-            transformOrigin: 'center center',
-          }}
-        />
-      )}
+      {decorationAsset && (() => {
+        const resolvedUrl = getAvatarDecorationUrl(decorationAsset, decorationAnimate);
+        const lower = resolvedUrl.split('?')[0].toLowerCase();
+        const isVideo =
+          lower.endsWith('.webm') ||
+          lower.endsWith('.mp4') ||
+          resolvedUrl.includes('/video/upload/');
+        if (isVideo) {
+          return (
+            <video
+              src={resolvedUrl}
+              autoPlay
+              loop
+              muted
+              playsInline
+              disablePictureInPicture
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 w-full h-full object-contain z-20"
+              style={{
+                transform: 'scale(1.2)',
+                transformOrigin: 'center center',
+              }}
+            />
+          );
+        }
+        return (
+          <img
+            src={resolvedUrl}
+            alt=""
+            aria-hidden="true"
+            referrerPolicy="no-referrer"
+            draggable={false}
+            className="pointer-events-none absolute inset-0 w-full h-full object-contain z-20"
+            style={{
+              transform: 'scale(1.2)',
+              transformOrigin: 'center center',
+            }}
+          />
+        );
+      })()}
     </div>
   );
 }

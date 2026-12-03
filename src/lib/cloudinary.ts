@@ -47,6 +47,7 @@ function optimizeCloudinaryUrl(
   const isEmoji = kind === 'channel-emoji' || kind === 'badge';
   const isSquare = kind === 'avatar' || kind === 'server-icon';
   const isProfileBg = kind === 'profile-bg';
+  const isServerBg = kind === 'server-bg';
   const transform = isGif
     ? isEmoji
       ? 'f_auto,q_auto:eco,fl_lossy,w_96,h_96,c_limit'
@@ -54,14 +55,18 @@ function optimizeCloudinaryUrl(
         ? 'f_auto,q_auto:eco,fl_lossy,w_256,c_limit'
         : isProfileBg
           ? 'f_auto,q_auto:eco,fl_lossy,w_540,c_limit'
-          : 'f_auto,q_auto:eco,fl_lossy,w_680,c_limit'
+          : isServerBg
+            ? 'f_auto,q_auto:good,w_1280,c_limit'
+            : 'f_auto,q_auto:eco,fl_lossy,w_680,c_limit'
     : isEmoji
       ? 'f_auto,q_auto:good,w_96,h_96,c_limit'
       : isSquare
         ? 'f_auto,q_auto:good,w_256,h_256,c_limit'
         : isProfileBg
           ? 'f_auto,q_auto:good,w_540,h_600,c_limit'
-          : 'f_auto,q_auto:good,w_680,h_240,c_limit';
+          : isServerBg
+            ? 'f_auto,q_auto:good,w_1440,h_900,c_limit'
+            : 'f_auto,q_auto:good,w_680,h_240,c_limit';
 
   return secureUrl.replace(marker, `${marker}${transform}/`);
 }
@@ -133,10 +138,11 @@ export async function deleteCloudinaryByToken(
 
 async function isUrlReferencedInDatabase(targetUrl: string): Promise<boolean> {
   try {
-    const [usersSnap, serversSnap, badgesSnap] = await Promise.all([
+    const [usersSnap, serversSnap, badgesSnap, accessoriesSnap] = await Promise.all([
       dbGet(dbRef('users')),
       dbGet(dbRef('servers')),
       dbGet(dbRef('badges')),
+      dbGet(dbRef('customAccessories')),
     ]);
 
     if (usersSnap.exists()) {
@@ -146,13 +152,15 @@ async function isUrlReferencedInDatabase(targetUrl: string): Promise<boolean> {
           avatarUrl?: string | null;
           bannerUrl?: string | null;
           profileBgUrl?: string | null;
+          profileMusicUrl?: string | null;
         }
       >;
       for (const u of Object.values(users)) {
         if (
           u?.avatarUrl === targetUrl ||
           u?.bannerUrl === targetUrl ||
-          u?.profileBgUrl === targetUrl
+          u?.profileBgUrl === targetUrl ||
+          u?.profileMusicUrl === targetUrl
         ) {
           return true;
         }
@@ -165,6 +173,7 @@ async function isUrlReferencedInDatabase(targetUrl: string): Promise<boolean> {
         {
           iconUrl?: string | null;
           bannerUrl?: string | null;
+          theme?: { backgroundUrl?: string | null } | null;
           guildTag?: { iconUrl?: string | null } | null;
           items?: Record<string, { type?: string; emojiUrl?: string | null }>;
           customEmojis?: Record<string, { url?: string | null }> | Array<{ url?: string | null }>;
@@ -175,6 +184,7 @@ async function isUrlReferencedInDatabase(targetUrl: string): Promise<boolean> {
         if (
           srv.iconUrl === targetUrl ||
           srv.bannerUrl === targetUrl ||
+          srv.theme?.backgroundUrl === targetUrl ||
           srv.guildTag?.iconUrl === targetUrl
         ) {
           return true;
@@ -203,6 +213,15 @@ async function isUrlReferencedInDatabase(targetUrl: string): Promise<boolean> {
       const badges = badgesSnap.val() as Record<string, { imageUrl?: string | null }>;
       for (const b of Object.values(badges)) {
         if (b?.imageUrl === targetUrl) {
+          return true;
+        }
+      }
+    }
+
+    if (accessoriesSnap.exists()) {
+      const accessories = accessoriesSnap.val() as Record<string, { assetUrl?: string | null }>;
+      for (const acc of Object.values(accessories)) {
+        if (acc?.assetUrl === targetUrl) {
           return true;
         }
       }
@@ -613,5 +632,103 @@ export async function uploadChatAttachmentToCloudinary(
     ...(resolvedWidth !== undefined ? { width: resolvedWidth } : {}),
     ...(resolvedHeight !== undefined ? { height: resolvedHeight } : {}),
   };
+}
+
+export async function uploadProfileMusicToCloudinary(
+  file: File,
+  onProgress?: (percent: number) => void,
+): Promise<string> {
+  if (!isSupportedChatAudio(file)) {
+    throw new Error(
+      `Unsupported audio "${file.name}". Upload an MP3, WAV, OGG, M4A, AAC, FLAC, or WEBA file.`,
+    );
+  }
+  const maxBytes = 25 * 1024 * 1024;
+  if (file.size > maxBytes) {
+    throw new Error(`"${file.name}" exceeds the 25 MB audio limit.`);
+  }
+  if (!CLOUDINARY_CLOUD_NAME || !CLOUDINARY_UPLOAD_PRESET) {
+    if (file.size <= 2 * 1024 * 1024) {
+      return blobToDataUrl(file);
+    }
+    throw new Error('Cloud media storage is not configured for audio uploads.');
+  }
+
+  const cleanName =
+    file.name.replace(/[^a-zA-Z0-9._-]/g, '_') || `profile_music_${Date.now()}.mp3`;
+  const formData = new FormData();
+  formData.append('file', file, cleanName);
+  formData.append('upload_preset', CLOUDINARY_UPLOAD_PRESET);
+
+  const endpoint = `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD_NAME}/video/upload`;
+  const data = await uploadWithProgress(endpoint, formData, onProgress);
+  if (!data.secure_url) {
+    throw new Error(data.error?.message || 'Audio upload failed.');
+  }
+  return data.secure_url;
+}
+
+export async function uploadCustomAccessoryMediaToCloudinary(
+  file: File,
+  onProgress?: (percent: number) => void,
+): Promise<{ url: string; assetType: 'image' | 'video' }> {
+  const isVideo = isSupportedChatVideo(file);
+  const isImage = !isVideo && isSupportedChatImage(file);
+  if (!isImage && !isVideo) {
+    throw new Error(
+      `Unsupported file "${file.name}". Upload a transparent PNG, WEBP, GIF, or WebM/MP4 accessory asset.`,
+    );
+  }
+  const maxBytes = isVideo ? 20 * 1024 * 1024 : 10 * 1024 * 1024;
+  if (file.size > maxBytes) {
+    throw new Error(
+      `"${file.name}" exceeds the ${isVideo ? '20 MB video' : '10 MB image'} limit.`,
+    );
+  }
+
+  onProgress?.(10);
+  if (!CLOUDINARY_CLOUD_NAME || !CLOUDINARY_UPLOAD_PRESET) {
+    if (isImage && file.size <= 1.8 * 1024 * 1024) {
+      const dataUrl = await blobToDataUrl(file);
+      onProgress?.(100);
+      return { url: dataUrl, assetType: 'image' };
+    }
+    throw new Error('Cloud media storage is not configured for accessory uploads.');
+  }
+
+  const cleanName =
+    file.name.replace(/[^a-zA-Z0-9._-]/g, '_') ||
+    (isVideo ? `accessory_${Date.now()}.webm` : `accessory_${Date.now()}.png`);
+  const formData = new FormData();
+  formData.append('file', file, cleanName);
+  formData.append('upload_preset', CLOUDINARY_UPLOAD_PRESET);
+
+  const resourceType = isVideo ? 'video' : 'image';
+  const endpoint = `https://api.cloudinary.com/v1_1/${CLOUDINARY_CLOUD_NAME}/${resourceType}/upload`;
+  const data = await uploadWithProgress(endpoint, formData, onProgress);
+  if (!data.secure_url) {
+    throw new Error(data.error?.message || 'Accessory upload failed.');
+  }
+
+  if (isVideo) {
+    const marker = '/video/upload/';
+    const optimized = data.secure_url.includes(marker)
+      ? data.secure_url.replace(marker, `${marker}q_auto,vc_auto/`)
+      : data.secure_url;
+    return { url: optimized, assetType: 'video' };
+  }
+
+  // Keep PNG/GIF/WebP alpha transparency intact without destructive flattening
+  const marker = '/image/upload/';
+  const isGif = file.type === 'image/gif' || file.name.toLowerCase().endsWith('.gif');
+  const optimized = data.secure_url.includes(marker)
+    ? data.secure_url.replace(
+        marker,
+        isGif
+          ? `${marker}f_auto,q_auto:good,w_720,c_limit/`
+          : `${marker}f_auto,q_auto:good,w_900,c_limit/`,
+      )
+    : data.secure_url;
+  return { url: optimized, assetType: 'image' };
 }
 

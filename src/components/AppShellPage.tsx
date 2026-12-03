@@ -143,6 +143,7 @@ import {
   getUserGlobalRank,
   type GlobalRank,
 } from '../lib/ranks';
+import type { CustomAccessoryRecord } from '../lib/customAccessories';
 import { AvatarMedia, BannerMedia } from './ProfileMedia';
 import { NameplateBackdrop } from './NameplateBackdrop';
 import { ProfileCard, type ProfileSocialActions } from './ProfileCard';
@@ -245,6 +246,7 @@ interface AppShellPageProps {
   onRemoveAccount: (userId: string) => void;
   onOpenSettings: () => void;
   onOpenServerSettings: (initialTab?: ServerSettingsTab) => void;
+  customAccessories?: CustomAccessoryRecord[];
 }
 
 type ActiveSpace = 'server' | 'dms' | 'discover';
@@ -498,6 +500,7 @@ export function AppShellPage({
   onRemoveAccount,
   onOpenSettings,
   onOpenServerSettings,
+  customAccessories: _customAccessories,
 }: AppShellPageProps) {
   const resolvedGlobalRanks = globalRanks ?? getCachedGlobalRanks();
   const [activeSpace, setActiveSpace] = useState<ActiveSpace>('server');
@@ -4304,8 +4307,15 @@ export function AppShellPage({
         style={{
           backgroundColor:
             activeSpace === 'server' && theme.chatColor !== '#16171d'
-              ? hexToRgba(theme.chatColor, Math.min(0.8, Math.max(0.48, theme.surfaceOpacity)))
-              : undefined,
+              ? hexToRgba(
+                  theme.chatColor,
+                  theme.backgroundUrl
+                    ? Math.min(0.62, Math.max(0.28, theme.surfaceOpacity * 0.65))
+                    : Math.min(0.8, Math.max(0.48, theme.surfaceOpacity)),
+                )
+              : activeSpace === 'server' && theme.backgroundUrl
+                ? 'rgba(10, 11, 14, 0.45)'
+                : undefined,
         }}
         className={`${
           mobilePanel === 'chat' ? 'flex' : 'hidden md:flex'
@@ -4341,6 +4351,31 @@ export function AppShellPage({
           />
         ) : (
           <>
+            {/* Custom Server Background Image / GIF */}
+            {activeSpace === 'server' && theme.backgroundUrl && (
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 overflow-hidden z-0"
+              >
+                <img
+                  src={theme.backgroundUrl}
+                  alt=""
+                  referrerPolicy="no-referrer"
+                  draggable={false}
+                  className="w-full h-full object-cover"
+                  style={{
+                    opacity: theme.backgroundOpacity ?? 0.34,
+                    filter:
+                      (theme.backgroundBlur ?? 0) > 0
+                        ? `blur(${theme.backgroundBlur}px)`
+                        : undefined,
+                    transform: (theme.backgroundBlur ?? 0) > 0 ? 'scale(1.04)' : undefined,
+                  }}
+                />
+                <div className="absolute inset-0 bg-gradient-to-b from-black/35 via-black/15 to-black/45" />
+              </div>
+            )}
+
             {/* Atmospheric Server Theme Backdrop Effect */}
             {activeSpace === 'server' && theme.backgroundEffect === 'snowflakes' && (
               <div

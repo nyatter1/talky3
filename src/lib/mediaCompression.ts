@@ -5,6 +5,7 @@ export type MediaKind =
   | 'avatar'
   | 'banner'
   | 'profile-bg'
+  | 'server-bg'
   | 'server-icon'
   | 'channel-emoji'
   | 'badge';
@@ -25,21 +26,25 @@ export async function compressStaticCropToBlob({
   offsetY,
 }: StaticCropParams): Promise<Blob> {
   const outW =
-    kind === 'banner'
-      ? 680
-      : kind === 'profile-bg'
-        ? 540
-        : kind === 'channel-emoji' || kind === 'badge'
-          ? 96
-          : 256;
+    kind === 'server-bg'
+      ? 1440
+      : kind === 'banner'
+        ? 680
+        : kind === 'profile-bg'
+          ? 540
+          : kind === 'channel-emoji' || kind === 'badge'
+            ? 96
+            : 256;
   const outH =
-    kind === 'banner'
-      ? 240
-      : kind === 'profile-bg'
-        ? 600
-        : kind === 'channel-emoji' || kind === 'badge'
-          ? 96
-          : 256;
+    kind === 'server-bg'
+      ? 900
+      : kind === 'banner'
+        ? 240
+        : kind === 'profile-bg'
+          ? 600
+          : kind === 'channel-emoji' || kind === 'badge'
+            ? 96
+            : 256;
 
   const canvas = document.createElement('canvas');
   canvas.width = outW;
@@ -477,11 +482,13 @@ export async function compressGifFromUrl(
     const srcW = gif.lsd.width || frames[0].dims.width;
     const srcH = gif.lsd.height || frames[0].dims.height;
     const maxDim =
-      kind === 'banner' || kind === 'profile-bg'
-        ? 480
-        : kind === 'channel-emoji' || kind === 'badge'
-          ? 96
-          : 240;
+      kind === 'server-bg'
+        ? 720
+        : kind === 'banner' || kind === 'profile-bg'
+          ? 480
+          : kind === 'channel-emoji' || kind === 'badge'
+            ? 96
+            : 240;
     const needsResize = srcW > maxDim || srcH > maxDim;
     const needsSizeTrim = originalBlob.size > 450 * 1024;
     const isBadge = kind === 'badge';

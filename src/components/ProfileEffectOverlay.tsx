@@ -51,7 +51,13 @@ export function ProfileEffectOverlay({ effect }: ProfileEffectOverlayProps) {
     function mountLayer(layer: RawEffectLayer, instanceKey: string, bustNonce: string) {
       if (cancelled) return;
       const srcBase = pickSource(layer);
-      const src = `${srcBase}?t=${bustNonce}`;
+      const isLocalOrData =
+        srcBase.startsWith('blob:') ||
+        srcBase.startsWith('data:') ||
+        srcBase.includes('res.cloudinary.com');
+      const src = isLocalOrData
+        ? srcBase
+        : `${srcBase}${srcBase.includes('?') ? '&' : '?'}t=${bustNonce}`;
       setActiveLayers((prev) => [
         ...prev.filter((item) => item.key !== instanceKey),
         {
@@ -140,21 +146,43 @@ export function ProfileEffectOverlay({ effect }: ProfileEffectOverlayProps) {
       className="pointer-events-none absolute inset-0 z-20 overflow-hidden rounded-xl"
       aria-hidden="true"
     >
-      {activeLayers.map((layer) => (
-        <img
-          key={layer.key}
-          src={layer.src}
-          alt=""
-          referrerPolicy="no-referrer"
-          draggable={false}
-          className="absolute w-full h-auto pointer-events-none select-none"
-          style={{
-            left: `${layer.left}px`,
-            top: `${layer.top}px`,
-            zIndex: layer.zIndex,
-          }}
-        />
-      ))}
+      {activeLayers.map((layer) => {
+        const clean = layer.src.split('?')[0].toLowerCase();
+        const isVideo =
+          clean.endsWith('.webm') ||
+          clean.endsWith('.mp4') ||
+          layer.src.includes('/video/upload/');
+        if (isVideo) {
+          return (
+            <video
+              key={layer.key}
+              src={layer.src}
+              autoPlay
+              loop
+              muted
+              playsInline
+              disablePictureInPicture
+              className="absolute inset-0 w-full h-full object-cover pointer-events-none select-none"
+              style={{ zIndex: layer.zIndex }}
+            />
+          );
+        }
+        return (
+          <img
+            key={layer.key}
+            src={layer.src}
+            alt=""
+            referrerPolicy="no-referrer"
+            draggable={false}
+            className="absolute w-full h-auto pointer-events-none select-none"
+            style={{
+              left: `${layer.left}px`,
+              top: `${layer.top}px`,
+              zIndex: layer.zIndex,
+            }}
+          />
+        );
+      })}
     </div>
   );
 }

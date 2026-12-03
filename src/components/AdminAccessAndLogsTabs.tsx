@@ -94,6 +94,10 @@ const LOG_CATEGORY_META: Record<
     label: 'Bugs & Ideas',
     badgeClass: 'text-rose-300 border-rose-400/35 bg-rose-500/12',
   },
+  accessories: {
+    label: 'Accessories',
+    badgeClass: 'text-indigo-300 border-indigo-400/35 bg-indigo-500/12',
+  },
 };
 
 export function AdminLogsTab({ actingUser }: { actingUser: UserProfile }) {

@@ -5,6 +5,7 @@ import {
   getNameplateVideoUrl,
   type RawNameplateProduct,
 } from '../lib/nameplates';
+import { isDirectAssetUrl, isVideoAssetUrl } from '../lib/customAccessoryRegistry';
 
 interface NameplateBackdropProps {
   nameplate: RawNameplateProduct | null;
@@ -21,16 +22,21 @@ export function NameplateBackdrop({
 }: NameplateBackdropProps) {
   const [videoFailed, setVideoFailed] = useState(false);
   const item = nameplate?.items?.[0];
-  const videoUrl = item?.asset ? getNameplateVideoUrl(item.asset) : '';
+  const rawAsset = item?.asset ?? '';
+  const isCustomDirect = isDirectAssetUrl(rawAsset);
+  const isDirectVideo = isCustomDirect && isVideoAssetUrl(rawAsset);
+  const videoUrl = rawAsset ? getNameplateVideoUrl(rawAsset) : '';
 
   useEffect(() => {
     setVideoFailed(false);
   }, [videoUrl]);
 
-  if (!nameplate || !item?.asset) return null;
+  if (!nameplate || !rawAsset) return null;
 
-  const staticUrl = getNameplateStaticUrl(item.asset);
-  const bgGradient = getNameplateGradient(item.palette);
+  const staticUrl = getNameplateStaticUrl(rawAsset);
+  const bgGradient = getNameplateGradient(item?.palette);
+  const showDirectVideo = isDirectVideo && !videoFailed;
+  const showBuiltInVideo = !isCustomDirect && animate && !videoFailed;
 
   return (
     <div
@@ -38,32 +44,38 @@ export function NameplateBackdrop({
       className={`pointer-events-none absolute inset-0 overflow-hidden ${roundedClass} ${className}`}
       style={{ backgroundImage: bgGradient }}
     >
-      <img
-        src={staticUrl}
-        alt=""
-        loading="lazy"
-        referrerPolicy="no-referrer"
-        draggable={false}
-        className="pointer-events-none select-none absolute right-0 top-0 h-full w-auto max-w-none object-cover"
-        style={{
-          WebkitMaskImage:
-            'linear-gradient(90deg, rgba(0,0,0,0.08) 0%, rgba(0,0,0,0.72) 28%, rgba(0,0,0,1) 60%)',
-          maskImage:
-            'linear-gradient(90deg, rgba(0,0,0,0.08) 0%, rgba(0,0,0,0.72) 28%, rgba(0,0,0,1) 60%)',
-        }}
-      />
-      {animate && !videoFailed && (
+      {!isDirectVideo && (
+        <img
+          src={staticUrl}
+          alt=""
+          loading="lazy"
+          referrerPolicy="no-referrer"
+          draggable={false}
+          className={`pointer-events-none select-none absolute right-0 top-0 h-full object-cover ${
+            isCustomDirect ? 'w-full' : 'w-auto max-w-none'
+          }`}
+          style={{
+            WebkitMaskImage:
+              'linear-gradient(90deg, rgba(0,0,0,0.08) 0%, rgba(0,0,0,0.72) 28%, rgba(0,0,0,1) 60%)',
+            maskImage:
+              'linear-gradient(90deg, rgba(0,0,0,0.08) 0%, rgba(0,0,0,0.72) 28%, rgba(0,0,0,1) 60%)',
+          }}
+        />
+      )}
+      {(showDirectVideo || showBuiltInVideo) && (
         <video
           key={videoUrl}
           src={videoUrl}
-          poster={staticUrl}
+          poster={isDirectVideo ? undefined : staticUrl}
           autoPlay
           loop
           muted
           playsInline
           disablePictureInPicture
           onError={() => setVideoFailed(true)}
-          className="pointer-events-none select-none absolute right-0 top-0 h-full w-auto max-w-none object-cover"
+          className={`pointer-events-none select-none absolute right-0 top-0 h-full object-cover ${
+            isCustomDirect ? 'w-full' : 'w-auto max-w-none'
+          }`}
           style={{
             WebkitMaskImage:
               'linear-gradient(90deg, rgba(0,0,0,0.08) 0%, rgba(0,0,0,0.72) 28%, rgba(0,0,0,1) 60%)',

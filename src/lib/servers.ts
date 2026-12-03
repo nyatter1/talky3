@@ -1587,6 +1587,9 @@ export async function deletePersonalServer(
     if (server.bannerUrl) {
       removeMediaFromRegistryAndCloudinary(server.bannerUrl).catch(() => {});
     }
+    if (server.theme?.backgroundUrl) {
+      removeMediaFromRegistryAndCloudinary(server.theme.backgroundUrl).catch(() => {});
+    }
     for (const item of server.items) {
       if (item.type === 'channel' && item.emojiUrl) {
         removeMediaFromRegistryAndCloudinary(item.emojiUrl).catch(() => {});
@@ -1651,6 +1654,7 @@ export async function updateServerSettings(
     let prevVal: {
       iconUrl?: string | null;
       bannerUrl?: string | null;
+      theme?: { backgroundUrl?: string | null } | null;
       guildTag?: { iconUrl?: string | null } | null;
     } | null = null;
 
@@ -1663,6 +1667,7 @@ export async function updateServerSettings(
           ownerId?: string | null;
           iconUrl?: string | null;
           bannerUrl?: string | null;
+          theme?: { backgroundUrl?: string | null } | null;
           guildTag?: { iconUrl?: string | null } | null;
         } | undefined
       >;
@@ -1694,6 +1699,13 @@ export async function updateServerSettings(
     }
     if (prevVal?.bannerUrl && prevVal.bannerUrl !== nextPayload.bannerUrl) {
       removeMediaFromRegistryAndCloudinary(prevVal.bannerUrl).catch(() => {});
+    }
+    if (
+      prevVal?.theme?.backgroundUrl &&
+      prevVal.theme.backgroundUrl !== nextPayload.theme.backgroundUrl &&
+      prevVal.theme.backgroundUrl.includes('res.cloudinary.com')
+    ) {
+      removeMediaFromRegistryAndCloudinary(prevVal.theme.backgroundUrl).catch(() => {});
     }
     if (
       prevVal?.guildTag?.iconUrl &&
