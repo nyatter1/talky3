@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { ChevronLeft, Compass, LogOut, Search } from 'lucide-react';
 import type { UserProfile } from '../lib/storage';
 import {
-  DEFAULT_SERVER_ID,
+  isTalkyHqServer,
   joinServer,
   leaveServer,
   type GlobalServerEntry,
@@ -220,7 +220,7 @@ export function GlobalServerDirectory({
                 .map((w) => w[0]?.toUpperCase() || '')
                 .join('');
               const isBusy = busyServerId === server.id;
-              const canLeave = isMember && !isOwner && server.id !== DEFAULT_SERVER_ID;
+              const canLeave = isMember && !isOwner && !isTalkyHqServer(server);
 
               return (
                 <article
@@ -264,13 +264,6 @@ export function GlobalServerDirectory({
                             transform: `translate(${server.iconCrop.x}%, ${server.iconCrop.y}%) scale(${server.iconCrop.scale})`,
                             transformOrigin: 'center center',
                           }}
-                        />
-                      ) : server.id === DEFAULT_SERVER_ID ? (
-                        <img
-                          src="/logo.png"
-                          alt={server.name}
-                          referrerPolicy="no-referrer"
-                          className="w-8 h-8 object-contain"
                         />
                       ) : (
                         <span className="text-sm font-bold text-white/90">

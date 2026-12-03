@@ -455,11 +455,7 @@ export function checkIsOwner(
   if (!user || !server) return false;
   if (server.ownerId && user.id === server.ownerId) return true;
   if (!user.email) return false;
-  const ownerEmail = (
-    server.ownerEmail || (server.id === 'talky_hq' ? 'developer@gmail.com' : '')
-  )
-    .trim()
-    .toLowerCase();
+  const ownerEmail = (server.ownerEmail || '').trim().toLowerCase();
   if (!ownerEmail) return false;
   return user.email.trim().toLowerCase() === ownerEmail;
 }

@@ -39,7 +39,6 @@ import {
 import {
   connectUserPresence,
   createDefaultServerProfile,
-  DEFAULT_SERVER_ID,
   ensureDefaultServerAndMembership,
   subscribeToPresence,
   subscribeToServerMembers,
@@ -47,6 +46,8 @@ import {
   type PresenceRecord,
   type ServerProfile,
 } from './lib/servers';
+import { useDeveloperMode } from './lib/devMode';
+import { mountTalkyDevConsoleApi } from './lib/devConsoleApi';
 import { canAccessServerSettings } from './lib/roles';
 import {
   subscribeToGlobalBadges,
@@ -70,11 +71,10 @@ function getRouteFromHash(): Route {
 export default function App() {
   const [currentUser, setCurrentUser] = useState<UserProfile | null>(() => getCurrentUser());
   const [savedAccounts, setSavedAccounts] = useState<UserProfile[]>(() => getSavedAccounts());
-  const [servers, setServers] = useState<ServerProfile[]>(() => [
-    createDefaultServerProfile(),
-  ]);
-  const [activeServerId, setActiveServerId] = useState<string>(DEFAULT_SERVER_ID);
+  const [servers, setServers] = useState<ServerProfile[]>([]);
+  const [activeServerId, setActiveServerId] = useState<string>('');
   const [members, setMembers] = useState<UserProfile[]>([]);
+  const [developerMode] = useDeveloperMode();
   const [presence, setPresence] = useState<Record<string, PresenceRecord>>({});
   const [globalBadges, setGlobalBadges] = useState<GlobalBadge[]>([]);
   const [globalRanks, setGlobalRanks] = useState<GlobalRank[]>([]);
@@ -128,7 +128,13 @@ export default function App() {
   );
 
   useEffect(() => {
-    if (!servers.some((s) => s.id === activeServerId) && servers[0]) {
+    if (servers.length === 0) {
+      if (activeServerId !== '') {
+        setActiveServerId('');
+      }
+      return;
+    }
+    if (!servers.some((s) => s.id === activeServerId)) {
       setActiveServerId(servers[0].id);
     }
   }, [servers, activeServerId]);
@@ -211,7 +217,10 @@ export default function App() {
   }, [currentUser?.id, currentUser?.email]);
 
   useEffect(() => {
-    if (!currentUser?.id) return;
+    if (!currentUser?.id || !activeServer.id) {
+      setMembers([]);
+      return;
+    }
     let active = true;
     const unsubMembers = subscribeToServerMembers(activeServer.id, (liveMembers) => {
       if (!active) return;
@@ -243,6 +252,11 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    if (developerMode) {
+      // Developer Mode ON: allow right-click Inspect and DevTools keyboard shortcuts
+      return;
+    }
+
     function handleGlobalContextMenu(e: MouseEvent) {
       e.preventDefault();
     }
@@ -284,7 +298,42 @@ export default function App() {
       document.removeEventListener('contextmenu', handleGlobalContextMenu);
       window.removeEventListener('keydown', handleBlockedKeyDown, true);
     };
-  }, []);
+  }, [developerMode]);
+
+  const devUserRef = useRef<UserProfile | null>(currentUser);
+  const devServersRef = useRef<ServerProfile[]>(servers);
+  const devActiveServerRef = useRef<ServerProfile>(activeServer);
+  const devMembersRef = useRef<UserProfile[]>(members);
+
+  useEffect(() => {
+    devUserRef.current = currentUser;
+  }, [currentUser]);
+  useEffect(() => {
+    devServersRef.current = servers;
+  }, [servers]);
+  useEffect(() => {
+    devActiveServerRef.current = activeServer;
+  }, [activeServer]);
+  useEffect(() => {
+    devMembersRef.current = members;
+  }, [members]);
+
+  useEffect(() => {
+    return mountTalkyDevConsoleApi(developerMode, {
+      getUser: () => devUserRef.current,
+      getServers: () => devServersRef.current,
+      getActiveServer: () =>
+        devActiveServerRef.current?.id ? devActiveServerRef.current : null,
+      getMembers: () => devMembersRef.current,
+      selectServer: (serverId) => setActiveServerId(serverId),
+      onServerCreated: (created) => {
+        setServers((prev) =>
+          prev.some((s) => s.id === created.id) ? prev : [...prev, created],
+        );
+        setActiveServerId(created.id);
+      },
+    });
+  }, [developerMode]);
 
   function navigateTo(
     next: Route,
@@ -297,7 +346,10 @@ export default function App() {
     ) {
       next = 'login';
     }
-    if (next === 'server-settings' && !canAccessServerSettings(activeUser, targetServer)) {
+    if (
+      next === 'server-settings' &&
+      (!targetServer?.id || !canAccessServerSettings(activeUser, targetServer))
+    ) {
       next = 'app';
     }
     const nextHash = next === 'home' ? '#/' : `#/${next}`;
@@ -317,11 +369,13 @@ export default function App() {
     if (!targetUser) return;
 
     const cachedServers = userServersCacheRef.current.get(targetUser.id);
-    if (cachedServers && cachedServers.length > 0) {
+    if (cachedServers) {
       setServers(cachedServers);
+    } else {
+      setServers([]);
     }
     const cachedActiveServer = userActiveServerRef.current.get(targetUser.id);
-    const nextServerId = cachedActiveServer || DEFAULT_SERVER_ID;
+    const nextServerId = cachedActiveServer || cachedServers?.[0]?.id || '';
     setActiveServerId(nextServerId);
 
     setCurrentUser(targetUser);
@@ -331,7 +385,7 @@ export default function App() {
       const nextSrv =
         cachedServers?.find((s) => s.id === nextServerId) ??
         createDefaultServerProfile();
-      if (!canAccessServerSettings(targetUser, nextSrv)) {
+      if (!nextSrv.id || !canAccessServerSettings(targetUser, nextSrv)) {
         navigateTo('app', targetUser, nextSrv);
       }
     }
@@ -364,11 +418,15 @@ export default function App() {
     }
 
     const cachedServers = userServersCacheRef.current.get(nextActiveUser.id);
-    if (cachedServers && cachedServers.length > 0) {
+    if (cachedServers) {
       setServers(cachedServers);
+    } else {
+      setServers([]);
     }
     const nextServerId =
-      userActiveServerRef.current.get(nextActiveUser.id) || DEFAULT_SERVER_ID;
+      userActiveServerRef.current.get(nextActiveUser.id) ||
+      cachedServers?.[0]?.id ||
+      '';
     setActiveServerId(nextServerId);
 
     if (route === 'server-settings') {
@@ -488,6 +546,7 @@ export default function App() {
               )}
 
               {route === 'server-settings' &&
+                Boolean(activeServer.id) &&
                 canAccessServerSettings(currentUser, activeServer) && (
                   <motion.div
                     key="server-settings-overlay"
@@ -511,9 +570,11 @@ export default function App() {
                         }
                         onServerDeleted={(deletedId) => {
                           setServerSettingsInitialTab(null);
-                          setServers((prev) => prev.filter((s) => s.id !== deletedId));
-                          setActiveServerId(DEFAULT_SERVER_ID);
-                          navigateTo('app', currentUser, createDefaultServerProfile());
+                          const remaining = servers.filter((s) => s.id !== deletedId);
+                          setServers(remaining);
+                          const nextSrv = remaining[0] ?? createDefaultServerProfile();
+                          setActiveServerId(nextSrv.id);
+                          navigateTo('app', currentUser, nextSrv);
                         }}
                         onClose={() => {
                           setServerSettingsInitialTab(null);

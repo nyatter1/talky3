@@ -50,6 +50,7 @@ import {
   UserPlus,
   UserX,
   Users,
+  Volume2,
   X,
 } from 'lucide-react';
 import { useSnowMode, type SnowMode } from '../lib/snowfall';
@@ -61,12 +62,12 @@ import {
   type UserStatus,
 } from '../lib/storage';
 import {
-  DEFAULT_SERVER_ID,
   STATUS_SORT_RANK,
   completeServerOnboarding,
   createDefaultChannelItem,
   createDefaultServerProfile,
   isServerOwner,
+  isTalkyHqServer,
   kickServerMember,
   leaveServer,
   resolveMemberPresence,
@@ -145,7 +146,6 @@ import { AvatarMedia, BannerMedia } from './ProfileMedia';
 import { ProfileCard, type ProfileSocialActions } from './ProfileCard';
 import { FriendsView } from './FriendsView';
 import {
-  BotBadgeInline,
   GuildTagInline,
   RankBadgeInline,
   UserBadgesInline,
@@ -162,20 +162,13 @@ import {
 } from './ServerSidebarItemView';
 import { ChannelDividerModal } from './ChannelDividerModal';
 import { ChannelChatView, type DmChatContext } from './ChannelChatView';
-import { VoiceChannelView } from './VoiceChannelView';
-import { FloatingVoiceOverlay } from './FloatingVoiceOverlay';
+import { RemoteVoiceAudioLayer, VoiceChannelView } from './VoiceChannelView';
 import { CreateServerModal } from './CreateServerModal';
 import {
   subscribeToServerVoiceParticipants,
   useVoiceSession,
   type VoiceParticipantState,
 } from '../lib/voice';
-import {
-  KEYBINDS_UPDATED_EVENT,
-  loadUserKeybinds,
-  matchesKeybindEvent,
-  type KeybindConfigItem,
-} from '../lib/keybinds';
 import { AccountSwitcherModal } from './AccountSwitcherModal';
 import { InstallAppModal } from './PWAInstallModal';
 import { ServerOnboardingModal } from './ServerOnboardingModal';
@@ -342,7 +335,6 @@ const MemberRow = memo(function MemberRow({
           >
             {member.displayName || member.username}
           </span>
-          <BotBadgeInline isBot={member.isBot} compact />
           <VerifiedBadgeInline verified={member.verified} size="xs" />
           <GuildTagInline guildTag={guildTag} compact />
           {isOwner && (
@@ -621,11 +613,41 @@ export function AppShellPage({
   const [timingOutMember, setTimingOutMember] = useState(false);
   const [channelViewMode, setChannelViewMode] = useState<'my' | 'all'>('my');
   const voice = useVoiceSession(user.id);
+  const [audioPlaybackBlocked, setAudioPlaybackBlocked] = useState(false);
+  const [audioUnlockNonce, setAudioUnlockNonce] = useState(0);
+  const unlockVoiceAudio = useCallback(() => {
+    setAudioPlaybackBlocked(false);
+    setAudioUnlockNonce((n) => n + 1);
+  }, []);
+
+  useEffect(() => {
+    if (!voice.connectedRoom) {
+      setAudioPlaybackBlocked(false);
+    }
+  }, [voice.connectedRoom]);
+
+  useEffect(() => {
+    if (!audioPlaybackBlocked || !voice.connectedRoom) return;
+    const handleUnlockGesture = () => {
+      unlockVoiceAudio();
+    };
+    window.addEventListener('pointerdown', handleUnlockGesture);
+    window.addEventListener('keydown', handleUnlockGesture);
+    return () => {
+      window.removeEventListener('pointerdown', handleUnlockGesture);
+      window.removeEventListener('keydown', handleUnlockGesture);
+    };
+  }, [audioPlaybackBlocked, voice.connectedRoom, unlockVoiceAudio]);
+
   const [serverVoiceMap, setServerVoiceMap] = useState<
     Record<string, VoiceParticipantState[]>
   >({});
 
   useEffect(() => {
+    if (!server.id) {
+      setServerVoiceMap({});
+      return;
+    }
     return subscribeToServerVoiceParticipants(server.id, setServerVoiceMap);
   }, [server.id]);
 
@@ -695,30 +717,13 @@ export function AppShellPage({
   } | null>(null);
 
   const [snowMode, , cycleSnowMode] = useSnowMode();
-  const [userKeybinds, setUserKeybinds] = useState<KeybindConfigItem[]>(() =>
-    loadUserKeybinds(user.id),
-  );
-  const keybindsRef = useRef(userKeybinds);
-  keybindsRef.current = userKeybinds;
-  const voiceRef = useRef(voice);
-  voiceRef.current = voice;
 
-  useEffect(() => {
-    setUserKeybinds(loadUserKeybinds(user.id));
-    function onKeybindsUpdated() {
-      setUserKeybinds(loadUserKeybinds(user.id));
-    }
-    window.addEventListener(KEYBINDS_UPDATED_EVENT, onKeybindsUpdated);
-    return () => {
-      window.removeEventListener(KEYBINDS_UPDATED_EVENT, onKeybindsUpdated);
-    };
-  }, [user.id]);
-
-  const owner = isServerOwner(user, server);
-  const canEditServer = canAccessServerSettings(user, server);
-  const canEditChannels = canManageChannels(user, server);
-  const canEditMemberRoles = canAssignRoles(user, server);
-  const canPin = canPinMessages(user, server);
+  const hasServers = Boolean(server.id && servers.some((s) => s.id === server.id));
+  const owner = hasServers && isServerOwner(user, server);
+  const canEditServer = hasServers && canAccessServerSettings(user, server);
+  const canEditChannels = hasServers && canManageChannels(user, server);
+  const canEditMemberRoles = hasServers && canAssignRoles(user, server);
+  const canPin = hasServers && canPinMessages(user, server);
   const decoration = getAvatarDecorationById(user.avatarDecorationId);
   const decorationAsset = decoration?.items?.[0]?.asset ?? null;
 
@@ -1464,70 +1469,14 @@ export function AppShellPage({
         setPinnedDrawerOpen(false);
         setSearchDrawerOpen(false);
       }
-
-      const targetEl = e.target as HTMLElement | null;
-      const isEditable =
-        Boolean(targetEl) &&
-        (targetEl!.tagName === 'INPUT' ||
-          targetEl!.tagName === 'TEXTAREA' ||
-          targetEl!.isContentEditable);
-      const hasModifier = e.ctrlKey || e.metaKey || e.altKey;
-
-      if (!isEditable || hasModifier) {
-        const binds = keybindsRef.current;
-        const activeVoice = voiceRef.current;
-        for (const kb of binds) {
-          if (!matchesKeybindEvent(e, kb)) continue;
-
-          if (kb.action === 'toggleMute') {
-            if (activeVoice.connectedRoom) {
-              e.preventDefault();
-              void activeVoice.toggleMute();
-            }
-            return;
-          }
-          if (kb.action === 'toggleDeafen') {
-            if (activeVoice.connectedRoom) {
-              e.preventDefault();
-              void activeVoice.toggleDeafen();
-            }
-            return;
-          }
-          if (kb.action === 'jumpToVoice') {
-            if (activeVoice.connectedRoom) {
-              e.preventDefault();
-              const rm = activeVoice.connectedRoom;
-              pendingJumpChannelIdRef.current = rm.channelId;
-              setActiveSpace('server');
-              onSelectServerRef.current(rm.serverId);
-              setActiveChannelId(rm.channelId);
-              setMobilePanel('chat');
-            }
-            return;
-          }
-          if (kb.action === 'toggleMemberList') {
-            e.preventDefault();
-            setShowMembers((v) => !v);
-            return;
-          }
-          if (kb.action === 'openSettings') {
-            e.preventDefault();
-            onOpenSettings();
-            return;
-          }
-          if (kb.action === 'searchMessages') {
-            const hasSearchableChat =
-              (activeSpace === 'server' && Boolean(activeChannel)) ||
-              (activeSpace === 'dms' && dmView === 'chat' && Boolean(activeDmPeer));
-            if (hasSearchableChat) {
-              e.preventDefault();
-              setPinnedDrawerOpen(false);
-              setSearchDrawerOpen(true);
-              requestAnimationFrame(() => searchInputRef.current?.focus());
-            }
-            return;
-          }
-        }
+      const hasSearchableChat =
+        (activeSpace === 'server' && Boolean(activeChannel)) ||
+        (activeSpace === 'dms' && dmView === 'chat' && Boolean(activeDmPeer));
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f' && hasSearchableChat) {
+        e.preventDefault();
+        setPinnedDrawerOpen(false);
+        setSearchDrawerOpen(true);
+        requestAnimationFrame(() => searchInputRef.current?.focus());
       }
     }
     document.addEventListener('mousedown', handlePointerDown);
@@ -1536,7 +1485,7 @@ export function AppShellPage({
       document.removeEventListener('mousedown', handlePointerDown);
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [serverMenuOpen, dmPickerOpen, userPopupOpen, activeSpace, activeChannel, dmView, activeDmPeer, onOpenSettings]);
+  }, [serverMenuOpen, dmPickerOpen, userPopupOpen, activeSpace, activeChannel, dmView, activeDmPeer]);
 
   const pinnedMessages = useMemo(
     () =>
@@ -1852,13 +1801,14 @@ export function AppShellPage({
   }
 
   async function handleLeaveActiveServer() {
-    if (leavingServer || owner || server.id === DEFAULT_SERVER_ID) return;
+    if (leavingServer || owner || isTalkyHqServer(server)) return;
     setLeavingServer(true);
     const res = await leaveServer(user, server);
     setLeavingServer(false);
     setServerMenuOpen(false);
     if (res.ok) {
-      onSelectServer(DEFAULT_SERVER_ID);
+      const nextSrv = servers.find((s) => s.id !== server.id);
+      onSelectServer(nextSrv?.id ?? '');
     }
   }
 
@@ -2203,7 +2153,7 @@ export function AppShellPage({
     ) {
       const canTimeoutTarget = canTimeoutMembers(user, server);
       const canKickTarget =
-        server.id !== DEFAULT_SERVER_ID && canKickMembers(user, server);
+        !isTalkyHqServer(server) && canKickMembers(user, server);
       if (canTimeoutTarget || canKickTarget) {
         items.push({ type: 'separator', id: 'sep-mod' });
       }
@@ -2549,7 +2499,7 @@ export function AppShellPage({
       onSelect: () => copyTextToClipboard(targetSrv.id),
     });
 
-    if (!isTargetOwner && targetSrv.id !== DEFAULT_SERVER_ID) {
+    if (!isTargetOwner && !isTalkyHqServer(targetSrv)) {
       items.push({ type: 'separator', id: 'sep-srv-leave' });
       items.push({
         type: 'item',
@@ -2560,7 +2510,8 @@ export function AppShellPage({
         onSelect: () => {
           void leaveServer(user, targetSrv).then((res) => {
             if (res.ok && targetSrv.id === server.id) {
-              onSelectServer(DEFAULT_SERVER_ID);
+              const nextSrv = servers.find((s) => s.id !== targetSrv.id);
+              onSelectServer(nextSrv?.id ?? '');
             }
           });
         },
@@ -2903,21 +2854,6 @@ export function AppShellPage({
                       transform: `translate(${srv.iconCrop.x}%, ${srv.iconCrop.y}%) scale(${srv.iconCrop.scale})`,
                       transformOrigin: 'center center',
                     }}
-                  />
-                );
-              }
-              if (srv.id === 'talky_hq') {
-                return (
-                  <img
-                    src="/logo.png"
-                    alt={srv.name}
-                    referrerPolicy="no-referrer"
-                    draggable={false}
-                    className={
-                      size === 'mini'
-                        ? 'w-3.5 h-3.5 object-contain pointer-events-none'
-                        : 'w-8 h-8 object-contain pointer-events-none'
-                    }
                   />
                 );
               }
@@ -3807,6 +3743,42 @@ export function AppShellPage({
               })}
             </div>
           </>
+        ) : !hasServers ? (
+          <>
+            <div className="h-12 shrink-0 px-4 border-b border-white/[0.06] flex items-center justify-between gap-2">
+              <span
+                className="text-[15px] font-bold tracking-tight text-white truncate"
+                style={{ fontFamily: 'var(--font-display)' }}
+              >
+                Servers
+              </span>
+            </div>
+            <div className="flex-1 p-3 flex flex-col justify-center gap-2 text-center">
+              <p className="text-xs font-semibold text-white/75">
+                No servers yet
+              </p>
+              <p className="text-[11px] text-white/45 leading-relaxed">
+                Create a server from scratch or explore public servers.
+              </p>
+              <button
+                type="button"
+                onClick={() => setCreateServerOpen(true)}
+                className="mt-1 h-9 px-3 rounded-lg bg-white text-black text-xs font-semibold hover:bg-white/90 transition-colors cursor-pointer"
+              >
+                Create Server
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveSpace('discover');
+                  setMobilePanel('chat');
+                }}
+                className="h-8 px-3 rounded-lg bg-white/[0.07] hover:bg-white/[0.12] border border-white/10 text-xs font-medium text-white/80 transition-colors cursor-pointer"
+              >
+                Browse Servers
+              </button>
+            </div>
+          </>
         ) : (
           <>
             {/* Classic Discord Server Header + Banner directly under styled Server Name */}
@@ -3960,7 +3932,7 @@ export function AppShellPage({
                     <span>{showMembers ? 'Hide Member List' : 'Show Member List'}</span>
                     <Users className="w-4 h-4 text-white/75" />
                   </button>
-                  {!owner && server.id !== DEFAULT_SERVER_ID && (
+                  {!owner && !isTalkyHqServer(server) && (
                     <button
                       type="button"
                       disabled={leavingServer}
@@ -4163,10 +4135,25 @@ export function AppShellPage({
             </button>
 
             <div className="flex items-center gap-0.5 shrink-0">
+              {audioPlaybackBlocked && (
+                <Tooltip content="Browser blocked audio — click to enable" side="top">
+                  <button
+                    type="button"
+                    onClick={unlockVoiceAudio}
+                    aria-label="Enable voice audio"
+                    className="w-7 h-7 rounded-md flex items-center justify-center text-amber-300 bg-amber-500/20 hover:bg-amber-500/35 animate-pulse transition-colors cursor-pointer"
+                  >
+                    <Volume2 className="w-3.5 h-3.5" />
+                  </button>
+                </Tooltip>
+              )}
               <Tooltip content={voice.muted ? 'Unmute Mic' : 'Mute Mic'} side="top">
                 <button
                   type="button"
-                  onClick={() => void voice.toggleMute()}
+                  onClick={() => {
+                    unlockVoiceAudio();
+                    void voice.toggleMute();
+                  }}
                   aria-label={voice.muted ? 'Unmute Mic' : 'Mute Mic'}
                   className={`w-7 h-7 rounded-md flex items-center justify-center transition-colors cursor-pointer ${
                     voice.muted || voice.deafened
@@ -4184,7 +4171,10 @@ export function AppShellPage({
               <Tooltip content={voice.deafened ? 'Undeafen' : 'Deafen'} side="top">
                 <button
                   type="button"
-                  onClick={() => void voice.toggleDeafen()}
+                  onClick={() => {
+                    unlockVoiceAudio();
+                    void voice.toggleDeafen();
+                  }}
                   aria-label={voice.deafened ? 'Undeafen' : 'Deafen'}
                   className={`w-7 h-7 rounded-md flex items-center justify-center transition-colors cursor-pointer ${
                     voice.deafened
@@ -4203,11 +4193,14 @@ export function AppShellPage({
               >
                 <button
                   type="button"
-                  onClick={() =>
-                    voice.screenSharing
-                      ? void voice.stopScreenShare()
-                      : void voice.startScreenShare()
-                  }
+                  onClick={() => {
+                    unlockVoiceAudio();
+                    if (voice.screenSharing) {
+                      void voice.stopScreenShare();
+                    } else {
+                      void voice.startScreenShare();
+                    }
+                  }}
                   aria-label={
                     voice.screenSharing ? 'Stop Screen Share' : 'Share Screen'
                   }
@@ -4445,7 +4438,14 @@ export function AppShellPage({
               {activeSpace === 'server' ? (
                 <>
                   <div className="flex items-center gap-2 min-w-0 flex-1">
-                    {activeChannel ? (
+                    {!hasServers ? (
+                      <span
+                        className="text-[15px] font-semibold text-white/90 truncate"
+                        style={{ fontFamily: 'var(--font-display)' }}
+                      >
+                        Start from Scratch
+                      </span>
+                    ) : activeChannel ? (
                       <>
                         {renderChannelGlyph(activeChannel, 'w-5 h-5')}
                         {activeChannel.prefixSymbol && (
@@ -5129,6 +5129,8 @@ export function AppShellPage({
                     allUsersMap={allUsersMap}
                     channelParticipants={serverVoiceMap[activeChannel.id] || []}
                     voice={voice}
+                    audioPlaybackBlocked={audioPlaybackBlocked}
+                    onUnlockAudio={unlockVoiceAudio}
                     globalBadges={globalBadges}
                     globalRanks={resolvedGlobalRanks}
                     resolveGuildTag={resolveGuildTagForUser}
@@ -5175,6 +5177,43 @@ export function AppShellPage({
                     }}
                   />
                 )
+              ) : activeSpace === 'server' && !hasServers ? (
+                <div className="flex-1 flex items-center justify-center p-6 text-center">
+                  <div className="mac-glass-subtle max-w-md w-full rounded-2xl border border-white/14 p-6 space-y-4">
+                    <div className="space-y-1.5">
+                      <h2
+                        className="text-lg font-bold text-white"
+                        style={{ fontFamily: 'var(--font-display)' }}
+                      >
+                        Start from Scratch
+                      </h2>
+                      <p className="text-xs text-white/60 leading-relaxed">
+                        No servers exist in your list yet. Create a brand new server
+                        — naming it <strong className="text-white">Talky HQ</strong>{' '}
+                        will automatically join every existing and new account while
+                        keeping offline users offline — or browse public servers.
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap items-center justify-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setCreateServerOpen(true)}
+                        className="h-9 px-4 rounded-lg bg-white text-black text-xs font-semibold hover:bg-white/90 transition-colors cursor-pointer inline-flex items-center gap-1.5"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        <span>Create Server</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setActiveSpace('discover')}
+                        className="h-9 px-4 rounded-lg bg-white/[0.08] hover:bg-white/[0.14] border border-white/12 text-xs font-semibold text-white transition-colors cursor-pointer inline-flex items-center gap-1.5"
+                      >
+                        <Compass className="w-3.5 h-3.5" />
+                        <span>Discover Servers</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
               ) : activeSpace === 'server' ? (
                 <div className="flex-1 flex items-center justify-center p-6 text-center">
                   <div className="max-w-sm space-y-2">
@@ -5411,7 +5450,7 @@ export function AppShellPage({
                                     selectedMember,
                                   );
                                 const canKickTarget =
-                                  server.id !== DEFAULT_SERVER_ID &&
+                                  !isTalkyHqServer(server) &&
                                   canKickMembers(user, server) &&
                                   canModerateHierarchy;
                                 const canTimeoutTarget =
@@ -5554,7 +5593,7 @@ export function AppShellPage({
       </section>
 
       {/* Classic Discord 240px Right Member List (full-screen drawer on mobile when mobilePanel === 'members') */}
-      {activeSpace === 'server' && (showMembers || mobilePanel === 'members') && (
+      {activeSpace === 'server' && hasServers && (showMembers || mobilePanel === 'members') && (
         <aside
           aria-label="Members"
           style={{
@@ -6258,20 +6297,12 @@ export function AppShellPage({
           document.body,
         )}
 
-      <FloatingVoiceOverlay
-        voice={voice}
-        currentUserId={user.id}
-        activeSpace={activeSpace}
-        activeServerId={server.id}
-        activeChannelId={activeChannel?.id ?? null}
-        allUsersMap={allUsersMap}
-        onJumpToRoom={(targetServerId, targetChannelId) => {
-          pendingJumpChannelIdRef.current = targetChannelId;
-          setActiveSpace('server');
-          onSelectServerRef.current(targetServerId);
-          setActiveChannelId(targetChannelId);
-          setMobilePanel('chat');
-        }}
+      <RemoteVoiceAudioLayer
+        remoteStreams={voice.remoteStreams}
+        deafened={voice.deafened}
+        volume={voice.remoteVolume}
+        unlockNonce={audioUnlockNonce}
+        onPlaybackBlockedChange={setAudioPlaybackBlocked}
       />
 
       <ContextMenu

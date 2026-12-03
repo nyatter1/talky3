@@ -1,7 +1,7 @@
 import { dbGet, dbOnValue, dbRef, dbUpdate } from './rtdb';
 import { normalizeUserProfile, type UserProfile } from './storage';
 import {
-  DEFAULT_SERVER_ID,
+  isTalkyHqServer,
   type GlobalServerEntry,
   type ServerProfile,
 } from './servers';
@@ -68,7 +68,7 @@ export function getSharedServers(
 ): ServerProfile[] {
   const byId = new Map<string, ServerProfile>();
   for (const entry of globalServers) {
-    if (options?.excludeDefaultHq && entry.server.id === DEFAULT_SERVER_ID) {
+    if (options?.excludeDefaultHq && isTalkyHqServer(entry.server)) {
       continue;
     }
     const hasA = entry.isMember || entry.memberIds.includes(userAId);
@@ -78,7 +78,7 @@ export function getSharedServers(
     }
   }
   for (const srv of ownServers) {
-    if (options?.excludeDefaultHq && srv.id === DEFAULT_SERVER_ID) {
+    if (options?.excludeDefaultHq && isTalkyHqServer(srv)) {
       continue;
     }
     if (byId.has(srv.id)) continue;

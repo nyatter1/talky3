@@ -144,9 +144,7 @@ export function resolveUserGuildTag(
     if (globalMatch) {
       const gt = globalMatch.server.guildTag;
       if (!gt?.enabled || !gt.tag.trim()) return null;
-      const isDefaultServer = globalMatch.server.id === 'talky_hq';
       const isMember =
-        isDefaultServer ||
         globalMatch.memberIds.includes(targetUser.id) ||
         globalMatch.server.ownerId === targetUser.id ||
         Boolean(

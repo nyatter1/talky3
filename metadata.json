@@ -1,6 +1,6 @@
 {
   "name": "Talky v3",
   "description": "Talky v3 — Dark macOS glass messaging experience.",
-  "requestFramePermissions": [],
+  "requestFramePermissions": ["microphone", "camera", "display-capture"],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

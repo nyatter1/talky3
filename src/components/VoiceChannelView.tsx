@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Check,
   ChevronDown,
+  ExternalLink,
   Headphones,
   Maximize2,
   MessageSquare,
@@ -44,6 +45,8 @@ interface VoiceChannelViewProps {
   allUsersMap: Map<string, UserProfile>;
   channelParticipants: VoiceParticipantState[];
   voice: VoiceSessionApi;
+  audioPlaybackBlocked?: boolean;
+  onUnlockAudio?: () => void;
   globalBadges?: GlobalBadge[];
   globalRanks?: GlobalRank[];
   resolveGuildTag?: (targetUser: UserProfile) => ResolvedGuildTag | null;
@@ -93,7 +96,11 @@ function StreamVideoElement({
     if (!isLocal) {
       el.volume = Math.max(0, Math.min(1, volume));
     }
-    el.play().catch(() => {});
+    el.play().catch(() => {
+      // If unmuted autoplay is blocked, mute video element so video frames render immediately
+      el.muted = true;
+      el.play().catch(() => {});
+    });
   }, [stream, isLocal, muted, volume, videoRef]);
 
   return (
@@ -141,6 +148,8 @@ export function VoiceChannelView({
   allUsersMap,
   channelParticipants,
   voice,
+  audioPlaybackBlocked = false,
+  onUnlockAudio,
   globalBadges,
   globalRanks,
   resolveGuildTag,
@@ -302,6 +311,7 @@ export function VoiceChannelView({
     return (
       activeStreams.find((s) => s.kind === 'screen' && !s.isLocal) ||
       activeStreams.find((s) => s.kind === 'screen') ||
+      activeStreams.find((s) => s.kind === 'camera' && !s.isLocal) ||
       activeStreams[0]
     );
   }, [activeStreams, spotlightKey]);
@@ -311,6 +321,7 @@ export function VoiceChannelView({
   }, [spotlightStream?.key]);
 
   function handleJoin() {
+    onUnlockAudio?.();
     void voice.joinChannel({
       serverId: server.id,
       serverName: server.name,
@@ -454,6 +465,17 @@ export function VoiceChannelView({
           </div>
 
           <div className="flex items-center gap-2">
+            {isConnectedHere && audioPlaybackBlocked && onUnlockAudio && (
+              <button
+                type="button"
+                onClick={onUnlockAudio}
+                className="px-3 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-black text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer animate-pulse"
+              >
+                <Volume2 className="w-3.5 h-3.5" />
+                <span>Enable Audio</span>
+              </button>
+            )}
+
             {!isConnectedHere && (
               <button
                 type="button"
@@ -481,16 +503,31 @@ export function VoiceChannelView({
 
         {/* Error / Status Banner */}
         {(voice.micError || voice.mediaError) && (
-          <div className="mx-4 mt-3 px-3.5 py-2 rounded-xl bg-amber-500/12 border border-amber-400/30 flex items-center justify-between gap-3 text-xs text-amber-200">
-            <span className="truncate">{voice.mediaError || voice.micError}</span>
-            <button
-              type="button"
-              onClick={voice.clearErrors}
-              className="text-amber-200/75 hover:text-white shrink-0 cursor-pointer"
-              aria-label="Dismiss alert"
-            >
-              <X className="w-3.5 h-3.5" />
-            </button>
+          <div className="mx-4 mt-3 px-3.5 py-2.5 rounded-xl bg-amber-500/12 border border-amber-400/30 flex flex-wrap items-center justify-between gap-2.5 text-xs text-amber-200">
+            <span className="flex-1 min-w-[200px] leading-relaxed">
+              {voice.mediaError || voice.micError}
+            </span>
+            <div className="flex items-center gap-2 shrink-0">
+              {voice.screenShareBlockedByEmbed && typeof window !== 'undefined' && (
+                <a
+                  href={window.location.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="px-2.5 py-1 rounded-lg bg-white text-black font-bold text-[11px] inline-flex items-center gap-1 hover:bg-white/90 transition-colors"
+                >
+                  <span>Open in New Tab</span>
+                  <ExternalLink className="w-3 h-3" />
+                </a>
+              )}
+              <button
+                type="button"
+                onClick={voice.clearErrors}
+                className="text-amber-200/75 hover:text-white shrink-0 cursor-pointer p-1"
+                aria-label="Dismiss alert"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
           </div>
         )}
 
@@ -503,9 +540,14 @@ export function VoiceChannelView({
             >
               <div className="relative aspect-video w-full max-h-[54vh] bg-black flex items-center justify-center overflow-hidden">
                 <StreamVideoElement
+                  key={`${spotlightStream.key}_${spotlightStream.stream.id}`}
                   stream={spotlightStream.stream}
                   isLocal={spotlightStream.isLocal}
-                  muted={streamMuted || voice.deafened}
+                  muted={
+                    spotlightStream.kind === 'camera' ||
+                    streamMuted ||
+                    voice.deafened
+                  }
                   volume={streamVolume}
                   fit="contain"
                   videoRefExternal={spotlightVideoRef}
@@ -535,13 +577,18 @@ export function VoiceChannelView({
                           : 'bg-white/15 text-white'
                       }`}
                     >
-                      {isSpotlight4k ? '4K UHD' : spotlightCfg.badge} · {spotlightResLabel}
+                      {spotlightStream.kind === 'camera'
+                        ? 'CAMERA'
+                        : isSpotlight4k
+                          ? '4K UHD'
+                          : spotlightCfg.badge}{' '}
+                      · {spotlightResLabel}
                       {spotlightStream.reportedFps ? ` @ ${spotlightStream.reportedFps}fps` : ''}
                     </span>
                   </div>
 
                   <div className="flex items-center gap-1.5 pointer-events-auto">
-                    {!spotlightStream.isLocal && (
+                    {!spotlightStream.isLocal && spotlightStream.kind === 'screen' && (
                       <div className="hidden sm:flex items-center gap-1.5 bg-black/70 backdrop-blur-md border border-white/15 rounded-full px-2.5 py-1">
                         <button
                           type="button"
@@ -683,6 +730,7 @@ export function VoiceChannelView({
                   : voice.remoteStreams[p.userId]?.screenStream || null;
                 const tileVideoStream = camStream || scrStream;
                 const isTileScreen = !camStream && Boolean(scrStream);
+                const peerIce = !isSelf ? voice.peerStates[p.userId] : undefined;
 
                 return (
                   <div
@@ -706,6 +754,7 @@ export function VoiceChannelView({
                   >
                     {tileVideoStream ? (
                       <StreamVideoElement
+                        key={`${p.userId}_${tileVideoStream.id}`}
                         stream={tileVideoStream}
                         isLocal={isSelf}
                         muted
@@ -728,6 +777,13 @@ export function VoiceChannelView({
                             logoClass="w-10 h-10"
                           />
                         </div>
+                        {!isSelf && isConnectedHere && peerIce && peerIce !== 'connected' && peerIce !== 'completed' && (
+                          <span className="text-[10px] font-medium text-white/45">
+                            {peerIce === 'failed'
+                              ? 'Reconnecting peer…'
+                              : 'Connecting peer…'}
+                          </span>
+                        )}
                       </div>
                     )}
 
@@ -801,7 +857,10 @@ export function VoiceChannelView({
                 {/* Mic Toggle + Live Audio Level Ring */}
                 <button
                   type="button"
-                  onClick={() => void voice.toggleMute()}
+                  onClick={() => {
+                    onUnlockAudio?.();
+                    void voice.toggleMute();
+                  }}
                   className={`relative h-10 px-3.5 rounded-xl border text-xs font-semibold flex items-center gap-2 transition-colors cursor-pointer ${
                     voice.muted || voice.deafened
                       ? 'bg-rose-500/20 border-rose-400/40 text-rose-200 hover:bg-rose-500/30'
@@ -832,7 +891,10 @@ export function VoiceChannelView({
                 {/* Deafen Toggle */}
                 <button
                   type="button"
-                  onClick={() => void voice.toggleDeafen()}
+                  onClick={() => {
+                    onUnlockAudio?.();
+                    void voice.toggleDeafen();
+                  }}
                   className={`h-10 px-3.5 rounded-xl border text-xs font-semibold flex items-center gap-2 transition-colors cursor-pointer ${
                     voice.deafened
                       ? 'bg-rose-500/20 border-rose-400/40 text-rose-200 hover:bg-rose-500/30'
@@ -848,7 +910,10 @@ export function VoiceChannelView({
                 {/* Camera Toggle */}
                 <button
                   type="button"
-                  onClick={() => void voice.toggleCamera()}
+                  onClick={() => {
+                    onUnlockAudio?.();
+                    void voice.toggleCamera();
+                  }}
                   className={`h-10 px-3.5 rounded-xl border text-xs font-semibold flex items-center gap-2 transition-colors cursor-pointer ${
                     voice.cameraOn
                       ? 'bg-sky-500/20 border-sky-400/45 text-sky-200 hover:bg-sky-500/30'
@@ -869,11 +934,14 @@ export function VoiceChannelView({
                 <div className="relative flex items-center" ref={qualityMenuRef}>
                   <button
                     type="button"
-                    onClick={() =>
-                      voice.screenSharing
-                        ? void voice.stopScreenShare()
-                        : void voice.startScreenShare()
-                    }
+                    onClick={() => {
+                      onUnlockAudio?.();
+                      if (voice.screenSharing) {
+                        void voice.stopScreenShare();
+                      } else {
+                        void voice.startScreenShare();
+                      }
+                    }}
                     className={`h-10 pl-3.5 pr-3 rounded-l-xl border text-xs font-semibold flex items-center gap-2 transition-colors cursor-pointer ${
                       voice.screenSharing
                         ? 'bg-emerald-500 text-black border-emerald-300 hover:bg-emerald-400'
@@ -1035,6 +1103,88 @@ export function VoiceChannelView({
           onOpenUserContextMenu={onOpenUserContextMenu}
         />
       </div>
+    </div>
+  );
+}
+
+interface RemotePeerAudioElementProps {
+  stream: MediaStream;
+  deafened: boolean;
+  volume: number;
+  unlockNonce: number;
+  onPlaybackBlockedChange: (blocked: boolean) => void;
+}
+
+function RemotePeerAudioElement({
+  stream,
+  deafened,
+  volume,
+  unlockNonce,
+  onPlaybackBlockedChange,
+}: RemotePeerAudioElementProps) {
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+
+  useEffect(() => {
+    const el = audioRef.current;
+    if (!el) return;
+    if (el.srcObject !== stream) {
+      el.srcObject = stream;
+    }
+    el.muted = deafened;
+    el.volume = Math.max(0, Math.min(1, volume));
+    el.play()
+      .then(() => {
+        onPlaybackBlockedChange(false);
+      })
+      .catch(() => {
+        onPlaybackBlockedChange(true);
+      });
+  }, [stream, deafened, volume, unlockNonce, onPlaybackBlockedChange]);
+
+  return (
+    <audio
+      ref={audioRef}
+      autoPlay
+      playsInline
+      muted={deafened}
+      className="hidden"
+    />
+  );
+}
+
+export function RemoteVoiceAudioLayer({
+  remoteStreams,
+  deafened,
+  volume,
+  unlockNonce,
+  onPlaybackBlockedChange,
+}: {
+  remoteStreams: VoiceSessionApi['remoteStreams'];
+  deafened: boolean;
+  volume: number;
+  unlockNonce: number;
+  onPlaybackBlockedChange: (blocked: boolean) => void;
+}) {
+  const entries = Object.entries(remoteStreams).filter(
+    ([, media]) => Boolean(media.audioStream),
+  );
+
+  if (entries.length === 0) return null;
+
+  return (
+    <div aria-hidden="true" className="hidden">
+      {entries.map(([peerId, media]) =>
+        media.audioStream ? (
+          <RemotePeerAudioElement
+            key={`${peerId}_${media.audioStream.id}`}
+            stream={media.audioStream}
+            deafened={deafened}
+            volume={volume}
+            unlockNonce={unlockNonce}
+            onPlaybackBlockedChange={onPlaybackBlockedChange}
+          />
+        ) : null,
+      )}
     </div>
   );
 }

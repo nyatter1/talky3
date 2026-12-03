@@ -25,6 +25,8 @@ import { MyAccountSettingsTab } from './MyAccountSettingsTab';
 import { NameStyleSettingsTab } from './NameStyleSettingsTab';
 import { BotAuthSettingsTab } from './BotAuthSettingsTab';
 import { KeybindsSettingsTab } from './KeybindsSettingsTab';
+import { DeveloperSettingsTab } from './DeveloperSettingsTab';
+import { useDeveloperMode } from '../lib/devMode';
 import { ImageSearchModal } from './ImageSearchModal';
 import {
   AVATAR_COLORS,
@@ -159,6 +161,7 @@ type SettingsTab =
   | 'bug-reports'
   | 'update-log'
   | 'bot-auth'
+  | 'developer'
   | 'review-suggestions'
   | 'review-bugs'
   | 'admin-logs'
@@ -197,6 +200,7 @@ export function SettingsPage({
     [globalBadges],
   );
   const { isInstalled: isAppInstalled } = usePWAInstall();
+  const [devMode] = useDeveloperMode();
   const [activeTab, setActiveTab] = useState<SettingsTab>('my-account');
   const [profileSectionTab, setProfileSectionTab] = useState<
     'identity' | 'appearance' | 'links-widgets' | 'status-badges'
@@ -831,6 +835,7 @@ export function SettingsPage({
     'bug-reports': 'Bug Reports',
     'update-log': 'Update Log',
     'bot-auth': 'BotAUTH',
+    developer: 'Developer Mode',
     'review-suggestions': 'Suggestions Inbox',
     'review-bugs': 'Bug Reports Inbox',
     'admin-logs': 'Admin Logs',
@@ -984,6 +989,13 @@ export function SettingsPage({
             label: 'BotAUTH',
             keywords: 'bots tokens api',
           },
+          {
+            id: 'developer',
+            label: 'Developer Mode',
+            keywords: 'dev developer inspect console code api automation script window.talky',
+            badge: devMode ? 'ON' : null,
+            badgeTone: 'emerald',
+          },
         ],
       },
     ];
@@ -1066,6 +1078,7 @@ export function SettingsPage({
     pendingBadgeAppsCount,
     pendingVerificationCount,
     pendingStaffAppsCount,
+    devMode,
   ]);
 
   const filteredNavSections = useMemo(() => {
@@ -3506,6 +3519,8 @@ export function SettingsPage({
             {activeTab === 'bot-auth' && (
               <BotAuthSettingsTab user={user} servers={servers} />
             )}
+
+            {activeTab === 'developer' && <DeveloperSettingsTab />}
 
             {activeTab === 'install-app' && (
               <div className="space-y-6">

@@ -8,9 +8,9 @@ import {
   uploadMediaToCloudinary,
 } from '../lib/cloudinary';
 import {
-  DEFAULT_SERVER_ID,
   deletePersonalServer,
   isServerOwner,
+  isTalkyHqServer,
   saveServerAutoMod,
   saveServerCustomEmojis,
   saveServerItems,
@@ -486,7 +486,7 @@ export function ServerSettingsPage({
           ...draftSnapshot,
           name:
             draftSnapshot.name.trim() ||
-            (serverSnapshot.id === DEFAULT_SERVER_ID ? 'Talky HQ' : 'My Server'),
+            (isTalkyHqServer(serverSnapshot) ? 'Talky HQ' : 'My Server'),
           description: draftSnapshot.description.trim(),
           iconUrl: resolvedIconUrl,
           bannerUrl: resolvedBannerUrl,
@@ -1204,8 +1204,8 @@ export function ServerSettingsPage({
                   </div>
                 </div>
 
-                {/* Server Visibility for user-created servers */}
-                {server.id !== DEFAULT_SERVER_ID && (
+                {/* Server Visibility */}
+                {!isTalkyHqServer(server) && (
                   <div className="border-t border-white/10 pt-6 flex flex-wrap items-center justify-between gap-4">
                     <div>
                       <p className="text-xs font-bold uppercase tracking-wider text-white/75">
@@ -1244,8 +1244,8 @@ export function ServerSettingsPage({
                   </div>
                 )}
 
-                {/* Danger Zone for user-created personal servers */}
-                {server.id !== DEFAULT_SERVER_ID && (
+                {/* Danger Zone for server owners */}
+                {Boolean(server.id) && isServerOwner(user, server) && (
                   <div className="border-t border-white/10 pt-6 flex flex-wrap items-center justify-between gap-4">
                     <div>
                       <p className="text-xs font-bold uppercase tracking-wider text-rose-300/90">

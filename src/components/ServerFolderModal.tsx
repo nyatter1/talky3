@@ -269,13 +269,6 @@ export function ServerFolderModal({
                             referrerPolicy="no-referrer"
                             className="w-full h-full object-cover"
                           />
-                        ) : srv.id === 'talky_hq' ? (
-                          <img
-                            src="/logo.png"
-                            alt=""
-                            referrerPolicy="no-referrer"
-                            className="w-5 h-5 object-contain"
-                          />
                         ) : (
                           <span className="text-[11px] font-bold text-white/85">
                             {initials || 'S'}

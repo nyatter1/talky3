@@ -1,7 +1,11 @@
 import { useRef, useState } from 'react';
 import { Camera, Globe, Lock, X } from 'lucide-react';
 import { DEFAULT_CROP, type MediaCrop, type UserProfile } from '../lib/storage';
-import { createPersonalServer, type ServerProfile } from '../lib/servers';
+import {
+  createPersonalServer,
+  isTalkyHqName,
+  type ServerProfile,
+} from '../lib/servers';
 import { uploadMediaToCloudinary } from '../lib/cloudinary';
 import { MediaCropModal, type CropApplyResult } from './MediaCropModal';
 
@@ -214,6 +218,12 @@ export function CreateServerModal({
               placeholder="My Awesome Server"
               className="w-full h-11 sm:h-10 px-3 rounded-lg discord-glass-input border text-[16px] sm:text-sm text-white placeholder:text-white/35 transition-colors"
             />
+            {isTalkyHqName(name) && (
+              <p className="text-[11px] text-emerald-300/90 leading-snug pt-0.5">
+                Every existing account and any new account created later will
+                automatically join Talky HQ (offline accounts stay offline).
+              </p>
+            )}
           </div>
 
           <div className="space-y-1.5">
