@@ -68,7 +68,7 @@ export function HeroTitle({
           }}
         />
         <motion.img
-          src="/logo.png"
+          src="/logo.png?v=4"
           alt="Talky v3 logo"
           referrerPolicy="no-referrer"
           whileHover={{

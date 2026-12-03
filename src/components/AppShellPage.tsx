@@ -1257,7 +1257,7 @@ export function AppShellPage({
               const notif = new Notification(`${authorName} ${titleAction} in #${ch.name}`, {
                 body: previewText.slice(0, 140),
                 silent: true,
-                icon: '/app-icon-192-v2.png',
+                icon: '/logo.png?v=4',
                 tag: msg.id,
               });
               notif.onclick = () => {
@@ -1346,7 +1346,7 @@ export function AppShellPage({
           const notif = new Notification(`${authorName} sent you a Direct Message`, {
             body: previewText,
             silent: true,
-            icon: '/app-icon-192-v2.png',
+            icon: '/logo.png?v=4',
             tag: toastId,
           });
           notif.onclick = () => {
@@ -2800,7 +2800,7 @@ export function AppShellPage({
                 }`}
               >
                 <img
-                  src="/logo.png"
+                  src="/logo.png?v=4"
                   alt="Direct Messages"
                   referrerPolicy="no-referrer"
                   className="w-8 h-8 object-contain"

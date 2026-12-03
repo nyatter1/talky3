@@ -12,15 +12,7 @@ export default defineConfig(() => {
       tailwindcss(),
       VitePWA({
         registerType: 'autoUpdate',
-        includeAssets: [
-          'favicon-v2.ico',
-          'favicon-32x32-v2.png',
-          'logo.png',
-          'apple-touch-icon-v2.png',
-          'app-icon-192-v2.png',
-          'app-icon-512-v2.png',
-          'app-icon-maskable-512-v2.png',
-        ],
+        includeAssets: ['logo.png'],
         manifest: {
           id: '/',
           name: 'Talky v3',
@@ -36,36 +28,20 @@ export default defineConfig(() => {
           scope: '/',
           icons: [
             {
-              src: '/app-icon-192-v2.png',
-              sizes: '192x192',
-              type: 'image/png',
-              purpose: 'any',
-            },
-            {
-              src: '/app-icon-512-v2.png',
+              src: '/logo.png?v=4',
               sizes: '512x512',
               type: 'image/png',
               purpose: 'any',
-            },
-            {
-              src: '/app-icon-maskable-512-v2.png',
-              sizes: '512x512',
-              type: 'image/png',
-              purpose: 'maskable',
             },
           ],
         },
         workbox: {
-          // Only precache the lightweight app shell & icons so WebAPK/PWA install completes rapidly;
+          // Only precache the lightweight app shell & logo so WebAPK/PWA install completes rapidly;
           // lazy chunks & fonts are cached automatically on first use via runtimeCaching.
+          ignoreURLParametersMatching: [/^v$/],
           globPatterns: [
             'index.html',
-            'favicon*.ico',
-            'favicon-*.png',
-            'app-icon-*.png',
-            'pwa-*.png',
             'logo.png',
-            'apple-touch-icon*.png',
             'assets/index-*.{js,css}',
             'assets/workbox-*.js',
           ],
@@ -153,6 +129,19 @@ export default defineConfig(() => {
           const distAssets = path.resolve(distDir, 'src/assets');
           if (fs.existsSync(distDir) && fs.existsSync(srcAssets)) {
             fs.cpSync(srcAssets, distAssets, {recursive: true, force: true});
+          }
+        },
+      },
+      {
+        name: 'sync-root-logo-to-public',
+        buildStart(): void {
+          const rootLogo = path.resolve(__dirname, 'logo.png');
+          const publicLogo = path.resolve(__dirname, 'public', 'logo.png');
+          if (!fs.existsSync(rootLogo)) return;
+          const rootStat = fs.statSync(rootLogo);
+          const publicStat = fs.existsSync(publicLogo) ? fs.statSync(publicLogo) : null;
+          if (!publicStat || rootStat.mtimeMs > publicStat.mtimeMs + 1000) {
+            fs.copyFileSync(rootLogo, publicLogo);
           }
         },
       },

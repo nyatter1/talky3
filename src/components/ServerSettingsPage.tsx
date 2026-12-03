@@ -1023,13 +1023,14 @@ export function ServerSettingsPage({
                           }}
                         />
                       ) : (
-                        <img
-                          src="/logo.png"
-                          alt=""
-                          referrerPolicy="no-referrer"
-                          draggable={false}
-                          className="w-14 h-14 object-contain pointer-events-none"
-                        />
+                        <span className="text-2xl font-bold text-white/90 tracking-tight select-none">
+                          {draft.name
+                            .trim()
+                            .split(/\s+/)
+                            .slice(0, 2)
+                            .map((w) => w[0]?.toUpperCase() || '')
+                            .join('') || 'S'}
+                        </span>
                       )}
                       <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col items-center justify-center text-[10px] font-bold uppercase tracking-wider text-white">
                         <Camera className="w-4 h-4 mb-0.5" />
@@ -1363,7 +1364,7 @@ export function ServerSettingsPage({
                       <div className="flex items-center gap-2.5 flex-wrap rounded-lg bg-black/45 border border-white/10 px-3.5 py-3">
                         <div className="w-8 h-8 rounded-full bg-white/10 border border-white/15 overflow-hidden flex items-center justify-center shrink-0">
                           <img
-                            src={user.avatarUrl || '/logo.png'}
+                            src={user.avatarUrl || '/logo.png?v=4'}
                             alt=""
                             referrerPolicy="no-referrer"
                             className="w-full h-full object-cover"
@@ -1592,12 +1593,23 @@ export function ServerSettingsPage({
                   <div className="px-5 py-4 flex items-center justify-between gap-4">
                     <div className="flex items-center gap-3 min-w-0">
                       <div className="w-8 h-8 rounded-full bg-white/[0.08] border border-white/12 overflow-hidden flex items-center justify-center shrink-0">
-                        <img
-                          src={draft.iconUrl || '/logo.png'}
-                          alt=""
-                          referrerPolicy="no-referrer"
-                          className="w-full h-full object-cover"
-                        />
+                        {draft.iconUrl ? (
+                          <img
+                            src={draft.iconUrl}
+                            alt=""
+                            referrerPolicy="no-referrer"
+                            className="w-full h-full object-cover"
+                          />
+                        ) : (
+                          <span className="text-xs font-bold text-white/90 tracking-tight select-none">
+                            {draft.name
+                              .trim()
+                              .split(/\s+/)
+                              .slice(0, 2)
+                              .map((w) => w[0]?.toUpperCase() || '')
+                              .join('') || 'S'}
+                          </span>
+                        )}
                       </div>
                       <span
                         className={`text-[20px] font-bold tracking-tight truncate ${namePresentation.className}`}
@@ -2401,12 +2413,23 @@ export function ServerSettingsPage({
                                 : undefined,
                           }}
                         >
-                          <img
-                            src={draft.iconUrl || '/logo.png'}
-                            alt=""
-                            referrerPolicy="no-referrer"
-                            className="w-full h-full object-cover"
-                          />
+                          {draft.iconUrl ? (
+                            <img
+                              src={draft.iconUrl}
+                              alt=""
+                              referrerPolicy="no-referrer"
+                              className="w-full h-full object-cover"
+                            />
+                          ) : (
+                            <span className="text-[11px] font-bold text-white/90 tracking-tight select-none">
+                              {draft.name
+                                .trim()
+                                .split(/\s+/)
+                                .slice(0, 2)
+                                .map((w) => w[0]?.toUpperCase() || '')
+                                .join('') || 'S'}
+                            </span>
+                          )}
                         </div>
                       </div>
 

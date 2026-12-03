@@ -1256,7 +1256,7 @@ export function ProfileCard({
                 </p>
                 <div className="flex items-center gap-1.5 text-[11px] font-medium text-white/80">
                   <img
-                    src="/logo.png"
+                    src="/logo.png?v=4"
                     alt=""
                     className="w-3.5 h-3.5 object-contain opacity-90"
                     draggable={false}

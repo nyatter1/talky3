@@ -320,14 +320,23 @@ export function ServerOnboardingModal({
 
           <div className="flex items-center gap-3.5 pr-10">
             <div className="w-12 h-12 rounded-2xl bg-black/45 border border-white/15 overflow-hidden flex items-center justify-center shrink-0">
-              <img
-                src={server.iconUrl || '/logo.png'}
-                alt={server.name}
-                referrerPolicy="no-referrer"
-                className={
-                  server.iconUrl ? 'w-full h-full object-cover' : 'w-8 h-8 object-contain'
-                }
-              />
+              {server.iconUrl ? (
+                <img
+                  src={server.iconUrl}
+                  alt={server.name}
+                  referrerPolicy="no-referrer"
+                  className="w-full h-full object-cover"
+                />
+              ) : (
+                <span className="text-base font-bold text-white/90 tracking-tight select-none">
+                  {server.name
+                    .trim()
+                    .split(/\s+/)
+                    .slice(0, 2)
+                    .map((w) => w[0]?.toUpperCase() || '')
+                    .join('') || 'S'}
+                </span>
+              )}
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-2">

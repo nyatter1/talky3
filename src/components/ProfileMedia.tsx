@@ -40,7 +40,7 @@ export function AvatarMedia({
           />
         ) : (
           <img
-            src="/logo.png"
+            src="/logo.png?v=4"
             alt=""
             aria-hidden="true"
             referrerPolicy="no-referrer"
