@@ -41,7 +41,6 @@ import { buildUserNamePresentation } from '../lib/userStyles';
 import { AvatarMedia } from './ProfileMedia';
 import { NameplateBackdrop } from './NameplateBackdrop';
 import { PresenceDot, STATUS_LABELS } from './StatusIndicator';
-import { TwemojiText } from './Twemoji';
 
 export type FriendsTab = 'online' | 'all' | 'pending' | 'blocked' | 'add';
 
@@ -453,35 +452,16 @@ export function FriendsView({
                           />
                         </div>
                         <div className="min-w-0">
-                          <div className="flex items-center gap-1.5 min-w-0">
-                            <span
-                              className={`text-sm font-semibold text-white truncate ${
-                                nameplate ? 'drop-shadow-[0_1px_3px_rgba(0,0,0,0.9)]' : ''
-                              } ${namePres.className}`}
-                              style={namePres.style}
-                            >
-                              {profile.displayName || profile.username}
-                            </span>
-                            {!nameplate && (
-                              <span className="text-xs text-white/40 truncate hidden sm:inline">
-                                @{profile.username}
-                              </span>
-                            )}
-                          </div>
-                          <p className="text-xs text-white/65 truncate flex items-center gap-1">
-                            {!nameplate &&
-                            (resolved.customStatusText || resolved.customStatusEmoji) ? (
-                              <>
-                                {resolved.customStatusEmoji && (
-                                  <TwemojiText text={resolved.customStatusEmoji} />
-                                )}
-                                {resolved.customStatusText && (
-                                  <TwemojiText text={resolved.customStatusText} />
-                                )}
-                              </>
-                            ) : (
-                              <span>{STATUS_LABELS[resolved.status]}</span>
-                            )}
+                          <span
+                            className={`block text-sm font-semibold text-white truncate ${
+                              nameplate ? 'drop-shadow-[0_1px_3px_rgba(0,0,0,0.9)]' : ''
+                            } ${namePres.className}`}
+                            style={namePres.style}
+                          >
+                            {profile.displayName || profile.username}
+                          </span>
+                          <p className="text-xs text-white/65 truncate">
+                            {STATUS_LABELS[resolved.status]}
                           </p>
                         </div>
                       </button>

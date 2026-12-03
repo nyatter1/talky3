@@ -350,6 +350,14 @@ export function SettingsPage({
   const closePreviewTimerRef = useRef<number | null>(null);
   const [saving, setSaving] = useState(false);
 
+  const COLLECTIBLE_BATCH_SIZE = 36;
+  const [decoRenderLimit, setDecoRenderLimit] = useState(COLLECTIBLE_BATCH_SIZE);
+  const [effectRenderLimit, setEffectRenderLimit] = useState(COLLECTIBLE_BATCH_SIZE);
+  const [nameplateRenderLimit, setNameplateRenderLimit] = useState(COLLECTIBLE_BATCH_SIZE);
+  const decoLoadMoreRef = useRef<HTMLDivElement>(null);
+  const effectLoadMoreRef = useRef<HTMLDivElement>(null);
+  const nameplateLoadMoreRef = useRef<HTMLDivElement>(null);
+
   const avatarInputRef = useRef<HTMLInputElement>(null);
   const bannerInputRef = useRef<HTMLInputElement>(null);
   const profileBgInputRef = useRef<HTMLInputElement>(null);
@@ -819,6 +827,55 @@ export function SettingsPage({
       );
     });
   }, [nameplateCategoryFilter, nameplateSearchQuery]);
+
+  useEffect(() => {
+    setDecoRenderLimit(COLLECTIBLE_BATCH_SIZE);
+  }, [vitroFilter, activeTab]);
+
+  useEffect(() => {
+    setEffectRenderLimit(COLLECTIBLE_BATCH_SIZE);
+  }, [effectCategoryFilter, effectSearchQuery, activeTab]);
+
+  useEffect(() => {
+    setNameplateRenderLimit(COLLECTIBLE_BATCH_SIZE);
+  }, [nameplateCategoryFilter, nameplateSearchQuery, activeTab]);
+
+  useEffect(() => {
+    const target =
+      activeTab === 'avatar-decorations'
+        ? decoLoadMoreRef.current
+        : activeTab === 'profile-effects'
+          ? effectLoadMoreRef.current
+          : activeTab === 'nameplates'
+            ? nameplateLoadMoreRef.current
+            : null;
+    if (!target || typeof IntersectionObserver === 'undefined') return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (!entries.some((entry) => entry.isIntersecting)) return;
+        if (activeTab === 'avatar-decorations') {
+          setDecoRenderLimit((n) => n + COLLECTIBLE_BATCH_SIZE);
+        } else if (activeTab === 'profile-effects') {
+          setEffectRenderLimit((n) => n + COLLECTIBLE_BATCH_SIZE);
+        } else if (activeTab === 'nameplates') {
+          setNameplateRenderLimit((n) => n + COLLECTIBLE_BATCH_SIZE);
+        }
+      },
+      { root: mainScrollRef.current, rootMargin: '320px' },
+    );
+
+    observer.observe(target);
+    return () => observer.disconnect();
+  }, [
+    activeTab,
+    decoRenderLimit,
+    effectRenderLimit,
+    nameplateRenderLimit,
+    visibleDecorations.length,
+    visibleEffects.length,
+    visibleNameplates.length,
+  ]);
 
   const visibleFrames = useMemo(
     () =>
@@ -2759,7 +2816,7 @@ export function SettingsPage({
                 {/* Avatar Decorations Grid: Name on top, Preview underneath (animates only on hover) */}
                 <div className="w-full mt-8 pt-6 border-t border-white/10">
                   <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3.5">
-                    {visibleDecorations.map((deco, idx) => {
+                    {visibleDecorations.slice(0, decoRenderLimit).map((deco, idx) => {
                       const isHovered = hoveredSku === deco.sku_id;
                       const isEquipped = draft.avatarDecorationId === deco.sku_id;
                       const isPreviewed = safeDecoIdx === idx;
@@ -2811,6 +2868,17 @@ export function SettingsPage({
                       );
                     })}
                   </div>
+                  {decoRenderLimit < visibleDecorations.length && (
+                    <div ref={decoLoadMoreRef} className="pt-4 flex justify-center">
+                      <button
+                        type="button"
+                        onClick={() => setDecoRenderLimit((n) => n + COLLECTIBLE_BATCH_SIZE)}
+                        className="mac-glass-subtle px-4 py-2 rounded-lg text-xs font-semibold text-white/80 hover:text-white cursor-pointer tabular-nums"
+                      >
+                        Load more ({visibleDecorations.length - decoRenderLimit} left)
+                      </button>
+                    </div>
+                  )}
                 </div>
               </div>
             )}
@@ -2975,64 +3043,78 @@ export function SettingsPage({
                       </button>
                     </div>
                   ) : (
-                    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3.5">
-                      {visibleEffects.map((effect, idx) => {
-                        const isHovered = hoveredSku === effect.sku_id;
-                        const isEquipped = draft.profileEffectId === effect.sku_id;
-                        const isPreviewed = safeEffectIdx === idx;
-                        const staticSrc =
-                          effect.items[0]?.reducedMotionSrc ||
-                          effect.items[0]?.thumbnailPreviewSrc ||
-                          '';
+                    <>
+                      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3.5">
+                        {visibleEffects.slice(0, effectRenderLimit).map((effect, idx) => {
+                          const isHovered = hoveredSku === effect.sku_id;
+                          const isEquipped = draft.profileEffectId === effect.sku_id;
+                          const isPreviewed = safeEffectIdx === idx;
+                          const staticSrc =
+                            effect.items[0]?.reducedMotionSrc ||
+                            effect.items[0]?.thumbnailPreviewSrc ||
+                            '';
 
-                        return (
+                          return (
+                            <button
+                              key={effect.sku_id}
+                              type="button"
+                              onMouseEnter={() => setHoveredSku(effect.sku_id)}
+                              onMouseLeave={() =>
+                                setHoveredSku((curr) => (curr === effect.sku_id ? null : curr))
+                              }
+                              onFocus={() => setHoveredSku(effect.sku_id)}
+                              onBlur={() =>
+                                setHoveredSku((curr) => (curr === effect.sku_id ? null : curr))
+                              }
+                              onClick={() => {
+                                setPreviewEffectIndex(idx);
+                                setDraft((prev) => ({
+                                  ...prev,
+                                  profileEffectId: effect.sku_id,
+                                }));
+                              }}
+                              className={`mac-glass-subtle rounded-xl p-2.5 flex flex-col gap-2 text-left transition-colors cursor-pointer ${
+                                isEquipped
+                                  ? 'border-white/75 bg-white/[0.11]'
+                                  : isPreviewed
+                                    ? 'border-white/40 bg-white/[0.06]'
+                                    : 'border-white/10 hover:border-white/30'
+                              }`}
+                            >
+                              <span className="w-full text-xs font-semibold text-white text-center truncate px-1">
+                                {effect.name}
+                              </span>
+
+                              <div className="relative w-full aspect-[3/4] rounded-lg overflow-hidden bg-black/55 border border-white/10">
+                                {!isHovered && staticSrc && (
+                                  <img
+                                    src={staticSrc}
+                                    alt={effect.name}
+                                    loading="lazy"
+                                    decoding="async"
+                                    referrerPolicy="no-referrer"
+                                    draggable={false}
+                                    className="w-full h-full object-cover object-top pointer-events-none"
+                                  />
+                                )}
+                                {isHovered && <ProfileEffectOverlay effect={effect} />}
+                              </div>
+                            </button>
+                          );
+                        })}
+                      </div>
+                      {effectRenderLimit < visibleEffects.length && (
+                        <div ref={effectLoadMoreRef} className="pt-4 flex justify-center">
                           <button
-                            key={effect.sku_id}
                             type="button"
-                            onMouseEnter={() => setHoveredSku(effect.sku_id)}
-                            onMouseLeave={() =>
-                              setHoveredSku((curr) => (curr === effect.sku_id ? null : curr))
-                            }
-                            onFocus={() => setHoveredSku(effect.sku_id)}
-                            onBlur={() =>
-                              setHoveredSku((curr) => (curr === effect.sku_id ? null : curr))
-                            }
-                            onClick={() => {
-                              setPreviewEffectIndex(idx);
-                              setDraft((prev) => ({
-                                ...prev,
-                                profileEffectId: effect.sku_id,
-                              }));
-                            }}
-                            className={`mac-glass-subtle rounded-xl p-2.5 flex flex-col gap-2 text-left transition-colors cursor-pointer ${
-                              isEquipped
-                                ? 'border-white/75 bg-white/[0.11]'
-                                : isPreviewed
-                                  ? 'border-white/40 bg-white/[0.06]'
-                                  : 'border-white/10 hover:border-white/30'
-                            }`}
+                            onClick={() => setEffectRenderLimit((n) => n + COLLECTIBLE_BATCH_SIZE)}
+                            className="mac-glass-subtle px-4 py-2 rounded-lg text-xs font-semibold text-white/80 hover:text-white cursor-pointer tabular-nums"
                           >
-                            <span className="w-full text-xs font-semibold text-white text-center truncate px-1">
-                              {effect.name}
-                            </span>
-
-                            <div className="relative w-full aspect-[3/4] rounded-lg overflow-hidden bg-black/55 border border-white/10">
-                              {!isHovered && staticSrc && (
-                                <img
-                                  src={staticSrc}
-                                  alt={effect.name}
-                                  loading="lazy"
-                                  referrerPolicy="no-referrer"
-                                  draggable={false}
-                                  className="w-full h-full object-cover object-top pointer-events-none"
-                                />
-                              )}
-                              {isHovered && <ProfileEffectOverlay effect={effect} />}
-                            </div>
+                            Load more ({visibleEffects.length - effectRenderLimit} left)
                           </button>
-                        );
-                      })}
-                    </div>
+                        </div>
+                      )}
+                    </>
                   )}
                 </div>
               </div>
@@ -3263,74 +3345,87 @@ export function SettingsPage({
                         </button>
                       </div>
                     ) : (
-                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                        {visibleNameplates.map((np, idx) => {
-                          const isHovered = hoveredSku === np.sku_id;
-                          const isEquipped = draft.nameplateId === np.sku_id;
-                          const isPreviewed = safeNameplateIdx === idx;
+                      <>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                          {visibleNameplates.slice(0, nameplateRenderLimit).map((np, idx) => {
+                            const isHovered = hoveredSku === np.sku_id;
+                            const isEquipped = draft.nameplateId === np.sku_id;
+                            const isPreviewed = safeNameplateIdx === idx;
 
-                          return (
-                            <button
-                              key={np.sku_id}
-                              type="button"
-                              onMouseEnter={() => setHoveredSku(np.sku_id)}
-                              onMouseLeave={() =>
-                                setHoveredSku((curr) => (curr === np.sku_id ? null : curr))
-                              }
-                              onFocus={() => setHoveredSku(np.sku_id)}
-                              onBlur={() =>
-                                setHoveredSku((curr) => (curr === np.sku_id ? null : curr))
-                              }
-                              onClick={() => {
-                                setPreviewNameplateIndex(idx);
-                                setDraft((prev) => ({
-                                  ...prev,
-                                  nameplateId: np.sku_id,
-                                }));
-                              }}
-                              className={`mac-glass-subtle rounded-xl p-2.5 flex flex-col gap-2 text-left transition-colors cursor-pointer ${
-                                isEquipped
-                                  ? 'border-white/75 bg-white/[0.11]'
-                                  : isPreviewed
-                                    ? 'border-white/40 bg-white/[0.06]'
-                                    : 'border-white/10 hover:border-white/30'
-                              }`}
-                            >
-                              <div className="flex items-center justify-between gap-2 px-0.5">
-                                <span className="text-xs font-semibold text-white truncate">
-                                  {np.name}
-                                </span>
-                                <span className="text-[10px] text-white/45 shrink-0 truncate max-w-[110px]">
-                                  {np.category_name}
-                                </span>
-                              </div>
-
-                              <div className="relative w-full h-12 rounded-lg overflow-hidden bg-black/55 border border-white/10 px-2.5 flex items-center gap-2.5">
-                                <NameplateBackdrop
-                                  nameplate={np}
-                                  animate={isHovered}
-                                  roundedClass="rounded-lg"
-                                />
-                                <div className="relative z-10 shrink-0">
-                                  <AvatarMedia
-                                    avatarUrl={draft.avatarUrl}
-                                    avatarColor={draft.avatarColor}
-                                    avatarCrop={draft.avatarCrop}
-                                    sizeClass="w-7 h-7"
-                                    logoClass="w-5 h-5"
-                                  />
+                            return (
+                              <button
+                                key={np.sku_id}
+                                type="button"
+                                onMouseEnter={() => setHoveredSku(np.sku_id)}
+                                onMouseLeave={() =>
+                                  setHoveredSku((curr) => (curr === np.sku_id ? null : curr))
+                                }
+                                onFocus={() => setHoveredSku(np.sku_id)}
+                                onBlur={() =>
+                                  setHoveredSku((curr) => (curr === np.sku_id ? null : curr))
+                                }
+                                onClick={() => {
+                                  setPreviewNameplateIndex(idx);
+                                  setDraft((prev) => ({
+                                    ...prev,
+                                    nameplateId: np.sku_id,
+                                  }));
+                                }}
+                                className={`mac-glass-subtle rounded-xl p-2.5 flex flex-col gap-2 text-left transition-colors cursor-pointer ${
+                                  isEquipped
+                                    ? 'border-white/75 bg-white/[0.11]'
+                                    : isPreviewed
+                                      ? 'border-white/40 bg-white/[0.06]'
+                                      : 'border-white/10 hover:border-white/30'
+                                }`}
+                              >
+                                <div className="flex items-center justify-between gap-2 px-0.5">
+                                  <span className="text-xs font-semibold text-white truncate">
+                                    {np.name}
+                                  </span>
+                                  <span className="text-[10px] text-white/45 shrink-0 truncate max-w-[110px]">
+                                    {np.category_name}
+                                  </span>
                                 </div>
-                                <span
-                                  className={`relative z-10 text-xs font-semibold text-white truncate ${previewNamePres.className}`}
-                                  style={previewNamePres.style}
-                                >
-                                  {draft.displayName || draft.username}
-                                </span>
-                              </div>
+
+                                <div className="relative w-full h-12 rounded-lg overflow-hidden bg-black/55 border border-white/10 px-2.5 flex items-center gap-2.5">
+                                  <NameplateBackdrop
+                                    nameplate={np}
+                                    animate={isHovered}
+                                    roundedClass="rounded-lg"
+                                  />
+                                  <div className="relative z-10 shrink-0">
+                                    <AvatarMedia
+                                      avatarUrl={draft.avatarUrl}
+                                      avatarColor={draft.avatarColor}
+                                      avatarCrop={draft.avatarCrop}
+                                      sizeClass="w-7 h-7"
+                                      logoClass="w-5 h-5"
+                                    />
+                                  </div>
+                                  <span
+                                    className={`relative z-10 text-xs font-semibold text-white truncate ${previewNamePres.className}`}
+                                    style={previewNamePres.style}
+                                  >
+                                    {draft.displayName || draft.username}
+                                  </span>
+                                </div>
+                              </button>
+                            );
+                          })}
+                        </div>
+                        {nameplateRenderLimit < visibleNameplates.length && (
+                          <div ref={nameplateLoadMoreRef} className="pt-4 flex justify-center">
+                            <button
+                              type="button"
+                              onClick={() => setNameplateRenderLimit((n) => n + COLLECTIBLE_BATCH_SIZE)}
+                              className="mac-glass-subtle px-4 py-2 rounded-lg text-xs font-semibold text-white/80 hover:text-white cursor-pointer tabular-nums"
+                            >
+                              Load more ({visibleNameplates.length - nameplateRenderLimit} left)
                             </button>
-                          );
-                        })}
-                      </div>
+                          </div>
+                        )}
+                      </>
                     )}
                   </div>
                 </div>

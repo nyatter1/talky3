@@ -86,7 +86,7 @@ export default defineConfig(() => {
               options: {
                 cacheName: 'app-chunks-cache',
                 expiration: {
-                  maxEntries: 40,
+                  maxEntries: 64,
                   maxAgeSeconds: 60 * 60 * 24 * 30,
                 },
               },
@@ -290,6 +290,32 @@ export default defineConfig(() => {
     resolve: {
       alias: {
         '@': path.resolve(__dirname, '.'),
+      },
+    },
+    build: {
+      rollupOptions: {
+        output: {
+          manualChunks(id) {
+            if (id.includes('/src/data/yapper')) {
+              return 'collectibles-data';
+            }
+            if (id.includes('node_modules')) {
+              if (id.includes('/firebase/') || id.includes('@firebase/')) {
+                return 'vendor-firebase';
+              }
+              if (id.includes('/motion/') || id.includes('/framer-motion/')) {
+                return 'vendor-motion';
+              }
+              if (id.includes('/lucide-react/')) {
+                return 'vendor-icons';
+              }
+              if (id.includes('/react-dom/') || id.includes('/react/')) {
+                return 'vendor-react';
+              }
+            }
+            return undefined;
+          },
+        },
       },
     },
     server: {

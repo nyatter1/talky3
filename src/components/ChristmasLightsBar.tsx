@@ -1,3 +1,5 @@
+import { useMemo } from 'react';
+
 interface ChristmasLightsBarProps {
   className?: string;
   bulbCount?: number;
@@ -14,18 +16,22 @@ export function ChristmasLightsBar({
   className = '',
   bulbCount = 18,
 }: ChristmasLightsBarProps) {
-  const bulbs = Array.from({ length: bulbCount }, (_, i) => {
-    const color = BULB_PALETTE[i % BULB_PALETTE.length];
-    const xPct = ((i + 0.5) / bulbCount) * 100;
-    const drop = i % 2 === 0 ? 4 : 6;
-    return {
-      id: i,
-      color,
-      xPct,
-      drop,
-      delay: `${(i % 4) * 0.55}s`,
-    };
-  });
+  const bulbs = useMemo(
+    () =>
+      Array.from({ length: bulbCount }, (_, i) => {
+        const color = BULB_PALETTE[i % BULB_PALETTE.length];
+        const xPct = ((i + 0.5) / bulbCount) * 100;
+        const drop = i % 2 === 0 ? 4 : 6;
+        return {
+          id: i,
+          color,
+          xPct,
+          drop,
+          delay: `${(i % 4) * 0.55}s`,
+        };
+      }),
+    [bulbCount],
+  );
 
   return (
     <div

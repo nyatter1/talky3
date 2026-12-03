@@ -17,7 +17,6 @@ import {
   Compass,
   Copy,
   CornerUpLeft,
-  Crown,
   Download,
   Folder,
   FolderOpen,
@@ -254,28 +253,21 @@ type MobilePanel = 'browse' | 'chat' | 'members';
 const MemberRow = memo(function MemberRow({
   member,
   status,
-  customStatusText,
-  customStatusEmoji,
-  isOwner,
   isSelected,
   isOfflineGroup = false,
-  taggedRole,
-  guildTag,
-  globalBadges,
-  globalRanks,
   onSelect,
   onOpenContextMenu,
 }: {
   member: UserProfile;
   status: EffectiveStatus;
-  customStatusText: string;
-  customStatusEmoji: string | null;
-  isOwner: boolean;
+  customStatusText?: string;
+  customStatusEmoji?: string | null;
+  isOwner?: boolean;
   isSelected: boolean;
   isOfflineGroup?: boolean;
   taggedRole?: ServerRole | null;
   guildTag?: ResolvedGuildTag | null;
-  globalBadges: GlobalBadge[];
+  globalBadges?: GlobalBadge[];
   globalRanks?: GlobalRank[];
   onSelect: (memberId: string) => void;
   onOpenContextMenu?: (
@@ -289,11 +281,6 @@ const MemberRow = memo(function MemberRow({
   const memberDecoAsset = memberDeco?.items?.[0]?.asset ?? null;
   const memberNameplate = getNameplateById(member.nameplateId);
   const memberNamePres = buildUserNamePresentation(member.nameStyle, { compact: true });
-  const taggedPres = taggedRole ? buildRoleNamePresentation(taggedRole) : null;
-  const memberRank = getUserGlobalRank(
-    member,
-    globalRanks ?? getCachedGlobalRanks(),
-  );
 
   return (
     <button
@@ -339,67 +326,18 @@ const MemberRow = memo(function MemberRow({
         />
       </div>
       <div className="relative z-10 min-w-0 flex-1">
-        <div className="flex items-center gap-1 min-w-0">
-          <span
-            className={`text-sm font-medium ${
-              memberNameplate
-                ? 'text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.9)]'
-                : isOfflineGroup
-                  ? 'text-white/85'
-                  : 'text-white/95'
-            } truncate min-w-0 ${memberNamePres.className}`}
-            style={memberNamePres.style}
-          >
-            {member.displayName || member.username}
-          </span>
-          {!memberNameplate && (
-            <>
-              <VerifiedBadgeInline verified={member.verified} size="xs" />
-              <GuildTagInline guildTag={guildTag} compact />
-              {isOwner && (
-                <Tooltip content="Server Owner" side="top">
-                  <span className="shrink-0 inline-flex items-center">
-                    <Crown className="w-3.5 h-3.5 text-amber-400" />
-                  </span>
-                </Tooltip>
-              )}
-            </>
-          )}
-        </div>
-        {!memberNameplate &&
-          (memberRank ||
-            (taggedRole && taggedPres) ||
-            getUserEquippedBadges(globalBadges, member).length > 0) && (
-            <div className="mt-0.5 flex flex-wrap items-center gap-1 min-w-0">
-              <RankBadgeInline rank={memberRank} compact />
-              {taggedRole && taggedPres && (
-                <span
-                  className={`text-[10px] font-bold truncate max-w-[116px] leading-tight ${taggedPres.className}`}
-                  style={taggedPres.style}
-                >
-                  {taggedRole.name}
-                </span>
-              )}
-              <UserBadgesInline
-                badges={getUserEquippedBadges(globalBadges, member)}
-                size="xs"
-              />
-            </div>
-          )}
-        {!memberNameplate && (customStatusText || customStatusEmoji) && (
-          <p className="mt-0.5 text-[11px] text-white/50 truncate leading-tight flex items-center gap-1">
-            {customStatusEmoji && (
-              <span className="shrink-0">
-                <TwemojiText text={customStatusEmoji} />
-              </span>
-            )}
-            {customStatusText && (
-              <span className="truncate">
-                <TwemojiText text={customStatusText} />
-              </span>
-            )}
-          </p>
-        )}
+        <span
+          className={`block text-sm font-medium ${
+            memberNameplate
+              ? 'text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.9)]'
+              : isOfflineGroup
+                ? 'text-white/85'
+                : 'text-white/95'
+          } truncate min-w-0 ${memberNamePres.className}`}
+          style={memberNamePres.style}
+        >
+          {member.displayName || member.username}
+        </span>
       </div>
     </button>
   );
@@ -477,36 +415,16 @@ const SelfUserDock = memo(function SelfUserDock({
             />
           </div>
           <div className="min-w-0">
-            <div className="flex items-center gap-1 min-w-0">
-              <p
-                className={`text-[13px] font-semibold text-white leading-tight truncate ${
-                  selfNameplate ? 'drop-shadow-[0_1px_3px_rgba(0,0,0,0.9)]' : ''
-                } ${selfNamePres.className}`}
-                style={selfNamePres.style}
-              >
-                {user.displayName || user.username}
-              </p>
-              {!selfNameplate && (
-                <VerifiedBadgeInline verified={user.verified} size="xs" />
-              )}
-            </div>
-            <p className="text-[11px] text-white/65 leading-tight truncate flex items-center gap-1">
-              {!selfNameplate && (customStatusText || customStatusEmoji) ? (
-                <>
-                  {customStatusEmoji && (
-                    <span className="shrink-0">
-                      <TwemojiText text={customStatusEmoji} />
-                    </span>
-                  )}
-                  {customStatusText && (
-                    <span className="truncate">
-                      <TwemojiText text={customStatusText} />
-                    </span>
-                  )}
-                </>
-              ) : (
-                <span>{STATUS_LABELS[status]}</span>
-              )}
+            <p
+              className={`text-[13px] font-semibold text-white leading-tight truncate ${
+                selfNameplate ? 'drop-shadow-[0_1px_3px_rgba(0,0,0,0.9)]' : ''
+              } ${selfNamePres.className}`}
+              style={selfNamePres.style}
+            >
+              {user.displayName || user.username}
+            </p>
+            <p className="text-[11px] text-white/65 leading-tight truncate">
+              {STATUS_LABELS[status]}
             </p>
           </div>
         </button>
@@ -2800,10 +2718,10 @@ export function AppShellPage({
           mobilePanel === 'browse' ? 'flex flex-1 min-h-0' : 'hidden md:flex'
         } md:flex-none md:h-full`}
       >
-      {/* Far-left classic Discord 72px rail */}
+      {/* Far-left sleek 68px server rail */}
       <nav
         aria-label="Servers and Direct Messages"
-        className="w-[72px] shrink-0 h-full discord-glass-rail flex flex-col items-center pt-[max(0.75rem,env(safe-area-inset-top))] md:pt-3 gap-2"
+        className="w-[68px] shrink-0 h-full discord-glass-rail flex flex-col items-center pt-[max(0.75rem,env(safe-area-inset-top))] md:pt-3 gap-2"
       >
         {/* Direct Messages button */}
         <div className="relative w-full flex items-center justify-center group">
@@ -2811,13 +2729,13 @@ export function AppShellPage({
             aria-hidden="true"
             className={`absolute left-0 w-1 rounded-r-full bg-white transition-all duration-150 ${
               activeSpace === 'dms'
-                ? 'h-10 opacity-100'
+                ? 'h-9 opacity-100'
                 : totalDmNotifications > 0
                   ? 'h-2.5 opacity-100'
                   : 'h-0 opacity-0 group-hover:h-5 group-hover:opacity-100'
             }`}
           />
-          <div className="relative w-[52px] h-[52px] shrink-0">
+          <div className="relative w-[50px] h-[50px] shrink-0">
             <Tooltip content="Direct Messages" side="right">
               <button
                 type="button"
@@ -2827,20 +2745,20 @@ export function AppShellPage({
                   setServerMenuOpen(false);
                 }}
                 aria-label="Direct Messages"
-                className="w-[52px] h-[52px] bg-transparent border-0 shadow-none flex items-center justify-center transition-transform duration-150 hover:scale-105 active:scale-95 cursor-pointer"
+                className="w-[50px] h-[50px] bg-transparent border-0 shadow-none flex items-center justify-center transition-transform duration-150 hover:scale-105 active:scale-95 cursor-pointer"
               >
                 <img
                   src="/logo.png?v=5"
                   alt="Direct Messages"
                   referrerPolicy="no-referrer"
-                  className="w-[50px] h-[50px] object-contain drop-shadow-[0_4px_12px_rgba(0,0,0,0.5)]"
+                  className="w-[46px] h-[46px] object-contain drop-shadow-[0_4px_12px_rgba(0,0,0,0.45)]"
                 />
               </button>
             </Tooltip>
             {totalDmNotifications > 0 && (
               <span
                 aria-label={`${totalDmNotifications} direct message or friend notifications`}
-                className="pointer-events-none absolute -right-0.5 -bottom-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 border-2 border-[#080808] text-white text-[10px] font-bold flex items-center justify-center tabular-nums shadow-[0_0_8px_rgba(244,63,94,0.6)]"
+                className="pointer-events-none absolute -right-0.5 -bottom-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 border-2 border-[#08080a] text-white text-[10px] font-bold flex items-center justify-center tabular-nums shadow-[0_0_8px_rgba(244,63,94,0.6)]"
               >
                 {totalDmNotifications > 99 ? '99+' : totalDmNotifications}
               </span>
@@ -2848,8 +2766,8 @@ export function AppShellPage({
           </div>
         </div>
 
-        {/* Classic Discord horizontal separator */}
-        <div className="w-8 h-[2px] rounded-full bg-white/[0.12] shrink-0" />
+        {/* Hairline separator */}
+        <div className="w-7 h-px rounded-full bg-white/[0.1] shrink-0" />
 
         {/* Pinned + Organized Server Folders & Servers */}
         <div
@@ -3459,10 +3377,10 @@ export function AppShellPage({
       >
         {activeSpace === 'dms' ? (
           <>
-            {/* Classic Discord DM Search Header */}
+            {/* Clean DM Search Header */}
             <div
               ref={dmPickerRef}
-              className="h-12 shrink-0 px-2.5 border-b border-black/50 shadow-[0_1px_0_rgba(255,255,255,0.05)] flex items-center relative"
+              className="h-12 shrink-0 px-2.5 border-b border-white/[0.065] flex items-center relative"
             >
               <button
                 type="button"
@@ -3470,7 +3388,7 @@ export function AppShellPage({
                   setDmPickerOpen(true);
                   requestAnimationFrame(() => dmSearchInputRef.current?.focus());
                 }}
-                className="w-full h-7 px-2.5 rounded bg-black/50 hover:bg-black/65 border border-white/[0.08] text-xs text-white/45 hover:text-white/70 flex items-center justify-between gap-2 transition-colors cursor-pointer"
+                className="w-full h-8 px-2.5 rounded-lg bg-white/[0.05] hover:bg-white/[0.08] border border-white/[0.08] text-xs text-white/50 hover:text-white/80 flex items-center justify-between gap-2 transition-colors cursor-pointer"
               >
                 <span className="truncate">Find or start a conversation</span>
                 <Search className="w-3.5 h-3.5 shrink-0" />
@@ -3686,7 +3604,7 @@ export function AppShellPage({
                               />
                             </div>
                             <div className="min-w-0 flex-1">
-                              <div className="flex items-center gap-1 min-w-0">
+                              <div className="flex items-center gap-1.5 min-w-0">
                                 <span
                                   className={`text-[13px] truncate min-w-0 ${
                                     isUnread ? 'font-bold text-white' : 'font-medium'
@@ -3699,9 +3617,6 @@ export function AppShellPage({
                                 >
                                   {peer.displayName || peer.username}
                                 </span>
-                                {!peerNameplate && (
-                                  <VerifiedBadgeInline verified={peer.verified} size="xs" />
-                                )}
                                 {isUnread && (
                                   <span
                                     aria-label="Unread direct message"
@@ -3709,34 +3624,6 @@ export function AppShellPage({
                                   />
                                 )}
                               </div>
-                              {!peerNameplate &&
-                                getUserGlobalRank(peer, resolvedGlobalRanks) && (
-                                  <div className="mt-0.5 flex items-center min-w-0">
-                                    <RankBadgeInline
-                                      rank={getUserGlobalRank(peer, resolvedGlobalRanks)}
-                                      compact
-                                    />
-                                  </div>
-                                )}
-                              {!peerNameplate &&
-                                (resolved.customStatusText ||
-                                  resolved.customStatusEmoji ||
-                                  thread.lastMessageText) && (
-                                  <p className="mt-0.5 text-[11px] text-white/45 truncate leading-tight">
-                                    {resolved.customStatusText || resolved.customStatusEmoji ? (
-                                      <span className="inline-flex items-center gap-1">
-                                        {resolved.customStatusEmoji && (
-                                          <TwemojiText text={resolved.customStatusEmoji} />
-                                        )}
-                                        {resolved.customStatusText && (
-                                          <TwemojiText text={resolved.customStatusText} />
-                                        )}
-                                      </span>
-                                    ) : (
-                                      thread.lastMessageText
-                                    )}
-                                  </p>
-                                )}
                             </div>
                           </button>
 
@@ -3910,7 +3797,7 @@ export function AppShellPage({
                   }}
                   aria-expanded={serverMenuOpen}
                   aria-label="Server options"
-                  className="context-menu-target w-full h-12 px-4 border-b border-black/50 shadow-[0_1px_0_rgba(255,255,255,0.05)] flex items-center justify-between gap-2 text-left hover:bg-white/[0.04] transition-colors cursor-pointer"
+                  className="context-menu-target w-full h-12 px-4 border-b border-white/[0.065] flex items-center justify-between gap-2 text-left hover:bg-white/[0.04] transition-colors cursor-pointer"
                 >
                   <span
                     className={`text-[15px] font-bold tracking-tight truncate ${serverNamePresentation.className}`}

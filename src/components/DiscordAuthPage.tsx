@@ -1,6 +1,6 @@
 import { useEffect, useState, FormEvent } from 'react';
 import { motion } from 'motion/react';
-import { Check, ChevronDown, Lock } from 'lucide-react';
+import { ArrowLeft, Check, ChevronDown, Lock } from 'lucide-react';
 import {
   BETA_MAX_ACCOUNTS,
   createAccount,
@@ -16,6 +16,7 @@ interface DiscordAuthPageProps {
   betaCount?: number | null;
   onChangeMode: (mode: AuthMode) => void;
   onAuthSuccess: (user: UserProfile) => void;
+  onBackHome?: () => void;
 }
 
 const MONTHS = [
@@ -41,6 +42,7 @@ export function DiscordAuthPage({
   betaCount: externalBetaCount,
   onChangeMode,
   onAuthSuccess,
+  onBackHome,
 }: DiscordAuthPageProps) {
   const [loginIdentity, setLoginIdentity] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
@@ -113,14 +115,27 @@ export function DiscordAuthPage({
   }
 
   return (
-    <div className="discord-glass-backdrop relative min-h-dvh w-full flex flex-col items-center justify-center px-3.5 sm:px-4 py-8 sm:py-16">
-      {/* Classic single-column Discord auth card styled in dark macOS glass */}
+    <div className="discord-glass-backdrop relative min-h-dvh w-full flex flex-col items-center justify-center px-3.5 sm:px-4 py-8 sm:py-14">
+      {onBackHome && (
+        <div className="w-full max-w-[460px] mb-3 flex items-center justify-between">
+          <button
+            type="button"
+            onClick={onBackHome}
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-white/55 hover:text-white transition-colors cursor-pointer px-1.5 py-1 rounded-lg hover:bg-white/[0.04]"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" />
+            <span>Back to home</span>
+          </button>
+        </div>
+      )}
+
+      {/* Clean single-column auth card styled in dark monochrome glass */}
       <motion.div
         key={mode}
-        initial={{ opacity: 0, y: 12, scale: 0.985 }}
+        initial={{ opacity: 0, y: 10, scale: 0.99 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
-        transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
-        className="discord-glass-popover relative w-full max-w-[480px] rounded-2xl p-5 sm:p-8 shadow-2xl overflow-hidden"
+        transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+        className="discord-glass-popover relative w-full max-w-[460px] rounded-2xl p-5 sm:p-7 shadow-2xl overflow-hidden"
       >
         {mode === 'login' ? (
           <form onSubmit={handleSubmit} className="space-y-5" noValidate>

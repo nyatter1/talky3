@@ -7,13 +7,18 @@ import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import { Navbar } from './components/Navbar';
 import { HeroTitle } from './components/HeroTitle';
-import { DiscordAuthPage, type AuthMode } from './components/DiscordAuthPage';
-import { AppShellPage } from './components/AppShellPage';
+import type { AuthMode } from './components/DiscordAuthPage';
 import { SnowfallOverlay } from './components/SnowfallOverlay';
 import { OfflineIndicator } from './components/PWAInstallModal';
 
 import type { ServerSettingsTab } from './components/ServerSettingsPage';
 
+const DiscordAuthPage = lazy(() =>
+  import('./components/DiscordAuthPage').then((m) => ({ default: m.DiscordAuthPage })),
+);
+const AppShellPage = lazy(() =>
+  import('./components/AppShellPage').then((m) => ({ default: m.AppShellPage })),
+);
 const SettingsPage = lazy(() =>
   import('./components/SettingsPage').then((m) => ({ default: m.SettingsPage })),
 );
@@ -522,6 +527,15 @@ export default function App() {
               <HeroTitle
                 betaCount={betaAccountCount}
                 maxBetaCount={BETA_MAX_ACCOUNTS}
+                isSignedIn={Boolean(currentUser)}
+                onPrimaryAction={() => {
+                  if (currentUser) {
+                    navigateTo('app', currentUser);
+                  } else {
+                    navigateTo('login');
+                  }
+                }}
+                onCreateAccount={() => navigateTo('register')}
               />
             </main>
           </>
@@ -530,31 +544,33 @@ export default function App() {
             route === 'server-settings') &&
           currentUser ? (
           <main className="relative z-10">
-            <AppShellPage
-              user={currentUser}
-              savedAccounts={savedAccounts}
-              servers={servers}
-              server={activeServer}
-              members={members}
-              presence={presence}
-              globalBadges={globalBadges}
-              globalRanks={globalRanks}
-              onSelectServer={(serverId) => setActiveServerId(serverId)}
-              onServerCreated={(created) => {
-                setServers((prev) =>
-                  prev.some((s) => s.id === created.id) ? prev : [...prev, created],
-                );
-                setActiveServerId(created.id);
-              }}
-              onSwitchAccount={handleSwitchAccount}
-              onAccountAdded={handleAccountAdded}
-              onRemoveAccount={handleRemoveAccount}
-              onOpenSettings={() => navigateTo('settings', currentUser)}
-              onOpenServerSettings={(tab) => {
-                setServerSettingsInitialTab(tab ?? null);
-                navigateTo('server-settings', currentUser, activeServer);
-              }}
-            />
+            <Suspense fallback={<div className="h-dvh w-full bg-[#050505]" />}>
+              <AppShellPage
+                user={currentUser}
+                savedAccounts={savedAccounts}
+                servers={servers}
+                server={activeServer}
+                members={members}
+                presence={presence}
+                globalBadges={globalBadges}
+                globalRanks={globalRanks}
+                onSelectServer={(serverId) => setActiveServerId(serverId)}
+                onServerCreated={(created) => {
+                  setServers((prev) =>
+                    prev.some((s) => s.id === created.id) ? prev : [...prev, created],
+                  );
+                  setActiveServerId(created.id);
+                }}
+                onSwitchAccount={handleSwitchAccount}
+                onAccountAdded={handleAccountAdded}
+                onRemoveAccount={handleRemoveAccount}
+                onOpenSettings={() => navigateTo('settings', currentUser)}
+                onOpenServerSettings={(tab) => {
+                  setServerSettingsInitialTab(tab ?? null);
+                  navigateTo('server-settings', currentUser, activeServer);
+                }}
+              />
+            </Suspense>
 
             <AnimatePresence>
               {route === 'settings' && (
@@ -630,15 +646,18 @@ export default function App() {
           </main>
         ) : (
           <main className="relative z-10">
-            <DiscordAuthPage
-              mode={(route === 'login' ? 'login' : 'register') as AuthMode}
-              betaCount={betaAccountCount}
-              onChangeMode={(mode) => navigateTo(mode)}
-              onAuthSuccess={(user) => {
-                handleAccountAdded(user);
-                navigateTo('app', user);
-              }}
-            />
+            <Suspense fallback={<div className="h-dvh w-full bg-[#050505]" />}>
+              <DiscordAuthPage
+                mode={(route === 'login' ? 'login' : 'register') as AuthMode}
+                betaCount={betaAccountCount}
+                onChangeMode={(mode) => navigateTo(mode)}
+                onBackHome={() => navigateTo('home')}
+                onAuthSuccess={(user) => {
+                  handleAccountAdded(user);
+                  navigateTo('app', user);
+                }}
+              />
+            </Suspense>
           </main>
         )}
 
