@@ -25,7 +25,7 @@ interface SafeJsonResult<T> {
   errorText?: string;
 }
 
-async function safeJsonFetch<T>(url: string, timeoutMs = 10_000): Promise<SafeJsonResult<T>> {
+async function safeJsonFetch<T>(url: string, timeoutMs = 15_000): Promise<SafeJsonResult<T>> {
   const controller = new AbortController();
   const timer = window.setTimeout(() => controller.abort(), timeoutMs);
   try {
@@ -69,124 +69,33 @@ async function safeJsonFetch<T>(url: string, timeoutMs = 10_000): Promise<SafeJs
   }
 }
 
-interface WikimediaImageInfo {
-  url?: string;
-  thumburl?: string;
-  width?: number;
-  height?: number;
-  mime?: string;
-}
-
-interface WikimediaPage {
-  pageid?: number;
+interface GiphyApiGif {
+  id: string;
   title?: string;
-  imageinfo?: WikimediaImageInfo[];
-}
-
-interface WikimediaQueryResponse {
-  query?: {
-    pages?: Record<string, WikimediaPage>;
+  images?: {
+    original?: { url?: string; width?: string; height?: string };
+    downsized?: { url?: string; width?: string; height?: string };
+    fixed_width?: { url?: string; width?: string; height?: string };
+    fixed_width_small?: { url?: string; width?: string; height?: string };
   };
 }
 
-interface OpenverseImage {
-  id: string;
-  title?: string;
-  url?: string;
-  width?: number;
-  height?: number;
-  source?: string;
-  filetype?: string;
-}
-
-interface OpenverseResponse {
-  results?: OpenverseImage[];
-}
-
-async function searchWikimediaImages(
-  query: string,
-  limit = 20,
-  gifOnly = false,
-): Promise<WebImageSearchResult[]> {
-  const cleanSearch = gifOnly
-    ? `${query.trim() || 'reaction'} gif`
-    : query.trim();
-  const params = new URLSearchParams({
-    action: 'query',
-    generator: 'search',
-    gsrnamespace: '6',
-    gsrsearch: gifOnly ? cleanSearch : `filetype:bitmap ${cleanSearch}`,
-    gsrlimit: String(Math.min(30, Math.max(5, limit))),
-    prop: 'imageinfo',
-    iiprop: 'url|size|mime',
-    format: 'json',
-    origin: '*',
-  });
-  if (!gifOnly) {
-    params.set('iiurlwidth', '500');
-  }
-
-  const res = await safeJsonFetch<WikimediaQueryResponse>(
-    `https://commons.wikimedia.org/w/api.php?${params.toString()}`,
-    9_000,
-  );
-  if (!res.ok || !res.data?.query?.pages) return [];
-
-  const out: WebImageSearchResult[] = [];
-  for (const page of Object.values(res.data.query.pages)) {
-    const info = page.imageinfo?.[0];
-    if (!info?.url) continue;
-    const mime = (info.mime || '').toLowerCase();
-    if (gifOnly && mime !== 'image/gif' && !/\.gif(\?|$)/i.test(info.url)) continue;
-    if (!gifOnly && mime.includes('svg')) continue;
-    const cleanTitle = (page.title || query)
-      .replace(/^File:/i, '')
-      .replace(/\.[a-z0-9]+$/i, '')
-      .replace(/_/g, ' ');
+function normalizeGiphyApiItems(items: GiphyApiGif[]): GifSearchItem[] {
+  const out: GifSearchItem[] = [];
+  for (const item of items) {
+    const imgs = item.images;
+    const url = imgs?.downsized?.url || imgs?.original?.url || imgs?.fixed_width?.url;
+    const previewUrl = imgs?.fixed_width?.url || imgs?.fixed_width_small?.url || url;
+    if (!url || !previewUrl) continue;
+    const w = Number(imgs?.fixed_width?.width || imgs?.original?.width || 0) || undefined;
+    const h = Number(imgs?.fixed_width?.height || imgs?.original?.height || 0) || undefined;
     out.push({
-      id: `wiki_${page.pageid ?? out.length}_${Date.now()}`,
-      url: info.url,
-      thumbnailUrl: info.thumburl || info.url,
-      width: info.width,
-      height: info.height,
-      title: cleanTitle || query,
-      source: 'commons.wikimedia.org',
-    });
-  }
-  return out;
-}
-
-async function searchOpenverseImages(
-  query: string,
-  limit = 20,
-  gifOnly = false,
-): Promise<WebImageSearchResult[]> {
-  const params = new URLSearchParams({
-    q: query.trim() || (gifOnly ? 'happy' : 'abstract'),
-    page_size: String(Math.min(30, Math.max(5, limit))),
-  });
-  if (gifOnly) {
-    params.set('extension', 'gif');
-  }
-
-  const res = await safeJsonFetch<OpenverseResponse>(
-    `https://api.openverse.org/v1/images/?${params.toString()}`,
-    9_000,
-  );
-  if (!res.ok || !res.data?.results) return [];
-
-  const out: WebImageSearchResult[] = [];
-  for (const item of res.data.results) {
-    if (!item.url) continue;
-    if (gifOnly && item.filetype && item.filetype.toLowerCase() !== 'gif') continue;
-    out.push({
-      id: `ov_${item.id}`,
-      url: item.url,
-      thumbnailUrl: item.url,
-      width: item.width,
-      height: item.height,
-      title: item.title || query,
-      source: item.source || 'openverse.org',
+      id: item.id,
+      title: (item.title || 'GIF').trim(),
+      url,
+      previewUrl,
+      width: w,
+      height: h,
     });
   }
   return out;
@@ -196,43 +105,59 @@ export async function searchWebImages(query: string): Promise<WebImageSearchResu
   const clean = query.trim();
   if (!clean) return [];
 
-  // 1. Prefer the app's Express backend when running full-stack
-  try {
-    const apiRes = await safeJsonFetch<{
-      results?: WebImageSearchResult[];
-      error?: string;
-    }>(`/api/image-search?q=${encodeURIComponent(clean)}`, 8_000);
-    if (apiRes.ok && apiRes.isJson && apiRes.data) {
-      return apiRes.data.results || [];
+  // 1. Call the app's Express Google Images endpoint
+  const apiRes = await safeJsonFetch<{
+    results?: WebImageSearchResult[];
+    error?: string;
+  }>(`/api/image-search?q=${encodeURIComponent(clean)}`, 15_000);
+
+  if (apiRes.isJson && apiRes.data) {
+    if (!apiRes.ok) {
+      throw new Error(apiRes.data.error || 'Could not search Google Images.');
     }
-    if (apiRes.isJson && apiRes.data?.error && apiRes.status >= 400 && apiRes.status < 500) {
-      throw new Error(apiRes.data.error);
-    }
-  } catch (err) {
-    if (err instanceof Error && err.message === 'Search query is required.') {
-      throw err;
-    }
-    // Otherwise fall through to direct browser CORS fallback
+    return apiRes.data.results || [];
   }
 
-  // 2. Direct browser fallback (e.g. static/shared preview without /api backend)
-  const [wikiRes, openverseRes] = await Promise.all([
-    searchWikimediaImages(clean, 18, false).catch(() => []),
-    searchOpenverseImages(clean, 18, false).catch(() => []),
-  ]);
-
-  const merged: WebImageSearchResult[] = [];
-  const seen = new Set<string>();
-  for (const item of [...wikiRes, ...openverseRes]) {
-    if (!item.url || seen.has(item.url)) continue;
-    seen.add(item.url);
-    merged.push(item);
+  // 2. If running on a static host without /api/image-search, support Google Custom Search if configured
+  const cseKey = (import.meta.env.VITE_GOOGLE_CSE_KEY || '').trim();
+  const cseCx = (import.meta.env.VITE_GOOGLE_CSE_CX || '').trim();
+  if (cseKey && cseCx) {
+    const cseRes = await safeJsonFetch<{
+      items?: Array<{
+        title?: string;
+        link?: string;
+        displayLink?: string;
+        image?: {
+          thumbnailLink?: string;
+          width?: number;
+          height?: number;
+        };
+      }>;
+      error?: { message?: string };
+    }>(
+      `https://www.googleapis.com/customsearch/v1?searchType=image&safe=active&num=10&key=${encodeURIComponent(
+        cseKey,
+      )}&cx=${encodeURIComponent(cseCx)}&q=${encodeURIComponent(clean)}`,
+      10_000,
+    );
+    if (cseRes.ok && cseRes.data?.items) {
+      return cseRes.data.items
+        .filter((it) => Boolean(it.link))
+        .map((it, idx) => ({
+          id: `gcse_${idx}_${Date.now()}`,
+          url: it.link!,
+          thumbnailUrl: it.image?.thumbnailLink || it.link!,
+          width: it.image?.width,
+          height: it.image?.height,
+          title: it.title || clean,
+          source: (it.displayLink || 'google.com').replace(/^www\./, ''),
+        }));
+    }
   }
 
-  if (merged.length === 0) {
-    throw new Error('Could not find images for that search. Try another keyword.');
-  }
-  return merged.slice(0, 30);
+  throw new Error(
+    'Google Image search server (/api/image-search) is unavailable on this static host. Open the full-stack app URL or redeploy with node server.ts.',
+  );
 }
 
 export async function fetchImageBlobWithFallback(
@@ -255,11 +180,14 @@ export async function fetchImageBlobWithFallback(
         throw new Error(errData.error);
       }
     }
-  } catch {
+  } catch (err) {
+    if (err instanceof Error && err.message.includes('limit')) {
+      throw err;
+    }
     // Fall through to direct CORS fetch
   }
 
-  // 2. Direct CORS fetch fallback (works for Wikimedia, Openverse, GIPHY, Imgur, etc.)
+  // 2. Direct CORS fetch fallback if backend proxy isn't reachable
   const candidates = [url, fallbackUrl].filter(
     (v, idx, arr): v is string => Boolean(v) && arr.indexOf(v) === idx,
   );
@@ -277,7 +205,7 @@ export async function fetchImageBlobWithFallback(
   }
 
   throw new Error(
-    'This image host blocks direct browser downloads. Try another result.',
+    'Could not download that image directly in the browser. Try another result or use the full-stack server.',
   );
 }
 
@@ -291,40 +219,36 @@ export async function searchGifs(
     ? `/api/giphy/trending?limit=${limit}`
     : `/api/giphy/search?q=${encodeURIComponent(clean)}&limit=${limit}`;
 
-  // 1. Prefer Express backend GIPHY route when available
-  try {
-    const apiRes = await safeJsonFetch<{
-      results?: GifSearchItem[];
-      error?: string;
-    }>(endpoint, 8_000);
-    if (apiRes.ok && apiRes.isJson && apiRes.data && (apiRes.data.results?.length ?? 0) > 0) {
-      return apiRes.data.results || [];
+  // 1. Call the app's Express GIPHY endpoint
+  const apiRes = await safeJsonFetch<{
+    results?: GifSearchItem[];
+    error?: string;
+  }>(endpoint, 15_000);
+
+  if (apiRes.isJson && apiRes.data) {
+    if (!apiRes.ok) {
+      throw new Error(apiRes.data.error || 'Could not load GIFs from GIPHY.');
     }
-  } catch {
-    // Fall through to direct browser CORS GIF fallback
+    return apiRes.data.results || [];
   }
 
-  // 2. Direct browser fallback when /api/* is unavailable (static/shared hosting)
-  const searchTerm = isTrending ? 'animation funny' : clean;
-  const [wikiGifs, openverseGifs] = await Promise.all([
-    searchWikimediaImages(searchTerm, limit, true).catch(() => []),
-    searchOpenverseImages(searchTerm, limit, true).catch(() => []),
-  ]);
-
-  const merged: GifSearchItem[] = [];
-  const seen = new Set<string>();
-  for (const item of [...openverseGifs, ...wikiGifs]) {
-    if (!item.url || seen.has(item.url)) continue;
-    seen.add(item.url);
-    merged.push({
-      id: item.id,
-      title: item.title,
-      url: item.url,
-      previewUrl: item.thumbnailUrl || item.url,
-      width: item.width,
-      height: item.height,
-    });
+  // 2. Static host fallback: call official GIPHY API directly if VITE_GIPHY_API_KEY is configured
+  const clientGiphyKey = (import.meta.env.VITE_GIPHY_API_KEY || '').trim();
+  if (clientGiphyKey) {
+    const giphyUrl = isTrending
+      ? `https://api.giphy.com/v1/gifs/trending?api_key=${encodeURIComponent(
+          clientGiphyKey,
+        )}&limit=${limit}&rating=pg-13`
+      : `https://api.giphy.com/v1/gifs/search?api_key=${encodeURIComponent(
+          clientGiphyKey,
+        )}&q=${encodeURIComponent(clean)}&limit=${limit}&rating=pg-13&lang=en`;
+    const gRes = await safeJsonFetch<{ data?: GiphyApiGif[] }>(giphyUrl, 10_000);
+    if (gRes.ok && gRes.data?.data) {
+      return normalizeGiphyApiItems(gRes.data.data);
+    }
   }
 
-  return merged.slice(0, limit);
+  throw new Error(
+    'GIPHY search (/api/giphy) is unavailable on this static host. Open the full-stack app URL, redeploy with node server.ts, or set VITE_GIPHY_API_KEY.',
+  );
 }

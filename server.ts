@@ -93,17 +93,6 @@ async function validateExternalHttpUrl(rawUrl: string): Promise<URL> {
   return parsed;
 }
 
-function unescapeGoogleUrl(raw: string): string {
-  return raw
-    .replace(/\\u003d/gi, '=')
-    .replace(/\\u0026/gi, '&')
-    .replace(/\\u003c/gi, '<')
-    .replace(/\\u003e/gi, '>')
-    .replace(/\\x3d/gi, '=')
-    .replace(/\\x26/gi, '&')
-    .replace(/\\\//g, '/');
-}
-
 function isUsefulImageCandidate(url: string): boolean {
   if (!url.startsWith('http://') && !url.startsWith('https://')) return false;
   try {
@@ -125,82 +114,105 @@ function isUsefulImageCandidate(url: string): boolean {
   }
 }
 
-async function fetchGoogleImageSearch(query: string): Promise<ImageSearchResult[]> {
-  const searchUrl = `https://www.google.com/search?tbm=isch&igu=1&safe=active&hl=en&q=${encodeURIComponent(
+interface GoogleIschjMetadataItem {
+  original_image?: {
+    url?: string;
+    width?: number;
+    height?: number;
+  };
+  thumbnail?: {
+    url?: string;
+    width?: number;
+    height?: number;
+  };
+  result?: {
+    image_source_url?: string;
+    page_title?: string;
+    site_title?: string;
+    proxy_url?: string;
+  };
+  text_in_grid?: {
+    snippet?: string;
+  };
+}
+
+async function fetchGoogleImagePage(
+  query: string,
+  pageIndex: number,
+): Promise<ImageSearchResult[]> {
+  const searchUrl = `https://www.google.com/search?q=${encodeURIComponent(
     query,
-  )}`;
+  )}&tbm=isch&asearch=isch&safe=active&hl=en&async=_fmt:json,p:1,ijn:${pageIndex}`;
   const res = await fetch(searchUrl, {
     headers: {
       'User-Agent':
         'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
-      Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+      Accept: 'application/json,text/plain,*/*',
       'Accept-Language': 'en-US,en;q=0.9',
     },
-    signal: AbortSignal.timeout(4_500),
+    signal: AbortSignal.timeout(5_500),
   });
-  if (!res.ok) {
-    return [];
-  }
-  const html = await res.text();
-  const results: ImageSearchResult[] = [];
-  const seen = new Set<string>();
+  if (!res.ok) return [];
+  const rawText = await res.text();
+  const cleanedJson = rawText.replace(/^\)\]\}'\s*/, '');
+  const parsed = JSON.parse(cleanedJson) as {
+    ischj?: { metadata?: GoogleIschjMetadataItem[] };
+  };
+  const items = parsed?.ischj?.metadata;
+  if (!Array.isArray(items)) return [];
 
-  // Pattern 1: classic Google Images inline tuple ["https://full-url", height, width]
-  const tupleRegex =
-    /\[\s*"(https?:\/\/[^"\\]+)"\s*,\s*(\d{2,5})\s*,\s*(\d{2,5})\s*\]/g;
-  let match: RegExpExecArray | null;
-  while ((match = tupleRegex.exec(html)) !== null && results.length < 36) {
-    const rawUrl = unescapeGoogleUrl(match[1]);
-    const h = Number(match[2]);
-    const w = Number(match[3]);
-    if (!isUsefulImageCandidate(rawUrl)) continue;
-    if (w < 80 || h < 80) continue;
-    if (seen.has(rawUrl)) continue;
-    seen.add(rawUrl);
+  const out: ImageSearchResult[] = [];
+  for (let i = 0; i < items.length; i++) {
+    const item = items[i];
+    const fullUrl = item.original_image?.url || '';
+    const thumbUrl =
+      item.thumbnail?.url || item.result?.proxy_url || fullUrl;
+    if (!fullUrl || !isUsefulImageCandidate(fullUrl)) continue;
 
-    let sourceHost = 'Google Images';
-    try {
-      sourceHost = new URL(rawUrl).hostname.replace(/^www\./, '');
-    } catch {
-      // ignore
+    let sourceHost = item.result?.image_source_url || 'Google Images';
+    if (!sourceHost) {
+      try {
+        sourceHost = new URL(fullUrl).hostname.replace(/^www\./, '');
+      } catch {
+        sourceHost = 'Google Images';
+      }
     }
+    const rawTitle =
+      item.text_in_grid?.snippet ||
+      item.result?.site_title ||
+      item.result?.page_title ||
+      `${query} · ${sourceHost}`;
 
-    results.push({
-      id: `gimg_${results.length}_${Date.now()}`,
-      url: rawUrl,
-      thumbnailUrl: rawUrl,
-      width: w,
-      height: h,
-      title: `${query} · ${sourceHost}`,
-      source: sourceHost,
+    out.push({
+      id: `gimg_${pageIndex}_${i}_${Date.now()}`,
+      url: fullUrl,
+      thumbnailUrl: thumbUrl || fullUrl,
+      width: item.original_image?.width,
+      height: item.original_image?.height,
+      title: rawTitle.slice(0, 120),
+      source: sourceHost.replace(/^www\./, ''),
     });
   }
+  return out;
+}
 
-  // Pattern 2: fallback direct image extension matches
-  if (results.length < 6) {
-    const extRegex =
-      /"(https?:\/\/[^"\\]+\.(?:png|jpe?g|webp|gif)(?:\\u0026[^"\\]*|\?[^"\\]*)?)"/gi;
-    while ((match = extRegex.exec(html)) !== null && results.length < 30) {
-      const candidate = unescapeGoogleUrl(match[1]);
-      if (!isUsefulImageCandidate(candidate)) continue;
-      if (seen.has(candidate)) continue;
-      seen.add(candidate);
-      let sourceHost = 'Google Images';
-      try {
-        sourceHost = new URL(candidate).hostname.replace(/^www\./, '');
-      } catch {
-        // ignore
-      }
-      results.push({
-        id: `gimg_ext_${results.length}_${Date.now()}`,
-        url: candidate,
-        thumbnailUrl: candidate,
-        title: `${query} · ${sourceHost}`,
-        source: sourceHost,
-      });
+async function fetchGoogleImageSearch(query: string): Promise<ImageSearchResult[]> {
+  const pages = await Promise.all([
+    fetchGoogleImagePage(query, 0).catch(() => []),
+    fetchGoogleImagePage(query, 1).catch(() => []),
+    fetchGoogleImagePage(query, 2).catch(() => []),
+  ]);
+
+  const results: ImageSearchResult[] = [];
+  const seen = new Set<string>();
+  for (const page of pages) {
+    for (const item of page) {
+      if (seen.has(item.url)) continue;
+      seen.add(item.url);
+      results.push(item);
+      if (results.length >= 30) return results;
     }
   }
-
   return results;
 }
 
@@ -291,42 +303,68 @@ function normalizeGiphyApiItems(items: GiphyApiGif[]): GifSearchResult[] {
   return out;
 }
 
-async function fetchGiphyFallbackIds(query: string): Promise<GifSearchResult[]> {
-  const target = query.trim()
-    ? `https://giphy.com/search/${encodeURIComponent(query.trim().replace(/\s+/g, '-'))}`
-    : 'https://giphy.com/trending-gifs';
-
-  const res = await fetch(target, {
-    headers: {
-      'User-Agent':
-        'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
-      Accept: 'text/html,application/xhtml+xml',
-      'Accept-Language': 'en-US,en;q=0.9',
-    },
-    signal: AbortSignal.timeout(10_000),
-  });
-
-  if (res.ok) {
+async function scrapeGiphyPageIds(
+  targetUrl: string,
+  label: string,
+  seen: Set<string>,
+  limit = 28,
+): Promise<GifSearchResult[]> {
+  try {
+    const res = await fetch(targetUrl, {
+      headers: {
+        'User-Agent':
+          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+        Accept: 'text/html,application/xhtml+xml',
+        'Accept-Language': 'en-US,en;q=0.9',
+      },
+      signal: AbortSignal.timeout(8_000),
+    });
+    if (!res.ok) return [];
     const html = await res.text();
-    const results: GifSearchResult[] = [];
-    const seen = new Set<string>();
-    const mediaRegex = /https:\/\/media\d*\.giphy\.com\/media\/(?:v1\.[^/"\\]+\/)?([a-zA-Z0-9]+)\//g;
+    const out: GifSearchResult[] = [];
+    const mediaRegex =
+      /https:\/\/media\d*\.giphy\.com\/media\/(?:v1\.[^/"\\]+\/)?([a-zA-Z0-9]+)\//g;
     let m: RegExpExecArray | null;
-    while ((m = mediaRegex.exec(html)) !== null && results.length < 28) {
+    while ((m = mediaRegex.exec(html)) !== null && out.length < limit) {
       const id = m[1];
       if (!id || id.length < 5 || seen.has(id)) continue;
       seen.add(id);
-      results.push({
+      out.push({
         id,
-        title: query.trim() ? `${query.trim()} GIF` : 'Trending GIF',
+        title: label,
         url: `https://media.giphy.com/media/${id}/giphy.gif`,
         previewUrl: `https://media.giphy.com/media/${id}/200w.gif`,
       });
     }
-    if (results.length > 0) return results;
+    return out;
+  } catch {
+    return [];
+  }
+}
+
+async function fetchGiphyFallbackIds(query: string): Promise<GifSearchResult[]> {
+  const clean = query.trim();
+  const seen = new Set<string>();
+
+  if (clean) {
+    const slug = encodeURIComponent(clean.replace(/\s+/g, '-'));
+    const direct = await scrapeGiphyPageIds(
+      `https://giphy.com/search/${slug}`,
+      `${clean} GIF`,
+      seen,
+      28,
+    );
+    if (direct.length > 0) return direct;
+  } else {
+    const [trending, reaction] = await Promise.all([
+      scrapeGiphyPageIds('https://giphy.com/trending-gifs', 'Trending GIF', seen, 28),
+      scrapeGiphyPageIds('https://giphy.com/search/reaction', 'Trending Reaction GIF', seen, 24),
+    ]);
+    const combined = [...trending, ...reaction];
+    if (combined.length > 0) return combined.slice(0, 28);
   }
 
-  const gifQuery = query.trim() ? `${query.trim()} gif giphy` : 'reaction gif giphy';
+  const gifQuery = clean ? `${clean} gif giphy` : 'reaction gif giphy';
   const webImgs = await fetchWebImagesFallback(gifQuery);
   return webImgs
     .filter((img) => /\.gif(\?|$)/i.test(img.url) || img.url.includes('giphy.com'))
@@ -384,6 +422,17 @@ async function fetchProxyImageBuffer(
 async function startServer() {
   const app = express();
   app.disable('x-powered-by');
+
+  app.use('/api', (req, res, next) => {
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Access-Control-Allow-Methods', 'GET,OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+    if (req.method === 'OPTIONS') {
+      res.status(204).end();
+      return;
+    }
+    next();
+  });
 
   app.get('/api/health', (_req, res) => {
     res.json({ ok: true });
