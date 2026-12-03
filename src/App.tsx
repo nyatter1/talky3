@@ -12,6 +12,7 @@ import { SnowfallOverlay } from './components/SnowfallOverlay';
 import { OfflineIndicator } from './components/PWAInstallModal';
 
 import type { ServerSettingsTab } from './components/ServerSettingsPage';
+import type { SettingsTab } from './components/SettingsPage';
 
 const DiscordAuthPage = lazy(() =>
   import('./components/DiscordAuthPage').then((m) => ({ default: m.DiscordAuthPage })),
@@ -93,6 +94,9 @@ export default function App() {
   const [betaAccountCount, setBetaAccountCount] = useState<number | null>(null);
   const [serverSettingsInitialTab, setServerSettingsInitialTab] =
     useState<ServerSettingsTab | null>(null);
+  const [settingsInitialTab, setSettingsInitialTab] =
+    useState<SettingsTab | null>(null);
+  const [openDmStoreNonce, setOpenDmStoreNonce] = useState(0);
 
   const userServersCacheRef = useRef<Map<string, ServerProfile[]>>(new Map());
   const userActiveServerRef = useRef<Map<string, string>>(new Map());
@@ -565,6 +569,11 @@ export default function App() {
                 globalBadges={globalBadges}
                 globalRanks={globalRanks}
                 customAccessories={customAccessories}
+                openDmStoreNonce={openDmStoreNonce}
+                onUserUpdated={(updated) => {
+                  setCurrentUser(updated);
+                  setSavedAccounts(getSavedAccounts());
+                }}
                 onSelectServer={(serverId) => setActiveServerId(serverId)}
                 onServerCreated={(created) => {
                   setServers((prev) =>
@@ -575,7 +584,10 @@ export default function App() {
                 onSwitchAccount={handleSwitchAccount}
                 onAccountAdded={handleAccountAdded}
                 onRemoveAccount={handleRemoveAccount}
-                onOpenSettings={() => navigateTo('settings', currentUser)}
+                onOpenSettings={(tab) => {
+                  setSettingsInitialTab(tab ?? null);
+                  navigateTo('settings', currentUser);
+                }}
                 onOpenServerSettings={(tab) => {
                   setServerSettingsInitialTab(tab ?? null);
                   navigateTo('server-settings', currentUser, activeServer);
@@ -602,6 +614,12 @@ export default function App() {
                       globalBadges={globalBadges}
                       globalRanks={globalRanks}
                       customAccessories={customAccessories}
+                      initialTab={settingsInitialTab}
+                      onOpenStore={() => {
+                        setSettingsInitialTab(null);
+                        navigateTo('app', currentUser);
+                        setOpenDmStoreNonce((n) => n + 1);
+                      }}
                       onUserUpdated={(updated) => {
                         setCurrentUser(updated);
                         setSavedAccounts(getSavedAccounts());
@@ -609,7 +627,10 @@ export default function App() {
                       onSwitchAccount={handleSwitchAccount}
                       onAccountAdded={handleAccountAdded}
                       onRemoveAccount={handleRemoveAccount}
-                      onClose={() => navigateTo('app', currentUser)}
+                      onClose={() => {
+                        setSettingsInitialTab(null);
+                        navigateTo('app', currentUser);
+                      }}
                     />
                   </Suspense>
                 </motion.div>

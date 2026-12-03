@@ -1,4 +1,4 @@
-import { dbGet, dbOnValue, dbRef, dbUpdate } from './rtdb';
+import { dbGet, dbOnValue, dbRef, dbRunTransaction, dbUpdate } from './rtdb';
 import { normalizeUserProfile, type UserProfile } from './storage';
 import {
   isTalkyHqServer,
@@ -32,6 +32,11 @@ export interface DmThreadMeta {
   lastMessageText: string;
   lastMessageSenderId: string;
   hidden?: boolean;
+}
+
+export interface DmReceiptState {
+  lastDeliveredAt: number;
+  lastReadAt: number;
 }
 
 export interface SocialState {
@@ -638,4 +643,92 @@ export async function recordDmMessageActivity(
   } catch {
     // Ignore transient thread metadata update issues
   }
+}
+
+export async function markDmDelivered(
+  dmId: string,
+  userId: string,
+  timestamp: number,
+): Promise<void> {
+  if (!dmId || !userId || !Number.isFinite(timestamp) || timestamp <= 0) return;
+  try {
+    await dbRunTransaction(dbRef(`dmReceipts/${dmId}/${userId}`), (raw) => {
+      const curr =
+        raw && typeof raw === 'object' ? (raw as Partial<DmReceiptState>) : {};
+      const prevDelivered =
+        typeof curr.lastDeliveredAt === 'number' && Number.isFinite(curr.lastDeliveredAt)
+          ? curr.lastDeliveredAt
+          : 0;
+      const prevRead =
+        typeof curr.lastReadAt === 'number' && Number.isFinite(curr.lastReadAt)
+          ? curr.lastReadAt
+          : 0;
+      if (prevDelivered >= timestamp) {
+        return undefined;
+      }
+      return {
+        lastDeliveredAt: Math.max(prevDelivered, timestamp),
+        lastReadAt: prevRead,
+      };
+    });
+  } catch {
+    // Ignore transient receipt sync issues
+  }
+}
+
+export async function markDmRead(
+  dmId: string,
+  userId: string,
+  timestamp: number,
+): Promise<void> {
+  if (!dmId || !userId || !Number.isFinite(timestamp) || timestamp <= 0) return;
+  try {
+    await dbRunTransaction(dbRef(`dmReceipts/${dmId}/${userId}`), (raw) => {
+      const curr =
+        raw && typeof raw === 'object' ? (raw as Partial<DmReceiptState>) : {};
+      const prevDelivered =
+        typeof curr.lastDeliveredAt === 'number' && Number.isFinite(curr.lastDeliveredAt)
+          ? curr.lastDeliveredAt
+          : 0;
+      const prevRead =
+        typeof curr.lastReadAt === 'number' && Number.isFinite(curr.lastReadAt)
+          ? curr.lastReadAt
+          : 0;
+      if (prevRead >= timestamp && prevDelivered >= timestamp) {
+        return undefined;
+      }
+      return {
+        lastDeliveredAt: Math.max(prevDelivered, timestamp),
+        lastReadAt: Math.max(prevRead, timestamp),
+      };
+    });
+  } catch {
+    // Ignore transient receipt sync issues
+  }
+}
+
+export function subscribeToDmPeerReceipt(
+  dmId: string,
+  peerId: string,
+  onChange: (receipt: DmReceiptState) => void,
+): () => void {
+  if (!dmId || !peerId) {
+    onChange({ lastDeliveredAt: 0, lastReadAt: 0 });
+    return () => {};
+  }
+  return dbOnValue(dbRef(`dmReceipts/${dmId}/${peerId}`), (snap) => {
+    const raw = snap.exists() ? (snap.val() as Partial<DmReceiptState>) : null;
+    const lastDeliveredAt =
+      typeof raw?.lastDeliveredAt === 'number' && Number.isFinite(raw.lastDeliveredAt)
+        ? raw.lastDeliveredAt
+        : 0;
+    const lastReadAt =
+      typeof raw?.lastReadAt === 'number' && Number.isFinite(raw.lastReadAt)
+        ? raw.lastReadAt
+        : 0;
+    onChange({
+      lastDeliveredAt: Math.max(lastDeliveredAt, lastReadAt),
+      lastReadAt,
+    });
+  });
 }

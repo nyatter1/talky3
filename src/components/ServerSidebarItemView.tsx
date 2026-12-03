@@ -638,6 +638,7 @@ interface ChannelRowProps extends DragProps {
   item: ServerChannelItem;
   active?: boolean;
   connectedVoice?: boolean;
+  voiceLocked?: boolean;
   voiceParticipants?: SidebarVoiceParticipant[];
   unreadMentions?: number;
   rowStyle?: ChannelRowStyle;
@@ -656,6 +657,7 @@ export function ChannelRowView({
   item,
   active = false,
   connectedVoice = false,
+  voiceLocked = false,
   voiceParticipants = [],
   unreadMentions = 0,
   rowStyle = 'classic',
@@ -773,10 +775,10 @@ export function ChannelRowView({
           {item.name}
         </span>
 
-        {item.locked && (
+        {(item.locked || voiceLocked) && (
           <Lock
             className="w-3 h-3 text-white/40 shrink-0"
-            aria-label="Read-only channel"
+            aria-label={voiceLocked ? 'Connect restricted' : 'Read-only channel'}
           />
         )}
 

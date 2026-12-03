@@ -5,7 +5,11 @@ import { Check, Search, ShoppingBag, Sparkles, X } from 'lucide-react';
 import type { GlobalBadge } from '../lib/badges';
 import type { GlobalRank } from '../lib/ranks';
 import type { ResolvedGuildTag } from '../lib/guildTags';
-import { normalizeUserStatus, type UserProfile } from '../lib/storage';
+import {
+  DEFAULT_STARTING_STARS,
+  normalizeUserStatus,
+  type UserProfile,
+} from '../lib/storage';
 import { buildUserNamePresentation } from '../lib/userStyles';
 import {
   CUSTOM_ACCESSORY_SLOTS,
@@ -161,6 +165,10 @@ export function VitroMarketplaceView({
   const [busyAction, setBusyAction] = useState<'buy' | 'equip' | null>(null);
   const [actionError, setActionError] = useState('');
   const [justBoughtId, setJustBoughtId] = useState<string | null>(null);
+  const userStars =
+    typeof user.stars === 'number' && Number.isFinite(user.stars)
+      ? Math.max(0, Math.floor(user.stars))
+      : DEFAULT_STARTING_STARS;
 
   const marketplaceItems = useMemo(
     () =>
@@ -242,23 +250,38 @@ export function VitroMarketplaceView({
             className="text-[20px] font-bold tracking-tight text-white"
             style={{ fontFamily: 'var(--font-display)' }}
           >
-            Vitro Marketplace
+            Store
           </h1>
           <p className="mt-1 text-xs text-white/55">
-            Community-made profile accessories. Click any item to preview, buy, and equip.
+            Community-made Vitro profile accessories. Spend Stars to preview, buy, and equip.
           </p>
         </div>
 
-        {onOpenMyAccessories && (
-          <button
-            type="button"
-            onClick={onOpenMyAccessories}
-            className="h-8 px-3 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/12 text-xs font-medium text-white inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+        <div className="flex items-center gap-2 flex-wrap">
+          <div
+            className="h-8 px-3 rounded-lg bg-white/[0.08] border border-white/15 inline-flex items-center gap-1.5 text-xs font-bold text-amber-200 tabular-nums"
+            title="Your Stars balance"
           >
-            <Sparkles className="w-3.5 h-3.5 text-white/75" />
-            <span>Upload Accessory</span>
-          </button>
-        )}
+            <img
+              src="/stars.png"
+              alt="Stars"
+              className="w-4 h-4 object-contain shrink-0"
+            />
+            <span>{userStars.toLocaleString()}</span>
+            <span className="text-[11px] font-medium text-white/60">Stars</span>
+          </div>
+
+          {onOpenMyAccessories && (
+            <button
+              type="button"
+              onClick={onOpenMyAccessories}
+              className="h-8 px-3 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/12 text-xs font-medium text-white inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+            >
+              <Sparkles className="w-3.5 h-3.5 text-white/75" />
+              <span>Upload Accessory</span>
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Minimalist Search & Filter Controls */}
@@ -297,7 +320,7 @@ export function VitroMarketplaceView({
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search marketplace..."
+            placeholder="Search store..."
             className="w-full h-9 pl-8 pr-8 rounded-lg discord-glass-input border text-xs text-white placeholder:text-white/35 focus:outline-none focus:border-white/40"
           />
           {searchQuery && (
@@ -365,7 +388,17 @@ export function VitroMarketplaceView({
                       <span className="text-[10px] font-medium text-white/60 shrink-0">
                         Owned
                       </span>
-                    ) : null}
+                    ) : (
+                      <span className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-200 tabular-nums shrink-0">
+                        <img
+                          src="/stars.png"
+                          alt=""
+                          aria-hidden="true"
+                          className="w-3.5 h-3.5 object-contain shrink-0"
+                        />
+                        <span>{item.price.toLocaleString()}</span>
+                      </span>
+                    )}
                   </div>
                   <p className="text-[11px] text-white/45 truncate">
                     {getAccessorySlotLabel(item.kind)} · @{item.creatorUsername}
@@ -527,25 +560,58 @@ export function VitroMarketplaceView({
                       </p>
                     )}
 
-                    <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-white/10">
-                      <button
-                        type="button"
-                        onClick={() => setSelectedId(null)}
-                        className="h-9 px-3.5 rounded-lg text-xs font-medium text-white/65 hover:text-white cursor-pointer"
-                      >
-                        Close
-                      </button>
+                    <div className="flex items-center justify-between gap-2.5 pt-3 border-t border-white/10">
+                      <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-200 tabular-nums">
+                        {!owned && (
+                          <>
+                            <img
+                              src="/stars.png"
+                              alt=""
+                              aria-hidden="true"
+                              className="w-4 h-4 object-contain shrink-0"
+                            />
+                            <span>{selectedItem.price.toLocaleString()} Stars</span>
+                          </>
+                        )}
+                      </div>
 
-                      {!owned ? (
+                      <div className="flex items-center gap-2">
                         <button
                           type="button"
-                          disabled={busyAction !== null}
-                          onClick={() => handleBuy(selectedItem)}
-                          className="h-9 px-5 rounded-lg bg-white hover:bg-neutral-200 text-xs font-semibold text-black transition-colors cursor-pointer disabled:opacity-50"
+                          onClick={() => setSelectedId(null)}
+                          className="h-9 px-3.5 rounded-lg text-xs font-medium text-white/65 hover:text-white cursor-pointer"
                         >
-                          {busyAction === 'buy' ? 'Buying...' : 'Buy'}
+                          Close
                         </button>
-                      ) : (
+
+                        {!owned ? (
+                          <button
+                            type="button"
+                            disabled={busyAction !== null || userStars < selectedItem.price}
+                            onClick={() => handleBuy(selectedItem)}
+                            className="h-9 px-4 rounded-lg bg-white hover:bg-neutral-200 text-xs font-semibold text-black transition-colors cursor-pointer disabled:opacity-50 inline-flex items-center gap-1.5"
+                          >
+                            {busyAction === 'buy' ? (
+                              <span>Buying...</span>
+                            ) : userStars < selectedItem.price ? (
+                              <span>Not enough Stars</span>
+                            ) : (
+                              <>
+                                <span>Buy</span>
+                                <span className="inline-flex items-center gap-1 text-black/80 tabular-nums">
+                                  ·{' '}
+                                  <img
+                                    src="/stars.png"
+                                    alt=""
+                                    aria-hidden="true"
+                                    className="w-3.5 h-3.5 object-contain shrink-0"
+                                  />
+                                  {selectedItem.price.toLocaleString()}
+                                </span>
+                              </>
+                            )}
+                          </button>
+                        ) : (
                         <button
                           type="button"
                           disabled={busyAction !== null}
@@ -562,7 +628,8 @@ export function VitroMarketplaceView({
                               ? 'Unequip'
                               : 'Equip'}
                         </button>
-                      )}
+                        )}
+                      </div>
                     </div>
                   </motion.div>
                 </motion.div>

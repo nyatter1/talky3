@@ -39,21 +39,27 @@ import {
 import { DEFAULT_CROP, type UserProfile } from '../lib/storage';
 import { type ServerProfile } from '../lib/servers';
 import {
-  canAddReactions,
-  canAttachFiles,
-  canCreatePolls,
   canDeleteOwnMessages,
   canEditOwnMessages,
-  canManageMessages,
-  canMentionEveryone,
-  canPinMessages,
-  canReplyMessages,
   canSendInLocked,
-  canSendMessages,
-  canUseSlashCommands,
+  canUserAttachInChannel,
+  canUserCreatePollsInChannel,
+  canUserManageMessagesInChannel,
+  canUserMentionEveryoneInChannel,
+  canUserPinMessagesInChannel,
+  canUserReactInChannel,
+  canUserReplyInChannel,
+  canUserSendInChannel,
+  canUserUseSlashInChannel,
   canUserViewChannel,
   checkIsOwner,
+  resolveChannelPermission,
 } from '../lib/roles';
+import {
+  markDmRead,
+  subscribeToDmPeerReceipt,
+  type DmReceiptState,
+} from '../lib/social';
 import {
   evaluateBannedWords,
   evaluateOutgoingMessageAutoMod,
@@ -536,6 +542,10 @@ export function ChannelChatView({
   const [commandNotice, setCommandNotice] = useState('');
   const [isScrolledUp, setIsScrolledUp] = useState(false);
   const [botSlashCommands, setBotSlashCommands] = useState<ServerBotSlashCommand[]>([]);
+  const [dmPeerReceipt, setDmPeerReceipt] = useState<DmReceiptState>({
+    lastDeliveredAt: 0,
+    lastReadAt: 0,
+  });
 
   const resolvedRanks = globalRanks ?? getCachedGlobalRanks();
   const isDeveloper =
@@ -588,21 +598,38 @@ export function ChannelChatView({
     () => (isDm ? [] : server.customEmojis || []),
     [isDm, server.customEmojis],
   );
-  const canModerate = isDm ? false : canManageMessages(user, server);
+  const canModerate = isDm ? false : canUserManageMessagesInChannel(user, server, channel);
   const canEditOwn = isDm ? true : canEditOwnMessages(user, server);
   const canDeleteOwn = isDm ? true : canDeleteOwnMessages(user, server);
-  const canPin = isDm ? true : canPinMessages(user, server);
-  const canSpeakInLocked = isDm ? true : canSendInLocked(user, server);
-  const canSendBase = isDm ? Boolean(dmContext?.canSend) : canSendMessages(user, server);
+  const canPin = isDm ? true : canUserPinMessagesInChannel(user, server, channel);
+  const canSpeakInLocked = isDm
+    ? true
+    : resolveChannelPermission(
+        user,
+        server,
+        channel,
+        'sendInLocked',
+        canSendInLocked(user, server),
+      );
   const canSpeak = isDm
     ? Boolean(dmContext?.canSend)
-    : canSendBase && (!channel.locked || canSpeakInLocked);
-  const canReply = isDm ? Boolean(dmContext?.canSend) : canReplyMessages(user, server) && canSpeak;
-  const canReact = isDm ? Boolean(dmContext?.canSend) : canAddReactions(user, server);
-  const canUploadMedia = isDm ? Boolean(dmContext?.canSend) : canAttachFiles(user, server);
-  const canStartPoll = isDm ? Boolean(dmContext?.canSend) : canCreatePolls(user, server);
-  const canSlash = isDm ? true : canUseSlashCommands(user, server);
-  const canPingEveryone = isDm ? false : canMentionEveryone(user, server);
+    : canUserSendInChannel(user, server, channel);
+  const canReply = isDm
+    ? Boolean(dmContext?.canSend)
+    : canUserReplyInChannel(user, server, channel) && canSpeak;
+  const canReact = isDm
+    ? Boolean(dmContext?.canSend)
+    : canUserReactInChannel(user, server, channel);
+  const canUploadMedia = isDm
+    ? Boolean(dmContext?.canSend)
+    : canUserAttachInChannel(user, server, channel);
+  const canStartPoll = isDm
+    ? Boolean(dmContext?.canSend)
+    : canUserCreatePollsInChannel(user, server, channel);
+  const canSlash = isDm ? true : canUserUseSlashInChannel(user, server, channel);
+  const canPingEveryone = isDm
+    ? false
+    : canUserMentionEveryoneInChannel(user, server, channel);
   const { exemptCooldown } = isDm
     ? { exemptCooldown: true }
     : getAutoModExemptions(user, server);
@@ -858,6 +885,42 @@ export function ChannelChatView({
     };
   }, [server.id, channel.id, user.id]);
 
+  // Subscribe to peer DM delivered/read receipts
+  useEffect(() => {
+    if (!isDm || !dmContext?.peer.id) {
+      setDmPeerReceipt({ lastDeliveredAt: 0, lastReadAt: 0 });
+      return;
+    }
+    return subscribeToDmPeerReceipt(channel.id, dmContext.peer.id, setDmPeerReceipt);
+  }, [isDm, channel.id, dmContext?.peer.id]);
+
+  // Mark incoming DM messages as delivered and read while this DM is actively viewed
+  useEffect(() => {
+    if (!isDm || !channel.id || !user.id) return;
+    let latestIncomingAt = 0;
+    for (let i = messages.length - 1; i >= 0; i -= 1) {
+      const m = messages[i];
+      if (m.authorId !== user.id && m.createdAt > latestIncomingAt) {
+        latestIncomingAt = m.createdAt;
+        break;
+      }
+    }
+    if (latestIncomingAt <= 0) return;
+
+    const markVisibleRead = () => {
+      if (typeof document === 'undefined' || !document.hidden) {
+        void markDmRead(channel.id, user.id, latestIncomingAt);
+      }
+    };
+    markVisibleRead();
+    document.addEventListener('visibilitychange', markVisibleRead);
+    window.addEventListener('focus', markVisibleRead);
+    return () => {
+      document.removeEventListener('visibilitychange', markVisibleRead);
+      window.removeEventListener('focus', markVisibleRead);
+    };
+  }, [isDm, channel.id, user.id, messages]);
+
   // Periodically prune expired typing indicators locally
   useEffect(() => {
     if (typingUsers.length === 0) return;
@@ -890,6 +953,16 @@ export function ChannelChatView({
   }, [messages, pendingOutgoing, server.id, channel.id]);
 
   const lastMessageId = visibleMessages[visibleMessages.length - 1]?.id ?? null;
+
+  const latestOwnDmMsgId = useMemo(() => {
+    if (!isDm) return null;
+    for (let i = visibleMessages.length - 1; i >= 0; i -= 1) {
+      if (visibleMessages[i].authorId === user.id) {
+        return visibleMessages[i].id;
+      }
+    }
+    return null;
+  }, [isDm, visibleMessages, user.id]);
 
   useLayoutEffect(() => {
     if (!shouldStickBottomRef.current) return;
@@ -2726,6 +2799,18 @@ export function ChannelChatView({
               const authorProf = memberMap.get(msg.authorId);
               const authorGuildTag =
                 authorProf && resolveGuildTag ? resolveGuildTag(authorProf) : null;
+              const dmReceiptStatus: 'sending' | 'sent' | 'delivered' | 'read' | null =
+                isDm && msg.authorId === user.id
+                  ? pendingEntry?.status === 'sending'
+                    ? 'sending'
+                    : pendingEntry?.status === 'failed'
+                      ? null
+                      : msg.createdAt <= dmPeerReceipt.lastReadAt
+                        ? 'read'
+                        : msg.createdAt <= dmPeerReceipt.lastDeliveredAt
+                          ? 'delivered'
+                          : 'sent'
+                  : null;
 
               return (
                 <div
@@ -2743,11 +2828,14 @@ export function ChannelChatView({
                     authorGuildTag={authorGuildTag}
                     currentUser={user}
                     server={server}
+                    channel={isDm ? null : channel}
                     channelId={channel.id}
                     globalBadges={globalBadges}
                     globalRanks={resolvedRanks}
                     membersByUsername={membersByUsername}
                     channelsByName={channelsByName}
+                    dmReceiptStatus={dmReceiptStatus}
+                    showDmReceiptLabel={isDm && msg.id === latestOwnDmMsgId}
                     canReact={canReact && !pendingEntry}
                     canReply={canReply && !pendingEntry}
                     canEditOwn={canEditOwn && !pendingEntry}

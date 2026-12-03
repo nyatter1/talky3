@@ -7,6 +7,7 @@ import { normalizeUserStatus, type UserProfile } from '../lib/storage';
 import { uploadCustomAccessoryMediaToCloudinary } from '../lib/cloudinary';
 import {
   CUSTOM_ACCESSORY_SLOTS,
+  DEFAULT_CUSTOM_ACCESSORY_PRICE,
   deleteCustomAccessory,
   equipCustomAccessoryForUser,
   getAccessorySlotLabel,
@@ -65,6 +66,7 @@ export function ProfileAccessoriesTab({
   const [assetUrl, setAssetUrl] = useState('');
   const [assetType, setAssetType] = useState<'image' | 'video'>('image');
   const [palette, setPalette] = useState<string>('white');
+  const [price, setPrice] = useState<number>(DEFAULT_CUSTOM_ACCESSORY_PRICE);
   const [isPublicInMarketplace, setIsPublicInMarketplace] = useState(true);
   const [uploading, setUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
@@ -93,6 +95,7 @@ export function ProfileAccessoriesTab({
       assetUrl: trimmedUrl,
       assetType: isVid ? 'video' : 'image',
       palette,
+      price: Math.max(0, Math.min(5000, Math.floor(Number(price) || 0))),
       creatorId: user.id,
       creatorUsername: user.username,
       creatorDisplayName: user.displayName || user.username,
@@ -115,6 +118,7 @@ export function ProfileAccessoriesTab({
     description,
     category,
     palette,
+    price,
     user.id,
     user.username,
     user.displayName,
@@ -156,6 +160,7 @@ export function ProfileAccessoriesTab({
         assetUrl,
         assetType: isVideoAssetUrl(assetUrl) ? 'video' : assetType,
         palette,
+        price,
         isPublicInMarketplace,
       });
       if (!res.ok) {
@@ -403,39 +408,72 @@ export function ProfileAccessoriesTab({
             </div>
           )}
 
-          {/* Visibility Choice */}
-          <div className="rounded-lg border border-white/10 bg-black/30 px-3.5 py-3 flex items-center justify-between gap-3">
-            <div className="min-w-0">
-              <p className="text-xs font-semibold text-white">
-                Show in Vitro Marketplace
-              </p>
-              <p className="text-[11px] text-white/45 mt-0.5">
-                {isPublicInMarketplace
-                  ? 'Other people will see and buy this in the Marketplace once approved.'
-                  : 'Private to you — only you will own and see this after approval.'}
-              </p>
+          {/* Visibility & Star Price */}
+          <div className="rounded-lg border border-white/10 bg-black/30 px-3.5 py-3 space-y-3">
+            <div className="flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-xs font-semibold text-white">
+                  Show in Store
+                </p>
+                <p className="text-[11px] text-white/45 mt-0.5">
+                  {isPublicInMarketplace
+                    ? 'Other people will see and buy this with Stars in the Store once approved.'
+                    : 'Private to you — only you will own and see this after approval.'}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsPublicInMarketplace((v) => !v)}
+                className={`h-8 px-3 rounded-lg border text-xs font-semibold inline-flex items-center gap-1.5 shrink-0 transition-colors cursor-pointer ${
+                  isPublicInMarketplace
+                    ? 'bg-white text-black border-white'
+                    : 'bg-white/[0.06] text-white/75 border-white/15 hover:text-white'
+                }`}
+              >
+                {isPublicInMarketplace ? (
+                  <>
+                    <Eye className="w-3.5 h-3.5" />
+                    <span>Public</span>
+                  </>
+                ) : (
+                  <>
+                    <EyeOff className="w-3.5 h-3.5" />
+                    <span>Private</span>
+                  </>
+                )}
+              </button>
             </div>
-            <button
-              type="button"
-              onClick={() => setIsPublicInMarketplace((v) => !v)}
-              className={`h-8 px-3 rounded-lg border text-xs font-semibold inline-flex items-center gap-1.5 shrink-0 transition-colors cursor-pointer ${
-                isPublicInMarketplace
-                  ? 'bg-white text-black border-white'
-                  : 'bg-white/[0.06] text-white/75 border-white/15 hover:text-white'
-              }`}
-            >
-              {isPublicInMarketplace ? (
-                <>
-                  <Eye className="w-3.5 h-3.5" />
-                  <span>Public</span>
-                </>
-              ) : (
-                <>
-                  <EyeOff className="w-3.5 h-3.5" />
-                  <span>Private</span>
-                </>
-              )}
-            </button>
+
+            {isPublicInMarketplace && (
+              <div className="pt-2.5 border-t border-white/10 flex flex-wrap items-center justify-between gap-3">
+                <label htmlFor="acc-price" className="text-xs font-medium text-white/75">
+                  Store Price (Stars)
+                </label>
+                <div className="flex items-center gap-2">
+                  <img
+                    src="/stars.png"
+                    alt=""
+                    aria-hidden="true"
+                    className="w-4 h-4 object-contain shrink-0"
+                  />
+                  <input
+                    id="acc-price"
+                    type="number"
+                    min={0}
+                    max={5000}
+                    step={25}
+                    value={price}
+                    onChange={(e) => {
+                      const next = Number(e.target.value);
+                      setPrice(
+                        Number.isFinite(next) ? Math.max(0, Math.min(5000, Math.floor(next))) : 0,
+                      );
+                    }}
+                    className="w-24 h-8 px-2.5 rounded-lg discord-glass-input border text-xs font-semibold text-white tabular-nums focus:outline-none focus:border-white/40"
+                  />
+                </div>
+              </div>
+            )}
           </div>
 
           {feedbackError && (
@@ -662,7 +700,7 @@ export function ProfileAccessoriesTab({
                       <p className="text-xs text-white/45 mt-0.5 truncate">
                         {getAccessorySlotLabel(item.kind)} ·{' '}
                         {item.isPublicInMarketplace
-                          ? 'Visible in Marketplace'
+                          ? `Visible in Store (${item.price.toLocaleString()} Stars)`
                           : 'Private to you'}
                       </p>
                       {item.reviewNote && (

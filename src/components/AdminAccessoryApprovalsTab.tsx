@@ -103,7 +103,7 @@ export function AdminAccessoryApprovalsTab({
           Accessory Approvals
         </h1>
         <p className="mt-1 text-xs text-white/55">
-          Review custom profile accessory uploads from users. Approving grants ownership to the creator and publishes public items to the Vitro Marketplace.
+          Review custom profile accessory uploads from users. Approving grants ownership to the creator and publishes public items to the DM Store.
         </p>
       </div>
 
@@ -224,11 +224,15 @@ export function AdminAccessoryApprovalsTab({
                         </span>{' '}
                         (@{item.creatorUsername})
                       </p>
-                      <p className="text-[11px] text-white/45 mt-0.5 inline-flex items-center gap-1">
+                      <p className="text-[11px] text-white/45 mt-0.5 inline-flex items-center gap-1.5 flex-wrap">
                         {item.isPublicInMarketplace ? (
                           <>
                             <Eye className="w-3 h-3" />
-                            <span>Public in Vitro Marketplace on approval</span>
+                            <span>Public in Store on approval</span>
+                            <span className="inline-flex items-center gap-1 text-amber-200/90 font-semibold tabular-nums">
+                              · <img src="/stars.png" alt="" className="w-3 h-3 object-contain" />
+                              {item.price.toLocaleString()}
+                            </span>
                           </>
                         ) : (
                           <>

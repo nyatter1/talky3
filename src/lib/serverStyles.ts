@@ -673,6 +673,28 @@ export type ChannelBorderStyle = 'none' | 'subtle' | 'solid' | 'glow' | 'left-ba
 
 export type ChannelKind = 'text' | 'announcement' | 'media' | 'voice';
 
+export type ChannelPermissionKey =
+  | 'viewChannel'
+  | 'sendMessages'
+  | 'replyMessages'
+  | 'addReactions'
+  | 'attachFiles'
+  | 'embedLinks'
+  | 'createPolls'
+  | 'useSlashCommands'
+  | 'mentionEveryone'
+  | 'sendInLocked'
+  | 'manageMessages'
+  | 'pinMessages'
+  | 'connectVoice'
+  | 'speakVoice'
+  | 'videoVoice'
+  | 'screenShareVoice'
+  | 'muteVoiceMembers'
+  | 'disconnectVoiceMembers';
+
+export type ChannelPermissionOverwrite = Partial<Record<ChannelPermissionKey, boolean>>;
+
 export interface ServerChannelItem {
   id: string;
   type: 'channel';
@@ -707,6 +729,8 @@ export interface ServerChannelItem {
   allowedRoleIds?: string[];
   allowedUserIds?: string[];
   deniedRoleIds?: string[];
+  roleOverwrites?: Record<string, ChannelPermissionOverwrite>;
+  userOverwrites?: Record<string, ChannelPermissionOverwrite>;
   slowmodeSeconds?: number;
   welcomeMessage?: string;
   order: number;

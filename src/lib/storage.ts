@@ -120,6 +120,7 @@ export interface UserProfile {
   profileCloseAnimationId?: string | null;
   equippedBadgeIds?: string[];
   ownedAccessoryIds?: string[];
+  stars?: number;
   equippedGuildTagServerId?: string | null;
   profileLinks?: ProfileLinkItem[];
   profileWidgets?: ProfileWidgetItem[];
@@ -154,6 +155,7 @@ export const AVATAR_COLORS = [
 ];
 
 export const DEFAULT_CROP: MediaCrop = { scale: 1, x: 0, y: 0 };
+export const DEFAULT_STARTING_STARS = 1000;
 
 const SESSION_USER_ID_KEY = 'talky_v3_current_user_id_v1';
 const SESSION_USER_CACHE_KEY = 'talky_v3_current_user_cache_v1';
@@ -358,6 +360,10 @@ export function normalizeUserProfile(raw: Partial<UserProfile> & { id: string })
         : null,
     equippedBadgeIds: normalizeIdList(raw.equippedBadgeIds, 7),
     ownedAccessoryIds: normalizeIdList(raw.ownedAccessoryIds),
+    stars:
+      typeof raw.stars === 'number' && Number.isFinite(raw.stars)
+        ? Math.max(0, Math.floor(raw.stars))
+        : DEFAULT_STARTING_STARS,
     equippedGuildTagServerId:
       typeof raw.equippedGuildTagServerId === 'string' &&
       raw.equippedGuildTagServerId.trim()
@@ -445,6 +451,10 @@ function saveSessionCache(user: UserProfile): void {
   } catch {
     // Ignore local cache quota issues since live RTDB is source of truth
   }
+}
+
+export function syncUserProfileLocalCache(user: UserProfile): void {
+  saveSessionCache(user);
 }
 
 export function clearSessionCache(): void {
@@ -574,7 +584,7 @@ export function subscribeToUser(
   });
 }
 
-export const BETA_MAX_ACCOUNTS = 30;
+export const BETA_MAX_ACCOUNTS = 40;
 
 export function countHumanAccountsFromVal(val: unknown): number {
   if (!val || typeof val !== 'object') return 0;
@@ -690,6 +700,7 @@ export async function createAccount(params: {
       profileAnimationId: null,
       profileCloseAnimationId: null,
       ownedAccessoryIds: [],
+      stars: DEFAULT_STARTING_STARS,
       privacy: { ...DEFAULT_PRIVACY_SETTINGS },
       createdAt: now,
       updatedAt: now,
@@ -894,6 +905,12 @@ export async function updateUserProfile(
       ownedAccessoryIds: normalizeIdList(
         updated.ownedAccessoryIds ?? previousUser.ownedAccessoryIds,
       ),
+      stars:
+        typeof updated.stars === 'number' && Number.isFinite(updated.stars)
+          ? Math.max(0, Math.floor(updated.stars))
+          : typeof previousUser.stars === 'number' && Number.isFinite(previousUser.stars)
+            ? Math.max(0, Math.floor(previousUser.stars))
+            : DEFAULT_STARTING_STARS,
       equippedGuildTagServerId:
         typeof updated.equippedGuildTagServerId === 'string' &&
         updated.equippedGuildTagServerId.trim()

@@ -40,6 +40,7 @@ import {
   Radio,
   Search,
   Settings,
+  ShoppingBag,
   Smile,
   Snowflake,
   Sparkles,
@@ -56,6 +57,7 @@ import {
 import { useSnowMode, type SnowMode } from '../lib/snowfall';
 import {
   DEFAULT_CROP,
+  DEFAULT_STARTING_STARS,
   USER_STATUS_OPTIONS,
   updateUserStatus,
   type UserProfile,
@@ -95,6 +97,7 @@ import {
   getDmChannelId,
   getSharedServers,
   hideDmThread,
+  markDmDelivered,
   openOrCreateDmThread,
   recordDmMessageActivity,
   removeFriend,
@@ -114,6 +117,10 @@ import {
   canManageChannels,
   canPinMessages,
   canTimeoutMembers,
+  canUserConnectVoice,
+  canUserScreenShareInVoice,
+  canUserSpeakInVoice,
+  canUserVideoInVoice,
   canUserViewChannel,
   getMemberHoistedRole,
   getMemberRoles,
@@ -227,6 +234,8 @@ import {
   type ContextMenuState,
 } from './ContextMenu';
 import type { ServerSettingsTab } from './ServerSettingsPage';
+import type { SettingsTab } from './SettingsPage';
+import { VitroMarketplaceView } from './VitroMarketplaceView';
 
 interface AppShellPageProps {
   user: UserProfile;
@@ -238,13 +247,15 @@ interface AppShellPageProps {
   globalBadges?: GlobalBadge[];
   globalRanks?: GlobalRank[];
   activeChannelId?: string | null;
+  openDmStoreNonce?: number;
+  onUserUpdated?: (updated: UserProfile) => void;
   onSelectChannel?: (channelId: string | null) => void;
   onSelectServer: (serverId: string) => void;
   onServerCreated: (server: ServerProfile) => void;
   onSwitchAccount: (userId: string) => void;
   onAccountAdded: (user: UserProfile) => void;
   onRemoveAccount: (userId: string) => void;
-  onOpenSettings: () => void;
+  onOpenSettings: (initialTab?: SettingsTab) => void;
   onOpenServerSettings: (initialTab?: ServerSettingsTab) => void;
   customAccessories?: CustomAccessoryRecord[];
 }
@@ -378,11 +389,16 @@ const SelfUserDock = memo(function SelfUserDock({
   const selfNameplate = getNameplateById(user.nameplateId);
   const selfNamePres = buildUserNamePresentation(user.nameStyle, { compact: true });
 
+  const userStars =
+    typeof user.stars === 'number' && Number.isFinite(user.stars)
+      ? Math.max(0, Math.floor(user.stars))
+      : DEFAULT_STARTING_STARS;
+
   return (
     <div
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
-      className="relative h-[52px] shrink-0 px-2.5 discord-glass-dock hidden md:flex items-center justify-between gap-2"
+      className="relative min-h-[58px] py-1.5 shrink-0 px-2.5 discord-glass-dock hidden md:flex items-center justify-between gap-2"
     >
       <NameplateBackdrop
         nameplate={selfNameplate}
@@ -428,6 +444,14 @@ const SelfUserDock = memo(function SelfUserDock({
             <p className="text-[11px] text-white/65 leading-tight truncate">
               {STATUS_LABELS[status]}
             </p>
+            <div className="mt-0.5 flex items-center gap-1 text-[11px] font-semibold text-amber-200/95 leading-tight tabular-nums">
+              <img
+                src="/stars.png"
+                alt="Stars"
+                className="w-3.5 h-3.5 object-contain shrink-0"
+              />
+              <span>{userStars.toLocaleString()}</span>
+            </div>
           </div>
         </button>
       </Tooltip>
@@ -492,6 +516,8 @@ export function AppShellPage({
   globalBadges = [],
   globalRanks,
   activeChannelId: controlledChannelId,
+  openDmStoreNonce = 0,
+  onUserUpdated,
   onSelectChannel,
   onSelectServer,
   onServerCreated,
@@ -500,7 +526,7 @@ export function AppShellPage({
   onRemoveAccount,
   onOpenSettings,
   onOpenServerSettings,
-  customAccessories: _customAccessories,
+  customAccessories = [],
 }: AppShellPageProps) {
   const resolvedGlobalRanks = globalRanks ?? getCachedGlobalRanks();
   const [activeSpace, setActiveSpace] = useState<ActiveSpace>('server');
@@ -607,7 +633,7 @@ export function AppShellPage({
 
   const [allUsers, setAllUsers] = useState<UserProfile[]>([]);
   const [socialState, setSocialState] = useState<SocialState>(EMPTY_SOCIAL_STATE);
-  const [dmView, setDmView] = useState<'friends' | 'chat'>('friends');
+  const [dmView, setDmView] = useState<'friends' | 'chat' | 'store'>('friends');
   const [activeDmPeerId, setActiveDmPeerId] = useState<string | null>(null);
   const [hoveredDmId, setHoveredDmId] = useState<string | null>(null);
   const [dmSidebarSearch, setDmSidebarSearch] = useState('');
@@ -632,10 +658,12 @@ export function AppShellPage({
   const searchInputRef = useRef<HTMLInputElement>(null);
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
   const pendingJumpChannelIdRef = useRef<string | null>(null);
+  const handledStoreNonceRef = useRef<number>(0);
 
   const sessionStartRef = useRef<number>(Date.now());
   const notifiedMsgIdsRef = useRef<Set<string>>(new Set());
   const notifiedDmKeysRef = useRef<Set<string>>(new Set());
+  const markedDmDeliveredRef = useRef<Record<string, number>>({});
   const initializedChannelKeysRef = useRef<Set<string>>(new Set());
   const toastTimersRef = useRef<Map<string, number>>(new Map());
   const serversRef = useRef(servers);
@@ -698,6 +726,7 @@ export function AppShellPage({
     setLastSeenMap(loadChannelLastSeenMap(user.id));
     notifiedMsgIdsRef.current.clear();
     notifiedDmKeysRef.current.clear();
+    markedDmDeliveredRef.current = {};
     initializedChannelKeysRef.current.clear();
     for (const timer of toastTimersRef.current.values()) {
       window.clearTimeout(timer);
@@ -708,6 +737,16 @@ export function AppShellPage({
     setDmView('friends');
     setSocialError('');
   }, [user.id]);
+
+  useEffect(() => {
+    if (!openDmStoreNonce || openDmStoreNonce === handledStoreNonceRef.current) return;
+    handledStoreNonceRef.current = openDmStoreNonce;
+    setActiveSpace('dms');
+    setDmView('store');
+    setSelectedMemberId(null);
+    setServerMenuOpen(false);
+    setMobilePanel('chat');
+  }, [openDmStoreNonce]);
 
   useEffect(() => {
     return () => {
@@ -1234,12 +1273,17 @@ export function AppShellPage({
     };
   }, [watchTargetsKey, user.id]);
 
-  // Live Direct Message toast & desktop notifications
+  // Live Direct Message delivered receipts, toasts & desktop notifications
   useEffect(() => {
     if (!user?.id) return;
     for (const thread of visibleDmThreads) {
       if (!thread.lastMessageSenderId || thread.lastMessageSenderId === user.id) continue;
       if (!thread.lastMessageAt) continue;
+
+      if ((markedDmDeliveredRef.current[thread.dmId] ?? 0) < thread.lastMessageAt) {
+        markedDmDeliveredRef.current[thread.dmId] = thread.lastMessageAt;
+        void markDmDelivered(thread.dmId, user.id, thread.lastMessageAt);
+      }
 
       const dmKey = `${thread.dmId}_${thread.lastMessageAt}`;
       if (notifiedDmKeysRef.current.has(dmKey)) continue;
@@ -3500,6 +3544,24 @@ export function AppShellPage({
 
               <button
                 type="button"
+                onClick={() => {
+                  setDmView('store');
+                  setMobilePanel('chat');
+                }}
+                className={`w-full px-2.5 py-2 rounded-lg text-[14px] font-medium flex items-center justify-between gap-2 transition-colors cursor-pointer ${
+                  dmView === 'store'
+                    ? 'bg-white/[0.14] text-white font-semibold'
+                    : 'text-white/70 hover:text-white hover:bg-white/[0.07]'
+                }`}
+              >
+                <span className="flex items-center gap-2.5 min-w-0">
+                  <ShoppingBag className="w-4 h-4 shrink-0" />
+                  <span className="truncate">Store</span>
+                </span>
+              </button>
+
+              <button
+                type="button"
                 onClick={() => setRecap2026Open(true)}
                 className="w-full px-2.5 py-2 rounded-lg border border-white/15 bg-white/[0.06] hover:bg-white/[0.12] text-[13px] font-semibold text-white flex items-center justify-between gap-2 transition-colors cursor-pointer"
               >
@@ -4022,6 +4084,9 @@ export function AppShellPage({
                         : []
                     }
                     unreadMentions={unreadMentionsByChannel[`${server.id}/${item.id}`] ?? 0}
+                    voiceLocked={
+                      item.kind === 'voice' && !canUserConnectVoice(user, server, item)
+                    }
                     rowStyle={theme.channelRowStyle}
                     accentColor={theme.accentColor}
                     compact={theme.compactMode}
@@ -4032,13 +4097,20 @@ export function AppShellPage({
                       if (consumeLongPressClick() || hasRecentLongPress()) return;
                       setActiveChannelId(item.id);
                       setMobilePanel('chat');
-                      if (item.kind === 'voice') {
-                        void voice.joinChannel({
-                          serverId: server.id,
-                          serverName: server.name,
-                          channelId: item.id,
-                          channelName: item.name,
-                        });
+                      if (item.kind === 'voice' && canUserConnectVoice(user, server, item)) {
+                        void voice.joinChannel(
+                          {
+                            serverId: server.id,
+                            serverName: server.name,
+                            channelId: item.id,
+                            channelName: item.name,
+                          },
+                          {
+                            canSpeak: canUserSpeakInVoice(user, server, item),
+                            canVideo: canUserVideoInVoice(user, server, item),
+                            canScreenShare: canUserScreenShareInVoice(user, server, item),
+                          },
+                        );
                       }
                     }}
                     editable={canEditChannels}
@@ -4211,7 +4283,7 @@ export function AppShellPage({
           }}
           onCycleSnow={cycleSnowMode}
           onOpenSwitcher={() => setAccountSwitcherOpen(true)}
-          onOpenSettings={onOpenSettings}
+          onOpenSettings={() => onOpenSettings()}
         />
       </aside>
       </div>
@@ -4336,6 +4408,36 @@ export function AppShellPage({
             }}
             onCreateServer={() => setCreateServerOpen(true)}
           />
+        ) : activeSpace === 'dms' && dmView === 'store' ? (
+          <div className="flex-1 min-h-0 flex flex-col">
+            <div className="min-h-12 shrink-0 px-3 sm:px-4 pt-[env(safe-area-inset-top)] discord-glass-header flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setMobilePanel('browse')}
+                aria-label="Open navigation"
+                className="md:hidden w-10 h-10 -ml-1 rounded-lg flex items-center justify-center text-white/80 hover:text-white hover:bg-white/[0.08] shrink-0 cursor-pointer"
+              >
+                <ChevronLeft className="w-5 h-5" />
+              </button>
+              <ShoppingBag className="w-4 h-4 text-white/85 shrink-0" />
+              <span className="text-[15px] font-semibold text-white truncate">
+                Store
+              </span>
+            </div>
+            <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-6">
+              <div className="max-w-5xl mx-auto">
+                <VitroMarketplaceView
+                  user={user}
+                  customAccessories={customAccessories}
+                  globalBadges={globalBadges}
+                  globalRanks={resolvedGlobalRanks}
+                  guildTag={resolveGuildTagForUser(user)}
+                  onUserUpdated={(updated) => onUserUpdated?.(updated)}
+                  onOpenMyAccessories={() => onOpenSettings('profile-accessories')}
+                />
+              </div>
+            </div>
+          </div>
         ) : activeSpace === 'dms' && (dmView === 'friends' || !activeDmPeer || !activeDmId) ? (
           <FriendsView
             user={user}

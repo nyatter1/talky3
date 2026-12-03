@@ -66,7 +66,6 @@ import {
   type CustomAccessoryKind,
   type CustomAccessoryRecord,
 } from '../lib/customAccessories';
-import { VitroMarketplaceView } from './VitroMarketplaceView';
 import { ProfileAccessoriesTab } from './ProfileAccessoriesTab';
 import { OwnedMarketplaceAccessoriesTab } from './OwnedMarketplaceAccessoriesTab';
 import { AdminAccessoryApprovalsTab } from './AdminAccessoryApprovalsTab';
@@ -156,6 +155,8 @@ interface SettingsPageProps {
   globalBadges?: GlobalBadge[];
   globalRanks?: GlobalRank[];
   customAccessories?: CustomAccessoryRecord[];
+  initialTab?: SettingsTab | null;
+  onOpenStore?: () => void;
   onUserUpdated: (updated: UserProfile) => void;
   onSwitchAccount?: (userId: string) => void;
   onAccountAdded?: (user: UserProfile) => void;
@@ -163,7 +164,7 @@ interface SettingsPageProps {
   onClose: () => void;
 }
 
-type SettingsTab =
+export type SettingsTab =
   | 'my-account'
   | 'profiles'
   | 'name-styles'
@@ -171,7 +172,6 @@ type SettingsTab =
   | 'privacy'
   | 'switch-accounts'
   | 'install-app'
-  | 'vitro-marketplace'
   | 'profile-accessories'
   | 'owned-marketplace-accessories'
   | 'avatar-decorations'
@@ -214,6 +214,8 @@ export function SettingsPage({
   globalBadges = [],
   globalRanks,
   customAccessories: propCustomAccessories,
+  initialTab,
+  onOpenStore,
   onUserUpdated,
   onSwitchAccount,
   onAccountAdded,
@@ -234,7 +236,14 @@ export function SettingsPage({
   );
   const { isInstalled: isAppInstalled } = usePWAInstall();
   const [devMode] = useDeveloperMode();
-  const [activeTab, setActiveTab] = useState<SettingsTab>('my-account');
+  const [activeTab, setActiveTab] = useState<SettingsTab>(initialTab || 'my-account');
+
+  useEffect(() => {
+    if (initialTab) {
+      setActiveTab(initialTab);
+      setMobileShowNav(false);
+    }
+  }, [initialTab]);
   const [profileSectionTab, setProfileSectionTab] = useState<
     'identity' | 'appearance' | 'links-widgets' | 'status-badges'
   >('identity');
@@ -1023,7 +1032,6 @@ export function SettingsPage({
     privacy: 'Privacy & Safety',
     'switch-accounts': 'Switch Accounts',
     'install-app': 'Install App',
-    'vitro-marketplace': 'Vitro Marketplace',
     'profile-accessories': 'Profile Accessories',
     'owned-marketplace-accessories': 'Owned Marketplace Accessories',
     'avatar-decorations': 'Avatar Decorations',
@@ -1158,11 +1166,6 @@ export function SettingsPage({
       {
         title: 'Vitro Collectibles',
         items: [
-          {
-            id: 'vitro-marketplace',
-            label: 'Vitro Marketplace',
-            keywords: 'marketplace shop store buy accessories community custom',
-          },
           {
             id: 'profile-accessories',
             label: 'Profile Accessories',
@@ -4479,19 +4482,6 @@ export function SettingsPage({
               />
             )}
 
-            {activeTab === 'vitro-marketplace' && (
-              <VitroMarketplaceView
-                user={user}
-                customAccessories={customAccessories}
-                globalBadges={globalBadges}
-                globalRanks={resolvedGlobalRanks}
-                guildTag={previewGuildTag}
-                onUserUpdated={onUserUpdated}
-                onEquipInDraft={syncEquippedAccessoryInDraft}
-                onOpenMyAccessories={() => selectTab('profile-accessories')}
-              />
-            )}
-
             {activeTab === 'profile-accessories' && (
               <ProfileAccessoriesTab
                 user={user}
@@ -4513,7 +4503,7 @@ export function SettingsPage({
                 guildTag={previewGuildTag}
                 onUserUpdated={onUserUpdated}
                 onEquipInDraft={syncEquippedAccessoryInDraft}
-                onOpenMarketplace={() => selectTab('vitro-marketplace')}
+                onOpenMarketplace={onOpenStore}
               />
             )}
 

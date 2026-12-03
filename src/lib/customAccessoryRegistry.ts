@@ -6,6 +6,8 @@ export type CustomAccessoryKind =
 
 export type CustomAccessoryStatus = 'pending' | 'approved' | 'declined';
 
+export const DEFAULT_CUSTOM_ACCESSORY_PRICE = 150;
+
 export interface CustomAccessoryRecord {
   id: string;
   kind: CustomAccessoryKind;
@@ -15,6 +17,7 @@ export interface CustomAccessoryRecord {
   assetUrl: string;
   assetType: 'image' | 'video';
   palette: string;
+  price: number;
   creatorId: string;
   creatorUsername: string;
   creatorDisplayName: string;

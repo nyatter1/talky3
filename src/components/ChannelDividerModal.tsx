@@ -12,6 +12,7 @@ import {
   Image as ImageIcon,
   Lock,
   Megaphone,
+  Minus,
   Palette,
   Search,
   Settings,
@@ -23,7 +24,11 @@ import {
   X,
 } from 'lucide-react';
 import type { UserProfile } from '../lib/storage';
-import type { ServerRole } from '../lib/roles';
+import {
+  TEXT_CHANNEL_OVERWRITE_ITEMS,
+  VOICE_CHANNEL_OVERWRITE_ITEMS,
+  type ServerRole,
+} from '../lib/roles';
 import {
   createDefaultChannelItem,
   createDefaultDividerItem,
@@ -42,6 +47,8 @@ import {
   type ChannelBorderStyle,
   type ChannelIconType,
   type ChannelKind,
+  type ChannelPermissionKey,
+  type ChannelPermissionOverwrite,
   type DividerIconType,
   type DividerStyleType,
   type ServerChannelItem,
@@ -139,6 +146,11 @@ export function ChannelDividerModal({
   );
 
   const [memberSearch, setMemberSearch] = useState('');
+  const [overwriteTarget, setOverwriteTarget] = useState<{
+    kind: 'role' | 'member';
+    id: string;
+  } | null>(() => (roles.length > 0 ? { kind: 'role', id: roles[0].id } : null));
+  const [overwriteMemberSearch, setOverwriteMemberSearch] = useState('');
   const [previewCollapsed, setPreviewCollapsed] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -1410,6 +1422,332 @@ export function ChannelDividerModal({
                         </div>
                       )}
                     </div>
+
+                    {/* Granular Channel Permission Overwrites (Roles & Members) */}
+                    {(() => {
+                      const overwriteItems =
+                        channelDraft.kind === 'voice'
+                          ? VOICE_CHANNEL_OVERWRITE_ITEMS
+                          : TEXT_CHANNEL_OVERWRITE_ITEMS;
+                      const roleOverwrites = channelDraft.roleOverwrites || {};
+                      const userOverwrites = channelDraft.userOverwrites || {};
+
+                      const activeTarget =
+                        overwriteTarget &&
+                        ((overwriteTarget.kind === 'role' &&
+                          roles.some((r) => r.id === overwriteTarget.id)) ||
+                          (overwriteTarget.kind === 'member' &&
+                            members.some((m) => m.id === overwriteTarget.id)))
+                          ? overwriteTarget
+                          : roles.length > 0
+                            ? { kind: 'role' as const, id: roles[0].id }
+                            : members.length > 0
+                              ? { kind: 'member' as const, id: members[0].id }
+                              : null;
+
+                      const activeMap: ChannelPermissionOverwrite = activeTarget
+                        ? activeTarget.kind === 'role'
+                          ? roleOverwrites[activeTarget.id] || {}
+                          : userOverwrites[activeTarget.id] || {}
+                        : {};
+
+                      const setOverwriteValue = (
+                        key: ChannelPermissionKey,
+                        nextVal: boolean | undefined,
+                      ) => {
+                        if (!activeTarget) return;
+                        setChannelDraft((prev) => {
+                          if (activeTarget.kind === 'role') {
+                            const currAll = { ...(prev.roleOverwrites || {}) };
+                            const currEntry: ChannelPermissionOverwrite = {
+                              ...(currAll[activeTarget.id] || {}),
+                            };
+                            if (typeof nextVal === 'boolean') {
+                              currEntry[key] = nextVal;
+                            } else {
+                              delete currEntry[key];
+                            }
+                            if (Object.keys(currEntry).length === 0) {
+                              delete currAll[activeTarget.id];
+                            } else {
+                              currAll[activeTarget.id] = currEntry;
+                            }
+                            return { ...prev, roleOverwrites: currAll };
+                          }
+
+                          const currAll = { ...(prev.userOverwrites || {}) };
+                          const currEntry: ChannelPermissionOverwrite = {
+                            ...(currAll[activeTarget.id] || {}),
+                          };
+                          if (typeof nextVal === 'boolean') {
+                            currEntry[key] = nextVal;
+                          } else {
+                            delete currEntry[key];
+                          }
+                          if (Object.keys(currEntry).length === 0) {
+                            delete currAll[activeTarget.id];
+                          } else {
+                            currAll[activeTarget.id] = currEntry;
+                          }
+                          return { ...prev, userOverwrites: currAll };
+                        });
+                      };
+
+                      const clearActiveTargetOverwrites = () => {
+                        if (!activeTarget) return;
+                        setChannelDraft((prev) => {
+                          if (activeTarget.kind === 'role') {
+                            const nextAll = { ...(prev.roleOverwrites || {}) };
+                            delete nextAll[activeTarget.id];
+                            return { ...prev, roleOverwrites: nextAll };
+                          }
+                          const nextAll = { ...(prev.userOverwrites || {}) };
+                          delete nextAll[activeTarget.id];
+                          return { ...prev, userOverwrites: nextAll };
+                        });
+                      };
+
+                      const filteredOverwriteMembers = members.filter((m) => {
+                        const q = overwriteMemberSearch.trim().toLowerCase();
+                        if (!q) return true;
+                        return (
+                          m.displayName.toLowerCase().includes(q) ||
+                          m.username.toLowerCase().includes(q)
+                        );
+                      });
+
+                      const selectedRole =
+                        activeTarget?.kind === 'role'
+                          ? roles.find((r) => r.id === activeTarget.id) || null
+                          : null;
+                      const selectedMember =
+                        activeTarget?.kind === 'member'
+                          ? members.find((m) => m.id === activeTarget.id) || null
+                          : null;
+
+                      return (
+                        <div className="mac-glass-subtle rounded-xl border border-white/12 p-4 space-y-4">
+                          <div className="flex flex-wrap items-start justify-between gap-2">
+                            <div>
+                              <span className="block text-xs font-semibold text-white">
+                                {channelDraft.kind === 'voice'
+                                  ? 'Voice & Channel Permission Overwrites'
+                                  : 'Channel Permission Overwrites'}
+                              </span>
+                              <p className="text-[11px] text-white/45 mt-0.5">
+                                Override server role defaults per role or member for this{' '}
+                                {channelDraft.kind === 'voice' ? 'voice channel' : 'channel'}.
+                              </p>
+                            </div>
+                            {activeTarget && Object.keys(activeMap).length > 0 && (
+                              <button
+                                type="button"
+                                onClick={clearActiveTargetOverwrites}
+                                className="px-2.5 py-1 rounded-md bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-[11px] font-medium text-white/75 hover:text-white cursor-pointer"
+                              >
+                                Reset Selected
+                              </button>
+                            )}
+                          </div>
+
+                          {roles.length === 0 && members.length === 0 ? (
+                            <p className="text-[11px] text-white/40">
+                              No roles or members found to customize yet.
+                            </p>
+                          ) : (
+                            <div className="space-y-3">
+                              {/* Role targets */}
+                              {roles.length > 0 && (
+                                <div className="space-y-1.5">
+                                  <span className="block text-[10px] font-bold uppercase tracking-wider text-white/50">
+                                    Roles
+                                  </span>
+                                  <div className="flex flex-wrap gap-1.5">
+                                    {roles.map((role) => {
+                                      const selected =
+                                        activeTarget?.kind === 'role' &&
+                                        activeTarget.id === role.id;
+                                      const count = Object.keys(
+                                        roleOverwrites[role.id] || {},
+                                      ).length;
+                                      return (
+                                        <button
+                                          key={role.id}
+                                          type="button"
+                                          onClick={() =>
+                                            setOverwriteTarget({ kind: 'role', id: role.id })
+                                          }
+                                          className={`px-2.5 py-1 rounded-lg border text-[11px] font-semibold flex items-center gap-1.5 cursor-pointer transition-colors ${
+                                            selected
+                                              ? 'bg-white/[0.16] border-white/45 text-white'
+                                              : 'bg-black/35 border-white/10 text-white/65 hover:text-white'
+                                          }`}
+                                        >
+                                          <span
+                                            className="w-2 h-2 rounded-full shrink-0"
+                                            style={{ backgroundColor: role.colorStart }}
+                                          />
+                                          <RoleIconGlyph
+                                            icon={role.icon}
+                                            color={role.colorStart}
+                                            className="w-3 h-3"
+                                          />
+                                          <span>{role.name}</span>
+                                          {count > 0 && (
+                                            <span className="px-1 rounded bg-white/15 text-[9.5px] tabular-nums">
+                                              {count}
+                                            </span>
+                                          )}
+                                        </button>
+                                      );
+                                    })}
+                                  </div>
+                                </div>
+                              )}
+
+                              {/* Member targets */}
+                              {members.length > 0 && (
+                                <div className="space-y-1.5">
+                                  <div className="flex flex-wrap items-center justify-between gap-2">
+                                    <span className="text-[10px] font-bold uppercase tracking-wider text-white/50">
+                                      Members
+                                    </span>
+                                    <input
+                                      type="text"
+                                      value={overwriteMemberSearch}
+                                      onChange={(e) =>
+                                        setOverwriteMemberSearch(e.target.value)
+                                      }
+                                      placeholder="Filter members..."
+                                      className="h-7 px-2.5 rounded-md discord-glass-input border text-[11px] text-white placeholder:text-white/35 w-44"
+                                    />
+                                  </div>
+                                  <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto pr-0.5">
+                                    {filteredOverwriteMembers.map((m) => {
+                                      const selected =
+                                        activeTarget?.kind === 'member' &&
+                                        activeTarget.id === m.id;
+                                      const count = Object.keys(
+                                        userOverwrites[m.id] || {},
+                                      ).length;
+                                      return (
+                                        <button
+                                          key={m.id}
+                                          type="button"
+                                          onClick={() =>
+                                            setOverwriteTarget({ kind: 'member', id: m.id })
+                                          }
+                                          className={`px-2 py-1 rounded-lg border text-[11px] font-medium flex items-center gap-1.5 cursor-pointer transition-colors ${
+                                            selected
+                                              ? 'bg-white/[0.16] border-white/45 text-white'
+                                              : 'bg-black/35 border-white/10 text-white/65 hover:text-white'
+                                          }`}
+                                        >
+                                          <AvatarMedia
+                                            avatarUrl={m.avatarUrl}
+                                            avatarColor={m.avatarColor}
+                                            avatarCrop={m.avatarCrop}
+                                            sizeClass="w-4 h-4"
+                                            logoClass="w-3 h-3"
+                                          />
+                                          <span className="truncate max-w-[110px]">
+                                            {m.displayName || m.username}
+                                          </span>
+                                          {count > 0 && (
+                                            <span className="px-1 rounded bg-white/15 text-[9.5px] tabular-nums">
+                                              {count}
+                                            </span>
+                                          )}
+                                        </button>
+                                      );
+                                    })}
+                                  </div>
+                                </div>
+                              )}
+
+                              {/* Tri-state overwrite matrix */}
+                              {activeTarget && (
+                                <div className="pt-2 border-t border-white/[0.08] space-y-2">
+                                  <p className="text-[11px] text-white/70">
+                                    Editing permissions for{' '}
+                                    <span className="font-semibold text-white">
+                                      {selectedRole
+                                        ? `@${selectedRole.name}`
+                                        : selectedMember
+                                          ? `@${selectedMember.username}`
+                                          : 'Target'}
+                                    </span>
+                                  </p>
+                                  <div className="space-y-1.5">
+                                    {overwriteItems.map((perm) => {
+                                      const val = activeMap[perm.key];
+                                      return (
+                                        <div
+                                          key={perm.key}
+                                          className="rounded-lg bg-black/30 border border-white/[0.07] px-3 py-2 flex items-center justify-between gap-3"
+                                        >
+                                          <div className="min-w-0">
+                                            <p className="text-xs font-medium text-white">
+                                              {perm.label}
+                                            </p>
+                                            <p className="text-[10.5px] text-white/45 leading-snug">
+                                              {perm.description}
+                                            </p>
+                                          </div>
+                                          <div className="flex items-center gap-0.5 bg-black/45 border border-white/10 rounded-lg p-0.5 shrink-0">
+                                            <button
+                                              type="button"
+                                              title="Deny"
+                                              aria-label={`Deny ${perm.label}`}
+                                              onClick={() => setOverwriteValue(perm.key, false)}
+                                              className={`w-7 h-6 rounded flex items-center justify-center transition-colors cursor-pointer ${
+                                                val === false
+                                                  ? 'bg-rose-500/30 text-rose-200 border border-rose-400/50'
+                                                  : 'text-white/45 hover:text-rose-200'
+                                              }`}
+                                            >
+                                              <X className="w-3.5 h-3.5" />
+                                            </button>
+                                            <button
+                                              type="button"
+                                              title="Inherit from Role"
+                                              aria-label={`Inherit ${perm.label}`}
+                                              onClick={() =>
+                                                setOverwriteValue(perm.key, undefined)
+                                              }
+                                              className={`w-7 h-6 rounded flex items-center justify-center transition-colors cursor-pointer ${
+                                                val === undefined
+                                                  ? 'bg-white/[0.16] text-white border border-white/25'
+                                                  : 'text-white/45 hover:text-white'
+                                              }`}
+                                            >
+                                              <Minus className="w-3.5 h-3.5" />
+                                            </button>
+                                            <button
+                                              type="button"
+                                              title="Allow"
+                                              aria-label={`Allow ${perm.label}`}
+                                              onClick={() => setOverwriteValue(perm.key, true)}
+                                              className={`w-7 h-6 rounded flex items-center justify-center transition-colors cursor-pointer ${
+                                                val === true
+                                                  ? 'bg-emerald-500/30 text-emerald-200 border border-emerald-400/50'
+                                                  : 'text-white/45 hover:text-emerald-200'
+                                              }`}
+                                            >
+                                              <Check className="w-3.5 h-3.5" />
+                                            </button>
+                                          </div>
+                                        </div>
+                                      );
+                                    })}
+                                  </div>
+                                </div>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })()}
                   </div>
                 ) : (
                   /* Slowmode Section */

@@ -3,6 +3,7 @@ import { isAdminUser, isSuperAdmin } from './badges';
 import { getUserGlobalHierarchyLevel, getUserGlobalRankPermissions } from './ranks';
 import {
   buildServerNameTextPresentation,
+  type ChannelPermissionKey,
   type ServerChannelItem,
   type ServerTextStyle,
 } from './serverStyles';
@@ -32,6 +33,12 @@ export interface ServerRolePermissions {
   createPolls: boolean;
   useSlashCommands: boolean;
   mentionEveryone: boolean;
+  connectVoice: boolean;
+  speakVoice: boolean;
+  videoVoice: boolean;
+  screenShareVoice: boolean;
+  muteVoiceMembers: boolean;
+  disconnectVoiceMembers: boolean;
   administrator: boolean;
   manageServer: boolean;
   manageRoles: boolean;
@@ -89,7 +96,7 @@ export const ROLE_PERMISSION_ITEMS: {
   key: keyof ServerRolePermissions;
   label: string;
   description: string;
-  category: 'basic' | 'moderation' | 'admin';
+  category: 'basic' | 'voice' | 'moderation' | 'admin';
 }[] = [
   {
     key: 'viewChannels',
@@ -156,6 +163,42 @@ export const ROLE_PERMISSION_ITEMS: {
     label: 'Mention @everyone & @here',
     description: 'Ping all or active members in a channel using @everyone and @here.',
     category: 'basic',
+  },
+  {
+    key: 'connectVoice',
+    label: 'Connect to Voice Channels',
+    description: 'Join voice channels and listen to voice conversations.',
+    category: 'voice',
+  },
+  {
+    key: 'speakVoice',
+    label: 'Speak in Voice Channels',
+    description: 'Unmute and transmit voice audio inside voice channels.',
+    category: 'voice',
+  },
+  {
+    key: 'videoVoice',
+    label: 'Camera Video',
+    description: 'Turn on webcam video in voice channels.',
+    category: 'voice',
+  },
+  {
+    key: 'screenShareVoice',
+    label: 'Share Screen & Stream',
+    description: 'Share your screen or stream video up to 4K inside voice channels.',
+    category: 'voice',
+  },
+  {
+    key: 'muteVoiceMembers',
+    label: 'Mute Members in Voice',
+    description: 'Force-mute lower-ranked members in voice channels.',
+    category: 'voice',
+  },
+  {
+    key: 'disconnectVoiceMembers',
+    label: 'Disconnect Members from Voice',
+    description: 'Disconnect lower-ranked members from active voice channels.',
+    category: 'voice',
   },
   {
     key: 'sendInLocked',
@@ -255,6 +298,12 @@ export const DEFAULT_ROLE_PERMISSIONS: ServerRolePermissions = {
   createPolls: true,
   useSlashCommands: true,
   mentionEveryone: false,
+  connectVoice: true,
+  speakVoice: true,
+  videoVoice: true,
+  screenShareVoice: true,
+  muteVoiceMembers: false,
+  disconnectVoiceMembers: false,
   administrator: false,
   manageServer: false,
   manageRoles: false,
@@ -283,6 +332,12 @@ const ALL_TRUE_PERMISSIONS: ServerRolePermissions = {
   createPolls: true,
   useSlashCommands: true,
   mentionEveryone: true,
+  connectVoice: true,
+  speakVoice: true,
+  videoVoice: true,
+  screenShareVoice: true,
+  muteVoiceMembers: true,
+  disconnectVoiceMembers: true,
   administrator: true,
   manageServer: true,
   manageRoles: true,
@@ -311,6 +366,12 @@ const ALL_FALSE_PERMISSIONS: ServerRolePermissions = {
   createPolls: false,
   useSlashCommands: false,
   mentionEveryone: false,
+  connectVoice: false,
+  speakVoice: false,
+  videoVoice: false,
+  screenShareVoice: false,
+  muteVoiceMembers: false,
+  disconnectVoiceMembers: false,
   administrator: false,
   manageServer: false,
   manageRoles: false,
@@ -606,7 +667,9 @@ export function isPrivilegedStaffRole(role: ServerRole | null | undefined): bool
       p.assignRoles ||
       p.kickMembers ||
       p.timeoutMembers ||
-      p.manageOnboarding,
+      p.manageOnboarding ||
+      p.muteVoiceMembers ||
+      p.disconnectVoiceMembers,
   );
 }
 
@@ -644,6 +707,12 @@ export function getUserServerPermissions(
     if (role.permissions.createPolls) merged.createPolls = true;
     if (role.permissions.useSlashCommands) merged.useSlashCommands = true;
     if (role.permissions.mentionEveryone) merged.mentionEveryone = true;
+    if (role.permissions.connectVoice) merged.connectVoice = true;
+    if (role.permissions.speakVoice) merged.speakVoice = true;
+    if (role.permissions.videoVoice) merged.videoVoice = true;
+    if (role.permissions.screenShareVoice) merged.screenShareVoice = true;
+    if (role.permissions.muteVoiceMembers) merged.muteVoiceMembers = true;
+    if (role.permissions.disconnectVoiceMembers) merged.disconnectVoiceMembers = true;
     if (role.permissions.manageServer) merged.manageServer = true;
     if (role.permissions.manageRoles) merged.manageRoles = true;
     if (role.permissions.manageAutoMod) merged.manageAutoMod = true;
@@ -766,13 +835,178 @@ export function canBypassAutoMod(
   return p.administrator || p.bypassAutoMod;
 }
 
+export interface ChannelOverwriteOption {
+  key: ChannelPermissionKey;
+  label: string;
+  description: string;
+}
+
+export const TEXT_CHANNEL_OVERWRITE_ITEMS: ChannelOverwriteOption[] = [
+  {
+    key: 'viewChannel',
+    label: 'View Channel',
+    description: 'Allow or deny seeing this channel in the sidebar.',
+  },
+  {
+    key: 'sendMessages',
+    label: 'Send Messages',
+    description: 'Allow or deny sending messages in this channel.',
+  },
+  {
+    key: 'replyMessages',
+    label: 'Reply to Messages',
+    description: 'Allow or deny replying to messages here.',
+  },
+  {
+    key: 'addReactions',
+    label: 'Add Reactions',
+    description: 'Allow or deny reacting to messages with emojis.',
+  },
+  {
+    key: 'attachFiles',
+    label: 'Attach Images & Videos',
+    description: 'Allow or deny uploading media files here.',
+  },
+  {
+    key: 'createPolls',
+    label: 'Create Polls',
+    description: 'Allow or deny creating interactive polls here.',
+  },
+  {
+    key: 'useSlashCommands',
+    label: 'Use Slash Commands',
+    description: 'Allow or deny running slash commands here.',
+  },
+  {
+    key: 'mentionEveryone',
+    label: 'Mention @everyone & @here',
+    description: 'Allow or deny pinging @everyone and @here in this channel.',
+  },
+  {
+    key: 'sendInLocked',
+    label: 'Speak When Read-Only',
+    description: 'Bypass read-only lock specifically in this channel.',
+  },
+  {
+    key: 'manageMessages',
+    label: 'Manage Messages',
+    description: 'Allow or deny deleting others’ messages in this channel.',
+  },
+  {
+    key: 'pinMessages',
+    label: 'Pin & Unpin Messages',
+    description: 'Allow or deny pinning messages in this channel.',
+  },
+];
+
+export const VOICE_CHANNEL_OVERWRITE_ITEMS: ChannelOverwriteOption[] = [
+  {
+    key: 'viewChannel',
+    label: 'View Voice Channel',
+    description: 'Allow or deny seeing this voice channel in the sidebar.',
+  },
+  {
+    key: 'connectVoice',
+    label: 'Connect',
+    description: 'Allow or deny joining this voice channel.',
+  },
+  {
+    key: 'speakVoice',
+    label: 'Speak',
+    description: 'Allow or deny speaking with a microphone here.',
+  },
+  {
+    key: 'videoVoice',
+    label: 'Camera Video',
+    description: 'Allow or deny turning on camera video here.',
+  },
+  {
+    key: 'screenShareVoice',
+    label: 'Share Screen',
+    description: 'Allow or deny sharing screen or streaming here.',
+  },
+  {
+    key: 'muteVoiceMembers',
+    label: 'Mute Members',
+    description: 'Allow or deny force-muting other members in this voice room.',
+  },
+  {
+    key: 'disconnectVoiceMembers',
+    label: 'Disconnect Members',
+    description: 'Allow or deny disconnecting members from this voice room.',
+  },
+  {
+    key: 'sendMessages',
+    label: 'Send Voice Chat Messages',
+    description: 'Allow or deny typing in the integrated voice chat pane.',
+  },
+  {
+    key: 'attachFiles',
+    label: 'Attach Files in Voice Chat',
+    description: 'Allow or deny uploading images/videos in voice chat.',
+  },
+  {
+    key: 'addReactions',
+    label: 'Add Reactions in Voice Chat',
+    description: 'Allow or deny reacting to messages in voice chat.',
+  },
+  {
+    key: 'manageMessages',
+    label: 'Manage Voice Chat Messages',
+    description: 'Allow or deny deleting others’ messages in voice chat.',
+  },
+];
+
+type ChannelWithOverwrites = Pick<
+  ServerChannelItem,
+  | 'locked'
+  | 'isPrivate'
+  | 'allowedRoleIds'
+  | 'allowedUserIds'
+  | 'deniedRoleIds'
+  | 'roleOverwrites'
+  | 'userOverwrites'
+>;
+
+export function resolveChannelPermission(
+  user: UserProfile | null | undefined,
+  server: RoleOwnerCheckTarget | null | undefined,
+  channel: ChannelWithOverwrites | null | undefined,
+  key: ChannelPermissionKey,
+  basePermValue: boolean,
+): boolean {
+  if (!user || !server || !channel) return false;
+  if (checkIsOwner(user, server) || isAdminUser(user)) return true;
+
+  const rankPerms = getUserGlobalRankPermissions(user);
+  if (rankPerms.fullAccessAnyServer) return true;
+
+  const perms = getUserServerPermissions(user, server);
+  if (perms.administrator) return true;
+
+  const userOverride = channel.userOverwrites?.[user.id]?.[key];
+  if (typeof userOverride === 'boolean') {
+    return userOverride;
+  }
+
+  const userRoleIds = server.memberRoles?.[user.id] || [];
+  let roleAllows = false;
+  let roleDenies = false;
+  for (const rid of userRoleIds) {
+    const val = channel.roleOverwrites?.[rid]?.[key];
+    if (val === true) roleAllows = true;
+    else if (val === false) roleDenies = true;
+  }
+  if (roleAllows) return true;
+  if (roleDenies) return false;
+
+  return basePermValue;
+}
+
 export function canUserViewChannel(
   user: UserProfile | null | undefined,
   server: RoleOwnerCheckTarget | null | undefined,
-  channel: Pick<
-    ServerChannelItem,
-    'isPrivate' | 'allowedRoleIds' | 'allowedUserIds' | 'deniedRoleIds'
-  > | null | undefined,
+  channel: ChannelWithOverwrites | null | undefined,
 ): boolean {
   if (!user || !server || !channel) return false;
   if (checkIsOwner(user, server) || isAdminUser(user)) return true;
@@ -784,16 +1018,34 @@ export function canUserViewChannel(
 
   const perms = getUserServerPermissions(user, server);
   if (perms.administrator) return true;
-  if (!perms.viewChannels) return false;
+
+  const userViewOverwrite = channel.userOverwrites?.[user.id]?.viewChannel;
+  if (typeof userViewOverwrite === 'boolean') {
+    return userViewOverwrite;
+  }
 
   const userRoleIds = server.memberRoles?.[user.id] || [];
+  let roleViewAllow = false;
+  let roleViewDeny = false;
+  for (const rid of userRoleIds) {
+    const ov = channel.roleOverwrites?.[rid]?.viewChannel;
+    if (ov === true) roleViewAllow = true;
+    else if (ov === false) roleViewDeny = true;
+  }
+
   if (
+    !roleViewAllow &&
     channel.deniedRoleIds &&
     channel.deniedRoleIds.length > 0 &&
     userRoleIds.some((rid) => channel.deniedRoleIds!.includes(rid))
   ) {
     return false;
   }
+
+  if (roleViewAllow) return true;
+  if (roleViewDeny) return false;
+
+  if (!perms.viewChannels) return false;
 
   if (channel.isPrivate) {
     const allowedByUser = Boolean(channel.allowedUserIds?.includes(user.id));
@@ -806,6 +1058,270 @@ export function canUserViewChannel(
   }
 
   return true;
+}
+
+export function canUserSendInChannel(
+  user: UserProfile | null | undefined,
+  server: RoleOwnerCheckTarget | null | undefined,
+  channel: ChannelWithOverwrites | null | undefined,
+): boolean {
+  if (!channel) return canSendMessages(user, server);
+  const p = getUserServerPermissions(user, server);
+  const canSendBase = resolveChannelPermission(
+    user,
+    server,
+    channel,
+    'sendMessages',
+    p.administrator || p.sendMessages,
+  );
+  if (!canSendBase) return false;
+  if (!channel.locked) return true;
+  return resolveChannelPermission(
+    user,
+    server,
+    channel,
+    'sendInLocked',
+    p.administrator || p.sendInLocked,
+  );
+}
+
+export function canUserReplyInChannel(
+  user: UserProfile | null | undefined,
+  server: RoleOwnerCheckTarget | null | undefined,
+  channel: ChannelWithOverwrites | null | undefined,
+): boolean {
+  if (!channel) return canReplyMessages(user, server);
+  if (!canUserSendInChannel(user, server, channel)) return false;
+  const p = getUserServerPermissions(user, server);
+  return resolveChannelPermission(
+    user,
+    server,
+    channel,
+    'replyMessages',
+    p.administrator || p.replyMessages,
+  );
+}
+
+export function canUserReactInChannel(
+  user: UserProfile | null | undefined,
+  server: RoleOwnerCheckTarget | null | undefined,
+  channel: ChannelWithOverwrites | null | undefined,
+): boolean {
+  if (!channel) return canAddReactions(user, server);
+  const p = getUserServerPermissions(user, server);
+  return resolveChannelPermission(
+    user,
+    server,
+    channel,
+    'addReactions',
+    p.administrator || p.addReactions,
+  );
+}
+
+export function canUserAttachInChannel(
+  user: UserProfile | null | undefined,
+  server: RoleOwnerCheckTarget | null | undefined,
+  channel: ChannelWithOverwrites | null | undefined,
+): boolean {
+  if (!channel) return canAttachFiles(user, server);
+  const p = getUserServerPermissions(user, server);
+  return resolveChannelPermission(
+    user,
+    server,
+    channel,
+    'attachFiles',
+    p.administrator || p.attachFiles,
+  );
+}
+
+export function canUserEmbedLinksInChannel(
+  user: UserProfile | null | undefined,
+  server: RoleOwnerCheckTarget | null | undefined,
+  channel: ChannelWithOverwrites | null | undefined,
+): boolean {
+  if (!channel) return canEmbedLinks(user, server);
+  const p = getUserServerPermissions(user, server);
+  return resolveChannelPermission(
+    user,
+    server,
+    channel,
+    'embedLinks',
+    p.administrator || p.embedLinks,
+  );
+}
+
+export function canUserCreatePollsInChannel(
+  user: UserProfile | null | undefined,
+  server: RoleOwnerCheckTarget | null | undefined,
+  channel: ChannelWithOverwrites | null | undefined,
+): boolean {
+  if (!channel) return canCreatePolls(user, server);
+  const p = getUserServerPermissions(user, server);
+  return resolveChannelPermission(
+    user,
+    server,
+    channel,
+    'createPolls',
+    p.administrator || p.createPolls,
+  );
+}
+
+export function canUserUseSlashInChannel(
+  user: UserProfile | null | undefined,
+  server: RoleOwnerCheckTarget | null | undefined,
+  channel: ChannelWithOverwrites | null | undefined,
+): boolean {
+  if (!channel) return canUseSlashCommands(user, server);
+  const p = getUserServerPermissions(user, server);
+  return resolveChannelPermission(
+    user,
+    server,
+    channel,
+    'useSlashCommands',
+    p.administrator || p.useSlashCommands,
+  );
+}
+
+export function canUserMentionEveryoneInChannel(
+  user: UserProfile | null | undefined,
+  server: RoleOwnerCheckTarget | null | undefined,
+  channel: ChannelWithOverwrites | null | undefined,
+): boolean {
+  if (!channel) return canMentionEveryone(user, server);
+  const p = getUserServerPermissions(user, server);
+  return resolveChannelPermission(
+    user,
+    server,
+    channel,
+    'mentionEveryone',
+    p.administrator || p.mentionEveryone,
+  );
+}
+
+export function canUserManageMessagesInChannel(
+  user: UserProfile | null | undefined,
+  server: RoleOwnerCheckTarget | null | undefined,
+  channel: ChannelWithOverwrites | null | undefined,
+): boolean {
+  if (!channel) return canManageMessages(user, server);
+  const p = getUserServerPermissions(user, server);
+  return resolveChannelPermission(
+    user,
+    server,
+    channel,
+    'manageMessages',
+    p.administrator || p.manageMessages,
+  );
+}
+
+export function canUserPinMessagesInChannel(
+  user: UserProfile | null | undefined,
+  server: RoleOwnerCheckTarget | null | undefined,
+  channel: ChannelWithOverwrites | null | undefined,
+): boolean {
+  if (!channel) return canPinMessages(user, server);
+  const p = getUserServerPermissions(user, server);
+  return resolveChannelPermission(
+    user,
+    server,
+    channel,
+    'pinMessages',
+    p.administrator || p.pinMessages,
+  );
+}
+
+export function canUserConnectVoice(
+  user: UserProfile | null | undefined,
+  server: RoleOwnerCheckTarget | null | undefined,
+  channel: ChannelWithOverwrites | null | undefined,
+): boolean {
+  if (!canUserViewChannel(user, server, channel)) return false;
+  const p = getUserServerPermissions(user, server);
+  return resolveChannelPermission(
+    user,
+    server,
+    channel,
+    'connectVoice',
+    p.administrator || p.connectVoice,
+  );
+}
+
+export function canUserSpeakInVoice(
+  user: UserProfile | null | undefined,
+  server: RoleOwnerCheckTarget | null | undefined,
+  channel: ChannelWithOverwrites | null | undefined,
+): boolean {
+  if (!canUserConnectVoice(user, server, channel)) return false;
+  const p = getUserServerPermissions(user, server);
+  return resolveChannelPermission(
+    user,
+    server,
+    channel,
+    'speakVoice',
+    p.administrator || p.speakVoice,
+  );
+}
+
+export function canUserVideoInVoice(
+  user: UserProfile | null | undefined,
+  server: RoleOwnerCheckTarget | null | undefined,
+  channel: ChannelWithOverwrites | null | undefined,
+): boolean {
+  if (!canUserConnectVoice(user, server, channel)) return false;
+  const p = getUserServerPermissions(user, server);
+  return resolveChannelPermission(
+    user,
+    server,
+    channel,
+    'videoVoice',
+    p.administrator || p.videoVoice,
+  );
+}
+
+export function canUserScreenShareInVoice(
+  user: UserProfile | null | undefined,
+  server: RoleOwnerCheckTarget | null | undefined,
+  channel: ChannelWithOverwrites | null | undefined,
+): boolean {
+  if (!canUserConnectVoice(user, server, channel)) return false;
+  const p = getUserServerPermissions(user, server);
+  return resolveChannelPermission(
+    user,
+    server,
+    channel,
+    'screenShareVoice',
+    p.administrator || p.screenShareVoice,
+  );
+}
+
+export function canUserMuteVoiceMembers(
+  user: UserProfile | null | undefined,
+  server: RoleOwnerCheckTarget | null | undefined,
+  channel: ChannelWithOverwrites | null | undefined,
+): boolean {
+  const p = getUserServerPermissions(user, server);
+  return resolveChannelPermission(
+    user,
+    server,
+    channel,
+    'muteVoiceMembers',
+    p.administrator || p.muteVoiceMembers,
+  );
+}
+
+export function canUserDisconnectVoiceMembers(
+  user: UserProfile | null | undefined,
+  server: RoleOwnerCheckTarget | null | undefined,
+  channel: ChannelWithOverwrites | null | undefined,
+): boolean {
+  const p = getUserServerPermissions(user, server);
+  return resolveChannelPermission(
+    user,
+    server,
+    channel,
+    'disconnectVoiceMembers',
+    p.administrator || p.disconnectVoiceMembers,
+  );
 }
 
 export function canEditOwnMessages(

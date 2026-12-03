@@ -83,6 +83,8 @@ export interface VoiceParticipantState {
   screenWidth?: number | null;
   screenHeight?: number | null;
   screenFps?: number | null;
+  serverMuted?: boolean;
+  disconnectSignal?: number | null;
 }
 
 export interface ConnectedVoiceRoom {
@@ -162,6 +164,11 @@ function normalizeParticipant(
     screenFps:
       typeof obj.screenFps === 'number' && Number.isFinite(obj.screenFps)
         ? obj.screenFps
+        : null,
+    serverMuted: Boolean(obj.serverMuted),
+    disconnectSignal:
+      typeof obj.disconnectSignal === 'number' && Number.isFinite(obj.disconnectSignal)
+        ? obj.disconnectSignal
         : null,
   };
 }
@@ -276,12 +283,19 @@ interface PeerRecord {
   iceState: RTCIceConnectionState;
 }
 
+export interface VoiceChannelPermissionsOption {
+  canSpeak?: boolean;
+  canVideo?: boolean;
+  canScreenShare?: boolean;
+}
+
 export interface VoiceSessionApi {
   connectedRoom: ConnectedVoiceRoom | null;
   connectionState: 'disconnected' | 'connecting' | 'connected';
   participants: VoiceParticipantState[];
   peerStates: Record<string, RTCIceConnectionState>;
   muted: boolean;
+  serverMuted: boolean;
   deafened: boolean;
   speaking: boolean;
   audioLevel: number;
@@ -296,7 +310,10 @@ export interface VoiceSessionApi {
   localCameraStream: MediaStream | null;
   localScreenStream: MediaStream | null;
   remoteStreams: Record<string, PeerMediaStreams>;
-  joinChannel: (room: ConnectedVoiceRoom) => Promise<void>;
+  joinChannel: (
+    room: ConnectedVoiceRoom,
+    permissions?: VoiceChannelPermissionsOption,
+  ) => Promise<void>;
   leaveChannel: () => Promise<void>;
   toggleMute: () => Promise<void>;
   toggleDeafen: () => Promise<void>;
@@ -305,6 +322,9 @@ export interface VoiceSessionApi {
   stopScreenShare: () => Promise<void>;
   setStreamQuality: (preset: StreamQualityPreset) => Promise<void>;
   setRemoteVolume: (vol: number) => void;
+  updateChannelPermissions: (permissions: VoiceChannelPermissionsOption) => void;
+  muteParticipant: (targetUserId: string, nextServerMuted: boolean) => Promise<void>;
+  disconnectParticipant: (targetUserId: string) => Promise<void>;
   clearErrors: () => void;
 }
 
@@ -316,6 +336,7 @@ export function useVoiceSession(currentUserId: string): VoiceSessionApi {
   const [participants, setParticipants] = useState<VoiceParticipantState[]>([]);
   const [peerStates, setPeerStates] = useState<Record<string, RTCIceConnectionState>>({});
   const [muted, setMuted] = useState(false);
+  const [serverMuted, setServerMuted] = useState(false);
   const [deafened, setDeafened] = useState(false);
   const [speaking, setSpeaking] = useState(false);
   const [audioLevel, setAudioLevel] = useState(0);
@@ -333,12 +354,19 @@ export function useVoiceSession(currentUserId: string): VoiceSessionApi {
 
   const roomRef = useRef<ConnectedVoiceRoom | null>(null);
   const sessionIdRef = useRef<string>('');
+  const joinedAtRef = useRef<number>(0);
   const mutedRef = useRef(false);
+  const serverMutedRef = useRef(false);
   const deafenedRef = useRef(false);
   const speakingRef = useRef(false);
   const cameraOnRef = useRef(false);
   const screenSharingRef = useRef(false);
   const streamQualityRef = useRef<StreamQualityPreset>('4k60');
+  const permissionsRef = useRef<{
+    canSpeak: boolean;
+    canVideo: boolean;
+    canScreenShare: boolean;
+  }>({ canSpeak: true, canVideo: true, canScreenShare: true });
 
   const micStreamRef = useRef<MediaStream | null>(null);
   const camStreamRef = useRef<MediaStream | null>(null);
@@ -934,10 +962,12 @@ export function useVoiceSession(currentUserId: string): VoiceSessionApi {
     }
 
     mutedRef.current = false;
+    serverMutedRef.current = false;
     deafenedRef.current = false;
     cameraOnRef.current = false;
     screenSharingRef.current = false;
     setMuted(false);
+    setServerMuted(false);
     setDeafened(false);
     setCameraOn(false);
     setScreenSharing(false);
@@ -973,7 +1003,10 @@ export function useVoiceSession(currentUserId: string): VoiceSessionApi {
   }, [cleanupMediaAndConnections]);
 
   const joinChannel = useCallback(
-    async (room: ConnectedVoiceRoom) => {
+    async (
+      room: ConnectedVoiceRoom,
+      permissions?: VoiceChannelPermissionsOption,
+    ) => {
       if (!currentUserId) return;
       if (
         roomRef.current?.serverId === room.serverId &&
@@ -988,14 +1021,29 @@ export function useVoiceSession(currentUserId: string): VoiceSessionApi {
       setScreenShareBlockedByEmbed(false);
       setConnectionState('connecting');
 
+      const canSpeakAllowed = permissions?.canSpeak ?? true;
+      permissionsRef.current = {
+        canSpeak: canSpeakAllowed,
+        canVideo: permissions?.canVideo ?? true,
+        canScreenShare: permissions?.canScreenShare ?? true,
+      };
+
       const sessionId = `vs_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+      const joinedAt = Date.now();
       sessionIdRef.current = sessionId;
+      joinedAtRef.current = joinedAt;
       roomRef.current = room;
       setConnectedRoom(room);
 
-      // Acquire microphone if available (graceful fallback to listen-only)
-      let initialMuted = false;
-      if (typeof navigator !== 'undefined' && navigator.mediaDevices?.getUserMedia) {
+      // Acquire microphone if speaking is permitted (graceful fallback to listen-only)
+      let initialMuted = !canSpeakAllowed;
+      if (!canSpeakAllowed) {
+        setMuted(true);
+        mutedRef.current = true;
+      } else if (
+        typeof navigator !== 'undefined' &&
+        navigator.mediaDevices?.getUserMedia
+      ) {
         try {
           const micStream = await navigator.mediaDevices.getUserMedia({
             audio: {
@@ -1047,8 +1095,9 @@ export function useVoiceSession(currentUserId: string): VoiceSessionApi {
       await dbSet(participantRef, {
         userId: currentUserId,
         sessionId,
-        joinedAt: Date.now(),
+        joinedAt,
         muted: initialMuted,
+        serverMuted: false,
         deafened: false,
         speaking: false,
         cameraOn: false,
@@ -1070,14 +1119,49 @@ export function useVoiceSession(currentUserId: string): VoiceSessionApi {
           const raw = snap.exists() ? (snap.val() as Record<string, unknown>) : {};
           const list: VoiceParticipantState[] = [];
           const activePeerIds = new Set<string>();
+          let selfEntry: VoiceParticipantState | null = null;
 
           for (const [uid, val] of Object.entries(raw)) {
             const parsed = normalizeParticipant(uid, val);
             if (!parsed) continue;
             list.push(parsed);
-            if (parsed.userId !== currentUserId && parsed.sessionId) {
+            if (parsed.userId === currentUserId) {
+              selfEntry = parsed;
+            } else if (parsed.sessionId) {
               activePeerIds.add(parsed.userId);
               ensurePeer(parsed.userId, parsed.sessionId);
+            }
+          }
+
+          if (
+            selfEntry?.disconnectSignal &&
+            selfEntry.disconnectSignal >= joinedAtRef.current
+          ) {
+            void cleanupMediaAndConnections().then(() => {
+              setMicError('You were disconnected from this voice channel by a moderator.');
+            });
+            return;
+          }
+
+          const nextServerMuted = Boolean(selfEntry?.serverMuted);
+          if (nextServerMuted !== serverMutedRef.current) {
+            serverMutedRef.current = nextServerMuted;
+            setServerMuted(nextServerMuted);
+            if (nextServerMuted) {
+              mutedRef.current = true;
+              setMuted(true);
+              if (micStreamRef.current) {
+                micStreamRef.current.getAudioTracks().forEach((t) => {
+                  t.enabled = false;
+                });
+              }
+              if (speakingRef.current) {
+                speakingRef.current = false;
+                setSpeaking(false);
+              }
+              setMicError('You have been muted in voice by a moderator.');
+            } else {
+              setMicError('');
             }
           }
 
@@ -1210,6 +1294,48 @@ export function useVoiceSession(currentUserId: string): VoiceSessionApi {
 
   const toggleMute = useCallback(async () => {
     const nextMuted = !mutedRef.current;
+    if (!nextMuted && serverMutedRef.current) {
+      setMicError('You are muted by a moderator in this voice channel.');
+      return;
+    }
+    if (!nextMuted && !permissionsRef.current.canSpeak) {
+      setMicError('You do not have permission to speak in this voice channel.');
+      return;
+    }
+
+    if (
+      !nextMuted &&
+      !micStreamRef.current &&
+      typeof navigator !== 'undefined' &&
+      navigator.mediaDevices?.getUserMedia
+    ) {
+      try {
+        const micStream = await navigator.mediaDevices.getUserMedia({
+          audio: {
+            echoCancellation: true,
+            noiseSuppression: true,
+            autoGainControl: true,
+          },
+          video: false,
+        });
+        micStreamRef.current = micStream;
+        setLocalMicStream(micStream);
+        startVad(micStream);
+        await Promise.all(
+          Array.from(peersRef.current.values()).map((rec) =>
+            enqueuePeerOp(rec, () => syncLocalTracksToPeer(rec)),
+          ),
+        );
+      } catch (err) {
+        setMicError(
+          err instanceof Error
+            ? `Microphone unavailable (${err.message})`
+            : 'Microphone unavailable.',
+        );
+        return;
+      }
+    }
+
     mutedRef.current = nextMuted;
     setMuted(nextMuted);
 
@@ -1232,8 +1358,9 @@ export function useVoiceSession(currentUserId: string): VoiceSessionApi {
       muted: nextMuted,
       deafened: deafenedRef.current,
       speaking: false,
+      micTrackId: micStreamRef.current?.getAudioTracks()[0]?.id || null,
     });
-  }, [syncSelfParticipant]);
+  }, [enqueuePeerOp, startVad, syncLocalTracksToPeer, syncSelfParticipant]);
 
   const toggleDeafen = useCallback(async () => {
     const nextDeafened = !deafenedRef.current;
@@ -1242,7 +1369,7 @@ export function useVoiceSession(currentUserId: string): VoiceSessionApi {
 
     if (micStreamRef.current) {
       micStreamRef.current.getAudioTracks().forEach((t) => {
-        t.enabled = !mutedRef.current && !nextDeafened;
+        t.enabled = !mutedRef.current && !nextDeafened && !serverMutedRef.current;
       });
     }
     if (nextDeafened && speakingRef.current) {
@@ -1258,6 +1385,10 @@ export function useVoiceSession(currentUserId: string): VoiceSessionApi {
 
   const toggleCamera = useCallback(async () => {
     setMediaError('');
+    if (!cameraOnRef.current && !permissionsRef.current.canVideo) {
+      setMediaError('You do not have permission to turn on your camera in this voice channel.');
+      return;
+    }
     if (cameraOnRef.current) {
       if (camStreamRef.current) {
         camStreamRef.current.getTracks().forEach((t) => t.stop());
@@ -1396,6 +1527,10 @@ export function useVoiceSession(currentUserId: string): VoiceSessionApi {
     async (qualityOverride?: StreamQualityPreset) => {
       setMediaError('');
       setScreenShareBlockedByEmbed(false);
+      if (!permissionsRef.current.canScreenShare) {
+        setMediaError('You do not have permission to share your screen in this voice channel.');
+        return;
+      }
       const preset = qualityOverride || streamQualityRef.current;
       if (qualityOverride && qualityOverride !== streamQualityRef.current) {
         streamQualityRef.current = qualityOverride;
@@ -1590,6 +1725,69 @@ export function useVoiceSession(currentUserId: string): VoiceSessionApi {
     };
   }, [cleanupMediaAndConnections, currentUserId]);
 
+  const updateChannelPermissions = useCallback(
+    (permissions: VoiceChannelPermissionsOption) => {
+      const nextSpeak = permissions.canSpeak ?? true;
+      const nextVideo = permissions.canVideo ?? true;
+      const nextShare = permissions.canScreenShare ?? true;
+      permissionsRef.current = {
+        canSpeak: nextSpeak,
+        canVideo: nextVideo,
+        canScreenShare: nextShare,
+      };
+      if (!nextSpeak && !mutedRef.current) {
+        mutedRef.current = true;
+        setMuted(true);
+        if (micStreamRef.current) {
+          micStreamRef.current.getAudioTracks().forEach((t) => {
+            t.enabled = false;
+          });
+        }
+        if (speakingRef.current) {
+          speakingRef.current = false;
+          setSpeaking(false);
+        }
+        void syncSelfParticipant({ muted: true, speaking: false });
+      }
+      if (!nextVideo && cameraOnRef.current) {
+        void toggleCamera();
+      }
+      if (!nextShare && screenSharingRef.current) {
+        void stopScreenShare();
+      }
+    },
+    [stopScreenShare, syncSelfParticipant, toggleCamera],
+  );
+
+  const muteParticipant = useCallback(
+    async (targetUserId: string, nextServerMuted: boolean) => {
+      const room = roomRef.current;
+      if (!room || !targetUserId) return;
+      await dbUpdate(
+        dbRef(
+          `voiceRooms/${room.serverId}/${room.channelId}/participants/${targetUserId}`,
+        ),
+        {
+          serverMuted: nextServerMuted,
+          ...(nextServerMuted ? { muted: true, speaking: false } : {}),
+        },
+      ).catch(() => {});
+    },
+    [],
+  );
+
+  const disconnectParticipant = useCallback(async (targetUserId: string) => {
+    const room = roomRef.current;
+    if (!room || !targetUserId) return;
+    const pRef = dbRef(
+      `voiceRooms/${room.serverId}/${room.channelId}/participants/${targetUserId}`,
+    );
+    await dbUpdate(pRef, { disconnectSignal: Date.now() }).catch(() => {});
+    window.setTimeout(() => {
+      void dbRemove(pRef).catch(() => {});
+    }, 600);
+  }, []);
+
   const clearErrors = useCallback(() => {
     setMicError('');
     setMediaError('');
@@ -1602,6 +1800,7 @@ export function useVoiceSession(currentUserId: string): VoiceSessionApi {
     participants,
     peerStates,
     muted,
+    serverMuted,
     deafened,
     speaking,
     audioLevel,
@@ -1625,6 +1824,9 @@ export function useVoiceSession(currentUserId: string): VoiceSessionApi {
     stopScreenShare,
     setStreamQuality,
     setRemoteVolume,
+    updateChannelPermissions,
+    muteParticipant,
+    disconnectParticipant,
     clearErrors,
   };
 }

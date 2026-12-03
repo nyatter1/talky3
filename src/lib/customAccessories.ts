@@ -1,10 +1,18 @@
-import { dbGet, dbOnValue, dbRef, dbRemove, dbSet, dbUpdate } from './rtdb';
+import { dbGet, dbOnValue, dbRef, dbRemove, dbRunTransaction, dbSet, dbUpdate } from './rtdb';
 import { recordAdminLog } from './adminLogs';
 import { isAdminUser } from './badges';
 import { removeMediaFromRegistryAndCloudinary } from './cloudinary';
 import { getUserGlobalRank, type GlobalRank } from './ranks';
-import { safeMediaUrl, updateUserProfile, type UserProfile } from './storage';
 import {
+  DEFAULT_STARTING_STARS,
+  normalizeUserProfile,
+  safeMediaUrl,
+  syncUserProfileLocalCache,
+  updateUserProfile,
+  type UserProfile,
+} from './storage';
+import {
+  DEFAULT_CUSTOM_ACCESSORY_PRICE,
   getCachedCustomAccessories,
   isVideoAssetUrl,
   registerCustomAccessoriesCache,
@@ -14,6 +22,7 @@ import {
 } from './customAccessoryRegistry';
 
 export {
+  DEFAULT_CUSTOM_ACCESSORY_PRICE,
   getCachedCustomAccessories,
   getCachedCustomAccessoryById,
   isDirectAssetUrl,
@@ -111,6 +120,10 @@ export function normalizeCustomAccessory(
     assetUrl,
     assetType,
     palette: String(raw.palette || 'white').trim() || 'white',
+    price:
+      typeof raw.price === 'number' && Number.isFinite(raw.price)
+        ? Math.max(0, Math.min(10000, Math.floor(raw.price)))
+        : DEFAULT_CUSTOM_ACCESSORY_PRICE,
     creatorId: String(raw.creatorId || ''),
     creatorUsername: String(raw.creatorUsername || 'user'),
     creatorDisplayName: String(raw.creatorDisplayName || raw.creatorUsername || 'User'),
@@ -228,6 +241,7 @@ export async function submitCustomAccessory(
     assetUrl: string;
     assetType?: 'image' | 'video';
     palette?: string;
+    price?: number;
     isPublicInMarketplace: boolean;
   },
 ): Promise<{ ok: boolean; accessory?: CustomAccessoryRecord; error?: string }> {
@@ -247,6 +261,10 @@ export async function submitCustomAccessory(
   const id = `custom_${params.kind}_${now}_${Math.random().toString(36).slice(2, 7)}`;
   const assetType: 'image' | 'video' =
     params.assetType === 'video' || isVideoAssetUrl(cleanUrl) ? 'video' : 'image';
+  const cleanPrice =
+    typeof params.price === 'number' && Number.isFinite(params.price)
+      ? Math.max(0, Math.min(10000, Math.floor(params.price)))
+      : DEFAULT_CUSTOM_ACCESSORY_PRICE;
 
   const record: CustomAccessoryRecord = {
     id,
@@ -257,6 +275,7 @@ export async function submitCustomAccessory(
     assetUrl: cleanUrl,
     assetType,
     palette: (params.palette || 'white').trim() || 'white',
+    price: cleanPrice,
     creatorId: actingUser.id,
     creatorUsername: actingUser.username,
     creatorDisplayName: actingUser.displayName || actingUser.username,
@@ -387,22 +406,93 @@ export async function purchaseCustomAccessory(
     return { ok: true, user: actingUser };
   }
 
-  const nextOwned = Array.from(new Set([...currentOwned, accessory.id]));
-  const res = await updateUserProfile(actingUser, {
-    ...actingUser,
-    ownedAccessoryIds: nextOwned,
-  });
+  const itemPrice =
+    typeof accessory.price === 'number' && Number.isFinite(accessory.price)
+      ? Math.max(0, Math.floor(accessory.price))
+      : DEFAULT_CUSTOM_ACCESSORY_PRICE;
 
-  if (!res.ok || !res.user) {
-    return { ok: false, error: res.error || 'Could not complete purchase.' };
+  try {
+    // Prime snapshot so RTDB client cache matches latest user balance/owned list
+    await dbGet(dbRef(`users/${actingUser.id}`)).catch(() => null);
+
+    let insufficientStars = false;
+    let availableStars = 0;
+    let alreadyOwned = false;
+
+    const txRes = await dbRunTransaction(dbRef(`users/${actingUser.id}`), (raw) => {
+      const baseObj =
+        raw && typeof raw === 'object' ? (raw as Partial<UserProfile>) : actingUser;
+      const owned = Array.isArray(baseObj.ownedAccessoryIds)
+        ? baseObj.ownedAccessoryIds.filter(
+            (id): id is string => typeof id === 'string' && id.trim().length > 0,
+          )
+        : [];
+      if (owned.includes(accessory.id)) {
+        alreadyOwned = true;
+        insufficientStars = false;
+        return undefined;
+      }
+      const currStars =
+        typeof baseObj.stars === 'number' && Number.isFinite(baseObj.stars)
+          ? Math.max(0, Math.floor(baseObj.stars))
+          : DEFAULT_STARTING_STARS;
+      if (currStars < itemPrice) {
+        insufficientStars = true;
+        availableStars = currStars;
+        return undefined;
+      }
+      alreadyOwned = false;
+      insufficientStars = false;
+      return {
+        ...baseObj,
+        stars: currStars - itemPrice,
+        ownedAccessoryIds: Array.from(new Set([...owned, accessory.id])),
+        updatedAt: Date.now(),
+      };
+    });
+
+    if (insufficientStars) {
+      return {
+        ok: false,
+        error: `You need ${itemPrice.toLocaleString()} Stars (you have ${availableStars.toLocaleString()}).`,
+      };
+    }
+
+    const committedRaw =
+      txRes.value && typeof txRes.value === 'object'
+        ? (txRes.value as Partial<UserProfile>)
+        : null;
+
+    if (!txRes.committed && !alreadyOwned) {
+      return { ok: false, error: 'Could not complete purchase.' };
+    }
+
+    const updatedUser = normalizeUserProfile({
+      ...actingUser,
+      ...(committedRaw ?? {}),
+      id: actingUser.id,
+      ownedAccessoryIds: Array.from(
+        new Set([
+          ...(committedRaw?.ownedAccessoryIds ?? currentOwned),
+          accessory.id,
+        ]),
+      ),
+    });
+
+    syncUserProfileLocalCache(updatedUser);
+
+    if (!alreadyOwned) {
+      dbRunTransaction(dbRef(`customAccessories/${accessory.id}/salesCount`), (curr) => {
+        const prev = typeof curr === 'number' && Number.isFinite(curr) ? Math.max(0, Math.floor(curr)) : 0;
+        return prev + 1;
+      }).catch(() => {});
+    }
+
+    return { ok: true, user: updatedUser };
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : 'Could not complete purchase.';
+    return { ok: false, error: msg };
   }
-
-  dbUpdate(dbRef(`customAccessories/${accessory.id}`), {
-    salesCount: (accessory.salesCount || 0) + 1,
-    updatedAt: Date.now(),
-  }).catch(() => {});
-
-  return { ok: true, user: res.user };
 }
 
 export async function equipCustomAccessoryForUser(

@@ -121,7 +121,7 @@ export function OwnedMarketplaceAccessoriesTab({
             Owned Marketplace Accessories
           </h1>
           <p className="mt-1 text-xs text-white/55">
-            Accessories you have created or acquired from the Vitro Marketplace.
+            Vitro accessories you have created or acquired from the Store.
           </p>
         </div>
 
@@ -132,7 +132,7 @@ export function OwnedMarketplaceAccessoriesTab({
             className="h-8 px-3 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/12 text-xs font-medium text-white inline-flex items-center gap-1.5 transition-colors cursor-pointer"
           >
             <ShoppingBag className="w-3.5 h-3.5 text-white/75" />
-            <span>Browse Marketplace</span>
+            <span>Browse Store</span>
           </button>
         )}
       </div>
@@ -199,7 +199,7 @@ export function OwnedMarketplaceAccessoriesTab({
           </p>
           <p className="text-xs text-white/45 max-w-sm mx-auto">
             {ownedItems.length === 0
-              ? 'Buy accessories in the Vitro Marketplace or submit your own for approval.'
+              ? 'Buy accessories with Stars in the Store or submit your own for approval.'
               : 'Try clearing your filter.'}
           </p>
         </div>

@@ -27,6 +27,15 @@ import type { GlobalBadge } from '../lib/badges';
 import type { GlobalRank } from '../lib/ranks';
 import type { ChannelMessage } from '../lib/messages';
 import {
+  canActOnMemberHierarchy,
+  canUserConnectVoice,
+  canUserDisconnectVoiceMembers,
+  canUserMuteVoiceMembers,
+  canUserScreenShareInVoice,
+  canUserSpeakInVoice,
+  canUserVideoInVoice,
+} from '../lib/roles';
+import {
   STREAM_QUALITY_PRESETS,
   type StreamQualityPreset,
   type VoiceParticipantState,
@@ -183,6 +192,44 @@ export function VoiceChannelView({
   const isConnectedElsewhere =
     Boolean(voice.connectedRoom) && !isConnectedHere;
 
+  const canConnect = useMemo(
+    () => canUserConnectVoice(user, server, channel),
+    [user, server, channel],
+  );
+  const canSpeak = useMemo(
+    () => canUserSpeakInVoice(user, server, channel),
+    [user, server, channel],
+  );
+  const canVideo = useMemo(
+    () => canUserVideoInVoice(user, server, channel),
+    [user, server, channel],
+  );
+  const canScreenShare = useMemo(
+    () => canUserScreenShareInVoice(user, server, channel),
+    [user, server, channel],
+  );
+  const canMuteOthers = useMemo(
+    () => canUserMuteVoiceMembers(user, server, channel),
+    [user, server, channel],
+  );
+  const canDisconnectOthers = useMemo(
+    () => canUserDisconnectVoiceMembers(user, server, channel),
+    [user, server, channel],
+  );
+
+  useEffect(() => {
+    if (!isConnectedHere) return;
+    if (!canConnect) {
+      void voice.leaveChannel();
+      return;
+    }
+    voice.updateChannelPermissions({
+      canSpeak,
+      canVideo,
+      canScreenShare,
+    });
+  }, [isConnectedHere, canConnect, canSpeak, canVideo, canScreenShare, voice]);
+
   const effectiveParticipants = useMemo(() => {
     if (!isConnectedHere) return channelParticipants;
     if (voice.participants.length > 0) return voice.participants;
@@ -322,13 +369,21 @@ export function VoiceChannelView({
   }, [spotlightStream?.key]);
 
   function handleJoin() {
+    if (!canConnect) return;
     onUnlockAudio?.();
-    void voice.joinChannel({
-      serverId: server.id,
-      serverName: server.name,
-      channelId: channel.id,
-      channelName: channel.name,
-    });
+    void voice.joinChannel(
+      {
+        serverId: server.id,
+        serverName: server.name,
+        channelId: channel.id,
+        channelName: channel.name,
+      },
+      {
+        canSpeak,
+        canVideo,
+        canScreenShare,
+      },
+    );
   }
 
   function handleFullscreen() {
@@ -410,10 +465,11 @@ export function VoiceChannelView({
         ) : (
           <button
             type="button"
+            disabled={!canConnect}
             onClick={handleJoin}
-            className="px-3 py-1.5 rounded-lg bg-emerald-500/90 hover:bg-emerald-400 text-black text-xs font-bold transition-colors cursor-pointer"
+            className="px-3 py-1.5 rounded-lg bg-emerald-500/90 hover:bg-emerald-400 disabled:bg-white/10 disabled:text-white/40 disabled:cursor-not-allowed text-black text-xs font-bold transition-colors cursor-pointer"
           >
-            Join Voice
+            {canConnect ? 'Join Voice' : 'Connect Restricted'}
           </button>
         )}
       </div>
@@ -480,10 +536,15 @@ export function VoiceChannelView({
             {!isConnectedHere && (
               <button
                 type="button"
+                disabled={!canConnect}
                 onClick={handleJoin}
-                className="px-3.5 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-black text-xs font-bold transition-colors cursor-pointer shadow-[0_0_20px_rgba(16,185,129,0.28)]"
+                className="px-3.5 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 disabled:bg-white/10 disabled:text-white/40 disabled:shadow-none disabled:cursor-not-allowed text-black text-xs font-bold transition-colors cursor-pointer shadow-[0_0_20px_rgba(16,185,129,0.28)]"
               >
-                {isConnectedElsewhere ? 'Switch to Channel' : 'Join Voice'}
+                {!canConnect
+                  ? 'Connect Restricted'
+                  : isConnectedElsewhere
+                    ? 'Switch to Channel'
+                    : 'Join Voice'}
               </button>
             )}
 
@@ -701,11 +762,16 @@ export function VoiceChannelView({
                 <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
                   <button
                     type="button"
+                    disabled={!canConnect}
                     onClick={handleJoin}
-                    className="px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black text-xs font-bold flex items-center gap-2 transition-colors cursor-pointer shadow-[0_0_24px_rgba(16,185,129,0.28)]"
+                    className="px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:bg-white/10 disabled:text-white/45 disabled:shadow-none disabled:cursor-not-allowed text-black text-xs font-bold flex items-center gap-2 transition-colors cursor-pointer shadow-[0_0_24px_rgba(16,185,129,0.28)]"
                   >
                     <Mic className="w-4 h-4" />
-                    <span>Join Voice Channel</span>
+                    <span>
+                      {canConnect
+                        ? 'Join Voice Channel'
+                        : 'You do not have permission to connect'}
+                    </span>
                   </button>
                 </div>
               </div>
@@ -788,8 +854,57 @@ export function VoiceChannelView({
                       </div>
                     )}
 
+                    {/* Moderator Voice Controls (Top Left) */}
+                    {!isSelf &&
+                      isConnectedHere &&
+                      (canMuteOthers || canDisconnectOthers) &&
+                      canActOnMemberHierarchy(user, server, p.userId, pUser) && (
+                        <div
+                          onClick={(e) => e.stopPropagation()}
+                          className="absolute top-2.5 left-2.5 flex items-center gap-1 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity z-20"
+                        >
+                          {canMuteOthers && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                void voice.muteParticipant(p.userId, !p.serverMuted)
+                              }
+                              title={p.serverMuted ? 'Server Unmute' : 'Server Mute'}
+                              aria-label={p.serverMuted ? 'Server Unmute' : 'Server Mute'}
+                              className={`w-7 h-7 rounded-full border backdrop-blur-md flex items-center justify-center transition-colors cursor-pointer ${
+                                p.serverMuted
+                                  ? 'bg-rose-500/85 border-rose-300 text-white'
+                                  : 'bg-black/75 border-white/20 text-white/80 hover:text-white hover:bg-black/90'
+                              }`}
+                            >
+                              {p.serverMuted ? (
+                                <Mic className="w-3.5 h-3.5" />
+                              ) : (
+                                <MicOff className="w-3.5 h-3.5" />
+                              )}
+                            </button>
+                          )}
+                          {canDisconnectOthers && (
+                            <button
+                              type="button"
+                              onClick={() => void voice.disconnectParticipant(p.userId)}
+                              title="Disconnect Member"
+                              aria-label="Disconnect Member"
+                              className="w-7 h-7 rounded-full bg-black/75 hover:bg-rose-500/90 border border-white/20 hover:border-rose-300 text-rose-300 hover:text-white backdrop-blur-md flex items-center justify-center transition-colors cursor-pointer"
+                            >
+                              <PhoneOff className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      )}
+
                     {/* Top Right Stream Badges */}
                     <div className="absolute top-2.5 right-2.5 flex items-center gap-1.5">
+                      {p.serverMuted && (
+                        <span className="px-2 py-0.5 rounded-full bg-rose-500/85 text-white text-[9.5px] font-bold uppercase tracking-wider shadow">
+                          Server Muted
+                        </span>
+                      )}
                       {p.screenSharing && (
                         <span className="px-2 py-0.5 rounded-full bg-rose-500 text-white text-[9.5px] font-extrabold uppercase tracking-wider shadow">
                           {p.streamQuality === '4k60' ? '4K LIVE' : 'LIVE'}
@@ -858,11 +973,19 @@ export function VoiceChannelView({
                 {/* Mic Toggle + Live Audio Level Ring */}
                 <button
                   type="button"
+                  disabled={(voice.muted || voice.deafened) && (!canSpeak || voice.serverMuted)}
+                  title={
+                    voice.serverMuted
+                      ? 'Muted by a moderator'
+                      : !canSpeak
+                        ? 'You do not have permission to speak here'
+                        : undefined
+                  }
                   onClick={() => {
                     onUnlockAudio?.();
                     void voice.toggleMute();
                   }}
-                  className={`relative h-10 px-3.5 rounded-xl border text-xs font-semibold flex items-center gap-2 transition-colors cursor-pointer ${
+                  className={`relative h-10 px-3.5 rounded-xl border text-xs font-semibold flex items-center gap-2 transition-colors disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer ${
                     voice.muted || voice.deafened
                       ? 'bg-rose-500/20 border-rose-400/40 text-rose-200 hover:bg-rose-500/30'
                       : 'bg-white/[0.1] border-white/20 text-white hover:bg-white/[0.16]'
@@ -874,7 +997,11 @@ export function VoiceChannelView({
                     <Mic className="w-4 h-4 text-emerald-300" />
                   )}
                   <span className="hidden sm:inline">
-                    {voice.muted || voice.deafened ? 'Unmute' : 'Mute'}
+                    {voice.serverMuted
+                      ? 'Server Muted'
+                      : voice.muted || voice.deafened
+                        ? 'Unmute'
+                        : 'Mute'}
                   </span>
                   {!voice.muted && !voice.deafened && (
                     <span
@@ -911,11 +1038,17 @@ export function VoiceChannelView({
                 {/* Camera Toggle */}
                 <button
                   type="button"
+                  disabled={!voice.cameraOn && !canVideo}
+                  title={
+                    !voice.cameraOn && !canVideo
+                      ? 'You do not have permission to use camera here'
+                      : undefined
+                  }
                   onClick={() => {
                     onUnlockAudio?.();
                     void voice.toggleCamera();
                   }}
-                  className={`h-10 px-3.5 rounded-xl border text-xs font-semibold flex items-center gap-2 transition-colors cursor-pointer ${
+                  className={`h-10 px-3.5 rounded-xl border text-xs font-semibold flex items-center gap-2 transition-colors disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer ${
                     voice.cameraOn
                       ? 'bg-sky-500/20 border-sky-400/45 text-sky-200 hover:bg-sky-500/30'
                       : 'bg-white/[0.08] border-white/15 text-white/85 hover:text-white hover:bg-white/[0.14]'
@@ -935,6 +1068,12 @@ export function VoiceChannelView({
                 <div className="relative flex items-center" ref={qualityMenuRef}>
                   <button
                     type="button"
+                    disabled={!voice.screenSharing && !canScreenShare}
+                    title={
+                      !voice.screenSharing && !canScreenShare
+                        ? 'You do not have permission to share your screen here'
+                        : undefined
+                    }
                     onClick={() => {
                       onUnlockAudio?.();
                       if (voice.screenSharing) {
@@ -943,7 +1082,7 @@ export function VoiceChannelView({
                         void voice.startScreenShare();
                       }
                     }}
-                    className={`h-10 pl-3.5 pr-3 rounded-l-xl border text-xs font-semibold flex items-center gap-2 transition-colors cursor-pointer ${
+                    className={`h-10 pl-3.5 pr-3 rounded-l-xl border text-xs font-semibold flex items-center gap-2 transition-colors disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer ${
                       voice.screenSharing
                         ? 'bg-emerald-500 text-black border-emerald-300 hover:bg-emerald-400'
                         : 'bg-white/[0.12] border-white/25 text-white hover:bg-white/[0.18]'
@@ -1048,11 +1187,18 @@ export function VoiceChannelView({
               </div>
               <button
                 type="button"
+                disabled={!canConnect}
                 onClick={handleJoin}
-                className="h-10 px-5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black text-xs font-bold flex items-center gap-2 transition-colors cursor-pointer"
+                className="h-10 px-5 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:bg-white/10 disabled:text-white/40 disabled:cursor-not-allowed text-black text-xs font-bold flex items-center gap-2 transition-colors cursor-pointer"
               >
                 <Mic className="w-4 h-4" />
-                <span>{isConnectedElsewhere ? 'Switch Here' : 'Join Voice'}</span>
+                <span>
+                  {!canConnect
+                    ? 'Connect Restricted'
+                    : isConnectedElsewhere
+                      ? 'Switch Here'
+                      : 'Join Voice'}
+                </span>
               </button>
             </div>
           )}

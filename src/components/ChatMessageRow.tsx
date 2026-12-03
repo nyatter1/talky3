@@ -1,6 +1,8 @@
 import { memo, useMemo, useState } from 'react';
 import {
   Check,
+  CheckCheck,
+  Clock,
   Copy,
   CornerUpLeft,
   Crown,
@@ -13,8 +15,8 @@ import {
 import { DEFAULT_CROP, type UserProfile } from '../lib/storage';
 import { isServerOwner, type ServerProfile } from '../lib/servers';
 import {
-  canEmbedLinks,
-  canMentionEveryone,
+  canUserEmbedLinksInChannel,
+  canUserMentionEveryoneInChannel,
   getMemberHoistedRole,
 } from '../lib/roles';
 import { hexToRgba, type ServerChannelItem } from '../lib/serverStyles';
@@ -279,12 +281,15 @@ export interface ChatMessageRowProps {
   authorGuildTag?: ResolvedGuildTag | null;
   currentUser: UserProfile;
   server: ServerProfile;
+  channel?: ServerChannelItem | null;
   channelId: string;
   globalBadges: GlobalBadge[];
   globalRanks?: GlobalRank[];
   membersByUsername: Map<string, UserProfile>;
   channelsByName?: Map<string, ServerChannelItem>;
   onSelectChannel?: (channelId: string) => void;
+  dmReceiptStatus?: 'sending' | 'sent' | 'delivered' | 'read' | null;
+  showDmReceiptLabel?: boolean;
   canReact: boolean;
   canReply: boolean;
   canEditOwn?: boolean;
@@ -328,12 +333,15 @@ export const ChatMessageRow = memo(function ChatMessageRow({
   authorGuildTag,
   currentUser,
   server,
+  channel,
   channelId,
   globalBadges,
   globalRanks,
   membersByUsername,
   channelsByName,
   onSelectChannel,
+  dmReceiptStatus = null,
+  showDmReceiptLabel = false,
   canReact,
   canReply,
   canEditOwn = true,
@@ -396,13 +404,13 @@ export const ChatMessageRow = memo(function ChatMessageRow({
 
   const isOwn = msg.authorId === currentUser.id;
   const authorCanEmbedLinks = authorProfile
-    ? canEmbedLinks(authorProfile, server)
+    ? canUserEmbedLinksInChannel(authorProfile, server, channel)
     : true;
   const allowEveryoneRender =
     msg.mentions !== undefined
       ? Boolean(msg.mentions.everyone)
       : authorProfile
-        ? canMentionEveryone(authorProfile, server)
+        ? canUserMentionEveryoneInChannel(authorProfile, server, channel)
         : false;
 
   const isMentioningMe = useMemo(
@@ -1015,6 +1023,41 @@ export const ChatMessageRow = memo(function ChatMessageRow({
                       </button>
                     </Tooltip>
                   )}
+                </div>
+              )}
+
+              {dmReceiptStatus && (
+                <div
+                  className={`${
+                    showDmReceiptLabel
+                      ? 'flex'
+                      : isTapped
+                        ? 'flex'
+                        : 'hidden group-hover:flex'
+                  } mt-1 items-center gap-1 text-[10.5px] select-none ${
+                    dmReceiptStatus === 'read'
+                      ? 'text-sky-300/95 font-medium'
+                      : dmReceiptStatus === 'delivered'
+                        ? 'text-white/60'
+                        : 'text-white/45'
+                  }`}
+                >
+                  {dmReceiptStatus === 'sending' ? (
+                    <Clock className="w-3 h-3 shrink-0" />
+                  ) : dmReceiptStatus === 'sent' ? (
+                    <Check className="w-3 h-3 shrink-0" />
+                  ) : (
+                    <CheckCheck className="w-3.5 h-3.5 shrink-0" />
+                  )}
+                  <span>
+                    {dmReceiptStatus === 'sending'
+                      ? 'Sending...'
+                      : dmReceiptStatus === 'read'
+                        ? 'Read'
+                        : dmReceiptStatus === 'delivered'
+                          ? 'Delivered'
+                          : 'Sent'}
+                  </span>
                 </div>
               )}
             </>

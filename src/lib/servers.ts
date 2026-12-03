@@ -361,6 +361,34 @@ export function createDefaultChannelItem(
   if (deniedRoles.length > 0) {
     base.deniedRoleIds = deniedRoles;
   }
+  const cleanOverwrites = (
+    rawMap: unknown,
+  ): Record<string, Record<string, boolean>> | undefined => {
+    if (!rawMap || typeof rawMap !== 'object' || Array.isArray(rawMap)) return undefined;
+    const out: Record<string, Record<string, boolean>> = {};
+    for (const [targetId, entry] of Object.entries(rawMap as Record<string, unknown>)) {
+      const cleanTarget = targetId.trim();
+      if (!cleanTarget || !entry || typeof entry !== 'object' || Array.isArray(entry)) continue;
+      const permMap: Record<string, boolean> = {};
+      for (const [k, v] of Object.entries(entry as Record<string, unknown>)) {
+        if (typeof v === 'boolean') {
+          permMap[k] = v;
+        }
+      }
+      if (Object.keys(permMap).length > 0) {
+        out[cleanTarget] = permMap;
+      }
+    }
+    return Object.keys(out).length > 0 ? out : undefined;
+  };
+  const roleOverwrites = cleanOverwrites(overrides?.roleOverwrites);
+  if (roleOverwrites) {
+    base.roleOverwrites = roleOverwrites;
+  }
+  const userOverwrites = cleanOverwrites(overrides?.userOverwrites);
+  if (userOverwrites) {
+    base.userOverwrites = userOverwrites;
+  }
   if (typeof overrides?.slowmodeSeconds === 'number' && !Number.isNaN(overrides.slowmodeSeconds) && overrides.slowmodeSeconds > 0) {
     base.slowmodeSeconds = Math.max(0, Math.min(300, Math.round(overrides.slowmodeSeconds)));
   }
@@ -431,6 +459,12 @@ function createTalkyHqRolesList(): ServerRole[] {
     createPolls: true,
     useSlashCommands: true,
     mentionEveryone: true,
+    connectVoice: true,
+    speakVoice: true,
+    videoVoice: true,
+    screenShareVoice: true,
+    muteVoiceMembers: true,
+    disconnectVoiceMembers: true,
     administrator: true,
     manageServer: true,
     manageRoles: true,
@@ -464,6 +498,12 @@ function createTalkyHqRolesList(): ServerRole[] {
     createPolls: true,
     useSlashCommands: true,
     mentionEveryone: true,
+    connectVoice: true,
+    speakVoice: true,
+    videoVoice: true,
+    screenShareVoice: true,
+    muteVoiceMembers: true,
+    disconnectVoiceMembers: true,
     administrator: false,
     manageServer: true,
     manageRoles: true,
@@ -492,6 +532,12 @@ function createTalkyHqRolesList(): ServerRole[] {
     createPolls: true,
     useSlashCommands: true,
     mentionEveryone: true,
+    connectVoice: true,
+    speakVoice: true,
+    videoVoice: true,
+    screenShareVoice: true,
+    muteVoiceMembers: true,
+    disconnectVoiceMembers: true,
     administrator: false,
     manageServer: false,
     manageRoles: false,
@@ -520,6 +566,12 @@ function createTalkyHqRolesList(): ServerRole[] {
     createPolls: true,
     useSlashCommands: true,
     mentionEveryone: false,
+    connectVoice: true,
+    speakVoice: true,
+    videoVoice: true,
+    screenShareVoice: true,
+    muteVoiceMembers: false,
+    disconnectVoiceMembers: false,
     administrator: false,
     manageServer: false,
     manageRoles: false,
@@ -548,6 +600,12 @@ function createTalkyHqRolesList(): ServerRole[] {
     createPolls: true,
     useSlashCommands: true,
     mentionEveryone: false,
+    connectVoice: true,
+    speakVoice: true,
+    videoVoice: true,
+    screenShareVoice: true,
+    muteVoiceMembers: false,
+    disconnectVoiceMembers: false,
     administrator: false,
     manageServer: false,
     manageRoles: false,

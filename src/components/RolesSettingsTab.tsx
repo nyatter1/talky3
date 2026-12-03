@@ -890,6 +890,7 @@ export function RolesSettingsTab({
                         {(
                           [
                             { id: 'basic', title: 'Basic Messaging & Channel Permissions' },
+                            { id: 'voice', title: 'Voice & Streaming Permissions' },
                             { id: 'moderation', title: 'Moderation & AutoMod Bypass' },
                             { id: 'admin', title: 'Server & Role Management' },
                           ] as const
