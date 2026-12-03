@@ -39,9 +39,13 @@ export interface RawProfileEffectProduct {
 export const PROFILE_EFFECTS: RawProfileEffectProduct[] =
   rawCatalog as RawProfileEffectProduct[];
 
+const PROFILE_EFFECT_BY_ID = new Map<string, RawProfileEffectProduct>(
+  PROFILE_EFFECTS.map((e) => [e.sku_id, e]),
+);
+
 export function getProfileEffectById(
   skuId: string | null | undefined,
 ): RawProfileEffectProduct | null {
   if (!skuId) return null;
-  return PROFILE_EFFECTS.find((e) => e.sku_id === skuId) ?? null;
+  return PROFILE_EFFECT_BY_ID.get(skuId) ?? null;
 }

@@ -19,7 +19,9 @@ import {
 } from '../lib/storage';
 import { resolveMemberPresence, type PresenceRecord } from '../lib/servers';
 import { getAvatarDecorationById } from '../lib/vitroCatalog';
+import { getNameplateById } from '../lib/nameplates';
 import { AvatarMedia } from './ProfileMedia';
+import { NameplateBackdrop } from './NameplateBackdrop';
 import { PresenceDot } from './StatusIndicator';
 
 interface AccountSwitcherModalProps {
@@ -183,17 +185,23 @@ export function AccountSwitcherModal({
                 const isActive = acc.id === currentUser.id;
                 const deco = getAvatarDecorationById(acc.avatarDecorationId);
                 const decoAsset = deco?.items?.[0]?.asset ?? null;
+                const nameplate = getNameplateById(acc.nameplateId);
                 const resolvedPresence = resolveMemberPresence(acc, presence, currentUser.id);
 
                 return (
                   <div
                     key={acc.id}
-                    className={`group rounded-xl border p-2.5 flex items-center gap-3 transition-colors ${
+                    className={`group relative rounded-xl border p-2.5 flex items-center gap-3 transition-colors ${
                       isActive
                         ? 'bg-white/[0.11] border-white/45'
                         : 'bg-black/35 border-white/10 hover:bg-white/[0.06] hover:border-white/25'
                     }`}
                   >
+                    <NameplateBackdrop
+                      nameplate={nameplate}
+                      animate={isActive}
+                      roundedClass="rounded-xl"
+                    />
                     <button
                       type="button"
                       onClick={() => {
@@ -202,7 +210,7 @@ export function AccountSwitcherModal({
                         }
                         onClose();
                       }}
-                      className="flex items-center gap-3 min-w-0 flex-1 text-left cursor-pointer"
+                      className="relative z-10 flex items-center gap-3 min-w-0 flex-1 text-left cursor-pointer"
                     >
                       <div className="relative shrink-0">
                         <AvatarMedia
@@ -244,7 +252,7 @@ export function AccountSwitcherModal({
                       onClick={() => onRemoveAccount(acc.id)}
                       title={isActive ? 'Log out of this account' : 'Remove account'}
                       aria-label={`Remove ${acc.username}`}
-                      className="w-8 h-8 rounded-lg flex items-center justify-center text-white/40 hover:text-rose-300 hover:bg-rose-500/15 transition-colors cursor-pointer shrink-0"
+                      className="relative z-10 w-8 h-8 rounded-lg flex items-center justify-center text-white/40 hover:text-rose-300 hover:bg-rose-500/15 transition-colors cursor-pointer shrink-0"
                     >
                       <LogOut className="w-3.5 h-3.5" />
                     </button>

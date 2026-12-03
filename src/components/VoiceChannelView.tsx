@@ -211,6 +211,7 @@ export function VoiceChannelView({
         profileEffectId: null,
         avatarDecorationId: null,
         profileFrameId: null,
+        nameplateId: null,
         profileAnimationId: null,
       }
     );

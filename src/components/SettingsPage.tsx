@@ -56,6 +56,7 @@ import {
   uploadMediaToCloudinary,
 } from '../lib/cloudinary';
 import { PROFILE_EFFECTS } from '../lib/profileEffects';
+import { NAMEPLATES } from '../lib/nameplates';
 import {
   PROFILE_ANIMATION_CATEGORIES,
   PROFILE_ANIMATIONS,
@@ -116,6 +117,7 @@ import { getCachedGlobalRanks, type GlobalRank } from '../lib/ranks';
 import { ProfileCard } from './ProfileCard';
 import { ProfileEffectOverlay } from './ProfileEffectOverlay';
 import { ProfileFrameOverlay } from './ProfileFrameOverlay';
+import { NameplateBackdrop } from './NameplateBackdrop';
 import { AvatarMedia } from './ProfileMedia';
 import { PresenceDot } from './StatusIndicator';
 import {
@@ -124,6 +126,7 @@ import {
 } from './MediaCropModal';
 import { CustomColorPicker, CustomSlider } from './CustomControls';
 import {
+  buildUserNamePresentation,
   USER_PROFILE_THEME_PRESETS,
   type UserProfileTheme,
 } from '../lib/userStyles';
@@ -154,6 +157,7 @@ type SettingsTab =
   | 'install-app'
   | 'avatar-decorations'
   | 'profile-effects'
+  | 'nameplates'
   | 'profile-frames'
   | 'profile-animations'
   | 'verification'
@@ -304,6 +308,12 @@ export function SettingsPage({
     return idx >= 0 ? idx : 0;
   });
 
+  const [previewNameplateIndex, setPreviewNameplateIndex] = useState<number>(() => {
+    if (!user.nameplateId) return 0;
+    const idx = NAMEPLATES.findIndex((n) => n.sku_id === user.nameplateId);
+    return idx >= 0 ? idx : 0;
+  });
+
   const [previewFrameIndex, setPreviewFrameIndex] = useState<number>(() => {
     if (!user.profileFrameId) return 0;
     const idx = PROFILE_FRAMES.findIndex((f) => f.sku_id === user.profileFrameId);
@@ -327,6 +337,10 @@ export function SettingsPage({
   const [hoveredSku, setHoveredSku] = useState<string | null>(null);
   const [hoveredAnimId, setHoveredAnimId] = useState<string | null>(null);
   const [vitroFilter, setVitroFilter] = useState<'all' | 'christmas'>('all');
+  const [effectSearchQuery, setEffectSearchQuery] = useState('');
+  const [effectCategoryFilter, setEffectCategoryFilter] = useState('all');
+  const [nameplateSearchQuery, setNameplateSearchQuery] = useState('');
+  const [nameplateCategoryFilter, setNameplateCategoryFilter] = useState('all');
   const [animationTargetTab, setAnimationTargetTab] = useState<'open' | 'close'>('open');
   const [animationCategory, setAnimationCategory] = useState<
     'all' | ProfileAnimationCategory
@@ -375,6 +389,10 @@ export function SettingsPage({
     if (user.profileEffectId) {
       const idx = PROFILE_EFFECTS.findIndex((e) => e.sku_id === user.profileEffectId);
       if (idx >= 0) setPreviewEffectIndex(idx);
+    }
+    if (user.nameplateId) {
+      const idx = NAMEPLATES.findIndex((n) => n.sku_id === user.nameplateId);
+      if (idx >= 0) setPreviewNameplateIndex(idx);
     }
     if (user.profileFrameId) {
       const idx = PROFILE_FRAMES.findIndex((f) => f.sku_id === user.profileFrameId);
@@ -425,6 +443,7 @@ export function SettingsPage({
       JSON.stringify(draft.nameStyle ?? null) !==
         JSON.stringify(user.nameStyle ?? null) ||
       draft.profileEffectId !== user.profileEffectId ||
+      (draft.nameplateId ?? null) !== (user.nameplateId ?? null) ||
       draft.avatarDecorationId !== user.avatarDecorationId ||
       draft.profileFrameId !== user.profileFrameId ||
       draft.profileAnimationId !== user.profileAnimationId ||
@@ -646,6 +665,10 @@ export function SettingsPage({
       const idx = PROFILE_EFFECTS.findIndex((e) => e.sku_id === user.profileEffectId);
       if (idx >= 0) setPreviewEffectIndex(idx);
     }
+    if (user.nameplateId) {
+      const idx = NAMEPLATES.findIndex((n) => n.sku_id === user.nameplateId);
+      if (idx >= 0) setPreviewNameplateIndex(idx);
+    }
     if (user.profileFrameId) {
       const idx = PROFILE_FRAMES.findIndex((f) => f.sku_id === user.profileFrameId);
       if (idx >= 0) setPreviewFrameIndex(idx);
@@ -745,7 +768,58 @@ export function SettingsPage({
         : AVATAR_DECORATIONS,
     [vitroFilter],
   );
-  const visibleEffects = PROFILE_EFFECTS;
+  const effectCategories = useMemo(
+    () =>
+      Array.from(
+        new Set(PROFILE_EFFECTS.map((e) => e.category_name).filter(Boolean)),
+      ).sort((a, b) => a.localeCompare(b)),
+    [],
+  );
+
+  const visibleEffects = useMemo(() => {
+    const q = effectSearchQuery.trim().toLowerCase();
+    return PROFILE_EFFECTS.filter((effect) => {
+      if (
+        effectCategoryFilter !== 'all' &&
+        effect.category_name !== effectCategoryFilter
+      ) {
+        return false;
+      }
+      if (!q) return true;
+      return (
+        effect.name.toLowerCase().includes(q) ||
+        effect.category_name.toLowerCase().includes(q) ||
+        (effect.summary?.toLowerCase().includes(q) ?? false)
+      );
+    });
+  }, [effectCategoryFilter, effectSearchQuery]);
+
+  const nameplateCategories = useMemo(
+    () =>
+      Array.from(
+        new Set(NAMEPLATES.map((n) => n.category_name).filter(Boolean)),
+      ).sort((a, b) => a.localeCompare(b)),
+    [],
+  );
+
+  const visibleNameplates = useMemo(() => {
+    const q = nameplateSearchQuery.trim().toLowerCase();
+    return NAMEPLATES.filter((np) => {
+      if (
+        nameplateCategoryFilter !== 'all' &&
+        np.category_name !== nameplateCategoryFilter
+      ) {
+        return false;
+      }
+      if (!q) return true;
+      return (
+        np.name.toLowerCase().includes(q) ||
+        np.category_name.toLowerCase().includes(q) ||
+        (np.summary?.toLowerCase().includes(q) ?? false)
+      );
+    });
+  }, [nameplateCategoryFilter, nameplateSearchQuery]);
+
   const visibleFrames = useMemo(
     () =>
       vitroFilter === 'christmas'
@@ -775,6 +849,13 @@ export function SettingsPage({
   const safeEffectIdx = Math.min(previewEffectIndex, Math.max(0, visibleEffects.length - 1));
   const previewedEffect = visibleEffects[safeEffectIdx] ?? PROFILE_EFFECTS[0];
   const isEffectSelected = draft.profileEffectId === previewedEffect.sku_id;
+
+  const safeNameplateIdx = Math.min(
+    previewNameplateIndex,
+    Math.max(0, visibleNameplates.length - 1),
+  );
+  const previewedNameplate = visibleNameplates[safeNameplateIdx] ?? NAMEPLATES[0];
+  const isNameplateSelected = draft.nameplateId === previewedNameplate.sku_id;
 
   const safeFrameIdx = Math.min(previewFrameIndex, Math.max(0, visibleFrames.length - 1));
   const previewedFrame = visibleFrames[safeFrameIdx] ?? PROFILE_FRAMES[0];
@@ -829,6 +910,7 @@ export function SettingsPage({
     'install-app': 'Install App',
     'avatar-decorations': 'Avatar Decorations',
     'profile-effects': 'Profile Effects',
+    nameplates: 'Nameplates',
     'profile-frames': 'Profile Frames',
     'profile-animations': 'Profile Animations',
     verification: 'Verification',
@@ -933,6 +1015,11 @@ export function SettingsPage({
             id: 'profile-effects',
             label: 'Profile Effects',
             keywords: 'collectibles overlay particles',
+          },
+          {
+            id: 'nameplates',
+            label: 'Nameplates',
+            keywords: 'collectibles nameplate banner member row backdrop',
           },
           {
             id: 'profile-frames',
@@ -2731,11 +2818,14 @@ export function SettingsPage({
             {activeTab === 'profile-effects' && (
               <div className="flex flex-col items-center">
                 <h1
-                  className="text-[20px] font-bold tracking-tight text-white mb-5 text-center"
+                  className="text-[20px] font-bold tracking-tight text-white mb-1 text-center"
                   style={{ fontFamily: 'var(--font-display)' }}
                 >
                   Profile Effects
                 </h1>
+                <p className="text-xs text-white/50 mb-5 text-center tabular-nums">
+                  {PROFILE_EFFECTS.length} Vitro Collectibles available
+                </p>
 
                 <div className="w-full max-w-[300px]">
                   <ProfileCard
@@ -2749,7 +2839,8 @@ export function SettingsPage({
                 <div className="mt-5 text-center space-y-0.5">
                   <p className="text-sm font-semibold text-white">{previewedEffect.name}</p>
                   <p className="text-xs text-white/50 tabular-nums">
-                    {previewedEffect.category_name} · {safeEffectIdx + 1} /{' '}
+                    {previewedEffect.category_name} ·{' '}
+                    {visibleEffects.length > 0 ? safeEffectIdx + 1 : 0} /{' '}
                     {visibleEffects.length}
                   </p>
                 </div>
@@ -2758,25 +2849,27 @@ export function SettingsPage({
                   <button
                     type="button"
                     aria-label="Previous profile effect"
+                    disabled={visibleEffects.length === 0}
                     onClick={() =>
                       setPreviewEffectIndex((idx) =>
-                        idx <= 0 ? visibleEffects.length - 1 : idx - 1,
+                        idx <= 0 ? Math.max(0, visibleEffects.length - 1) : idx - 1,
                       )
                     }
-                    className="mac-glass-button w-10 h-10 rounded-xl flex items-center justify-center text-white cursor-pointer"
+                    className="mac-glass-button w-10 h-10 rounded-xl flex items-center justify-center text-white cursor-pointer disabled:opacity-40"
                   >
                     <ChevronLeft className="w-5 h-5" />
                   </button>
 
                   <button
                     type="button"
+                    disabled={visibleEffects.length === 0}
                     onClick={() =>
                       setDraft((prev) => ({
                         ...prev,
                         profileEffectId: previewedEffect.sku_id,
                       }))
                     }
-                    className={`min-w-[132px] h-10 px-6 rounded-xl text-sm font-semibold transition-colors cursor-pointer ${
+                    className={`min-w-[132px] h-10 px-6 rounded-xl text-sm font-semibold transition-colors cursor-pointer disabled:opacity-40 ${
                       isEffectSelected
                         ? 'bg-white/[0.18] text-white border border-white/35 shadow-[inset_0_1px_0_rgba(255,255,255,0.2)]'
                         : 'mac-glass-button glass-sheen-layer text-white'
@@ -2788,12 +2881,13 @@ export function SettingsPage({
                   <button
                     type="button"
                     aria-label="Next profile effect"
+                    disabled={visibleEffects.length === 0}
                     onClick={() =>
                       setPreviewEffectIndex((idx) =>
                         idx >= visibleEffects.length - 1 ? 0 : idx + 1,
                       )
                     }
-                    className="mac-glass-button w-10 h-10 rounded-xl flex items-center justify-center text-white cursor-pointer"
+                    className="mac-glass-button w-10 h-10 rounded-xl flex items-center justify-center text-white cursor-pointer disabled:opacity-40"
                   >
                     <ChevronRight className="w-5 h-5" />
                   </button>
@@ -2814,69 +2908,434 @@ export function SettingsPage({
                   </button>
                 )}
 
-                {/* Profile Effects Grid: Name on top, Preview underneath (plays only on hover) */}
-                <div className="w-full mt-8 pt-6 border-t border-white/10">
-                  <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3.5">
-                    {visibleEffects.map((effect, idx) => {
-                      const isHovered = hoveredSku === effect.sku_id;
-                      const isEquipped = draft.profileEffectId === effect.sku_id;
-                      const isPreviewed = safeEffectIdx === idx;
-                      const staticSrc =
-                        effect.items[0]?.reducedMotionSrc ||
-                        effect.items[0]?.thumbnailPreviewSrc ||
-                        '';
-
-                      return (
+                {/* Filter + Profile Effects Grid */}
+                <div className="w-full mt-8 pt-6 border-t border-white/10 space-y-4">
+                  <div className="flex flex-col sm:flex-row gap-2.5">
+                    <div className="relative flex-1">
+                      <Search className="w-3.5 h-3.5 text-white/45 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <input
+                        type="text"
+                        value={effectSearchQuery}
+                        onChange={(e) => {
+                          setEffectSearchQuery(e.target.value);
+                          setPreviewEffectIndex(0);
+                        }}
+                        placeholder={`Search ${PROFILE_EFFECTS.length} profile effects...`}
+                        className="w-full h-9 pl-8 pr-8 rounded-lg discord-glass-input border text-xs text-white placeholder:text-white/35 focus:outline-none focus:border-white/40"
+                      />
+                      {effectSearchQuery && (
                         <button
-                          key={effect.sku_id}
                           type="button"
-                          onMouseEnter={() => setHoveredSku(effect.sku_id)}
-                          onMouseLeave={() =>
-                            setHoveredSku((curr) => (curr === effect.sku_id ? null : curr))
-                          }
-                          onFocus={() => setHoveredSku(effect.sku_id)}
-                          onBlur={() =>
-                            setHoveredSku((curr) => (curr === effect.sku_id ? null : curr))
-                          }
                           onClick={() => {
-                            setPreviewEffectIndex(idx);
-                            setDraft((prev) => ({
-                              ...prev,
-                              profileEffectId: effect.sku_id,
-                            }));
+                            setEffectSearchQuery('');
+                            setPreviewEffectIndex(0);
                           }}
-                          className={`mac-glass-subtle rounded-xl p-2.5 flex flex-col gap-2 text-left transition-colors cursor-pointer ${
-                            isEquipped
-                              ? 'border-white/75 bg-white/[0.11]'
-                              : isPreviewed
-                                ? 'border-white/40 bg-white/[0.06]'
-                                : 'border-white/10 hover:border-white/30'
-                          }`}
+                          aria-label="Clear effect search"
+                          className="absolute right-2.5 top-1/2 -translate-y-1/2 text-white/45 hover:text-white cursor-pointer"
                         >
-                          <span className="w-full text-xs font-semibold text-white text-center truncate px-1">
-                            {effect.name}
-                          </span>
-
-                          <div className="relative w-full aspect-[3/4] rounded-lg overflow-hidden bg-black/55 border border-white/10">
-                            {!isHovered && staticSrc && (
-                              <img
-                                src={staticSrc}
-                                alt={effect.name}
-                                loading="lazy"
-                                referrerPolicy="no-referrer"
-                                draggable={false}
-                                className="w-full h-full object-cover object-top pointer-events-none"
-                              />
-                            )}
-                            {isHovered && <ProfileEffectOverlay effect={effect} />}
-                          </div>
+                          <X className="w-3.5 h-3.5" />
                         </button>
-                      );
-                    })}
+                      )}
+                    </div>
+                    <select
+                      value={effectCategoryFilter}
+                      onChange={(e) => {
+                        setEffectCategoryFilter(e.target.value);
+                        setPreviewEffectIndex(0);
+                      }}
+                      aria-label="Filter profile effects by category"
+                      className="h-9 px-3 rounded-lg discord-glass-input border text-xs text-white focus:outline-none focus:border-white/40 sm:w-52 cursor-pointer"
+                    >
+                      <option value="all" className="bg-[#111214] text-white">
+                        All Categories ({PROFILE_EFFECTS.length})
+                      </option>
+                      {effectCategories.map((cat) => (
+                        <option key={cat} value={cat} className="bg-[#111214] text-white">
+                          {cat}
+                        </option>
+                      ))}
+                    </select>
                   </div>
+
+                  {visibleEffects.length === 0 ? (
+                    <div className="py-10 text-center space-y-2 rounded-xl border border-white/10 bg-white/[0.02]">
+                      <p className="text-sm font-medium text-white/75">
+                        No profile effects match your filter
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEffectSearchQuery('');
+                          setEffectCategoryFilter('all');
+                          setPreviewEffectIndex(0);
+                        }}
+                        className="text-xs font-semibold text-white/60 hover:text-white underline cursor-pointer"
+                      >
+                        Clear filters
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3.5">
+                      {visibleEffects.map((effect, idx) => {
+                        const isHovered = hoveredSku === effect.sku_id;
+                        const isEquipped = draft.profileEffectId === effect.sku_id;
+                        const isPreviewed = safeEffectIdx === idx;
+                        const staticSrc =
+                          effect.items[0]?.reducedMotionSrc ||
+                          effect.items[0]?.thumbnailPreviewSrc ||
+                          '';
+
+                        return (
+                          <button
+                            key={effect.sku_id}
+                            type="button"
+                            onMouseEnter={() => setHoveredSku(effect.sku_id)}
+                            onMouseLeave={() =>
+                              setHoveredSku((curr) => (curr === effect.sku_id ? null : curr))
+                            }
+                            onFocus={() => setHoveredSku(effect.sku_id)}
+                            onBlur={() =>
+                              setHoveredSku((curr) => (curr === effect.sku_id ? null : curr))
+                            }
+                            onClick={() => {
+                              setPreviewEffectIndex(idx);
+                              setDraft((prev) => ({
+                                ...prev,
+                                profileEffectId: effect.sku_id,
+                              }));
+                            }}
+                            className={`mac-glass-subtle rounded-xl p-2.5 flex flex-col gap-2 text-left transition-colors cursor-pointer ${
+                              isEquipped
+                                ? 'border-white/75 bg-white/[0.11]'
+                                : isPreviewed
+                                  ? 'border-white/40 bg-white/[0.06]'
+                                  : 'border-white/10 hover:border-white/30'
+                            }`}
+                          >
+                            <span className="w-full text-xs font-semibold text-white text-center truncate px-1">
+                              {effect.name}
+                            </span>
+
+                            <div className="relative w-full aspect-[3/4] rounded-lg overflow-hidden bg-black/55 border border-white/10">
+                              {!isHovered && staticSrc && (
+                                <img
+                                  src={staticSrc}
+                                  alt={effect.name}
+                                  loading="lazy"
+                                  referrerPolicy="no-referrer"
+                                  draggable={false}
+                                  className="w-full h-full object-cover object-top pointer-events-none"
+                                />
+                              )}
+                              {isHovered && <ProfileEffectOverlay effect={effect} />}
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
               </div>
             )}
+
+            {activeTab === 'nameplates' && (() => {
+              const previewDeco = getAvatarDecorationById(draft.avatarDecorationId);
+              const previewDecoAsset = previewDeco?.items?.[0]?.asset ?? null;
+              const previewNamePres = buildUserNamePresentation(draft.nameStyle, {
+                compact: true,
+              });
+              const placeholderRows = ['Alex', 'Sam', 'Jordan', 'Taylor'];
+
+              return (
+                <div className="flex flex-col items-center">
+                  <h1
+                    className="text-[20px] font-bold tracking-tight text-white mb-1 text-center"
+                    style={{ fontFamily: 'var(--font-display)' }}
+                  >
+                    Nameplates
+                  </h1>
+                  <p className="text-xs text-white/50 mb-5 text-center tabular-nums">
+                    {NAMEPLATES.length} animated member row backdrops
+                  </p>
+
+                  {/* Live Member-List Nameplate Preview */}
+                  <div className="w-full max-w-[340px] rounded-2xl bg-[#111214]/90 border border-white/12 p-2.5 space-y-1 shadow-xl">
+                    {placeholderRows.slice(0, 2).map((label) => (
+                      <div
+                        key={label}
+                        aria-hidden="true"
+                        className="px-2.5 py-1.5 rounded-lg flex items-center gap-2.5 opacity-35"
+                      >
+                        <div className="w-8 h-8 rounded-full bg-white/15 shrink-0" />
+                        <div className="min-w-0 flex-1 space-y-1.5">
+                          <div className="h-2.5 w-20 rounded bg-white/25" />
+                          <div className="h-2 w-12 rounded bg-white/12" />
+                        </div>
+                      </div>
+                    ))}
+
+                    <div className="relative overflow-visible rounded-lg px-2.5 py-1.5 flex items-center gap-2.5 bg-white/[0.08] border border-white/15">
+                      <NameplateBackdrop
+                        nameplate={previewedNameplate}
+                        animate
+                        roundedClass="rounded-lg"
+                      />
+                      <div className="relative z-10 shrink-0 overflow-visible">
+                        <AvatarMedia
+                          avatarUrl={draft.avatarUrl}
+                          avatarColor={draft.avatarColor}
+                          avatarCrop={draft.avatarCrop}
+                          sizeClass="w-8 h-8"
+                          logoClass="w-6 h-6"
+                          decorationAsset={previewDecoAsset}
+                          decorationAnimate
+                        />
+                        <PresenceDot
+                          status={previewEffectiveStatus}
+                          size="sm"
+                          ringColor="#111214"
+                          className="absolute -bottom-0.5 -right-0.5 z-30"
+                        />
+                      </div>
+                      <div className="relative z-10 min-w-0 flex-1">
+                        <span
+                          className={`block text-sm font-semibold text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.9)] truncate min-w-0 ${previewNamePres.className}`}
+                          style={previewNamePres.style}
+                        >
+                          {draft.displayName || draft.username}
+                        </span>
+                      </div>
+                    </div>
+
+                    {placeholderRows.slice(2, 4).map((label) => (
+                      <div
+                        key={label}
+                        aria-hidden="true"
+                        className="px-2.5 py-1.5 rounded-lg flex items-center gap-2.5 opacity-35"
+                      >
+                        <div className="w-8 h-8 rounded-full bg-white/15 shrink-0" />
+                        <div className="min-w-0 flex-1 space-y-1.5">
+                          <div className="h-2.5 w-24 rounded bg-white/25" />
+                          <div className="h-2 w-14 rounded bg-white/12" />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="mt-5 text-center space-y-0.5">
+                    <p className="text-sm font-semibold text-white">
+                      {previewedNameplate.name}
+                    </p>
+                    <p className="text-xs text-white/50 tabular-nums">
+                      {previewedNameplate.category_name} ·{' '}
+                      {visibleNameplates.length > 0 ? safeNameplateIdx + 1 : 0} /{' '}
+                      {visibleNameplates.length}
+                    </p>
+                  </div>
+
+                  <div className="mt-4 flex items-center justify-center gap-3">
+                    <button
+                      type="button"
+                      aria-label="Previous nameplate"
+                      disabled={visibleNameplates.length === 0}
+                      onClick={() =>
+                        setPreviewNameplateIndex((idx) =>
+                          idx <= 0 ? Math.max(0, visibleNameplates.length - 1) : idx - 1,
+                        )
+                      }
+                      className="mac-glass-button w-10 h-10 rounded-xl flex items-center justify-center text-white cursor-pointer disabled:opacity-40"
+                    >
+                      <ChevronLeft className="w-5 h-5" />
+                    </button>
+
+                    <button
+                      type="button"
+                      disabled={visibleNameplates.length === 0}
+                      onClick={() =>
+                        setDraft((prev) => ({
+                          ...prev,
+                          nameplateId: previewedNameplate.sku_id,
+                        }))
+                      }
+                      className={`min-w-[132px] h-10 px-6 rounded-xl text-sm font-semibold transition-colors cursor-pointer disabled:opacity-40 ${
+                        isNameplateSelected
+                          ? 'bg-white/[0.18] text-white border border-white/35 shadow-[inset_0_1px_0_rgba(255,255,255,0.2)]'
+                          : 'mac-glass-button glass-sheen-layer text-white'
+                      }`}
+                    >
+                      {isNameplateSelected ? 'Selected' : 'Select'}
+                    </button>
+
+                    <button
+                      type="button"
+                      aria-label="Next nameplate"
+                      disabled={visibleNameplates.length === 0}
+                      onClick={() =>
+                        setPreviewNameplateIndex((idx) =>
+                          idx >= visibleNameplates.length - 1 ? 0 : idx + 1,
+                        )
+                      }
+                      className="mac-glass-button w-10 h-10 rounded-xl flex items-center justify-center text-white cursor-pointer disabled:opacity-40"
+                    >
+                      <ChevronRight className="w-5 h-5" />
+                    </button>
+                  </div>
+
+                  {draft.nameplateId && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setDraft((prev) => ({
+                          ...prev,
+                          nameplateId: null,
+                        }))
+                      }
+                      className="mt-3 text-xs font-medium text-white/50 hover:text-white transition-colors cursor-pointer"
+                    >
+                      Remove equipped nameplate
+                    </button>
+                  )}
+
+                  {/* Filter + Nameplates Grid */}
+                  <div className="w-full mt-8 pt-6 border-t border-white/10 space-y-4">
+                    <div className="flex flex-col sm:flex-row gap-2.5">
+                      <div className="relative flex-1">
+                        <Search className="w-3.5 h-3.5 text-white/45 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                        <input
+                          type="text"
+                          value={nameplateSearchQuery}
+                          onChange={(e) => {
+                            setNameplateSearchQuery(e.target.value);
+                            setPreviewNameplateIndex(0);
+                          }}
+                          placeholder={`Search ${NAMEPLATES.length} nameplates...`}
+                          className="w-full h-9 pl-8 pr-8 rounded-lg discord-glass-input border text-xs text-white placeholder:text-white/35 focus:outline-none focus:border-white/40"
+                        />
+                        {nameplateSearchQuery && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setNameplateSearchQuery('');
+                              setPreviewNameplateIndex(0);
+                            }}
+                            aria-label="Clear nameplate search"
+                            className="absolute right-2.5 top-1/2 -translate-y-1/2 text-white/45 hover:text-white cursor-pointer"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
+                      <select
+                        value={nameplateCategoryFilter}
+                        onChange={(e) => {
+                          setNameplateCategoryFilter(e.target.value);
+                          setPreviewNameplateIndex(0);
+                        }}
+                        aria-label="Filter nameplates by category"
+                        className="h-9 px-3 rounded-lg discord-glass-input border text-xs text-white focus:outline-none focus:border-white/40 sm:w-52 cursor-pointer"
+                      >
+                        <option value="all" className="bg-[#111214] text-white">
+                          All Categories ({NAMEPLATES.length})
+                        </option>
+                        {nameplateCategories.map((cat) => (
+                          <option key={cat} value={cat} className="bg-[#111214] text-white">
+                            {cat}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    {visibleNameplates.length === 0 ? (
+                      <div className="py-10 text-center space-y-2 rounded-xl border border-white/10 bg-white/[0.02]">
+                        <p className="text-sm font-medium text-white/75">
+                          No nameplates match your filter
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setNameplateSearchQuery('');
+                            setNameplateCategoryFilter('all');
+                            setPreviewNameplateIndex(0);
+                          }}
+                          className="text-xs font-semibold text-white/60 hover:text-white underline cursor-pointer"
+                        >
+                          Clear filters
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                        {visibleNameplates.map((np, idx) => {
+                          const isHovered = hoveredSku === np.sku_id;
+                          const isEquipped = draft.nameplateId === np.sku_id;
+                          const isPreviewed = safeNameplateIdx === idx;
+
+                          return (
+                            <button
+                              key={np.sku_id}
+                              type="button"
+                              onMouseEnter={() => setHoveredSku(np.sku_id)}
+                              onMouseLeave={() =>
+                                setHoveredSku((curr) => (curr === np.sku_id ? null : curr))
+                              }
+                              onFocus={() => setHoveredSku(np.sku_id)}
+                              onBlur={() =>
+                                setHoveredSku((curr) => (curr === np.sku_id ? null : curr))
+                              }
+                              onClick={() => {
+                                setPreviewNameplateIndex(idx);
+                                setDraft((prev) => ({
+                                  ...prev,
+                                  nameplateId: np.sku_id,
+                                }));
+                              }}
+                              className={`mac-glass-subtle rounded-xl p-2.5 flex flex-col gap-2 text-left transition-colors cursor-pointer ${
+                                isEquipped
+                                  ? 'border-white/75 bg-white/[0.11]'
+                                  : isPreviewed
+                                    ? 'border-white/40 bg-white/[0.06]'
+                                    : 'border-white/10 hover:border-white/30'
+                              }`}
+                            >
+                              <div className="flex items-center justify-between gap-2 px-0.5">
+                                <span className="text-xs font-semibold text-white truncate">
+                                  {np.name}
+                                </span>
+                                <span className="text-[10px] text-white/45 shrink-0 truncate max-w-[110px]">
+                                  {np.category_name}
+                                </span>
+                              </div>
+
+                              <div className="relative w-full h-12 rounded-lg overflow-hidden bg-black/55 border border-white/10 px-2.5 flex items-center gap-2.5">
+                                <NameplateBackdrop
+                                  nameplate={np}
+                                  animate={isHovered}
+                                  roundedClass="rounded-lg"
+                                />
+                                <div className="relative z-10 shrink-0">
+                                  <AvatarMedia
+                                    avatarUrl={draft.avatarUrl}
+                                    avatarColor={draft.avatarColor}
+                                    avatarCrop={draft.avatarCrop}
+                                    sizeClass="w-7 h-7"
+                                    logoClass="w-5 h-5"
+                                  />
+                                </div>
+                                <span
+                                  className={`relative z-10 text-xs font-semibold text-white truncate ${previewNamePres.className}`}
+                                  style={previewNamePres.style}
+                                >
+                                  {draft.displayName || draft.username}
+                                </span>
+                              </div>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              );
+            })()}
 
             {activeTab === 'profile-frames' && (
               <div className="flex flex-col items-center">

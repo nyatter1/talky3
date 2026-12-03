@@ -1044,6 +1044,7 @@ Emojis & Logs:
           | 'profileEffectId'
           | 'avatarDecorationId'
           | 'profileFrameId'
+          | 'nameplateId'
           | 'profileAnimationId'
           | 'profileCloseAnimationId'
           | 'equippedGuildTagServerId'

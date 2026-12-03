@@ -154,6 +154,7 @@ export async function createBotAccount(params: {
     profileEffectId: null,
     avatarDecorationId: null,
     profileFrameId: null,
+    nameplateId: null,
     profileAnimationId: null,
     profileCloseAnimationId: null,
     equippedBadgeIds: [],

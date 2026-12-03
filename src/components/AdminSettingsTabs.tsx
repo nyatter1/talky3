@@ -548,6 +548,9 @@ export function AdminUsersTab({
                           user.profileFrameId
                             ? `Frame: ${user.profileFrameId}`
                             : null,
+                          user.nameplateId
+                            ? `Nameplate: ${user.nameplateId}`
+                            : null,
                         ]
                           .filter(Boolean)
                           .join(' · ') || 'None'}

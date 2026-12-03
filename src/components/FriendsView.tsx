@@ -36,8 +36,10 @@ import {
   type SocialState,
 } from '../lib/social';
 import { getAvatarDecorationById } from '../lib/vitroCatalog';
+import { getNameplateById } from '../lib/nameplates';
 import { buildUserNamePresentation } from '../lib/userStyles';
 import { AvatarMedia } from './ProfileMedia';
+import { NameplateBackdrop } from './NameplateBackdrop';
 import { PresenceDot, STATUS_LABELS } from './StatusIndicator';
 import { TwemojiText } from './Twemoji';
 
@@ -81,6 +83,7 @@ export function FriendsView({
   } | null>(null);
   const [rowError, setRowError] = useState('');
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [hoveredRowId, setHoveredRowId] = useState<string | null>(null);
 
   const userMap = useMemo(() => {
     const map = new Map<string, UserProfile>();
@@ -402,6 +405,7 @@ export function FriendsView({
                 {filteredFriends.map(({ profile, resolved }) => {
                   const deco = getAvatarDecorationById(profile.avatarDecorationId);
                   const decoAsset = deco?.items?.[0]?.asset ?? null;
+                  const nameplate = getNameplateById(profile.nameplateId);
                   const namePres = buildUserNamePresentation(profile.nameStyle, {
                     compact: true,
                   });
@@ -416,12 +420,21 @@ export function FriendsView({
                   return (
                     <div
                       key={profile.id}
-                      className="py-2.5 px-2.5 -mx-2.5 rounded-xl hover:bg-white/[0.05] flex items-center justify-between gap-3 transition-colors group"
+                      onMouseEnter={() => setHoveredRowId(profile.id)}
+                      onMouseLeave={() =>
+                        setHoveredRowId((curr) => (curr === profile.id ? null : curr))
+                      }
+                      className="relative py-2.5 px-2.5 -mx-2.5 rounded-xl hover:bg-white/[0.05] flex items-center justify-between gap-3 transition-colors group"
                     >
+                      <NameplateBackdrop
+                        nameplate={nameplate}
+                        animate={hoveredRowId === profile.id}
+                        roundedClass="rounded-xl"
+                      />
                       <button
                         type="button"
                         onClick={() => onInspectProfile(profile.id)}
-                        className="flex items-center gap-3 min-w-0 flex-1 text-left cursor-pointer"
+                        className="relative z-10 flex items-center gap-3 min-w-0 flex-1 text-left cursor-pointer"
                       >
                         <div className="relative shrink-0 overflow-visible">
                           <AvatarMedia
@@ -442,17 +455,22 @@ export function FriendsView({
                         <div className="min-w-0">
                           <div className="flex items-center gap-1.5 min-w-0">
                             <span
-                              className={`text-sm font-semibold text-white truncate ${namePres.className}`}
+                              className={`text-sm font-semibold text-white truncate ${
+                                nameplate ? 'drop-shadow-[0_1px_3px_rgba(0,0,0,0.9)]' : ''
+                              } ${namePres.className}`}
                               style={namePres.style}
                             >
                               {profile.displayName || profile.username}
                             </span>
-                            <span className="text-xs text-white/40 truncate hidden sm:inline">
-                              @{profile.username}
-                            </span>
+                            {!nameplate && (
+                              <span className="text-xs text-white/40 truncate hidden sm:inline">
+                                @{profile.username}
+                              </span>
+                            )}
                           </div>
-                          <p className="text-xs text-white/55 truncate flex items-center gap-1">
-                            {resolved.customStatusText || resolved.customStatusEmoji ? (
+                          <p className="text-xs text-white/65 truncate flex items-center gap-1">
+                            {!nameplate &&
+                            (resolved.customStatusText || resolved.customStatusEmoji) ? (
                               <>
                                 {resolved.customStatusEmoji && (
                                   <TwemojiText text={resolved.customStatusEmoji} />
@@ -468,7 +486,7 @@ export function FriendsView({
                         </div>
                       </button>
 
-                      <div className="flex items-center gap-1.5 shrink-0">
+                      <div className="relative z-10 flex items-center gap-1.5 shrink-0">
                         <button
                           type="button"
                           onClick={() => onOpenDm(profile)}
@@ -786,16 +804,26 @@ export function FriendsView({
                     });
                     const deco = getAvatarDecorationById(target.avatarDecorationId);
                     const decoAsset = deco?.items?.[0]?.asset ?? null;
+                    const nameplate = getNameplateById(target.nameplateId);
 
                     return (
                       <div
                         key={target.id}
-                        className="py-2.5 px-2 -mx-2 rounded-xl hover:bg-white/[0.04] flex items-center justify-between gap-3 transition-colors"
+                        onMouseEnter={() => setHoveredRowId(target.id)}
+                        onMouseLeave={() =>
+                          setHoveredRowId((curr) => (curr === target.id ? null : curr))
+                        }
+                        className="relative py-2.5 px-2 -mx-2 rounded-xl hover:bg-white/[0.04] flex items-center justify-between gap-3 transition-colors"
                       >
+                        <NameplateBackdrop
+                          nameplate={nameplate}
+                          animate={hoveredRowId === target.id}
+                          roundedClass="rounded-xl"
+                        />
                         <button
                           type="button"
                           onClick={() => onInspectProfile(target.id)}
-                          className="flex items-center gap-3 min-w-0 flex-1 text-left cursor-pointer"
+                          className="relative z-10 flex items-center gap-3 min-w-0 flex-1 text-left cursor-pointer"
                         >
                           <div className="relative shrink-0 overflow-visible">
                             <AvatarMedia
@@ -833,7 +861,7 @@ export function FriendsView({
                           </div>
                         </button>
 
-                        <div className="flex items-center gap-1.5 shrink-0">
+                        <div className="relative z-10 flex items-center gap-1.5 shrink-0">
                           <button
                             type="button"
                             onClick={() => onOpenDm(target)}

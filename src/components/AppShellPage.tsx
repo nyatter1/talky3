@@ -131,6 +131,7 @@ import {
   type ServerSidebarItem,
 } from '../lib/serverStyles';
 import { getAvatarDecorationById } from '../lib/vitroCatalog';
+import { getNameplateById } from '../lib/nameplates';
 import {
   DEFAULT_PROFILE_ANIMATION,
   DEFAULT_PROFILE_CLOSE_ANIMATION,
@@ -144,6 +145,7 @@ import {
   type GlobalRank,
 } from '../lib/ranks';
 import { AvatarMedia, BannerMedia } from './ProfileMedia';
+import { NameplateBackdrop } from './NameplateBackdrop';
 import { ProfileCard, type ProfileSocialActions } from './ProfileCard';
 import { FriendsView } from './FriendsView';
 import {
@@ -285,6 +287,7 @@ const MemberRow = memo(function MemberRow({
   const { bind: bindContextMenu, consumeLongPressClick } = useContextMenuBinder();
   const memberDeco = getAvatarDecorationById(member.avatarDecorationId);
   const memberDecoAsset = memberDeco?.items?.[0]?.asset ?? null;
+  const memberNameplate = getNameplateById(member.nameplateId);
   const memberNamePres = buildUserNamePresentation(member.nameStyle, { compact: true });
   const taggedPres = taggedRole ? buildRoleNamePresentation(taggedRole) : null;
   const memberRank = getUserGlobalRank(
@@ -305,7 +308,7 @@ const MemberRow = memo(function MemberRow({
         if (consumeLongPressClick()) return;
         onSelect(member.id);
       }}
-      className={`context-menu-target perf-row w-full px-2 py-1.5 rounded-md flex items-center gap-2.5 text-left transition-colors duration-100 cursor-pointer ${
+      className={`context-menu-target perf-row relative w-full px-2 py-1.5 rounded-md flex items-center gap-2.5 text-left transition-colors duration-100 cursor-pointer ${
         isSelected
           ? 'bg-white/[0.14] opacity-100'
           : isOfflineGroup
@@ -313,7 +316,12 @@ const MemberRow = memo(function MemberRow({
             : 'hover:bg-white/[0.08]'
       }`}
     >
-      <div className="relative shrink-0 overflow-visible">
+      <NameplateBackdrop
+        nameplate={memberNameplate}
+        animate={hovered || isSelected}
+        roundedClass="rounded-md"
+      />
+      <div className="relative z-10 shrink-0 overflow-visible">
         <AvatarMedia
           avatarUrl={member.avatarUrl}
           avatarColor={member.avatarColor}
@@ -330,46 +338,55 @@ const MemberRow = memo(function MemberRow({
           className="absolute -bottom-0.5 -right-0.5 z-30"
         />
       </div>
-      <div className="min-w-0 flex-1">
+      <div className="relative z-10 min-w-0 flex-1">
         <div className="flex items-center gap-1 min-w-0">
           <span
             className={`text-sm font-medium ${
-              isOfflineGroup ? 'text-white/85' : 'text-white/95'
+              memberNameplate
+                ? 'text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.9)]'
+                : isOfflineGroup
+                  ? 'text-white/85'
+                  : 'text-white/95'
             } truncate min-w-0 ${memberNamePres.className}`}
             style={memberNamePres.style}
           >
             {member.displayName || member.username}
           </span>
-          <VerifiedBadgeInline verified={member.verified} size="xs" />
-          <GuildTagInline guildTag={guildTag} compact />
-          {isOwner && (
-            <Tooltip content="Server Owner" side="top">
-              <span className="shrink-0 inline-flex items-center">
-                <Crown className="w-3.5 h-3.5 text-amber-400" />
-              </span>
-            </Tooltip>
+          {!memberNameplate && (
+            <>
+              <VerifiedBadgeInline verified={member.verified} size="xs" />
+              <GuildTagInline guildTag={guildTag} compact />
+              {isOwner && (
+                <Tooltip content="Server Owner" side="top">
+                  <span className="shrink-0 inline-flex items-center">
+                    <Crown className="w-3.5 h-3.5 text-amber-400" />
+                  </span>
+                </Tooltip>
+              )}
+            </>
           )}
         </div>
-        {(memberRank ||
-          (taggedRole && taggedPres) ||
-          getUserEquippedBadges(globalBadges, member).length > 0) && (
-          <div className="mt-0.5 flex flex-wrap items-center gap-1 min-w-0">
-            <RankBadgeInline rank={memberRank} compact />
-            {taggedRole && taggedPres && (
-              <span
-                className={`text-[10px] font-bold truncate max-w-[116px] leading-tight ${taggedPres.className}`}
-                style={taggedPres.style}
-              >
-                {taggedRole.name}
-              </span>
-            )}
-            <UserBadgesInline
-              badges={getUserEquippedBadges(globalBadges, member)}
-              size="xs"
-            />
-          </div>
-        )}
-        {(customStatusText || customStatusEmoji) && (
+        {!memberNameplate &&
+          (memberRank ||
+            (taggedRole && taggedPres) ||
+            getUserEquippedBadges(globalBadges, member).length > 0) && (
+            <div className="mt-0.5 flex flex-wrap items-center gap-1 min-w-0">
+              <RankBadgeInline rank={memberRank} compact />
+              {taggedRole && taggedPres && (
+                <span
+                  className={`text-[10px] font-bold truncate max-w-[116px] leading-tight ${taggedPres.className}`}
+                  style={taggedPres.style}
+                >
+                  {taggedRole.name}
+                </span>
+              )}
+              <UserBadgesInline
+                badges={getUserEquippedBadges(globalBadges, member)}
+                size="xs"
+              />
+            </div>
+          )}
+        {!memberNameplate && (customStatusText || customStatusEmoji) && (
           <p className="mt-0.5 text-[11px] text-white/50 truncate leading-tight flex items-center gap-1">
             {customStatusEmoji && (
               <span className="shrink-0">
@@ -418,6 +435,7 @@ const SelfUserDock = memo(function SelfUserDock({
   onOpenSettings: () => void;
 }) {
   const [hovered, setHovered] = useState(false);
+  const selfNameplate = getNameplateById(user.nameplateId);
   const selfNamePres = buildUserNamePresentation(user.nameStyle, { compact: true });
 
   return (
@@ -426,13 +444,18 @@ const SelfUserDock = memo(function SelfUserDock({
       onMouseLeave={() => setHovered(false)}
       className="relative h-[52px] shrink-0 px-2.5 discord-glass-dock hidden md:flex items-center justify-between gap-2"
     >
+      <NameplateBackdrop
+        nameplate={selfNameplate}
+        animate={hovered || userPopupOpen}
+        roundedClass="rounded-none"
+      />
       <Tooltip content="View Profile & Status" side="top">
         <button
           ref={userBarBtnRef}
           type="button"
           onClick={onTogglePopup}
           aria-expanded={userPopupOpen}
-          className={`flex items-center gap-2.5 min-w-0 flex-1 text-left rounded-md px-1 py-1 -mx-1 transition-colors cursor-pointer ${
+          className={`relative z-10 flex items-center gap-2.5 min-w-0 flex-1 text-left rounded-md px-1 py-1 -mx-1 transition-colors cursor-pointer ${
             userPopupOpen ? 'bg-white/[0.12]' : 'hover:bg-white/[0.08]'
           }`}
         >
@@ -456,15 +479,19 @@ const SelfUserDock = memo(function SelfUserDock({
           <div className="min-w-0">
             <div className="flex items-center gap-1 min-w-0">
               <p
-                className={`text-[13px] font-semibold text-white leading-tight truncate ${selfNamePres.className}`}
+                className={`text-[13px] font-semibold text-white leading-tight truncate ${
+                  selfNameplate ? 'drop-shadow-[0_1px_3px_rgba(0,0,0,0.9)]' : ''
+                } ${selfNamePres.className}`}
                 style={selfNamePres.style}
               >
                 {user.displayName || user.username}
               </p>
-              <VerifiedBadgeInline verified={user.verified} size="xs" />
+              {!selfNameplate && (
+                <VerifiedBadgeInline verified={user.verified} size="xs" />
+              )}
             </div>
-            <p className="text-[11px] text-white/55 leading-tight truncate flex items-center gap-1">
-              {customStatusText || customStatusEmoji ? (
+            <p className="text-[11px] text-white/65 leading-tight truncate flex items-center gap-1">
+              {!selfNameplate && (customStatusText || customStatusEmoji) ? (
                 <>
                   {customStatusEmoji && (
                     <span className="shrink-0">
@@ -485,7 +512,7 @@ const SelfUserDock = memo(function SelfUserDock({
         </button>
       </Tooltip>
 
-      <div className="flex items-center gap-0.5 shrink-0">
+      <div className="relative z-10 flex items-center gap-0.5 shrink-0">
         <Tooltip
           content={`Snowfall: ${snowMode === 'blizzard' ? 'Blizzard' : snowMode === 'gentle' ? 'Gentle' : 'Off'}`}
           side="top"
@@ -661,6 +688,7 @@ export function AppShellPage({
   const [socialState, setSocialState] = useState<SocialState>(EMPTY_SOCIAL_STATE);
   const [dmView, setDmView] = useState<'friends' | 'chat'>('friends');
   const [activeDmPeerId, setActiveDmPeerId] = useState<string | null>(null);
+  const [hoveredDmId, setHoveredDmId] = useState<string | null>(null);
   const [dmSidebarSearch, setDmSidebarSearch] = useState('');
   const [dmPickerOpen, setDmPickerOpen] = useState(false);
   const [showDmProfilePanel, setShowDmProfilePanel] = useState(true);
@@ -3601,6 +3629,7 @@ export function AppShellPage({
                       });
                       const deco = getAvatarDecorationById(peer.avatarDecorationId);
                       const decoAsset = deco?.items?.[0]?.asset ?? null;
+                      const peerNameplate = getNameplateById(peer.nameplateId);
                       const peerNamePres = buildUserNamePresentation(peer.nameStyle, {
                         compact: true,
                       });
@@ -3614,12 +3643,21 @@ export function AppShellPage({
                       return (
                         <div
                           key={thread.dmId}
+                          onMouseEnter={() => setHoveredDmId(thread.dmId)}
+                          onMouseLeave={() =>
+                            setHoveredDmId((curr) => (curr === thread.dmId ? null : curr))
+                          }
                           className={`group relative rounded-lg flex items-center gap-1 pr-1 transition-colors ${
                             isActive
                               ? 'bg-white/[0.14] text-white'
                               : 'hover:bg-white/[0.07] text-white/75 hover:text-white'
                           }`}
                         >
+                          <NameplateBackdrop
+                            nameplate={peerNameplate}
+                            animate={isActive || hoveredDmId === thread.dmId}
+                            roundedClass="rounded-lg"
+                          />
                           <button
                             type="button"
                             {...bindContextMenu((coords) =>
@@ -3629,7 +3667,7 @@ export function AppShellPage({
                               if (consumeLongPressClick()) return;
                               handleOpenDm(peer);
                             }}
-                            className="context-menu-target flex-1 min-w-0 px-2 py-1.5 flex items-center gap-2.5 text-left cursor-pointer"
+                            className="context-menu-target relative z-10 flex-1 min-w-0 px-2 py-1.5 flex items-center gap-2.5 text-left cursor-pointer"
                           >
                             <div className="relative shrink-0 overflow-visible">
                               <AvatarMedia
@@ -3652,12 +3690,18 @@ export function AppShellPage({
                                 <span
                                   className={`text-[13px] truncate min-w-0 ${
                                     isUnread ? 'font-bold text-white' : 'font-medium'
+                                  } ${
+                                    peerNameplate
+                                      ? 'text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.9)]'
+                                      : ''
                                   } ${peerNamePres.className}`}
                                   style={peerNamePres.style}
                                 >
                                   {peer.displayName || peer.username}
                                 </span>
-                                <VerifiedBadgeInline verified={peer.verified} size="xs" />
+                                {!peerNameplate && (
+                                  <VerifiedBadgeInline verified={peer.verified} size="xs" />
+                                )}
                                 {isUnread && (
                                   <span
                                     aria-label="Unread direct message"
@@ -3665,32 +3709,34 @@ export function AppShellPage({
                                   />
                                 )}
                               </div>
-                              {getUserGlobalRank(peer, resolvedGlobalRanks) && (
-                                <div className="mt-0.5 flex items-center min-w-0">
-                                  <RankBadgeInline
-                                    rank={getUserGlobalRank(peer, resolvedGlobalRanks)}
-                                    compact
-                                  />
-                                </div>
-                              )}
-                              {(resolved.customStatusText ||
-                                resolved.customStatusEmoji ||
-                                thread.lastMessageText) && (
-                                <p className="mt-0.5 text-[11px] text-white/45 truncate leading-tight">
-                                  {resolved.customStatusText || resolved.customStatusEmoji ? (
-                                    <span className="inline-flex items-center gap-1">
-                                      {resolved.customStatusEmoji && (
-                                        <TwemojiText text={resolved.customStatusEmoji} />
-                                      )}
-                                      {resolved.customStatusText && (
-                                        <TwemojiText text={resolved.customStatusText} />
-                                      )}
-                                    </span>
-                                  ) : (
-                                    thread.lastMessageText
-                                  )}
-                                </p>
-                              )}
+                              {!peerNameplate &&
+                                getUserGlobalRank(peer, resolvedGlobalRanks) && (
+                                  <div className="mt-0.5 flex items-center min-w-0">
+                                    <RankBadgeInline
+                                      rank={getUserGlobalRank(peer, resolvedGlobalRanks)}
+                                      compact
+                                    />
+                                  </div>
+                                )}
+                              {!peerNameplate &&
+                                (resolved.customStatusText ||
+                                  resolved.customStatusEmoji ||
+                                  thread.lastMessageText) && (
+                                  <p className="mt-0.5 text-[11px] text-white/45 truncate leading-tight">
+                                    {resolved.customStatusText || resolved.customStatusEmoji ? (
+                                      <span className="inline-flex items-center gap-1">
+                                        {resolved.customStatusEmoji && (
+                                          <TwemojiText text={resolved.customStatusEmoji} />
+                                        )}
+                                        {resolved.customStatusText && (
+                                          <TwemojiText text={resolved.customStatusText} />
+                                        )}
+                                      </span>
+                                    ) : (
+                                      thread.lastMessageText
+                                    )}
+                                  </p>
+                                )}
                             </div>
                           </button>
 
@@ -3706,7 +3752,7 @@ export function AppShellPage({
                             }}
                             title="Close DM"
                             aria-label={`Close DM with ${peer.displayName || peer.username}`}
-                            className="w-6 h-6 rounded flex items-center justify-center text-white/40 hover:text-white opacity-70 md:opacity-0 md:group-hover:opacity-100 transition-opacity shrink-0 cursor-pointer"
+                            className="relative z-10 w-6 h-6 rounded flex items-center justify-center text-white/40 hover:text-white opacity-70 md:opacity-0 md:group-hover:opacity-100 transition-opacity shrink-0 cursor-pointer"
                           >
                             <X className="w-3.5 h-3.5" />
                           </button>
