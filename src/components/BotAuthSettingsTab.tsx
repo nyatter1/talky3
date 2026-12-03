@@ -4,16 +4,22 @@ import { AnimatePresence, motion } from 'motion/react';
 import {
   ArrowLeft,
   ArrowRight,
+  BookOpen,
   Bot,
   Camera,
   Check,
+  ChevronDown,
+  ChevronUp,
   Code2,
   Globe,
   Loader2,
-  Lock,
+  Play,
   Plus,
+  Power,
+  Save,
   Server as ServerIcon,
   Sparkles,
+  Terminal,
   Trash2,
   X,
 } from 'lucide-react';
@@ -43,6 +49,18 @@ import { PresenceDot } from './StatusIndicator';
 import { BotBadgeInline } from './BadgeStrip';
 import { ImageSearchModal } from './ImageSearchModal';
 import { MediaCropModal, type CropApplyResult } from './MediaCropModal';
+import {
+  BOT_CODE_TEMPLATES,
+  DEFAULT_BOT_CODE,
+  clearBotLogs,
+  compileBotScript,
+  fetchBotScript,
+  saveBotScript,
+  subscribeToBotLogs,
+  testRunBotCommand,
+  type BotLogEntry,
+} from '../lib/botRuntime';
+import type { ServerChannelItem } from '../lib/serverStyles';
 
 interface BotAuthSettingsTabProps {
   user: UserProfile;
@@ -120,6 +138,17 @@ export function BotAuthSettingsTab({ user, servers }: BotAuthSettingsTabProps) {
   const bannerInputRef = useRef<HTMLInputElement>(null);
   const previewObjectUrlsRef = useRef<string[]>([]);
 
+  // Bot JS Studio IDE state
+  const [scriptCode, setScriptCode] = useState<string>(DEFAULT_BOT_CODE);
+  const [scriptEnabled, setScriptEnabled] = useState<boolean>(true);
+  const [loadingScript, setLoadingScript] = useState<boolean>(false);
+  const [savingScript, setSavingScript] = useState<boolean>(false);
+  const [runningTest, setRunningTest] = useState<boolean>(false);
+  const [testInput, setTestInput] = useState<string>('/ping');
+  const [testServerId, setTestServerId] = useState<string>('');
+  const [botLogs, setBotLogs] = useState<BotLogEntry[]>([]);
+  const [showDocs, setShowDocs] = useState<boolean>(false);
+
   useEffect(() => {
     return subscribeToOwnerBots(user.id, setBots);
   }, [user.id]);
@@ -145,6 +174,16 @@ export function BotAuthSettingsTab({ user, servers }: BotAuthSettingsTabProps) {
     () => (editingBotId ? bots.find((b) => b.id === editingBotId) ?? null : null),
     [bots, editingBotId],
   );
+
+  const compiledPreview = useMemo(
+    () => compileBotScript(scriptCode, editingBot ?? undefined),
+    [scriptCode, editingBot],
+  );
+
+  useEffect(() => {
+    if (mode !== 'edit-code' || !editingBotId) return;
+    return subscribeToBotLogs(editingBotId, setBotLogs);
+  }, [mode, editingBotId]);
 
   const invitableServers = useMemo(
     () => servers.filter((srv) => canInviteBotToServer(user, srv)),
@@ -193,6 +232,82 @@ export function BotAuthSettingsTab({ user, servers }: BotAuthSettingsTabProps) {
     setErrorMsg('');
     setStatusMsg('');
     setMode('edit-code');
+    setLoadingScript(true);
+    const botServers = servers.filter((s) =>
+      (serverMemberIdsMap[s.id] || []).includes(bot.id),
+    );
+    setTestServerId(botServers[0]?.id || servers[0]?.id || '');
+    void fetchBotScript(bot.id)
+      .then((rec) => {
+        if (rec) {
+          setScriptCode(rec.code);
+          setScriptEnabled(rec.enabled);
+        } else {
+          setScriptCode(DEFAULT_BOT_CODE);
+          setScriptEnabled(true);
+        }
+      })
+      .finally(() => {
+        setLoadingScript(false);
+      });
+  }
+
+  async function handleSaveBotScript(nextEnabled?: boolean) {
+    if (!editingBot || savingScript) return;
+    const enabledVal = nextEnabled !== undefined ? nextEnabled : scriptEnabled;
+    if (nextEnabled !== undefined) setScriptEnabled(nextEnabled);
+    setSavingScript(true);
+    setErrorMsg('');
+    setStatusMsg('');
+    try {
+      const res = await saveBotScript({
+        owner: user,
+        bot: editingBot,
+        code: scriptCode,
+        enabled: enabledVal,
+      });
+      if (!res.ok) {
+        setErrorMsg(res.error || 'Could not save bot script.');
+        return;
+      }
+      if (res.compileError) {
+        setErrorMsg(`Saved with syntax error: ${res.compileError}`);
+      } else {
+        setStatusMsg(
+          enabledVal
+            ? `Deployed ${res.script?.commands.length ?? 0} commands & ${res.script?.events.length ?? 0} events live for ${editingBot.displayName}!`
+            : `Bot code saved (runtime paused).`,
+        );
+      }
+    } finally {
+      setSavingScript(false);
+    }
+  }
+
+  async function handleRunBotTest() {
+    if (!editingBot || runningTest || !testInput.trim()) return;
+    setRunningTest(true);
+    setErrorMsg('');
+    try {
+      const targetSrv = servers.find((s) => s.id === testServerId) || servers[0] || null;
+      const targetCh =
+        targetSrv?.items.find(
+          (i): i is ServerChannelItem => i.type === 'channel' && i.kind !== 'voice',
+        ) || null;
+      const res = await testRunBotCommand({
+        bot: editingBot,
+        code: scriptCode,
+        server: targetSrv,
+        channel: targetCh,
+        actingUser: user,
+        input: testInput,
+      });
+      if (!res.ok && res.error) {
+        setErrorMsg(res.error);
+      }
+    } finally {
+      setRunningTest(false);
+    }
   }
 
   function handlePickedFile(target: 'avatar' | 'banner', file: File | undefined) {
@@ -555,6 +670,14 @@ export function BotAuthSettingsTab({ user, servers }: BotAuthSettingsTabProps) {
                         </div>
 
                         <div className="flex items-center gap-2 shrink-0 pt-2">
+                          <button
+                            type="button"
+                            onClick={() => openEditBotCode(bot)}
+                            className="h-8 px-3 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/35 text-xs font-semibold text-emerald-200 hover:text-white inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer transition-colors"
+                          >
+                            <Code2 className="w-3.5 h-3.5" />
+                            <span>Code</span>
+                          </button>
                           <button
                             type="button"
                             onClick={() => setInviteModalBot(bot)}
@@ -1035,10 +1158,10 @@ export function BotAuthSettingsTab({ user, servers }: BotAuthSettingsTabProps) {
             <button
               type="button"
               onClick={() => openEditBotCode(editingBot)}
-              className="h-8 px-3 rounded-lg bg-white/[0.05] border border-white/10 text-[11px] font-semibold text-white/55 hover:text-white/80 inline-flex items-center gap-1.5 cursor-pointer"
+              className="h-8 px-3 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/35 text-[11px] font-semibold text-emerald-200 hover:text-white inline-flex items-center gap-1.5 cursor-pointer transition-colors"
             >
-              <Lock className="w-3 h-3 text-amber-300" />
-              <span>Code (Locked)</span>
+              <Code2 className="w-3.5 h-3.5" />
+              <span>Edit JS Code</span>
             </button>
           </div>
 
@@ -1269,54 +1392,330 @@ export function BotAuthSettingsTab({ user, servers }: BotAuthSettingsTabProps) {
         </div>
       )}
 
-      {/* LOCKED BOT CODE MODE */}
+      {/* JAVASCRIPT BOT CODE STUDIO IDE */}
       {mode === 'edit-code' && editingBot && (
-        <div className="mac-glass-subtle rounded-2xl border border-amber-400/25 p-6 space-y-5">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <div className="w-11 h-11 rounded-xl bg-amber-500/15 border border-amber-400/35 flex items-center justify-center text-amber-300 shrink-0">
-                <Lock className="w-5 h-5" />
+        <div className="mac-glass-subtle rounded-2xl border border-emerald-400/25 p-5 space-y-4">
+          {/* Header Bar */}
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-3.5">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-10 h-10 rounded-xl bg-emerald-500/15 border border-emerald-400/35 flex items-center justify-center text-emerald-300 shrink-0">
+                <Code2 className="w-5 h-5" />
               </div>
-              <div>
-                <div className="flex items-center gap-2">
-                  <h2 className="text-sm font-bold text-white">
-                    {editingBot.displayName} — Code Editor
+              <div className="min-w-0">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <h2 className="text-sm font-bold text-white truncate">
+                    {editingBot.displayName} — JS Bot Studio
                   </h2>
-                  <span className="px-2 py-0.5 rounded bg-amber-500/20 border border-amber-400/40 text-[10px] font-extrabold uppercase tracking-wider text-amber-200">
-                    Locked
+                  <span
+                    className={`px-2 py-0.5 rounded text-[10px] font-extrabold uppercase tracking-wider border ${
+                      scriptEnabled
+                        ? 'bg-emerald-500/20 border-emerald-400/40 text-emerald-200'
+                        : 'bg-white/[0.06] border-white/15 text-white/55'
+                    }`}
+                  >
+                    {scriptEnabled ? 'Live Runtime ON' : 'Paused'}
                   </span>
                 </div>
-                <p className="text-xs text-white/55 mt-0.5">
-                  Bot scripting, slash commands, and automated triggers are locked right now and coming in a future update.
+                <p className="text-[11px] text-white/55 mt-0.5">
+                  Write full JavaScript bots: slash/prefix commands, reaction roles, auto-mod, polls, GIPHY, DMs, channels &amp; database.
                 </p>
               </div>
             </div>
-            <button
-              type="button"
-              onClick={() => openEditBotProfile(editingBot)}
-              className="mac-glass-button glass-sheen-layer h-9 px-4 rounded-xl text-xs font-semibold text-white whitespace-nowrap cursor-pointer"
-            >
-              Edit Bot Instead
-            </button>
+
+            <div className="flex items-center gap-2 flex-wrap">
+              <button
+                type="button"
+                onClick={() => openEditBotProfile(editingBot)}
+                className="h-8 px-3 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/12 text-xs font-semibold text-white/80 hover:text-white cursor-pointer"
+              >
+                Bot Profile
+              </button>
+              <button
+                type="button"
+                disabled={savingScript}
+                onClick={() => void handleSaveBotScript(!scriptEnabled)}
+                className={`h-8 px-3 rounded-lg border text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+                  scriptEnabled
+                    ? 'bg-emerald-500/15 border-emerald-400/40 text-emerald-200 hover:bg-emerald-500/25'
+                    : 'bg-white/[0.05] border-white/15 text-white/70 hover:text-white'
+                }`}
+              >
+                <Power className="w-3.5 h-3.5" />
+                <span>{scriptEnabled ? 'Enabled' : 'Paused'}</span>
+              </button>
+              <button
+                type="button"
+                disabled={savingScript || loadingScript}
+                onClick={() => void handleSaveBotScript()}
+                className="h-8 px-4 rounded-lg bg-white text-black hover:bg-neutral-200 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-55"
+              >
+                {savingScript ? (
+                  <>
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    <span>Deploying...</span>
+                  </>
+                ) : (
+                  <>
+                    <Save className="w-3.5 h-3.5" />
+                    <span>Save &amp; Deploy</span>
+                  </>
+                )}
+              </button>
+            </div>
           </div>
 
-          <div className="relative rounded-xl bg-black/70 border border-white/10 p-4 font-mono text-xs text-white/35 select-none overflow-hidden">
-            <pre className="blur-[2px] pointer-events-none leading-relaxed">
-{`// Talky Bot Runtime v1 (Preview)
-bot.on('ready', () => {
-  console.log('${editingBot.displayName} is online 24/7!');
-});
+          {/* Starter Templates */}
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-white/65">
+                Starter Templates (Load Instant Script)
+              </span>
+              <button
+                type="button"
+                onClick={() => setShowDocs((v) => !v)}
+                className="text-[11px] font-semibold text-sky-300 hover:text-sky-200 inline-flex items-center gap-1 cursor-pointer"
+              >
+                <BookOpen className="w-3.5 h-3.5" />
+                <span>API Reference</span>
+                {showDocs ? (
+                  <ChevronUp className="w-3.5 h-3.5" />
+                ) : (
+                  <ChevronDown className="w-3.5 h-3.5" />
+                )}
+              </button>
+            </div>
 
-bot.command('/ping', async (ctx) => {
-  await ctx.reply('Pong!');
-});`}
-            </pre>
-            <div className="absolute inset-0 bg-black/55 backdrop-blur-[1px] flex flex-col items-center justify-center gap-2 text-center p-4">
-              <Lock className="w-6 h-6 text-amber-300" />
-              <p className="text-xs font-bold text-white">Bot Code is Currently Locked</p>
-              <p className="text-[11px] text-white/60 max-w-sm">
-                For now, your bot stays Online 24/7 with full icon, banner, and bio customization. Scripting unlocks soon!
+            <div className="flex flex-wrap gap-2">
+              {BOT_CODE_TEMPLATES.map((tpl) => (
+                <button
+                  key={tpl.id}
+                  type="button"
+                  title={tpl.description}
+                  onClick={() => {
+                    setScriptCode(tpl.code);
+                    setStatusMsg(`Loaded template "${tpl.name}". Click Save & Deploy to go live!`);
+                    setErrorMsg('');
+                  }}
+                  className="px-2.5 py-1.5 rounded-lg bg-black/45 hover:bg-white/[0.1] border border-white/12 hover:border-white/30 text-left transition-colors cursor-pointer inline-flex items-center gap-1.5"
+                >
+                  <span className="text-xs font-semibold text-white">{tpl.name}</span>
+                  <span className="px-1.5 py-0.5 rounded bg-white/[0.08] text-[9.5px] font-bold text-white/65">
+                    {tpl.badge}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Collapsible API Reference */}
+          {showDocs && (
+            <div className="rounded-xl bg-black/60 border border-sky-400/25 p-3.5 text-[11px] text-white/80 space-y-2">
+              <div className="font-bold text-sky-200 flex items-center gap-1.5">
+                <BookOpen className="w-3.5 h-3.5" />
+                <span>Talky Bot JavaScript SDK Cheat Sheet</span>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-2 font-mono text-[10.5px]">
+                <div className="rounded-lg bg-white/[0.03] border border-white/10 p-2 space-y-1">
+                  <div className="text-emerald-300 font-bold">Registration &amp; Events</div>
+                  <div>bot.prefix(&apos;!&apos;) — set prefix (/cmd always works)</div>
+                  <div>bot.command(&apos;ping&apos;, &#123; description &#125;, async (ctx) =&gt; ...)</div>
+                  <div>bot.on(&apos;message&apos; | &apos;messageDelete&apos;, (ctx) =&gt; ...)</div>
+                  <div>bot.on(&apos;reactionAdd&apos; | &apos;reactionRemove&apos;, (ctx) =&gt; ...)</div>
+                  <div>bot.on(&apos;memberJoin&apos; | &apos;memberLeave&apos;, (ctx) =&gt; ...)</div>
+                  <div>bot.on(&apos;ready&apos;, (ctx) =&gt; ...) &amp; bot.every(60, fn)</div>
+                </div>
+                <div className="rounded-lg bg-white/[0.03] border border-white/10 p-2 space-y-1">
+                  <div className="text-sky-300 font-bold">Messaging &amp; Media</div>
+                  <div>await ctx.reply(&apos;Hi!&apos;) / ctx.send(&apos;Hello&apos;)</div>
+                  <div>await ctx.sendTo(&apos;general&apos;, &apos;Announcement!&apos;)</div>
+                  <div>await ctx.sendPoll(&apos;Best?&apos;, [&apos;A&apos;, &apos;B&apos;])</div>
+                  <div>await ctx.sendGif(&apos;hype&apos;, &apos;Lets go!&apos;)</div>
+                  <div>await ctx.dm(ctx.user, &apos;Secret DM!&apos;)</div>
+                  <div>await ctx.react(&apos;🔥&apos;) / ctx.pin() / ctx.delete()</div>
+                </div>
+                <div className="rounded-lg bg-white/[0.03] border border-white/10 p-2 space-y-1">
+                  <div className="text-amber-300 font-bold">Roles, Channels &amp; Moderation</div>
+                  <div>await ctx.addRole(&apos;VIP&apos;, ctx.user)</div>
+                  <div>await ctx.removeRole(&apos;VIP&apos;, ctx.user)</div>
+                  <div>await ctx.toggleRole(&apos;Gamer&apos;) / ctx.hasRole(&apos;Mod&apos;)</div>
+                  <div>await ctx.createRole(&#123; name: &apos;Hero&apos;, color: &apos;#f43f5e&apos; &#125;)</div>
+                  <div>await ctx.timeout(60, target) / ctx.kick(target)</div>
+                  <div>await ctx.createChannel(&apos;tickets&apos;) / ctx.lockChannel(true)</div>
+                </div>
+                <div className="rounded-lg bg-white/[0.03] border border-white/10 p-2 space-y-1">
+                  <div className="text-purple-300 font-bold">Persistent DB &amp; Helpers</div>
+                  <div>await ctx.db.set(&apos;key&apos;, value)</div>
+                  <div>await ctx.db.get(&apos;key&apos;, defaultValue)</div>
+                  <div>await ctx.db.incr(&apos;xp_&apos; + ctx.user.id, 15)</div>
+                  <div>await ctx.db.all() / ctx.db.delete(&apos;key&apos;)</div>
+                  <div>ctx.args, ctx.rawArgs, ctx.mentions.firstUser</div>
+                  <div>ctx.emoji, ctx.emojiMatches(&apos;🎮&apos;), ctx.pick(arr)</div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Code Editor */}
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="font-mono text-white/55">
+                  Prefix: <strong className="text-white">{compiledPreview.prefix}</strong> &amp; <strong className="text-white">/</strong>
+                </span>
+                {compiledPreview.commandList.map((cmd) => (
+                  <span
+                    key={cmd.name}
+                    className="px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-400/30 font-mono text-[10.5px] text-emerald-200"
+                  >
+                    /{cmd.name}
+                  </span>
+                ))}
+                {Array.from(compiledPreview.events.keys()).map((ev) => (
+                  <span
+                    key={ev}
+                    className="px-2 py-0.5 rounded bg-sky-500/15 border border-sky-400/30 font-mono text-[10.5px] text-sky-200"
+                  >
+                    on:{ev}
+                  </span>
+                ))}
+              </div>
+              <span className="text-white/40 font-mono">
+                {scriptCode.split('\n').length} lines · Ctrl/Cmd+S to deploy
+              </span>
+            </div>
+
+            {compiledPreview.compileError && (
+              <div className="rounded-xl bg-rose-500/15 border border-rose-400/35 px-3 py-2 text-xs font-mono text-rose-200">
+                Syntax Error: {compiledPreview.compileError}
+              </div>
+            )}
+
+            {loadingScript ? (
+              <div className="h-80 rounded-xl bg-black/70 border border-white/10 flex items-center justify-center gap-2 text-xs text-white/60">
+                <Loader2 className="w-4 h-4 animate-spin" />
+                <span>Loading bot script...</span>
+              </div>
+            ) : (
+              <textarea
+                value={scriptCode}
+                spellCheck={false}
+                onChange={(e) => setScriptCode(e.target.value)}
+                onKeyDown={(e) => {
+                  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') {
+                    e.preventDefault();
+                    void handleSaveBotScript();
+                    return;
+                  }
+                  if (e.key === 'Tab') {
+                    e.preventDefault();
+                    const el = e.currentTarget;
+                    const start = el.selectionStart;
+                    const end = el.selectionEnd;
+                    const next = `${scriptCode.slice(0, start)}  ${scriptCode.slice(end)}`;
+                    setScriptCode(next);
+                    requestAnimationFrame(() => {
+                      el.selectionStart = el.selectionEnd = start + 2;
+                    });
+                  }
+                }}
+                rows={18}
+                aria-label="Bot JavaScript code editor"
+                className="w-full rounded-xl bg-[#070709] border border-white/15 focus:border-emerald-400/50 focus:outline-none p-4 font-mono text-[12.5px] leading-relaxed text-emerald-50 resize-y selection:bg-emerald-500/30"
+              />
+            )}
+          </div>
+
+          {/* Live Test Runner + Console Output */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 pt-1">
+            <div className="lg:col-span-5 rounded-xl bg-black/55 border border-white/12 p-3 space-y-2.5">
+              <div className="text-[11px] font-bold uppercase tracking-wider text-white/65 flex items-center gap-1.5">
+                <Play className="w-3.5 h-3.5 text-emerald-300" />
+                <span>Test Command / Event in Server</span>
+              </div>
+              <select
+                value={testServerId}
+                onChange={(e) => setTestServerId(e.target.value)}
+                aria-label="Target server for bot test"
+                className="w-full h-9 px-2.5 rounded-lg discord-glass-input text-xs text-white focus:outline-none"
+              >
+                {servers.map((srv) => (
+                  <option key={srv.id} value={srv.id} className="bg-[#111]">
+                    {srv.name}
+                  </option>
+                ))}
+              </select>
+              <div className="flex items-center gap-2">
+                <input
+                  type="text"
+                  value={testInput}
+                  onChange={(e) => setTestInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      void handleRunBotTest();
+                    }
+                  }}
+                  placeholder="/ping or !roll 20"
+                  className="flex-1 min-w-0 h-9 px-3 rounded-lg discord-glass-input font-mono text-xs text-white focus:outline-none"
+                />
+                <button
+                  type="button"
+                  disabled={runningTest || Boolean(compiledPreview.compileError)}
+                  onClick={() => void handleRunBotTest()}
+                  className="h-9 px-3.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-black text-xs font-bold inline-flex items-center gap-1.5 shrink-0 cursor-pointer disabled:opacity-50"
+                >
+                  {runningTest ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <Play className="w-3.5 h-3.5" />
+                  )}
+                  <span>Run</span>
+                </button>
+              </div>
+              <p className="text-[10.5px] text-white/45 leading-snug">
+                Executes against the live editor code and posts any replies into the server&apos;s first text channel.
               </p>
+            </div>
+
+            <div className="lg:col-span-7 rounded-xl bg-black/70 border border-white/12 p-3 flex flex-col">
+              <div className="flex items-center justify-between gap-2 pb-2 border-b border-white/10">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-white/65 flex items-center gap-1.5">
+                  <Terminal className="w-3.5 h-3.5 text-sky-300" />
+                  <span>Bot Console</span>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => editingBot && clearBotLogs(editingBot.id)}
+                  className="text-[10.5px] text-white/45 hover:text-white cursor-pointer"
+                >
+                  Clear
+                </button>
+              </div>
+              <div className="mt-2 h-28 overflow-y-auto space-y-1 font-mono text-[11px] pr-1">
+                {botLogs.length === 0 ? (
+                  <p className="text-white/35 italic">
+                    No console logs yet. Save &amp; deploy or run a command to inspect output.
+                  </p>
+                ) : (
+                  botLogs.map((log) => (
+                    <div
+                      key={log.id}
+                      className={
+                        log.level === 'error'
+                          ? 'text-rose-300'
+                          : log.level === 'warn'
+                            ? 'text-amber-200'
+                            : 'text-emerald-200/90'
+                      }
+                    >
+                      <span className="text-white/35 mr-1.5">
+                        [{new Date(log.timestamp).toLocaleTimeString()}]
+                      </span>
+                      <span>{log.message}</span>
+                    </div>
+                  ))
+                )}
+              </div>
             </div>
           </div>
         </div>
@@ -1384,21 +1783,21 @@ bot.command('/ping', async (ctx) => {
                     <button
                       type="button"
                       onClick={() => openEditBotCode(choiceBot)}
-                      className="rounded-xl bg-black/45 hover:bg-black/60 border border-white/12 p-4 text-left space-y-2 transition-colors cursor-pointer relative overflow-hidden"
+                      className="rounded-xl bg-emerald-500/[0.08] hover:bg-emerald-500/[0.15] border border-emerald-400/25 hover:border-emerald-400/55 p-4 text-left space-y-2 transition-colors cursor-pointer relative overflow-hidden"
                     >
                       <div className="flex items-center justify-between">
-                        <div className="w-9 h-9 rounded-lg bg-amber-500/15 border border-amber-400/30 flex items-center justify-center text-amber-300">
+                        <div className="w-9 h-9 rounded-lg bg-emerald-500/20 border border-emerald-400/35 flex items-center justify-center text-emerald-300">
                           <Code2 className="w-5 h-5" />
                         </div>
-                        <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-500/20 border border-amber-400/35 text-[9.5px] font-extrabold uppercase text-amber-200">
-                          <Lock className="w-2.5 h-2.5" />
-                          <span>Locked</span>
+                        <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-500/20 border border-emerald-400/35 text-[9.5px] font-extrabold uppercase text-emerald-200">
+                          <Sparkles className="w-2.5 h-2.5" />
+                          <span>JS Studio</span>
                         </span>
                       </div>
                       <div>
-                        <p className="text-sm font-bold text-white/85">Code</p>
-                        <p className="text-[11px] text-white/45 leading-snug mt-0.5">
-                          Bot scripting &amp; commands don&apos;t work yet.
+                        <p className="text-sm font-bold text-white">Code</p>
+                        <p className="text-[11px] text-white/65 leading-snug mt-0.5">
+                          Write JavaScript commands, reaction roles, auto-mod, polls &amp; more.
                         </p>
                       </div>
                     </button>

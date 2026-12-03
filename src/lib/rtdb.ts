@@ -8,6 +8,7 @@ import {
   query as fbQuery,
   ref as fbRef,
   remove as fbRemove,
+  runTransaction as fbRunTransaction,
   serverTimestamp as fbServerTimestamp,
   set as fbSet,
   update as fbUpdate,
@@ -368,6 +369,38 @@ export async function dbRemove(target: RtdbRef): Promise<void> {
   setAtSegments(tree, localTarget.segments, null);
   saveLocalTree(tree);
   notifyListeners([localTarget.segments]);
+}
+
+export async function dbRunTransaction(
+  target: RtdbRef,
+  updater: (currentValue: unknown) => unknown,
+): Promise<{ committed: boolean; value: unknown }> {
+  if (isFirebaseConfigured) {
+    const res = await fbRunTransaction(target as DatabaseReference, (current) => {
+      const next = updater(current);
+      if (next === undefined) return undefined;
+      const cleaned = sanitizeForFirebase(next);
+      return cleaned === undefined ? null : cleaned;
+    });
+    return {
+      committed: res.committed,
+      value: res.snapshot.val(),
+    };
+  }
+  const localTarget = target as LocalRef;
+  const tree = loadLocalTree();
+  const current = cloneValue(getAtSegments(tree, localTarget.segments) ?? null);
+  const next = updater(current);
+  if (next === undefined) {
+    return { committed: false, value: current };
+  }
+  setAtSegments(tree, localTarget.segments, next);
+  saveLocalTree(tree);
+  notifyListeners([localTarget.segments]);
+  return {
+    committed: true,
+    value: cloneValue(getAtSegments(tree, localTarget.segments) ?? null),
+  };
 }
 
 export function dbPush(target: RtdbRef): RtdbRef {

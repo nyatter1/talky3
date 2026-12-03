@@ -92,6 +92,11 @@ import {
   removeBotFromServer,
   updateBotAccount,
 } from './bots';
+import {
+  BOT_CODE_TEMPLATES,
+  fetchBotScript,
+  saveBotScript,
+} from './botRuntime';
 import type { AdminLogEntry } from './adminLogs';
 
 const ALL_DIVIDER_STYLES: DividerStyleType[] = [
@@ -2440,6 +2445,40 @@ Emojis & Logs:
           ? { content: contentOrOptions, asBot: botIdOrName }
           : { ...contentOrOptions, asBot: botIdOrName };
       return api.sendMessage(idOrName as string, channelIdOrName, opts);
+    },
+
+    botTemplates: BOT_CODE_TEMPLATES,
+
+    async getBotScript(botIdOrName: string) {
+      const user = requireUser();
+      const bot = await resolveOwnedBot(botIdOrName, user);
+      return fetchBotScript(bot.id);
+    },
+
+    async setBotCode(botIdOrName: string, code: string, enabled = true) {
+      const user = requireUser();
+      const bot = await resolveOwnedBot(botIdOrName, user);
+      const res = await saveBotScript({ owner: user, bot, code, enabled });
+      if (!res.ok) throw new Error(res.error || 'Failed to save bot code.');
+      if (res.compileError) throw new Error(`Syntax error: ${res.compileError}`);
+      return res.script;
+    },
+
+    async setBotEnabled(botIdOrName: string, enabled: boolean) {
+      const user = requireUser();
+      const bot = await resolveOwnedBot(botIdOrName, user);
+      const existing = await fetchBotScript(bot.id);
+      if (!existing) {
+        throw new Error('Bot has no saved script yet. Call talky.setBotCode() first.');
+      }
+      const res = await saveBotScript({
+        owner: user,
+        bot,
+        code: existing.code,
+        enabled,
+      });
+      if (!res.ok) throw new Error(res.error || 'Failed to update bot status.');
+      return res.script;
     },
 
     // =========================================================================

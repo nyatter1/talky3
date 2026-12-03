@@ -385,6 +385,9 @@ export async function deleteBotAccount(params: {
       [`users/${params.bot.id}`]: null,
       [`presence/${params.bot.id}`]: null,
       [`index/byUsername/${usernameKey}`]: null,
+      [`botScripts/${params.bot.id}`]: null,
+      [`botStorage/${params.bot.id}`]: null,
+      [`botLocks/${params.bot.id}`]: null,
     };
     for (const srv of params.servers) {
       updates[`servers/${srv.id}/members/${params.bot.id}`] = null;

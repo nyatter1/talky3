@@ -144,6 +144,10 @@ import {
   getUserGlobalRankPermissions,
   type GlobalRank,
 } from '../lib/ranks';
+import {
+  subscribeToServerBotCommands,
+  type ServerBotSlashCommand,
+} from '../lib/botRuntime';
 import type { ContextMenuEntry, ContextMenuState } from './ContextMenu';
 
 interface PendingAttachment {
@@ -531,6 +535,7 @@ export function ChannelChatView({
   const [nowTick, setNowTick] = useState(() => Date.now());
   const [commandNotice, setCommandNotice] = useState('');
   const [isScrolledUp, setIsScrolledUp] = useState(false);
+  const [botSlashCommands, setBotSlashCommands] = useState<ServerBotSlashCommand[]>([]);
 
   const resolvedRanks = globalRanks ?? getCachedGlobalRanks();
   const isDeveloper =
@@ -571,6 +576,14 @@ export function ChannelChatView({
   onMessagesChangeRef.current = onMessagesChange;
 
   const isDm = Boolean(dmContext);
+  useEffect(() => {
+    if (isDm || !server?.id) {
+      setBotSlashCommands([]);
+      return;
+    }
+    return subscribeToServerBotCommands(server.id, members, setBotSlashCommands);
+  }, [isDm, server?.id, members]);
+
   const serverCustomEmojis = useMemo(
     () => (isDm ? [] : server.customEmojis || []),
     [isDm, server.customEmojis],
@@ -2566,11 +2579,11 @@ export function ChannelChatView({
 
   const showSlashCommandsMenu =
     canSpeak &&
-    (isDeveloper || canStartPoll || canSlash) &&
+    (isDeveloper || canStartPoll || canSlash || botSlashCommands.length > 0) &&
     composerText.startsWith('/') &&
     !composerText.includes(' ') &&
     !composerText.includes('\n') &&
-    composerText.length <= 18;
+    composerText.length <= 32;
 
   return (
     <div
@@ -2976,6 +2989,45 @@ export function ChannelChatView({
                         </div>
                       </button>
                     ))}
+
+                {!isDm &&
+                  botSlashCommands
+                    .filter((c) => {
+                      const needle = composerText.trim().slice(1).toLowerCase();
+                      return !needle || c.name.startsWith(needle);
+                    })
+                    .map((botCmd) => {
+                      const fullCmd = `/${botCmd.name}`;
+                      return (
+                        <button
+                          key={`${botCmd.botId}_${botCmd.name}`}
+                          type="button"
+                          onMouseDown={(e) => {
+                            e.preventDefault();
+                            desiredCursorRef.current = {
+                              offset: fullCmd.length + 1,
+                              focus: true,
+                            };
+                            setComposerText(`${fullCmd} `);
+                            setComposerCursor(fullCmd.length + 1);
+                          }}
+                          className="w-full px-3 py-2 flex items-center justify-between gap-3 text-left hover:bg-emerald-500/12 transition-colors cursor-pointer"
+                        >
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <span className="px-2 py-0.5 rounded-md bg-emerald-500/20 border border-emerald-400/35 text-xs font-mono font-bold text-emerald-200 shrink-0">
+                              {fullCmd}
+                            </span>
+                            <span className="text-xs text-white/85 truncate">
+                              {botCmd.usage ? `${botCmd.usage} — ` : ''}
+                              {botCmd.description}
+                            </span>
+                          </div>
+                          <span className="text-[11px] font-semibold text-emerald-300/85 shrink-0">
+                            {botCmd.botName}
+                          </span>
+                        </button>
+                      );
+                    })}
               </div>
             )}
 

@@ -48,6 +48,7 @@ import {
 } from './lib/servers';
 import { useDeveloperMode } from './lib/devMode';
 import { mountTalkyDevConsoleApi } from './lib/devConsoleApi';
+import { startBotRuntimeEngine } from './lib/botRuntime';
 import { canAccessServerSettings } from './lib/roles';
 import {
   subscribeToGlobalBadges,
@@ -334,6 +335,47 @@ export default function App() {
       },
     });
   }, [developerMode]);
+
+  const botRuntimeRef = useRef<ReturnType<typeof startBotRuntimeEngine> | null>(null);
+  const botRuntimeUserIdRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!currentUser) {
+      botRuntimeRef.current?.stop();
+      botRuntimeRef.current = null;
+      botRuntimeUserIdRef.current = null;
+      return;
+    }
+    if (
+      botRuntimeRef.current &&
+      botRuntimeUserIdRef.current !== currentUser.id
+    ) {
+      botRuntimeRef.current.stop();
+      botRuntimeRef.current = null;
+    }
+    if (!botRuntimeRef.current) {
+      botRuntimeUserIdRef.current = currentUser.id;
+      botRuntimeRef.current = startBotRuntimeEngine({
+        currentUser,
+        servers,
+        presence,
+      });
+    } else {
+      botRuntimeRef.current.update({
+        currentUser,
+        servers,
+        presence,
+      });
+    }
+  }, [currentUser, servers, presence]);
+
+  useEffect(() => {
+    return () => {
+      botRuntimeRef.current?.stop();
+      botRuntimeRef.current = null;
+      botRuntimeUserIdRef.current = null;
+    };
+  }, []);
 
   function navigateTo(
     next: Route,
