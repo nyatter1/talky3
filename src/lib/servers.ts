@@ -1432,6 +1432,30 @@ export async function createPersonalServer(
     return { ok: false, error: 'Server name is required.' };
   }
 
+  try {
+    const existingSnap = await dbGet(dbRef('servers'));
+    if (existingSnap.exists()) {
+      const targetLower = cleanName.toLowerCase();
+      const rawMap = existingSnap.val() as Record<
+        string,
+        { name?: string; ownerId?: string | null } | undefined
+      >;
+      for (const [id, entry] of Object.entries(rawMap)) {
+        if (!entry || !entry.name || !entry.name.trim()) continue;
+        if (isLegacyUnownedTalkyHq(id, entry)) continue;
+        if (entry.name.trim().toLowerCase() === targetLower) {
+          return {
+            ok: false,
+            error: `A server named "${entry.name.trim()}" already exists. Choose a different name.`,
+          };
+        }
+      }
+    }
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : 'Could not verify server name availability.';
+    return { ok: false, error: msg };
+  }
+
   const now = Date.now();
   const isHq = isTalkyHqName(cleanName);
   const serverId = `srv_${now}_${Math.random().toString(36).slice(2, 6)}`;
@@ -1623,14 +1647,41 @@ export async function updateServerSettings(
   };
 
   try {
-    const prevSnap = await dbGet(dbRef(`servers/${serverId}`));
-    const prevVal = prevSnap.exists()
-      ? (prevSnap.val() as {
+    const allServersSnap = await dbGet(dbRef('servers'));
+    let prevVal: {
+      iconUrl?: string | null;
+      bannerUrl?: string | null;
+      guildTag?: { iconUrl?: string | null } | null;
+    } | null = null;
+
+    if (allServersSnap.exists()) {
+      const targetLower = cleanName.toLowerCase();
+      const rawMap = allServersSnap.val() as Record<
+        string,
+        {
+          name?: string;
+          ownerId?: string | null;
           iconUrl?: string | null;
           bannerUrl?: string | null;
           guildTag?: { iconUrl?: string | null } | null;
-        })
-      : null;
+        } | undefined
+      >;
+      for (const [id, entry] of Object.entries(rawMap)) {
+        if (!entry) continue;
+        if (id === serverId) {
+          prevVal = entry;
+          continue;
+        }
+        if (!entry.name || !entry.name.trim()) continue;
+        if (isLegacyUnownedTalkyHq(id, entry)) continue;
+        if (entry.name.trim().toLowerCase() === targetLower) {
+          return {
+            ok: false,
+            error: `A server named "${entry.name.trim()}" already exists. Choose a different name.`,
+          };
+        }
+      }
+    }
 
     await dbUpdate(dbRef(`servers/${serverId}`), nextPayload);
 

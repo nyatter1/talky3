@@ -13,23 +13,30 @@ import { useDeveloperMode } from '../lib/devMode';
 const FULL_HQ_BLUEPRINT_SNIPPET = `await talky.createServer({
   name: "Talky HQ",
   description: "Official Talky HQ — built from scratch.",
-  guildTag: { enabled: true, tag: "HQ", badgeId: "crown", color: "#34d399" },
-  theme: { accentColor: "#34d399", chatFont: "sans", backgroundTint: "#050708" },
+  guildTag: { enabled: true, tag: "HQ", iconUrl: talky.listGuildTagBadges()[0]?.url || null },
+  themePreset: "Obsidian Glass",
+  nameStyle: { font: "outfit", fillMode: "gradient", colorStart: "#34d399", colorEnd: "#38bdf8", glowEnabled: true },
   roles: [
-    { name: "Founder", preset: "admin", color: "#f59e0b", hoist: true, glowEnabled: true },
-    { name: "Staff", preset: "moderator", color: "#38bdf8", hoist: true },
+    { name: "Founder", preset: "admin", icon: "crown", font: "outfit", color: "#f59e0b", hoist: true, glowEnabled: true },
+    { name: "Staff", preset: "moderator", icon: "shield", color: "#38bdf8", hoist: true },
     { name: "Member", preset: "member", color: "#a1a1aa", autoAssignOnJoin: true },
   ],
   categories: [
     {
       label: "Information",
+      dividerStyle: "neon-bar",
+      icon: "sparkles",
+      font: "orbitron",
+      colorStart: "#34d399",
+      colorEnd: "#38bdf8",
       channels: [
-        { name: "announcements", kind: "announcement", topic: "Official updates", locked: true },
-        { name: "rules", kind: "rules", topic: "Server guidelines", locked: true },
+        { name: "announcements", kind: "announcement", topic: "Official updates", locked: true, badgeText: "NEWS" },
+        { name: "rules", kind: "text", topic: "Server guidelines", locked: true, iconStyle: "shield" },
       ],
     },
     {
       label: "Community",
+      dividerStyle: "gradient-line",
       channels: [
         { name: "general", kind: "text", topic: "Hangout & chat" },
         { name: "media", kind: "media", topic: "Screenshots & clips" },
@@ -37,19 +44,46 @@ const FULL_HQ_BLUEPRINT_SNIPPET = `await talky.createServer({
       ],
     },
   ],
+  onboarding: {
+    enabled: true,
+    welcomeTitle: "Welcome to Talky HQ",
+    welcomeMessage: "Pick your starter channels and roles.",
+    defaultChannels: ["announcements", "general"],
+    prompts: [
+      {
+        title: "What brings you here?",
+        options: [
+          { label: "Hangout", emoji: "💬", channels: ["general"], roles: ["Member"] },
+          { label: "Media & Clips", emoji: "🎬", channels: ["media"] },
+        ],
+      },
+    ],
+  },
+  bots: [{ displayName: "HQ Helper", bio: "Official server utility bot" }],
   seedMessages: [
-    { channel: "announcements", text: "Welcome to the brand new Talky HQ!" },
+    { channel: "announcements", content: "Welcome to the brand new Talky HQ!", pin: true, asBot: "HQ Helper" },
+    { channel: "general", poll: { question: "Ready to explore Talky HQ?", options: ["Let's go!", "Building servers"] } },
   ],
 });`;
 
-const QUICK_COMMANDS_SNIPPET = `// Inspect all commands
-talky.help()
+const QUICK_COMMANDS_SNIPPET = `// 1. Discover every font, theme, divider style, channel icon, & preset
+talky.help();
+talky.listFonts();
+talky.listDividerStyles();
+talky.listChannelStyles();
+talky.listThemePresets();
 
-// Create a channel or divider in your active server
-await talky.createDivider(undefined, { label: "VIP Zone", colorStart: "#a855f7", colorEnd: "#38bdf8" });
-await talky.createChannel(undefined, { name: "vip-chat", kind: "text", isPrivate: true, allowedRoles: ["Founder", "Staff"] });
+// 2. Style every divider & channel in your active server at once
+await talky.styleAllDividers(undefined, { dividerStyle: "chevron-ribbon", font: "syne", fillMode: "gradient", colorStart: "#a855f7", colorEnd: "#38bdf8", glowEnabled: true });
+await talky.styleAllChannels(undefined, { font: "outfit", borderStyle: "left-bar", borderColor: "#38bdf8" });
 
-// Export any server as a reusable blueprint JSON
+// 3. Configure Onboarding, Bots (owner/Administrator only), & Send Polls/Messages
+await talky.applyOnboardingPreset(undefined, "community");
+const bot = await talky.createBot(undefined, { displayName: "ModBot", bio: "Automated assistant" });
+await talky.sendBotMessage(undefined, "general", bot.id, "ModBot is online!");
+await talky.sendPoll(undefined, "general", { question: "Next event?", options: ["Game Night", "Design Jam"], durationHours: 24 });
+
+// 4. Clone or Export any server as a reusable JSON blueprint
 const blueprint = await talky.exportServer("Talky HQ");
 console.log(JSON.stringify(blueprint, null, 2));`;
 
@@ -157,32 +191,51 @@ export function DeveloperSettingsTab() {
             </h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
               <div className="rounded-xl bg-black/35 border border-white/10 p-3 space-y-1">
-                <p className="font-semibold text-white">Servers &amp; Blueprints</p>
+                <p className="font-semibold text-white">Catalogs &amp; Every Font / Style</p>
                 <p className="text-white/55 font-mono text-[11px] leading-relaxed">
-                  createServer, applyBlueprint, updateServer, deleteServer, exportServer,
-                  selectServer, setTheme, setNameStyle, setGuildTag, setAutoMod, setOnboarding
+                  catalogs, listFonts, listThemePresets, listTextStylePresets,
+                  listDividerStyles, listChannelStyles, listRoleIcons,
+                  listRolePermissions, listGuildTagBadges
                 </p>
               </div>
               <div className="rounded-xl bg-black/35 border border-white/10 p-3 space-y-1">
-                <p className="font-semibold text-white">Channels &amp; Dividers</p>
+                <p className="font-semibold text-white">Servers, Presets &amp; AutoMod</p>
                 <p className="text-white/55 font-mono text-[11px] leading-relaxed">
-                  listItems, listChannels, createDivider, createChannel, updateItem,
-                  deleteItem, setItems, reorderItems, clearItems
+                  createServer, cloneServer, applyBlueprint, updateServer,
+                  applyThemePreset, applyTextStylePreset, setTheme, setNameStyle,
+                  setGuildTag, setAutoMod, exportServer, deleteServer
+                </p>
+              </div>
+              <div className="rounded-xl bg-black/35 border border-white/10 p-3 space-y-1">
+                <p className="font-semibold text-white">Dividers (11 Styles) &amp; Channels</p>
+                <p className="text-white/55 font-mono text-[11px] leading-relaxed">
+                  listItems, listChannels, listDividers, createDivider, styleDivider,
+                  styleAllDividers, createChannel, styleChannel, styleAllChannels,
+                  updateItem, deleteItem, setItems, reorderItems, clearItems
+                </p>
+              </div>
+              <div className="rounded-xl bg-black/35 border border-white/10 p-3 space-y-1">
+                <p className="font-semibold text-white">Onboarding Flows</p>
+                <p className="text-white/55 font-mono text-[11px] leading-relaxed">
+                  getOnboarding, setOnboarding, applyOnboardingPreset, enableOnboarding,
+                  setOnboardingWelcome, addOnboardingPrompt, updateOnboardingPrompt,
+                  deleteOnboardingPrompt, clearOnboarding
                 </p>
               </div>
               <div className="rounded-xl bg-black/35 border border-white/10 p-3 space-y-1">
                 <p className="font-semibold text-white">Roles &amp; Members</p>
                 <p className="text-white/55 font-mono text-[11px] leading-relaxed">
-                  listRoles, createRole, updateRole, deleteRole, setRoles, assignRole,
-                  removeRole, setMemberRoles, listMembers, addMember, joinAllUsers,
-                  kickMember, timeoutMember
+                  listRoles, createRole, updateRole, styleRole, deleteRole, setRoles,
+                  assignRole, removeRole, setMemberRoles, listMembers, findMember,
+                  addMember, joinAllUsers, kickMember, timeoutMember
                 </p>
               </div>
               <div className="rounded-xl bg-black/35 border border-white/10 p-3 space-y-1">
-                <p className="font-semibold text-white">Messages, Emojis &amp; Bots</p>
+                <p className="font-semibold text-white">Bots (Owner/Admin Only) &amp; Messaging</p>
                 <p className="text-white/55 font-mono text-[11px] leading-relaxed">
-                  listMessages, sendMessage, deleteMessage, clearMessages, listEmojis,
-                  addEmoji, removeEmoji, createBot, me, users, servers, help
+                  listBots, createBot, updateBot, inviteBot, removeBot, deleteBot,
+                  sendBotMessage, sendMessage, sendMessagesBatch, sendPoll, editMessage,
+                  pinMessage, reactMessage, votePoll, closePoll, listEmojis, addEmoji
                 </p>
               </div>
             </div>
@@ -196,7 +249,7 @@ export function DeveloperSettingsTab() {
                   Example: Build Full Server From Scratch in Console
                 </h3>
                 <p className="text-[11px] text-white/45 mt-0.5">
-                  Naming it <code className="text-emerald-300 font-mono">&quot;Talky HQ&quot;</code> automatically adds every existing account (keeping offline accounts offline) and all future new accounts.
+                  Server names must be unique. Naming a server <code className="text-emerald-300 font-mono">&quot;Talky HQ&quot;</code> automatically adds every existing account (keeping offline accounts offline) and all future new accounts.
                 </p>
               </div>
               <button
@@ -226,7 +279,7 @@ export function DeveloperSettingsTab() {
           <section className="mac-glass-subtle rounded-2xl border border-white/12 p-4 sm:p-5 space-y-2.5">
             <div className="flex items-center justify-between gap-2">
               <h3 className="text-xs font-bold uppercase tracking-wider text-white/80">
-                Quick Console Commands
+                Style, Onboarding, Bot &amp; Poll Console Commands
               </h3>
               <button
                 type="button"

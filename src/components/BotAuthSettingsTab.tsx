@@ -25,6 +25,7 @@ import {
 } from '../lib/storage';
 import type { ServerProfile } from '../lib/servers';
 import {
+  canInviteBotToServer,
   createBotAccount,
   deleteBotAccount,
   inviteBotToServer,
@@ -146,14 +147,8 @@ export function BotAuthSettingsTab({ user, servers }: BotAuthSettingsTabProps) {
   );
 
   const invitableServers = useMemo(
-    () =>
-      servers.filter(
-        (srv) =>
-          !srv.isPrivate ||
-          srv.ownerId === user.id ||
-          srv.ownerEmail.toLowerCase() === user.email.toLowerCase(),
-      ),
-    [servers, user.id, user.email],
+    () => servers.filter((srv) => canInviteBotToServer(user, srv)),
+    [servers, user],
   );
 
   function startCreateFlow() {
@@ -904,7 +899,12 @@ export function BotAuthSettingsTab({ user, servers }: BotAuthSettingsTabProps) {
                 </div>
 
                 <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
-                  {invitableServers.map((srv) => {
+                  {invitableServers.length === 0 ? (
+                    <div className="rounded-xl bg-black/40 border border-white/10 p-3.5 text-xs text-white/60">
+                      You can only invite bots to servers you own or have Administrator permission in. Create your own server or skip this step and invite later.
+                    </div>
+                  ) : (
+                    invitableServers.map((srv) => {
                     const checked = draftForm.inviteServerIds.includes(srv.id);
                     return (
                       <button
@@ -955,7 +955,8 @@ export function BotAuthSettingsTab({ user, servers }: BotAuthSettingsTabProps) {
                         </span>
                       </button>
                     );
-                  })}
+                  })
+                  )}
                 </div>
               </div>
             )}
@@ -1208,30 +1209,36 @@ export function BotAuthSettingsTab({ user, servers }: BotAuthSettingsTabProps) {
               Server Invites (Online 24/7)
             </span>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              {invitableServers.map((srv) => {
-                const active = (serverMemberIdsMap[srv.id] || []).includes(editingBot.id);
-                const busy = busyServerId === srv.id;
-                return (
-                  <button
-                    key={srv.id}
-                    type="button"
-                    disabled={busy}
-                    onClick={() =>
-                      void handleToggleBotServerMembership(editingBot, srv.id)
-                    }
-                    className={`px-3 py-2 rounded-xl border flex items-center justify-between gap-2 text-left cursor-pointer transition-colors ${
-                      active
-                        ? 'bg-emerald-500/12 border-emerald-400/40 text-white'
-                        : 'bg-black/35 border-white/10 text-white/70 hover:bg-white/[0.06]'
-                    }`}
-                  >
-                    <span className="text-xs font-semibold truncate">{srv.name}</span>
-                    <span className="text-[10px] font-bold uppercase shrink-0">
-                      {busy ? '...' : active ? 'Invited' : 'Invite'}
-                    </span>
-                  </button>
-                );
-              })}
+              {invitableServers.length === 0 ? (
+                <p className="col-span-full text-xs text-white/50">
+                  You can only invite bots to servers you own or have Administrator permission in.
+                </p>
+              ) : (
+                invitableServers.map((srv) => {
+                  const active = (serverMemberIdsMap[srv.id] || []).includes(editingBot.id);
+                  const busy = busyServerId === srv.id;
+                  return (
+                    <button
+                      key={srv.id}
+                      type="button"
+                      disabled={busy}
+                      onClick={() =>
+                        void handleToggleBotServerMembership(editingBot, srv.id)
+                      }
+                      className={`px-3 py-2 rounded-xl border flex items-center justify-between gap-2 text-left cursor-pointer transition-colors ${
+                        active
+                          ? 'bg-emerald-500/12 border-emerald-400/40 text-white'
+                          : 'bg-black/35 border-white/10 text-white/70 hover:bg-white/[0.06]'
+                      }`}
+                    >
+                      <span className="text-xs font-semibold truncate">{srv.name}</span>
+                      <span className="text-[10px] font-bold uppercase shrink-0">
+                        {busy ? '...' : active ? 'Invited' : 'Invite'}
+                      </span>
+                    </button>
+                  );
+                })
+              )}
             </div>
           </div>
 
@@ -1446,39 +1453,45 @@ bot.command('/ping', async (ctx) => {
                   </div>
 
                   <div className="space-y-2 max-h-72 overflow-y-auto pr-1">
-                    {invitableServers.map((srv) => {
-                      const active = (serverMemberIdsMap[srv.id] || []).includes(inviteModalBot.id);
-                      const busy = busyServerId === srv.id;
-                      return (
-                        <div
-                          key={srv.id}
-                          className="px-3 py-2.5 rounded-xl bg-black/40 border border-white/12 flex items-center justify-between gap-3"
-                        >
-                          <div className="min-w-0">
-                            <p className="text-xs font-semibold text-white truncate">
-                              {srv.name}
-                            </p>
-                            <p className="text-[10px] text-white/45">
-                              {active ? 'In server (Online 24/7)' : 'Not invited'}
-                            </p>
-                          </div>
-                          <button
-                            type="button"
-                            disabled={busy}
-                            onClick={() =>
-                              void handleToggleBotServerMembership(inviteModalBot, srv.id)
-                            }
-                            className={`h-8 px-3 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
-                              active
-                                ? 'bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/35 text-rose-200'
-                                : 'bg-white text-black hover:bg-neutral-200'
-                            }`}
+                    {invitableServers.length === 0 ? (
+                      <div className="rounded-xl bg-black/40 border border-white/10 p-3.5 text-xs text-white/60">
+                        You can only invite bots to servers you own or have Administrator permission in.
+                      </div>
+                    ) : (
+                      invitableServers.map((srv) => {
+                        const active = (serverMemberIdsMap[srv.id] || []).includes(inviteModalBot.id);
+                        const busy = busyServerId === srv.id;
+                        return (
+                          <div
+                            key={srv.id}
+                            className="px-3 py-2.5 rounded-xl bg-black/40 border border-white/12 flex items-center justify-between gap-3"
                           >
-                            {busy ? '...' : active ? 'Remove' : 'Invite'}
-                          </button>
-                        </div>
-                      );
-                    })}
+                            <div className="min-w-0">
+                              <p className="text-xs font-semibold text-white truncate">
+                                {srv.name}
+                              </p>
+                              <p className="text-[10px] text-white/45">
+                                {active ? 'In server (Online 24/7)' : 'Not invited'}
+                              </p>
+                            </div>
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() =>
+                                void handleToggleBotServerMembership(inviteModalBot, srv.id)
+                              }
+                              className={`h-8 px-3 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                                active
+                                  ? 'bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/35 text-rose-200'
+                                  : 'bg-white text-black hover:bg-neutral-200'
+                              }`}
+                            >
+                              {busy ? '...' : active ? 'Remove' : 'Invite'}
+                            </button>
+                          </div>
+                        );
+                      })
+                    )}
                   </div>
                 </motion.div>
               </motion.div>

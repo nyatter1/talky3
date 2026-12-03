@@ -19,7 +19,18 @@ import {
   normalizeServerProfile,
   type ServerProfile,
 } from './servers';
+import { getUserServerPermissions } from './roles';
 import { removeMediaFromRegistryAndCloudinary } from './cloudinary';
+
+export function canInviteBotToServer(
+  user: UserProfile | null | undefined,
+  server: ServerProfile | null | undefined,
+): boolean {
+  if (!user || !server || !server.id) return false;
+  if (isServerOwner(user, server)) return true;
+  const perms = getUserServerPermissions(user, server);
+  return Boolean(perms.administrator);
+}
 
 function toSafeRtdbKey(value: string): string {
   return value
@@ -183,7 +194,12 @@ export async function createBotAccount(params: {
         { ...(serverSnap.val() as Partial<ServerProfile>), id: serverId },
         serverId,
       );
-      if (srv.isPrivate && !isServerOwner(params.owner, srv)) continue;
+      if (!canInviteBotToServer(params.owner, srv)) {
+        return {
+          ok: false,
+          error: `You cannot invite a bot to "${srv.name}". You must be the server owner or have Administrator permission.`,
+        };
+      }
 
       updates[`servers/${serverId}/members/${botId}`] = {
         userId: botId,
@@ -282,8 +298,11 @@ export async function inviteBotToServer(params: {
       { ...(serverSnap.val() as Partial<ServerProfile>), id: params.serverId },
       params.serverId,
     );
-    if (srv.isPrivate && !isServerOwner(params.owner, srv)) {
-      return { ok: false, error: 'Only the server owner can invite bots to a private server.' };
+    if (!canInviteBotToServer(params.owner, srv)) {
+      return {
+        ok: false,
+        error: `You cannot invite a bot to "${srv.name}". Only the server owner or a member with Administrator permission can invite bots.`,
+      };
     }
 
     const now = Date.now();
@@ -324,10 +343,24 @@ export async function removeBotFromServer(params: {
   bot: UserProfile;
   serverId: string;
 }): Promise<{ ok: boolean; error?: string }> {
-  if (!params.bot.isBot || params.bot.botOwnerId !== params.owner.id) {
-    return { ok: false, error: 'You do not own this bot.' };
-  }
+  const isBotOwner = Boolean(params.bot.isBot && params.bot.botOwnerId === params.owner.id);
   try {
+    if (!isBotOwner) {
+      const serverSnap = await dbGet(dbRef(`servers/${params.serverId}`));
+      if (!serverSnap.exists()) {
+        return { ok: false, error: 'Server not found.' };
+      }
+      const srv = normalizeServerProfile(
+        { ...(serverSnap.val() as Partial<ServerProfile>), id: params.serverId },
+        params.serverId,
+      );
+      if (!canInviteBotToServer(params.owner, srv)) {
+        return {
+          ok: false,
+          error: 'Only the bot owner or a server Administrator can remove this bot.',
+        };
+      }
+    }
     await dbRemove(dbRef(`servers/${params.serverId}/members/${params.bot.id}`));
     return { ok: true };
   } catch (err) {
