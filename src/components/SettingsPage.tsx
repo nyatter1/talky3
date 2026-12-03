@@ -26,6 +26,7 @@ import {
 } from 'lucide-react';
 import { ProfileLinksAndWidgetsEditor } from './ProfileLinksAndWidgetsEditor';
 import { ProfileGalleryEditor } from './ProfileGalleryEditor';
+import { ProfileLayoutEditor } from './ProfileLayoutEditor';
 import { MyAccountSettingsTab } from './MyAccountSettingsTab';
 import { NameStyleSettingsTab } from './NameStyleSettingsTab';
 import { BotAuthSettingsTab } from './BotAuthSettingsTab';
@@ -148,6 +149,10 @@ import {
 
 import { resolveUserGuildTag, type ServerProfile } from '../lib/servers';
 import { GuildTagInline } from './BadgeStrip';
+import {
+  normalizeCustomProfileLayout,
+  normalizeProfileLayoutMode,
+} from '../lib/profileLayout';
 
 interface SettingsPageProps {
   user: UserProfile;
@@ -246,7 +251,7 @@ export function SettingsPage({
     }
   }, [initialTab]);
   const [profileSectionTab, setProfileSectionTab] = useState<
-    'identity' | 'appearance' | 'links-widgets' | 'gallery' | 'status-badges'
+    'identity' | 'layout' | 'appearance' | 'links-widgets' | 'gallery' | 'status-badges'
   >('identity');
   const [sidebarQuery, setSidebarQuery] = useState('');
   const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
@@ -533,6 +538,10 @@ export function SettingsPage({
         JSON.stringify(user.profileWidgets ?? []) ||
       JSON.stringify(draft.profileGallery ?? []) !==
         JSON.stringify(user.profileGallery ?? []) ||
+      normalizeProfileLayoutMode(draft.profileLayoutMode) !==
+        normalizeProfileLayoutMode(user.profileLayoutMode) ||
+      JSON.stringify(normalizeCustomProfileLayout(draft.customProfileLayout)) !==
+        JSON.stringify(normalizeCustomProfileLayout(user.customProfileLayout)) ||
       JSON.stringify(normalizePrivacySettings(draft.privacy)) !==
         JSON.stringify(normalizePrivacySettings(user.privacy)) ||
       JSON.stringify(draft.avatarCrop) !== JSON.stringify(user.avatarCrop) ||
@@ -1699,6 +1708,7 @@ export function SettingsPage({
                     {(
                       [
                         { id: 'identity', label: 'Profile' },
+                        { id: 'layout', label: 'Layout & Canvas' },
                         { id: 'appearance', label: 'Appearance' },
                         { id: 'links-widgets', label: 'Links & Widgets' },
                         { id: 'gallery', label: 'Gallery' },
@@ -1738,8 +1748,14 @@ export function SettingsPage({
                   </div>
                 )}
 
-                {/* Two-column Profile Editor + Sticky Desktop Preview */}
-                <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_300px] gap-8 items-start">
+                {/* Two-column Profile Editor + Sticky Desktop Preview (full width for Layout & Canvas) */}
+                <div
+                  className={
+                    profileSectionTab === 'layout'
+                      ? 'space-y-6'
+                      : 'grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_300px] gap-8 items-start'
+                  }
+                >
                   <AnimatePresence mode="wait" initial={false}>
                     <motion.div
                       key={profileSectionTab}
@@ -1750,8 +1766,50 @@ export function SettingsPage({
                       style={{ willChange: 'transform, opacity' }}
                       className="space-y-6"
                     >
+                    {profileSectionTab === 'layout' && (
+                      <ProfileLayoutEditor
+                        draft={draft}
+                        globalBadges={globalBadges}
+                        globalRanks={resolvedGlobalRanks}
+                        guildTag={previewGuildTag}
+                        onChangeLayoutMode={(nextMode) =>
+                          setDraft((prev) => ({
+                            ...prev,
+                            profileLayoutMode: nextMode,
+                          }))
+                        }
+                        onChangeCustomLayout={(nextLayout) =>
+                          setDraft((prev) => ({
+                            ...prev,
+                            customProfileLayout: nextLayout,
+                          }))
+                        }
+                      />
+                    )}
+
                     {profileSectionTab === 'identity' && (
                       <div className="space-y-5">
+                        <div className="rounded-xl border border-white/10 bg-white/[0.03] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
+                          <div className="min-w-0">
+                            <p className="text-xs font-semibold text-white">
+                              Profile Layout:{' '}
+                              <span className="text-white/75 font-normal">
+                                {normalizeProfileLayoutMode(draft.profileLayoutMode) === 'discord'
+                                  ? 'Modern Discord'
+                                  : normalizeProfileLayoutMode(draft.profileLayoutMode) === 'custom'
+                                    ? 'Custom Snap Canvas'
+                                    : 'New (Bento)'}
+                              </span>
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => setProfileSectionTab('layout')}
+                            className="h-7 px-3 rounded-lg bg-white/[0.08] hover:bg-white/[0.16] border border-white/15 text-xs font-medium text-white cursor-pointer transition-colors"
+                          >
+                            Change / Customize Layout →
+                          </button>
+                        </div>
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                           <div className="space-y-1.5">
                             <label
@@ -2593,26 +2651,28 @@ export function SettingsPage({
                   </AnimatePresence>
 
                   {/* Sticky Desktop Profile Preview */}
-                  <div className="hidden lg:block space-y-2 lg:sticky lg:top-8 w-full max-w-[300px]">
-                    <p className="text-xs font-medium text-white/50">Preview</p>
-                    <ProfileCard
-                      profile={draft}
-                      globalBadges={globalBadges}
-                      globalRanks={resolvedGlobalRanks}
-                      guildTag={previewGuildTag}
-                      disableMusicAutoplay
-                      effectiveStatus={(() => {
-                        const normalized = normalizeUserStatus(draft.status);
-                        return normalized === 'invisible' ? 'offline' : normalized;
-                      })()}
-                      customStatusText={draft.customStatusText}
-                      customStatusEmoji={draft.customStatusEmoji}
-                      interactiveMedia
-                      onClickBanner={() => bannerInputRef.current?.click()}
-                      onClickAvatar={() => avatarInputRef.current?.click()}
-                      onClickProfileBg={() => profileBgInputRef.current?.click()}
-                    />
-                  </div>
+                  {profileSectionTab !== 'layout' && (
+                    <div className="hidden lg:block space-y-2 lg:sticky lg:top-8 w-full max-w-[300px]">
+                      <p className="text-xs font-medium text-white/50">Preview</p>
+                      <ProfileCard
+                        profile={draft}
+                        globalBadges={globalBadges}
+                        globalRanks={resolvedGlobalRanks}
+                        guildTag={previewGuildTag}
+                        disableMusicAutoplay
+                        effectiveStatus={(() => {
+                          const normalized = normalizeUserStatus(draft.status);
+                          return normalized === 'invisible' ? 'offline' : normalized;
+                        })()}
+                        customStatusText={draft.customStatusText}
+                        customStatusEmoji={draft.customStatusEmoji}
+                        interactiveMedia
+                        onClickBanner={() => bannerInputRef.current?.click()}
+                        onClickAvatar={() => avatarInputRef.current?.click()}
+                        onClickProfileBg={() => profileBgInputRef.current?.click()}
+                      />
+                    </div>
+                  )}
                 </div>
               </>
             )}

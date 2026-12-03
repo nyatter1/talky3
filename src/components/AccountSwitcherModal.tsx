@@ -12,7 +12,9 @@ import {
 } from 'lucide-react';
 import {
   BETA_MAX_ACCOUNTS,
+  MAX_ACCOUNTS_PER_IP,
   createAccount,
+  getIpAccountStatus,
   loginAccount,
   subscribeToBetaAccountCount,
   type UserProfile,
@@ -54,12 +56,31 @@ export function AccountSwitcherModal({
   const [regUsername, setRegUsername] = useState('');
   const [regPassword, setRegPassword] = useState('');
   const [betaCount, setBetaCount] = useState<number | null>(null);
+  const [ipLimited, setIpLimited] = useState(false);
+  const [ipAccountCount, setIpAccountCount] = useState<number | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
 
   useEffect(() => {
     if (view !== 'add' || addMode !== 'register') return;
     return subscribeToBetaAccountCount(setBetaCount);
+  }, [view, addMode]);
+
+  useEffect(() => {
+    if (view !== 'add' || addMode !== 'register') return;
+    let active = true;
+    getIpAccountStatus()
+      .then((status) => {
+        if (!active) return;
+        setIpLimited(status.limited);
+        setIpAccountCount(status.count);
+      })
+      .catch(() => {
+        // Handled on submit as well
+      });
+    return () => {
+      active = false;
+    };
   }, [view, addMode]);
 
   useEffect(() => {
@@ -73,6 +94,7 @@ export function AccountSwitcherModal({
   }, [onClose]);
 
   const isBetaFull = betaCount !== null && betaCount >= BETA_MAX_ACCOUNTS;
+  const isRegistrationBlocked = isBetaFull || ipLimited;
 
   async function handleSubmitAdd(e: FormEvent) {
     e.preventDefault();
@@ -99,6 +121,13 @@ export function AccountSwitcherModal({
         return;
       }
 
+      if (ipLimited) {
+        setError(
+          `Account limit reached: you cannot create more than ${MAX_ACCOUNTS_PER_IP} accounts from the same IP address.`,
+        );
+        return;
+      }
+
       const res = await createAccount({
         email: regEmail,
         displayName: regDisplayName,
@@ -106,6 +135,9 @@ export function AccountSwitcherModal({
         password: regPassword,
       });
       if (!res.user) {
+        if (res.ipLimited) {
+          setIpLimited(true);
+        }
         setError(res.error || 'Could not create account.');
         return;
       }
@@ -361,6 +393,14 @@ export function AccountSwitcherModal({
                     </span>
                   </div>
                 )}
+                {!isBetaFull && ipLimited && (
+                  <div className="rounded-xl bg-rose-500/12 border border-rose-400/30 px-3.5 py-2.5 flex items-start gap-2 text-xs text-rose-200">
+                    <Lock className="w-4 h-4 text-rose-300 shrink-0 mt-0.5" />
+                    <span>
+                      IP limit reached ({ipAccountCount ?? MAX_ACCOUNTS_PER_IP} / {MAX_ACCOUNTS_PER_IP} accounts). You cannot create a 3rd account from this IP.
+                    </span>
+                  </div>
+                )}
                 <div className="space-y-1.5">
                   <label
                     htmlFor="switcher-reg-email"
@@ -371,7 +411,7 @@ export function AccountSwitcherModal({
                   <input
                     id="switcher-reg-email"
                     type="email"
-                    disabled={isBetaFull}
+                    disabled={isRegistrationBlocked}
                     value={regEmail}
                     onChange={(e) => {
                       setRegEmail(e.target.value);
@@ -391,7 +431,7 @@ export function AccountSwitcherModal({
                     <input
                       id="switcher-reg-display"
                       type="text"
-                      disabled={isBetaFull}
+                      disabled={isRegistrationBlocked}
                       value={regDisplayName}
                       onChange={(e) => setRegDisplayName(e.target.value)}
                       className="w-full h-10 px-3 rounded-lg discord-glass-input border text-[16px] sm:text-sm text-white disabled:opacity-45"
@@ -407,7 +447,7 @@ export function AccountSwitcherModal({
                     <input
                       id="switcher-reg-username"
                       type="text"
-                      disabled={isBetaFull}
+                      disabled={isRegistrationBlocked}
                       value={regUsername}
                       onChange={(e) => {
                         setRegUsername(e.target.value);
@@ -427,7 +467,7 @@ export function AccountSwitcherModal({
                   <input
                     id="switcher-reg-password"
                     type="password"
-                    disabled={isBetaFull}
+                    disabled={isRegistrationBlocked}
                     value={regPassword}
                     onChange={(e) => {
                       setRegPassword(e.target.value);
@@ -447,7 +487,7 @@ export function AccountSwitcherModal({
 
             <button
               type="submit"
-              disabled={submitting || (addMode === 'register' && isBetaFull)}
+              disabled={submitting || (addMode === 'register' && isRegistrationBlocked)}
               className="w-full h-10 bg-white hover:bg-neutral-200 border border-white rounded-xl text-xs font-semibold text-black transition-colors cursor-pointer disabled:opacity-50"
             >
               {submitting

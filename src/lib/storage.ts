@@ -16,6 +16,12 @@ import {
   type ProfileLinkItem,
   type ProfileWidgetItem,
 } from './profileExtras';
+import {
+  normalizeCustomProfileLayout,
+  normalizeProfileLayoutMode,
+  type CustomProfileLayout,
+  type ProfileLayoutMode,
+} from './profileLayout';
 
 export type UserStatus = 'online' | 'idle' | 'dnd' | 'invisible';
 
@@ -128,6 +134,8 @@ export interface UserProfile {
   profileLinks?: ProfileLinkItem[];
   profileWidgets?: ProfileWidgetItem[];
   profileGallery?: ProfileGalleryItem[];
+  profileLayoutMode?: ProfileLayoutMode;
+  customProfileLayout?: CustomProfileLayout | null;
   privacy?: UserPrivacySettings;
   isPlatformAdmin?: boolean;
   verified?: boolean;
@@ -151,6 +159,7 @@ interface AuthRecord {
   username: string;
   passwordSalt: string;
   passwordHash: string;
+  ipHash?: string;
   createdAt: number;
 }
 
@@ -406,6 +415,8 @@ export function normalizeUserProfile(raw: Partial<UserProfile> & { id: string })
     profileLinks: normalizeProfileLinks(raw.profileLinks),
     profileWidgets: normalizeProfileWidgets(raw.profileWidgets),
     profileGallery: normalizeProfileGallery(raw.profileGallery),
+    profileLayoutMode: normalizeProfileLayoutMode(raw.profileLayoutMode),
+    customProfileLayout: normalizeCustomProfileLayout(raw.customProfileLayout),
     privacy: normalizePrivacySettings(raw.privacy),
     isPlatformAdmin: Boolean(raw.isPlatformAdmin),
     verified: Boolean(raw.verified),
@@ -619,7 +630,122 @@ export function subscribeToUser(
   });
 }
 
-export const BETA_MAX_ACCOUNTS = 40;
+export const BETA_MAX_ACCOUNTS = 50;
+export const MAX_ACCOUNTS_PER_IP = 2;
+
+const BASIC_EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+function normalizeEmail(raw: unknown): string {
+  return String(raw ?? '').trim().toLowerCase();
+}
+
+function normalizeHandle(raw: unknown): string {
+  return String(raw ?? '').trim().replace(/^@+/, '').toLowerCase();
+}
+
+async function sha256HexPrefix(input: string, len = 32): Promise<string | null> {
+  if (typeof crypto === 'undefined' || !crypto.subtle?.digest) return null;
+  try {
+    const encoded = new TextEncoder().encode(input);
+    const digest = await crypto.subtle.digest('SHA-256', encoded);
+    return bytesToHex(new Uint8Array(digest)).slice(0, len);
+  } catch {
+    return null;
+  }
+}
+
+export async function fetchClientIpHash(): Promise<string | null> {
+  try {
+    const res = await fetch('/api/client-ip', { cache: 'no-store' });
+    if (res.ok) {
+      const data = (await res.json()) as { ipHash?: unknown };
+      if (typeof data.ipHash === 'string' && data.ipHash.trim()) {
+        return data.ipHash.trim();
+      }
+    }
+  } catch {
+    // Fall through to public IP lookup fallback
+  }
+
+  try {
+    const res = await fetch('https://api64.ipify.org?format=json', { cache: 'no-store' });
+    if (res.ok) {
+      const data = (await res.json()) as { ip?: unknown };
+      if (typeof data.ip === 'string' && data.ip.trim()) {
+        return await sha256HexPrefix(`talky-v3-ip-limit-salt-v1:${data.ip.trim()}`, 32);
+      }
+    }
+  } catch {
+    // Ignore IP lookup errors
+  }
+
+  return null;
+}
+
+function countAccountsForIpHash(
+  ipHash: string,
+  usersMap: Record<string, Partial<UserProfile> | undefined>,
+  authMap: Record<string, Partial<AuthRecord> | undefined>,
+  ipVal: unknown,
+): number {
+  const linkedIds = new Set<string>();
+  if (ipVal && typeof ipVal === 'object') {
+    for (const [uid, flag] of Object.entries(ipVal as Record<string, unknown>)) {
+      if (flag && usersMap[uid] && !usersMap[uid]?.isBot) {
+        linkedIds.add(uid);
+      }
+    }
+  }
+  for (const [uid, userEntry] of Object.entries(usersMap)) {
+    if (!userEntry || userEntry.isBot) continue;
+    if (authMap[uid]?.ipHash === ipHash) {
+      linkedIds.add(uid);
+    }
+  }
+  return linkedIds.size;
+}
+
+export async function getIpAccountStatus(): Promise<{
+  ipHash: string | null;
+  count: number;
+  limit: number;
+  limited: boolean;
+}> {
+  const ipHash = await fetchClientIpHash();
+  if (!ipHash) {
+    return { ipHash: null, count: 0, limit: MAX_ACCOUNTS_PER_IP, limited: false };
+  }
+
+  try {
+    const [usersSnap, authSnap, ipSnap] = await Promise.all([
+      dbGet(dbRef('users')),
+      dbGet(dbRef('auth')),
+      dbGet(dbRef(`index/byIp/${ipHash}`)),
+    ]);
+
+    const usersMap = usersSnap.exists()
+      ? (usersSnap.val() as Record<string, Partial<UserProfile> | undefined>)
+      : {};
+    const authMap = authSnap.exists()
+      ? (authSnap.val() as Record<string, Partial<AuthRecord> | undefined>)
+      : {};
+    const count = countAccountsForIpHash(
+      ipHash,
+      usersMap,
+      authMap,
+      ipSnap.exists() ? ipSnap.val() : null,
+    );
+
+    return {
+      ipHash,
+      count,
+      limit: MAX_ACCOUNTS_PER_IP,
+      limited: count >= MAX_ACCOUNTS_PER_IP,
+    };
+  } catch {
+    return { ipHash, count: 0, limit: MAX_ACCOUNTS_PER_IP, limited: false };
+  }
+}
 
 export function countHumanAccountsFromVal(val: unknown): number {
   if (!val || typeof val !== 'object') return 0;
@@ -651,35 +777,51 @@ export async function createAccount(params: {
   displayName: string;
   username: string;
   password: string;
-}): Promise<{ user: UserProfile | null; betaFull?: boolean; error?: string }> {
-  const cleanEmail = params.email.trim().toLowerCase();
+}): Promise<{ user: UserProfile | null; betaFull?: boolean; ipLimited?: boolean; error?: string }> {
+  const cleanEmail = normalizeEmail(params.email);
   const cleanUsername = params.username.trim().replace(/^@+/, '');
+  const cleanHandleLower = normalizeHandle(cleanUsername);
   const cleanDisplay = params.displayName.trim() || cleanUsername;
 
   if (!cleanEmail) {
     return { user: null, error: 'Email is required.' };
   }
+  if (!BASIC_EMAIL_REGEX.test(cleanEmail) || cleanEmail.length > 160) {
+    return { user: null, error: 'Please enter a valid email address.' };
+  }
   if (!cleanUsername) {
-    return { user: null, error: 'Username is required.' };
+    return { user: null, error: 'Handle / username is required.' };
+  }
+  if (/\s/.test(cleanUsername)) {
+    return { user: null, error: 'Handle / username cannot contain spaces.' };
   }
   if (!params.password || params.password.length < 4) {
     return { user: null, error: 'Password must be at least 4 characters.' };
   }
 
   const emailKey = toSafeRtdbKey(cleanEmail);
-  const usernameKey = toSafeRtdbKey(cleanUsername);
+  const usernameKey = toSafeRtdbKey(cleanHandleLower);
 
   try {
-    const [usersSnap, emailSnap, usernameSnap, serversSnap] = await Promise.all([
+    const ipHash = await fetchClientIpHash();
+
+    const [usersSnap, authSnap, emailSnap, usernameSnap, serversSnap, ipSnap] = await Promise.all([
       dbGet(dbRef('users')),
+      dbGet(dbRef('auth')),
       dbGet(dbRef(`index/byEmail/${emailKey}`)),
       dbGet(dbRef(`index/byUsername/${usernameKey}`)),
       dbGet(dbRef('servers')),
+      ipHash ? dbGet(dbRef(`index/byIp/${ipHash}`)) : Promise.resolve(null),
     ]);
 
-    const currentAccounts = usersSnap.exists()
-      ? countHumanAccountsFromVal(usersSnap.val())
-      : 0;
+    const usersMap = usersSnap.exists()
+      ? (usersSnap.val() as Record<string, Partial<UserProfile> | undefined>)
+      : {};
+    const authMap = authSnap.exists()
+      ? (authSnap.val() as Record<string, Partial<AuthRecord> | undefined>)
+      : {};
+
+    const currentAccounts = countHumanAccountsFromVal(usersMap);
 
     if (currentAccounts >= BETA_MAX_ACCOUNTS) {
       return {
@@ -689,11 +831,40 @@ export async function createAccount(params: {
       };
     }
 
-    if (emailSnap.exists()) {
+    if (ipHash) {
+      const ipCount = countAccountsForIpHash(
+        ipHash,
+        usersMap,
+        authMap,
+        ipSnap && ipSnap.exists() ? ipSnap.val() : null,
+      );
+      if (ipCount >= MAX_ACCOUNTS_PER_IP) {
+        return {
+          user: null,
+          ipLimited: true,
+          error: `Account limit reached: you cannot create more than ${MAX_ACCOUNTS_PER_IP} accounts from the same IP address.`,
+        };
+      }
+    }
+
+    const emailTakenInUsers = Object.values(usersMap).some(
+      (u) => u && normalizeEmail(u.email) === cleanEmail,
+    );
+    const emailTakenInAuth = Object.values(authMap).some(
+      (a) => a && normalizeEmail(a.email) === cleanEmail,
+    );
+    if (emailSnap.exists() || emailTakenInUsers || emailTakenInAuth) {
       return { user: null, error: 'An account with this email already exists.' };
     }
-    if (usernameSnap.exists()) {
-      return { user: null, error: 'That username is already taken.' };
+
+    const handleTakenInUsers = Object.values(usersMap).some(
+      (u) => u && normalizeHandle(u.username) === cleanHandleLower,
+    );
+    const handleTakenInAuth = Object.values(authMap).some(
+      (a) => a && normalizeHandle(a.username) === cleanHandleLower,
+    );
+    if (usernameSnap.exists() || handleTakenInUsers || handleTakenInAuth) {
+      return { user: null, error: 'That handle / username is already taken.' };
     }
 
     const now = Date.now();
@@ -736,6 +907,8 @@ export async function createAccount(params: {
       profileCloseAnimationId: null,
       ownedAccessoryIds: [],
       stars: DEFAULT_STARTING_STARS,
+      profileLayoutMode: 'new',
+      customProfileLayout: null,
       privacy: { ...DEFAULT_PRIVACY_SETTINGS },
       createdAt: now,
       updatedAt: now,
@@ -747,6 +920,7 @@ export async function createAccount(params: {
       username: cleanUsername,
       passwordSalt: saltHex,
       passwordHash: hashHex,
+      ...(ipHash ? { ipHash } : {}),
       createdAt: now,
     };
 
@@ -755,6 +929,7 @@ export async function createAccount(params: {
       [`auth/${userId}`]: authRecord,
       [`index/byEmail/${emailKey}`]: userId,
       [`index/byUsername/${usernameKey}`]: userId,
+      ...(ipHash ? { [`index/byIp/${ipHash}/${userId}`]: now } : {}),
     };
 
     if (serversSnap.exists()) {
@@ -887,9 +1062,40 @@ export async function updateUserProfile(
     const updates: Record<string, unknown> = {};
 
     if (newKey !== oldKey) {
-      const existingSnap = await dbGet(dbRef(`index/byUsername/${newKey}`));
-      if (existingSnap.exists() && String(existingSnap.val()) !== updated.id) {
-        return { ok: false, error: 'That username is already taken.' };
+      if (/\s/.test(cleanUsername)) {
+        return { ok: false, error: 'Handle / username cannot contain spaces.' };
+      }
+      const cleanHandleLower = normalizeHandle(cleanUsername);
+      const [existingSnap, usersSnap, authSnap] = await Promise.all([
+        dbGet(dbRef(`index/byUsername/${newKey}`)),
+        dbGet(dbRef('users')),
+        dbGet(dbRef('auth')),
+      ]);
+      const indexedVal = existingSnap.exists() ? existingSnap.val() : null;
+      const indexedOwnerId =
+        indexedVal && typeof indexedVal === 'object'
+          ? String((indexedVal as { userId?: string }).userId ?? '')
+          : indexedVal !== null
+            ? String(indexedVal)
+            : '';
+      const usersMap = usersSnap.exists()
+        ? (usersSnap.val() as Record<string, Partial<UserProfile> | undefined>)
+        : {};
+      const authMap = authSnap.exists()
+        ? (authSnap.val() as Record<string, Partial<AuthRecord> | undefined>)
+        : {};
+      const takenInUsers = Object.entries(usersMap).some(
+        ([uid, u]) => uid !== updated.id && u && normalizeHandle(u.username) === cleanHandleLower,
+      );
+      const takenInAuth = Object.entries(authMap).some(
+        ([uid, a]) => uid !== updated.id && a && normalizeHandle(a.username) === cleanHandleLower,
+      );
+      if (
+        (existingSnap.exists() && indexedOwnerId !== updated.id) ||
+        takenInUsers ||
+        takenInAuth
+      ) {
+        return { ok: false, error: 'That handle / username is already taken.' };
       }
       updates[`index/byUsername/${oldKey}`] = null;
       updates[`index/byUsername/${newKey}`] = updated.id;
@@ -958,6 +1164,14 @@ export async function updateUserProfile(
       profileWidgets: normalizeProfileWidgets(updated.profileWidgets),
       profileGallery: normalizeProfileGallery(
         updated.profileGallery ?? previousUser.profileGallery,
+      ),
+      profileLayoutMode: normalizeProfileLayoutMode(
+        updated.profileLayoutMode ?? previousUser.profileLayoutMode,
+      ),
+      customProfileLayout: normalizeCustomProfileLayout(
+        updated.customProfileLayout !== undefined
+          ? updated.customProfileLayout
+          : previousUser.customProfileLayout,
       ),
       privacy: normalizePrivacySettings(updated.privacy ?? previousUser.privacy),
       isPlatformAdmin: Boolean(previousUser.isPlatformAdmin),
@@ -1296,14 +1510,12 @@ export async function updateUserStatus(
   }
 }
 
-const BASIC_EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
 export async function changeUserEmail(
   user: UserProfile,
   params: { newEmail: string; currentPassword: string },
 ): Promise<{ ok: boolean; user?: UserProfile; error?: string }> {
-  const cleanNewEmail = params.newEmail.trim().toLowerCase();
-  const cleanOldEmail = String(user.email || '').trim().toLowerCase();
+  const cleanNewEmail = normalizeEmail(params.newEmail);
+  const cleanOldEmail = normalizeEmail(user.email);
   const currentPassword = params.currentPassword;
 
   if (!cleanNewEmail || !BASIC_EMAIL_REGEX.test(cleanNewEmail) || cleanNewEmail.length > 160) {
@@ -1320,9 +1532,11 @@ export async function changeUserEmail(
     const newEmailKey = toSafeRtdbKey(cleanNewEmail);
     const oldEmailKey = cleanOldEmail ? toSafeRtdbKey(cleanOldEmail) : '';
 
-    const [authSnap, existingEmailSnap] = await Promise.all([
+    const [authSnap, existingEmailSnap, usersSnap, allAuthSnap] = await Promise.all([
       dbGet(dbRef(`auth/${user.id}`)),
       dbGet(dbRef(`index/byEmail/${newEmailKey}`)),
+      dbGet(dbRef('users')),
+      dbGet(dbRef('auth')),
     ]);
 
     if (!authSnap.exists()) {
@@ -1335,7 +1549,24 @@ export async function changeUserEmail(
       return { ok: false, error: 'Current password is incorrect.' };
     }
 
-    if (existingEmailSnap.exists() && String(existingEmailSnap.val()) !== user.id) {
+    const usersMap = usersSnap.exists()
+      ? (usersSnap.val() as Record<string, Partial<UserProfile> | undefined>)
+      : {};
+    const authMap = allAuthSnap.exists()
+      ? (allAuthSnap.val() as Record<string, Partial<AuthRecord> | undefined>)
+      : {};
+    const emailTakenInUsers = Object.entries(usersMap).some(
+      ([uid, u]) => uid !== user.id && u && normalizeEmail(u.email) === cleanNewEmail,
+    );
+    const emailTakenInAuth = Object.entries(authMap).some(
+      ([uid, a]) => uid !== user.id && a && normalizeEmail(a.email) === cleanNewEmail,
+    );
+
+    if (
+      (existingEmailSnap.exists() && String(existingEmailSnap.val()) !== user.id) ||
+      emailTakenInUsers ||
+      emailTakenInAuth
+    ) {
       return { ok: false, error: 'An account with this email already exists.' };
     }
 

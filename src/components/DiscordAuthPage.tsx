@@ -3,7 +3,9 @@ import { motion } from 'motion/react';
 import { ArrowLeft, Check, ChevronDown, Lock } from 'lucide-react';
 import {
   BETA_MAX_ACCOUNTS,
+  MAX_ACCOUNTS_PER_IP,
   createAccount,
+  getIpAccountStatus,
   loginAccount,
   subscribeToBetaAccountCount,
   type UserProfile,
@@ -57,6 +59,8 @@ export function DiscordAuthPage({
   const [optInUpdates, setOptInUpdates] = useState(false);
 
   const [internalBetaCount, setInternalBetaCount] = useState<number | null>(null);
+  const [ipLimited, setIpLimited] = useState(false);
+  const [ipAccountCount, setIpAccountCount] = useState<number | null>(null);
   const [error, setError] = useState('');
   const [forgotNotice, setForgotNotice] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -66,10 +70,28 @@ export function DiscordAuthPage({
     return subscribeToBetaAccountCount(setInternalBetaCount);
   }, [externalBetaCount]);
 
+  useEffect(() => {
+    if (mode !== 'register') return;
+    let active = true;
+    getIpAccountStatus()
+      .then((status) => {
+        if (!active) return;
+        setIpLimited(status.limited);
+        setIpAccountCount(status.count);
+      })
+      .catch(() => {
+        // Ignore transient status lookup errors; createAccount enforces on submit
+      });
+    return () => {
+      active = false;
+    };
+  }, [mode]);
+
   const effectiveBetaCount =
     externalBetaCount !== undefined ? externalBetaCount : internalBetaCount;
   const isBetaFull =
     effectiveBetaCount !== null && effectiveBetaCount >= BETA_MAX_ACCOUNTS;
+  const isRegistrationBlocked = isBetaFull || ipLimited;
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -79,6 +101,13 @@ export function DiscordAuthPage({
     if (mode === 'register' && isBetaFull) {
       setError(
         `Beta registration is full (${BETA_MAX_ACCOUNTS} / ${BETA_MAX_ACCOUNTS} accounts). No new signups are allowed right now.`,
+      );
+      return;
+    }
+
+    if (mode === 'register' && ipLimited) {
+      setError(
+        `Account limit reached: you cannot create more than ${MAX_ACCOUNTS_PER_IP} accounts from the same IP address.`,
       );
       return;
     }
@@ -104,6 +133,9 @@ export function DiscordAuthPage({
       });
 
       if (!res.user) {
+        if (res.ipLimited) {
+          setIpLimited(true);
+        }
         setError(res.error || 'Could not create account.');
         return;
       }
@@ -293,6 +325,20 @@ export function DiscordAuthPage({
               </div>
             )}
 
+            {!isBetaFull && ipLimited && (
+              <div className="rounded-xl bg-rose-500/12 border border-rose-400/30 px-4 py-3 flex items-start gap-2.5 text-left">
+                <Lock className="w-4 h-4 text-rose-300 shrink-0 mt-0.5" />
+                <div className="space-y-1 text-xs">
+                  <p className="font-semibold text-rose-200">
+                    IP account limit reached ({ipAccountCount ?? MAX_ACCOUNTS_PER_IP} / {MAX_ACCOUNTS_PER_IP})
+                  </p>
+                  <p className="text-rose-200/75 leading-relaxed">
+                    You already have {MAX_ACCOUNTS_PER_IP} accounts from this IP address, so you cannot create a 3rd account.
+                  </p>
+                </div>
+              </div>
+            )}
+
             {/* Email */}
             <div className="space-y-1.5">
               <label
@@ -304,7 +350,7 @@ export function DiscordAuthPage({
               <input
                 id="discord-reg-email"
                 type="email"
-                disabled={isBetaFull}
+                disabled={isRegistrationBlocked}
                 value={regEmail}
                 onChange={(e) => {
                   setRegEmail(e.target.value);
@@ -326,7 +372,7 @@ export function DiscordAuthPage({
               <input
                 id="discord-reg-display"
                 type="text"
-                disabled={isBetaFull}
+                disabled={isRegistrationBlocked}
                 value={regDisplayName}
                 onChange={(e) => setRegDisplayName(e.target.value)}
                 className="w-full h-11 sm:h-10 px-3 rounded-lg discord-glass-input border text-[16px] sm:text-sm text-white transition-colors disabled:opacity-45"
@@ -344,7 +390,7 @@ export function DiscordAuthPage({
               <input
                 id="discord-reg-username"
                 type="text"
-                disabled={isBetaFull}
+                disabled={isRegistrationBlocked}
                 value={regUsername}
                 onChange={(e) => {
                   setRegUsername(e.target.value);
@@ -366,7 +412,7 @@ export function DiscordAuthPage({
               <input
                 id="discord-reg-password"
                 type="password"
-                disabled={isBetaFull}
+                disabled={isRegistrationBlocked}
                 value={regPassword}
                 onChange={(e) => {
                   setRegPassword(e.target.value);
@@ -471,21 +517,23 @@ export function DiscordAuthPage({
             {/* Primary Continue button */}
             <motion.button
               type="submit"
-              disabled={submitting || isBetaFull}
-              whileHover={isBetaFull ? undefined : { scale: 1.01 }}
-              whileTap={isBetaFull ? undefined : { scale: 0.985 }}
+              disabled={submitting || isRegistrationBlocked}
+              whileHover={isRegistrationBlocked ? undefined : { scale: 1.01 }}
+              whileTap={isRegistrationBlocked ? undefined : { scale: 0.985 }}
               transition={{ duration: 0.1, ease: [0.2, 0, 0, 1] }}
               className={`w-full h-11 rounded-lg text-sm font-semibold transition-colors ${
-                isBetaFull
+                isRegistrationBlocked
                   ? 'bg-white/[0.06] border border-white/10 text-white/45 cursor-not-allowed'
                   : 'bg-white hover:bg-neutral-200 border border-white/80 shadow-[0_6px_20px_rgba(255,255,255,0.16)] text-black cursor-pointer disabled:opacity-60'
               }`}
             >
               {isBetaFull
                 ? `Beta Full (${BETA_MAX_ACCOUNTS} / ${BETA_MAX_ACCOUNTS})`
-                : submitting
-                  ? 'Creating Account...'
-                  : 'Continue'}
+                : ipLimited
+                  ? `IP Limit Reached (${ipAccountCount ?? MAX_ACCOUNTS_PER_IP} / ${MAX_ACCOUNTS_PER_IP})`
+                  : submitting
+                    ? 'Creating Account...'
+                    : 'Continue'}
             </motion.button>
 
             <p className="text-[11px] text-white/45 leading-relaxed">

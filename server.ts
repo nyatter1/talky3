@@ -1,4 +1,5 @@
 import 'dotenv/config';
+import crypto from 'node:crypto';
 import dns from 'node:dns/promises';
 import fs from 'node:fs';
 import http from 'node:http';
@@ -448,9 +449,59 @@ async function fetchProxyImageBuffer(
   };
 }
 
+function normalizeClientIp(raw: string): string {
+  let ip = raw.trim();
+  if (!ip) return '';
+  if (/^\d{1,3}(?:\.\d{1,3}){3}:\d+$/.test(ip)) {
+    ip = ip.replace(/:\d+$/, '');
+  }
+  if (ip.startsWith('::ffff:')) {
+    ip = ip.slice(7);
+  }
+  if (ip === '::1') {
+    ip = '127.0.0.1';
+  }
+  return ip;
+}
+
+function extractClientIp(req: express.Request): string {
+  const forwardedFor = req.headers['x-forwarded-for'];
+  if (typeof forwardedFor === 'string' && forwardedFor.trim()) {
+    const first = normalizeClientIp(forwardedFor.split(',')[0] || '');
+    if (first) return first;
+  } else if (Array.isArray(forwardedFor) && forwardedFor.length > 0) {
+    const first = normalizeClientIp(String(forwardedFor[0] || '').split(',')[0] || '');
+    if (first) return first;
+  }
+
+  const cfIp = req.headers['cf-connecting-ip'];
+  if (typeof cfIp === 'string' && cfIp.trim()) {
+    const normalized = normalizeClientIp(cfIp);
+    if (normalized) return normalized;
+  }
+
+  const realIp = req.headers['x-real-ip'];
+  if (typeof realIp === 'string' && realIp.trim()) {
+    const normalized = normalizeClientIp(realIp);
+    if (normalized) return normalized;
+  }
+
+  return normalizeClientIp(req.ip || req.socket.remoteAddress || '') || 'unknown';
+}
+
+function hashClientIp(ip: string): string {
+  const salt = process.env.IP_HASH_SALT?.trim() || 'talky-v3-ip-limit-salt-v1';
+  return crypto
+    .createHash('sha256')
+    .update(`${salt}:${ip}`)
+    .digest('hex')
+    .slice(0, 32);
+}
+
 async function startServer() {
   const app = express();
   app.disable('x-powered-by');
+  app.set('trust proxy', true);
 
   app.use('/api', (req, res, next) => {
     res.setHeader('Access-Control-Allow-Origin', '*');
@@ -470,6 +521,13 @@ async function startServer() {
   app.get('/api/time', (_req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     res.json({ nowMs: Date.now() });
+  });
+
+  app.get('/api/client-ip', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const ip = extractClientIp(req);
+    const ipHash = hashClientIp(ip);
+    res.json({ ipHash });
   });
 
   app.get('/api/image-search', async (req, res) => {
