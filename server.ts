@@ -467,6 +467,11 @@ async function startServer() {
     res.json({ ok: true });
   });
 
+  app.get('/api/time', (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ nowMs: Date.now() });
+  });
+
   app.get('/api/image-search', async (req, res) => {
     const q = String(req.query.q || '').trim();
     if (!q) {

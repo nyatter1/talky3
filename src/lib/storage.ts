@@ -121,6 +121,7 @@ export interface UserProfile {
   equippedBadgeIds?: string[];
   ownedAccessoryIds?: string[];
   stars?: number;
+  advent2026Claims?: Record<string, AdventDayClaim>;
   equippedGuildTagServerId?: string | null;
   profileLinks?: ProfileLinkItem[];
   profileWidgets?: ProfileWidgetItem[];
@@ -133,6 +134,12 @@ export interface UserProfile {
   botOwnerId?: string | null;
   createdAt?: number;
   updatedAt?: number;
+}
+
+export interface AdventDayClaim {
+  day: number;
+  stars: number;
+  claimedAt: number;
 }
 
 interface AuthRecord {
@@ -273,6 +280,29 @@ function normalizeIdList(raw: unknown, maxCount?: number): string[] {
   return typeof maxCount === 'number' ? unique.slice(0, maxCount) : unique;
 }
 
+export function normalizeAdventClaims(
+  raw: unknown,
+): Record<string, AdventDayClaim> {
+  if (!raw || typeof raw !== 'object') return {};
+  const out: Record<string, AdventDayClaim> = {};
+  for (const [key, entry] of Object.entries(raw as Record<string, unknown>)) {
+    if (!entry || typeof entry !== 'object') continue;
+    const obj = entry as Partial<AdventDayClaim>;
+    const dayNum = Number(obj.day ?? key);
+    if (!Number.isInteger(dayNum) || dayNum < 1 || dayNum > 25) continue;
+    const stars =
+      typeof obj.stars === 'number' && Number.isFinite(obj.stars)
+        ? Math.max(0, Math.floor(obj.stars))
+        : 0;
+    const claimedAt =
+      typeof obj.claimedAt === 'number' && Number.isFinite(obj.claimedAt)
+        ? obj.claimedAt
+        : 0;
+    out[String(dayNum)] = { day: dayNum, stars, claimedAt };
+  }
+  return out;
+}
+
 export function normalizeUserProfile(raw: Partial<UserProfile> & { id: string }): UserProfile {
   return {
     id: String(raw.id),
@@ -364,6 +394,7 @@ export function normalizeUserProfile(raw: Partial<UserProfile> & { id: string })
       typeof raw.stars === 'number' && Number.isFinite(raw.stars)
         ? Math.max(0, Math.floor(raw.stars))
         : DEFAULT_STARTING_STARS,
+    advent2026Claims: normalizeAdventClaims(raw.advent2026Claims),
     equippedGuildTagServerId:
       typeof raw.equippedGuildTagServerId === 'string' &&
       raw.equippedGuildTagServerId.trim()
@@ -911,6 +942,9 @@ export async function updateUserProfile(
           : typeof previousUser.stars === 'number' && Number.isFinite(previousUser.stars)
             ? Math.max(0, Math.floor(previousUser.stars))
             : DEFAULT_STARTING_STARS,
+      advent2026Claims: normalizeAdventClaims(
+        updated.advent2026Claims ?? previousUser.advent2026Claims,
+      ),
       equippedGuildTagServerId:
         typeof updated.equippedGuildTagServerId === 'string' &&
         updated.equippedGuildTagServerId.trim()
@@ -1241,3 +1275,119 @@ export async function updateUserStatus(
     return { ok: false, error: msg };
   }
 }
+
+const BASIC_EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+export async function changeUserEmail(
+  user: UserProfile,
+  params: { newEmail: string; currentPassword: string },
+): Promise<{ ok: boolean; user?: UserProfile; error?: string }> {
+  const cleanNewEmail = params.newEmail.trim().toLowerCase();
+  const cleanOldEmail = String(user.email || '').trim().toLowerCase();
+  const currentPassword = params.currentPassword;
+
+  if (!cleanNewEmail || !BASIC_EMAIL_REGEX.test(cleanNewEmail) || cleanNewEmail.length > 160) {
+    return { ok: false, error: 'Please enter a valid email address.' };
+  }
+  if (cleanNewEmail === cleanOldEmail) {
+    return { ok: false, error: 'That is already your current email address.' };
+  }
+  if (!currentPassword) {
+    return { ok: false, error: 'Current password is required to change your email.' };
+  }
+
+  try {
+    const newEmailKey = toSafeRtdbKey(cleanNewEmail);
+    const oldEmailKey = cleanOldEmail ? toSafeRtdbKey(cleanOldEmail) : '';
+
+    const [authSnap, existingEmailSnap] = await Promise.all([
+      dbGet(dbRef(`auth/${user.id}`)),
+      dbGet(dbRef(`index/byEmail/${newEmailKey}`)),
+    ]);
+
+    if (!authSnap.exists()) {
+      return { ok: false, error: 'Account credentials record not found.' };
+    }
+
+    const authData = authSnap.val() as AuthRecord;
+    const candidateHash = await hashPassword(currentPassword, authData.passwordSalt);
+    if (!constantTimeEqualHex(candidateHash, authData.passwordHash)) {
+      return { ok: false, error: 'Current password is incorrect.' };
+    }
+
+    if (existingEmailSnap.exists() && String(existingEmailSnap.val()) !== user.id) {
+      return { ok: false, error: 'An account with this email already exists.' };
+    }
+
+    const now = Date.now();
+    const updates: Record<string, unknown> = {
+      [`users/${user.id}/email`]: cleanNewEmail,
+      [`users/${user.id}/updatedAt`]: now,
+      [`auth/${user.id}/email`]: cleanNewEmail,
+      [`index/byEmail/${newEmailKey}`]: user.id,
+    };
+    if (oldEmailKey && oldEmailKey !== newEmailKey) {
+      updates[`index/byEmail/${oldEmailKey}`] = null;
+    }
+
+    await dbUpdate(dbRef(), updates);
+
+    const nextUser = normalizeUserProfile({
+      ...user,
+      email: cleanNewEmail,
+      updatedAt: now,
+    });
+    saveSessionCache(nextUser);
+    return { ok: true, user: nextUser };
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : 'Could not update email.';
+    return { ok: false, error: msg };
+  }
+}
+
+export async function changeUserPassword(
+  user: UserProfile,
+  params: { currentPassword: string; newPassword: string; confirmPassword?: string },
+): Promise<{ ok: boolean; error?: string }> {
+  const { currentPassword, newPassword, confirmPassword } = params;
+
+  if (!currentPassword) {
+    return { ok: false, error: 'Current password is required.' };
+  }
+  if (!newPassword || newPassword.length < 4) {
+    return { ok: false, error: 'New password must be at least 4 characters.' };
+  }
+  if (confirmPassword !== undefined && newPassword !== confirmPassword) {
+    return { ok: false, error: 'New passwords do not match.' };
+  }
+
+  try {
+    const authSnap = await dbGet(dbRef(`auth/${user.id}`));
+    if (!authSnap.exists()) {
+      return { ok: false, error: 'Account credentials record not found.' };
+    }
+
+    const authData = authSnap.val() as AuthRecord;
+    const candidateHash = await hashPassword(currentPassword, authData.passwordSalt);
+    if (!constantTimeEqualHex(candidateHash, authData.passwordHash)) {
+      return { ok: false, error: 'Current password is incorrect.' };
+    }
+
+    const newSalt = generateSaltHex();
+    const newHash = await hashPassword(newPassword, newSalt);
+    const now = Date.now();
+
+    const updates: Record<string, unknown> = {
+      [`auth/${user.id}/passwordSalt`]: newSalt,
+      [`auth/${user.id}/passwordHash`]: newHash,
+      [`users/${user.id}/updatedAt`]: now,
+    };
+
+    await dbUpdate(dbRef(), updates);
+    return { ok: true };
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : 'Could not update password.';
+    return { ok: false, error: msg };
+  }
+}
+

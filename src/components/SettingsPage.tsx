@@ -1604,6 +1604,7 @@ export function SettingsPage({
                 globalBadges={globalBadges}
                 globalRanks={resolvedGlobalRanks}
                 guildTag={previewGuildTag}
+                onUserUpdated={onUserUpdated}
                 onEditProfile={(subTab = 'identity') => {
                   setProfileSectionTab(subTab);
                   selectTab('profiles');

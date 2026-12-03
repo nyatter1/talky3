@@ -21,6 +21,7 @@ import {
   Folder,
   FolderOpen,
   FolderPlus,
+  Gift,
   Hash,
   Headphones,
   Lock,
@@ -59,6 +60,7 @@ import {
   DEFAULT_CROP,
   DEFAULT_STARTING_STARS,
   USER_STATUS_OPTIONS,
+  normalizeAdventClaims,
   updateUserStatus,
   type UserProfile,
   type UserStatus,
@@ -236,6 +238,12 @@ import {
 import type { ServerSettingsTab } from './ServerSettingsPage';
 import type { SettingsTab } from './SettingsPage';
 import { VitroMarketplaceView } from './VitroMarketplaceView';
+import { AdventCalendarView } from './AdventCalendarView';
+import {
+  ADVENT_DOORS,
+  getUnlockedAdventMaxDay,
+  subscribeToServerTimeOffset,
+} from '../lib/adventCalendar';
 
 interface AppShellPageProps {
   user: UserProfile;
@@ -633,7 +641,8 @@ export function AppShellPage({
 
   const [allUsers, setAllUsers] = useState<UserProfile[]>([]);
   const [socialState, setSocialState] = useState<SocialState>(EMPTY_SOCIAL_STATE);
-  const [dmView, setDmView] = useState<'friends' | 'chat' | 'store'>('friends');
+  const [dmView, setDmView] = useState<'friends' | 'chat' | 'store' | 'advent'>('friends');
+  const [adventServerOffsetMs, setAdventServerOffsetMs] = useState(0);
   const [activeDmPeerId, setActiveDmPeerId] = useState<string | null>(null);
   const [hoveredDmId, setHoveredDmId] = useState<string | null>(null);
   const [dmSidebarSearch, setDmSidebarSearch] = useState('');
@@ -769,6 +778,18 @@ export function AppShellPage({
   useEffect(() => {
     return subscribeToUserSocialState(user.id, setSocialState);
   }, [user.id]);
+
+  useEffect(() => {
+    return subscribeToServerTimeOffset((offset) => {
+      setAdventServerOffsetMs(offset);
+    });
+  }, []);
+
+  const readyAdventCount = useMemo(() => {
+    const unlockedMaxDay = getUnlockedAdventMaxDay(Date.now() + adventServerOffsetMs);
+    const claims = normalizeAdventClaims(user.advent2026Claims);
+    return ADVENT_DOORS.filter((d) => d.day <= unlockedMaxDay && !claims[String(d.day)]).length;
+  }, [adventServerOffsetMs, user.advent2026Claims]);
 
   useEffect(() => {
     setStatusCustomInput(user.customStatusText ?? '');
@@ -3562,6 +3583,29 @@ export function AppShellPage({
 
               <button
                 type="button"
+                onClick={() => {
+                  setDmView('advent');
+                  setMobilePanel('chat');
+                }}
+                className={`w-full px-2.5 py-2 rounded-lg text-[14px] font-medium flex items-center justify-between gap-2 transition-colors cursor-pointer ${
+                  dmView === 'advent'
+                    ? 'bg-white/[0.14] text-white font-semibold'
+                    : 'text-white/70 hover:text-white hover:bg-white/[0.07]'
+                }`}
+              >
+                <span className="flex items-center gap-2.5 min-w-0">
+                  <Gift className="w-4 h-4 shrink-0 text-amber-300" />
+                  <span className="truncate">Advent Calendar</span>
+                </span>
+                {readyAdventCount > 0 && (
+                  <span className="min-w-[18px] h-[18px] px-1.5 rounded-full bg-amber-400 text-black text-[10px] font-bold flex items-center justify-center tabular-nums shrink-0">
+                    {readyAdventCount}
+                  </span>
+                )}
+              </button>
+
+              <button
+                type="button"
                 onClick={() => setRecap2026Open(true)}
                 className="w-full px-2.5 py-2 rounded-lg border border-white/15 bg-white/[0.06] hover:bg-white/[0.12] text-[13px] font-semibold text-white flex items-center justify-between gap-2 transition-colors cursor-pointer"
               >
@@ -4423,6 +4467,19 @@ export function AppShellPage({
               <span className="text-[15px] font-semibold text-white truncate">
                 Store
               </span>
+              <button
+                type="button"
+                onClick={() => setDmView('advent')}
+                className="ml-auto h-8 px-3 rounded-lg bg-amber-400/15 hover:bg-amber-400/25 border border-amber-300/30 text-xs font-semibold text-amber-200 inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <Gift className="w-3.5 h-3.5 shrink-0" />
+                <span>Advent Calendar</span>
+                {readyAdventCount > 0 && (
+                  <span className="ml-0.5 px-1.5 py-0.5 rounded-full bg-amber-300 text-black text-[10px] font-bold tabular-nums leading-none">
+                    {readyAdventCount}
+                  </span>
+                )}
+              </button>
             </div>
             <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-6">
               <div className="max-w-5xl mx-auto">
@@ -4434,6 +4491,32 @@ export function AppShellPage({
                   guildTag={resolveGuildTagForUser(user)}
                   onUserUpdated={(updated) => onUserUpdated?.(updated)}
                   onOpenMyAccessories={() => onOpenSettings('profile-accessories')}
+                />
+              </div>
+            </div>
+          </div>
+        ) : activeSpace === 'dms' && dmView === 'advent' ? (
+          <div className="flex-1 min-h-0 flex flex-col">
+            <div className="min-h-12 shrink-0 px-3 sm:px-4 pt-[env(safe-area-inset-top)] discord-glass-header flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setMobilePanel('browse')}
+                aria-label="Open navigation"
+                className="md:hidden w-10 h-10 -ml-1 rounded-lg flex items-center justify-center text-white/80 hover:text-white hover:bg-white/[0.08] shrink-0 cursor-pointer"
+              >
+                <ChevronLeft className="w-5 h-5" />
+              </button>
+              <Gift className="w-4 h-4 text-amber-300 shrink-0" />
+              <span className="text-[15px] font-semibold text-white truncate">
+                Advent Calendar
+              </span>
+            </div>
+            <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-6">
+              <div className="max-w-6xl mx-auto">
+                <AdventCalendarView
+                  user={user}
+                  onUserUpdated={(updated) => onUserUpdated?.(updated)}
+                  onOpenStore={() => setDmView('store')}
                 />
               </div>
             </div>
