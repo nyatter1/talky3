@@ -2,15 +2,25 @@ import { initializeApp, getApps, getApp, type FirebaseApp } from 'firebase/app';
 import { getDatabase, type Database } from 'firebase/database';
 import { getAnalytics, isSupported } from 'firebase/analytics';
 
+function readPublicEnv(key: string): string {
+  const viteVal = (import.meta.env as Record<string, string | undefined>)[key];
+  const runtimeVal =
+    typeof window !== 'undefined'
+      ? (window as { __TALKY_RUNTIME_ENV__?: Record<string, string | undefined> })
+          .__TALKY_RUNTIME_ENV__?.[key]
+      : undefined;
+  return (viteVal || runtimeVal || '').trim();
+}
+
 const firebaseConfig = {
-  apiKey: (import.meta.env.VITE_FIREBASE_API_KEY || '').trim(),
-  authDomain: (import.meta.env.VITE_FIREBASE_AUTH_DOMAIN || '').trim(),
-  databaseURL: (import.meta.env.VITE_FIREBASE_DATABASE_URL || '').trim(),
-  projectId: (import.meta.env.VITE_FIREBASE_PROJECT_ID || '').trim(),
-  storageBucket: (import.meta.env.VITE_FIREBASE_STORAGE_BUCKET || '').trim(),
-  messagingSenderId: (import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID || '').trim(),
-  appId: (import.meta.env.VITE_FIREBASE_APP_ID || '').trim(),
-  measurementId: (import.meta.env.VITE_FIREBASE_MEASUREMENT_ID || '').trim(),
+  apiKey: readPublicEnv('VITE_FIREBASE_API_KEY'),
+  authDomain: readPublicEnv('VITE_FIREBASE_AUTH_DOMAIN'),
+  databaseURL: readPublicEnv('VITE_FIREBASE_DATABASE_URL'),
+  projectId: readPublicEnv('VITE_FIREBASE_PROJECT_ID'),
+  storageBucket: readPublicEnv('VITE_FIREBASE_STORAGE_BUCKET'),
+  messagingSenderId: readPublicEnv('VITE_FIREBASE_MESSAGING_SENDER_ID'),
+  appId: readPublicEnv('VITE_FIREBASE_APP_ID'),
+  measurementId: readPublicEnv('VITE_FIREBASE_MEASUREMENT_ID'),
 };
 
 const resolvedDatabaseUrl =

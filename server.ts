@@ -13,8 +13,36 @@ const __dirname = path.dirname(__filename);
 const PORT = Number(process.env.PORT || 3000);
 const IS_PROD =
   process.env.NODE_ENV === 'production' ||
+  process.env.RENDER === 'true' ||
   (process.env.npm_lifecycle_event === 'start' &&
     fs.existsSync(path.resolve(__dirname, 'dist', 'index.html')));
+
+const PUBLIC_CLIENT_ENV_KEYS = [
+  'VITE_FIREBASE_API_KEY',
+  'VITE_FIREBASE_AUTH_DOMAIN',
+  'VITE_FIREBASE_DATABASE_URL',
+  'VITE_FIREBASE_PROJECT_ID',
+  'VITE_FIREBASE_STORAGE_BUCKET',
+  'VITE_FIREBASE_MESSAGING_SENDER_ID',
+  'VITE_FIREBASE_APP_ID',
+  'VITE_FIREBASE_MEASUREMENT_ID',
+  'VITE_CLOUDINARY_CLOUD_NAME',
+  'VITE_CLOUDINARY_UPLOAD_PRESET',
+] as const;
+
+function buildRuntimeClientEnvScript(): string {
+  const payload: Record<string, string> = {};
+  for (const key of PUBLIC_CLIENT_ENV_KEYS) {
+    const unprefixed = key.replace(/^VITE_/, '');
+    const value = (process.env[key] || process.env[unprefixed] || '').trim();
+    if (value) {
+      payload[key] = value;
+    }
+  }
+  if (Object.keys(payload).length === 0) return '';
+  const safeJson = JSON.stringify(payload).replace(/</g, '\\u003c');
+  return `<script>window.__TALKY_RUNTIME_ENV__=${safeJson};</script>`;
+}
 
 export interface ImageSearchResult {
   id: string;
@@ -585,9 +613,42 @@ async function startServer() {
     app.use(vite.middlewares);
   } else {
     const distDir = path.resolve(__dirname, 'dist');
-    app.use(express.static(distDir));
+    const distIndexPath = path.join(distDir, 'index.html');
+    app.use(
+      express.static(distDir, {
+        index: false,
+        setHeaders: (res, filePath) => {
+          const baseName = path.basename(filePath);
+          if (
+            baseName === 'sw.js' ||
+            baseName === 'index.html' ||
+            baseName === 'manifest.webmanifest'
+          ) {
+            res.setHeader(
+              'Cache-Control',
+              'no-store, no-cache, must-revalidate, proxy-revalidate',
+            );
+          } else if (filePath.includes(`${path.sep}assets${path.sep}`)) {
+            res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+          }
+        },
+      }),
+    );
     app.get('*', (_req, res) => {
-      res.sendFile(path.join(distDir, 'index.html'));
+      res.setHeader(
+        'Cache-Control',
+        'no-store, no-cache, must-revalidate, proxy-revalidate',
+      );
+      if (!fs.existsSync(distIndexPath)) {
+        res.status(503).send('Application build not found.');
+        return;
+      }
+      const rawHtml = fs.readFileSync(distIndexPath, 'utf-8');
+      const envScript = buildRuntimeClientEnvScript();
+      const html = envScript
+        ? rawHtml.replace('</head>', `${envScript}</head>`)
+        : rawHtml;
+      res.type('html').send(html);
     });
   }
 

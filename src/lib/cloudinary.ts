@@ -2,12 +2,24 @@ import { dbGet, dbRef, dbRemove, dbSet } from './rtdb';
 import { compressChatImageFile, type MediaKind } from './mediaCompression';
 import { type MessageAttachment } from './messages';
 
-const CLOUDINARY_CLOUD_NAME = (
-  import.meta.env.VITE_CLOUDINARY_CLOUD_NAME || 'uga4ytvf'
-).trim();
-const CLOUDINARY_UPLOAD_PRESET = (
-  import.meta.env.VITE_CLOUDINARY_UPLOAD_PRESET || 'talkyv3'
-).trim();
+function readPublicCloudinaryEnv(key: string, fallback: string): string {
+  const viteVal = (import.meta.env as Record<string, string | undefined>)[key];
+  const runtimeVal =
+    typeof window !== 'undefined'
+      ? (window as { __TALKY_RUNTIME_ENV__?: Record<string, string | undefined> })
+          .__TALKY_RUNTIME_ENV__?.[key]
+      : undefined;
+  return (viteVal || runtimeVal || fallback).trim();
+}
+
+const CLOUDINARY_CLOUD_NAME = readPublicCloudinaryEnv(
+  'VITE_CLOUDINARY_CLOUD_NAME',
+  'uga4ytvf',
+);
+const CLOUDINARY_UPLOAD_PRESET = readPublicCloudinaryEnv(
+  'VITE_CLOUDINARY_UPLOAD_PRESET',
+  'talkyv3',
+);
 
 function blobToDataUrl(blob: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
