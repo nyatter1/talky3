@@ -67,7 +67,7 @@ if (!self.define) {
     });
   };
 }
-define(['./workbox-a454db71'], (function (workbox) { 'use strict';
+define(['./workbox-02894ca7'], (function (workbox) { 'use strict';
 
   self.skipWaiting();
   workbox.clientsClaim();
@@ -78,26 +78,30 @@ define(['./workbox-a454db71'], (function (workbox) { 'use strict';
    */
   workbox.precacheAndRoute([{
     "url": "index.html",
-    "revision": "0.50pmlku7tg8"
-  }], {});
+    "revision": "0.j42pnaf27q"
+  }], {
+    "ignoreURLParametersMatching": [/^v$/]
+  });
   workbox.cleanupOutdatedCaches();
   workbox.registerRoute(new workbox.NavigationRoute(workbox.createHandlerBoundToURL("index.html"), {
-    allowlist: [/^\/$/]
+    allowlist: [/^\/$/],
+    denylist: [/^\/api\//]
   }));
+  workbox.registerRoute(/^\/api\/.*/i, new workbox.NetworkOnly(), 'GET');
   workbox.registerRoute(/\/assets\/.*\.(js|css)$/i, new workbox.StaleWhileRevalidate({
     "cacheName": "app-chunks-cache",
     plugins: [new workbox.ExpirationPlugin({
-      maxEntries: 40,
+      maxEntries: 64,
       maxAgeSeconds: 2592000
     })]
   }), 'GET');
-  workbox.registerRoute(/^https:\/\/cdn\.jsdelivr\.net\/gh\/jdecked\/twemoji\/.*/i, new workbox.CacheFirst({
+  workbox.registerRoute(/^https:\/\/(?:cdn\.jsdelivr\.net\/gh\/jdecked\/twemoji|cdnjs\.cloudflare\.com\/ajax\/libs\/twemoji)\/.*/i, new workbox.CacheFirst({
     "cacheName": "discord-twemoji-cache",
     plugins: [new workbox.ExpirationPlugin({
       maxEntries: 600,
       maxAgeSeconds: 31536000
     }), new workbox.CacheableResponsePlugin({
-      statuses: [0, 200]
+      statuses: [200]
     })]
   }), 'GET');
   workbox.registerRoute(/^https:\/\/fonts\.googleapis\.com\/.*/i, new workbox.CacheFirst({
