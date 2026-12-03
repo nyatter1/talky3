@@ -9,6 +9,8 @@ import {
   Check,
   ChevronLeft,
   ChevronRight,
+  Eye,
+  EyeOff,
   Globe,
   Lightbulb,
   LogOut,
@@ -209,6 +211,7 @@ export function SettingsPage({
   const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
   const [addAccountOpen, setAddAccountOpen] = useState(false);
   const [mobileShowNav, setMobileShowNav] = useState(true);
+  const [mobileProfilePreviewOpen, setMobileProfilePreviewOpen] = useState(false);
   const [draft, setDraft] = useState<UserProfile>(user);
   const [pendingCrop, setPendingCrop] = useState<PendingCrop | null>(null);
   const [profileImageSearchKind, setProfileImageSearchKind] =
@@ -834,7 +837,7 @@ export function SettingsPage({
     suggestions: 'Suggestions',
     'bug-reports': 'Bug Reports',
     'update-log': 'Update Log',
-    'bot-auth': 'BotAUTH',
+    'bot-auth': 'Bots',
     developer: 'Developer Mode',
     'review-suggestions': 'Suggestions Inbox',
     'review-bugs': 'Bug Reports Inbox',
@@ -986,8 +989,8 @@ export function SettingsPage({
           },
           {
             id: 'bot-auth',
-            label: 'BotAUTH',
-            keywords: 'bots tokens api',
+            label: 'Bots',
+            keywords: 'bots tokens api code',
           },
           {
             id: 'developer',
@@ -1355,34 +1358,67 @@ export function SettingsPage({
             {activeTab === 'profiles' && (
               <>
                 <div className="mb-6 space-y-4">
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div>
-                      <h1
-                        className="text-[20px] font-bold tracking-tight text-white"
-                        style={{ fontFamily: 'var(--font-display)' }}
-                      >
-                        Profiles
-                      </h1>
-                      <p className="text-xs text-white/55 mt-0.5">
-                        Customize how your identity, card theme, links, and status appear across Talky.
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => selectTab('name-styles')}
-                      className="h-8 px-3 rounded-lg bg-white/[0.07] hover:bg-white/[0.13] border border-white/12 text-xs font-semibold text-white inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  <div className="flex flex-wrap items-center justify-between gap-2.5">
+                    <h1
+                      className="text-[20px] font-bold tracking-tight text-white"
+                      style={{ fontFamily: 'var(--font-display)' }}
                     >
-                      <Palette className="w-3.5 h-3.5" />
-                      <span>Name Styles</span>
-                    </button>
+                      Profiles
+                    </h1>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setMobileProfilePreviewOpen((v) => !v)}
+                        className="lg:hidden h-8 px-3 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-xs font-medium text-white inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                      >
+                        {mobileProfilePreviewOpen ? (
+                          <EyeOff className="w-3.5 h-3.5" />
+                        ) : (
+                          <Eye className="w-3.5 h-3.5" />
+                        )}
+                        <span>{mobileProfilePreviewOpen ? 'Hide Preview' : 'Preview'}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => selectTab('name-styles')}
+                        className="h-8 px-3 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-xs font-medium text-white inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                      >
+                        <Palette className="w-3.5 h-3.5" />
+                        <span>Name Styles</span>
+                      </button>
+                    </div>
                   </div>
 
-                  {/* Classic Discord Horizontal Underline Sub-Tabs */}
-                  <div className="flex items-center gap-6 border-b border-white/10 overflow-x-auto no-scrollbar">
+                  {/* Collapsible Mobile Profile Preview */}
+                  {mobileProfilePreviewOpen && (
+                    <div className="lg:hidden pb-2 flex justify-center">
+                      <div className="w-full max-w-[300px]">
+                        <ProfileCard
+                          profile={draft}
+                          globalBadges={globalBadges}
+                          globalRanks={resolvedGlobalRanks}
+                          guildTag={previewGuildTag}
+                          effectiveStatus={(() => {
+                            const normalized = normalizeUserStatus(draft.status);
+                            return normalized === 'invisible' ? 'offline' : normalized;
+                          })()}
+                          customStatusText={draft.customStatusText}
+                          customStatusEmoji={draft.customStatusEmoji}
+                          interactiveMedia
+                          onClickBanner={() => bannerInputRef.current?.click()}
+                          onClickAvatar={() => avatarInputRef.current?.click()}
+                          onClickProfileBg={() => profileBgInputRef.current?.click()}
+                        />
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Minimal Underline Sub-Tabs */}
+                  <div className="flex items-center gap-5 border-b border-white/10 overflow-x-auto no-scrollbar">
                     {(
                       [
-                        { id: 'identity', label: 'User Profile' },
-                        { id: 'appearance', label: 'Theme & Media' },
+                        { id: 'identity', label: 'Profile' },
+                        { id: 'appearance', label: 'Appearance' },
                         { id: 'links-widgets', label: 'Links & Widgets' },
                         { id: 'status-badges', label: 'Status & Badges' },
                       ] as const
@@ -1393,10 +1429,10 @@ export function SettingsPage({
                           key={tab.id}
                           type="button"
                           onClick={() => setProfileSectionTab(tab.id)}
-                          className={`pb-2.5 -mb-px border-b-2 text-sm font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                          className={`pb-2.5 -mb-px border-b-2 text-xs sm:text-sm font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                             active
                               ? 'border-white text-white'
-                              : 'border-transparent text-white/55 hover:text-white/90'
+                              : 'border-transparent text-white/50 hover:text-white/90'
                           }`}
                         >
                           {tab.label}
@@ -1407,7 +1443,7 @@ export function SettingsPage({
                 </div>
 
                 {saveError && !hasUnsavedChanges && (
-                  <div className="mb-4 rounded-xl border border-rose-400/35 bg-rose-500/15 px-3.5 py-2.5 text-xs font-medium text-rose-200 flex items-center justify-between gap-2">
+                  <div className="mb-4 rounded-lg border border-rose-400/25 bg-rose-500/12 px-3.5 py-2.5 text-xs text-rose-200 flex items-center justify-between gap-2">
                     <span>{saveError}</span>
                     <button
                       type="button"
@@ -1420,8 +1456,8 @@ export function SettingsPage({
                   </div>
                 )}
 
-                {/* Two-column Discord Profile Editor + Compact Discord-Sized Preview */}
-                <div className="grid grid-cols-1 lg:grid-cols-[1fr_300px] gap-6 items-start">
+                {/* Two-column Profile Editor + Sticky Desktop Preview */}
+                <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_300px] gap-8 items-start">
                   <AnimatePresence mode="wait" initial={false}>
                     <motion.div
                       key={profileSectionTab}
@@ -1430,15 +1466,15 @@ export function SettingsPage({
                       exit={{ opacity: 0, y: -3 }}
                       transition={{ duration: 0.12, ease: [0.16, 1, 0.3, 1] }}
                       style={{ willChange: 'transform, opacity' }}
-                      className="space-y-4"
+                      className="space-y-6"
                     >
                     {profileSectionTab === 'identity' && (
-                      <div className="mac-glass-subtle rounded-xl border border-white/10 p-4 space-y-4">
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                      <div className="space-y-5">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                           <div className="space-y-1.5">
                             <label
                               htmlFor="profile-display-name"
-                              className="block text-[11px] font-bold uppercase tracking-wider text-white/70"
+                              className="block text-xs font-medium text-white/70"
                             >
                               Display Name
                             </label>
@@ -1451,14 +1487,14 @@ export function SettingsPage({
                                 setDraft({ ...draft, displayName: e.target.value })
                               }
                               placeholder={draft.username || 'Display Name'}
-                              className="w-full h-9 px-3 rounded-lg discord-glass-input text-[16px] sm:text-sm text-white placeholder:text-white/35 focus:outline-none focus:border-white/45 transition-colors"
+                              className="w-full h-10 px-3 rounded-lg discord-glass-input text-[16px] sm:text-sm text-white placeholder:text-white/35 focus:outline-none focus:border-white/45 transition-colors"
                             />
                           </div>
 
                           <div className="space-y-1.5">
                             <label
                               htmlFor="profile-username"
-                              className="block text-[11px] font-bold uppercase tracking-wider text-white/70"
+                              className="block text-xs font-medium text-white/70"
                             >
                               Username
                             </label>
@@ -1471,7 +1507,7 @@ export function SettingsPage({
                                 setDraft({ ...draft, username: e.target.value })
                               }
                               placeholder="username"
-                              className="w-full h-9 px-3 rounded-lg discord-glass-input text-[16px] sm:text-sm text-white placeholder:text-white/35 focus:outline-none focus:border-white/45 transition-colors"
+                              className="w-full h-10 px-3 rounded-lg discord-glass-input text-[16px] sm:text-sm text-white placeholder:text-white/35 focus:outline-none focus:border-white/45 transition-colors"
                             />
                           </div>
                         </div>
@@ -1479,7 +1515,7 @@ export function SettingsPage({
                         <div className="space-y-1.5">
                           <label
                             htmlFor="profile-pronouns"
-                            className="block text-[11px] font-bold uppercase tracking-wider text-white/70"
+                            className="block text-xs font-medium text-white/70"
                           >
                             Pronouns
                           </label>
@@ -1491,15 +1527,15 @@ export function SettingsPage({
                             onChange={(e) =>
                               setDraft({ ...draft, pronouns: e.target.value })
                             }
-                            placeholder="Add your pronouns"
-                            className="w-full h-9 px-3 rounded-lg discord-glass-input text-[16px] sm:text-sm text-white placeholder:text-white/35 focus:outline-none focus:border-white/45 transition-colors"
+                            placeholder="they/them"
+                            className="w-full h-10 px-3 rounded-lg discord-glass-input text-[16px] sm:text-sm text-white placeholder:text-white/35 focus:outline-none focus:border-white/45 transition-colors"
                           />
                         </div>
 
                         <div className="space-y-1.5">
                           <label
                             htmlFor="profile-about"
-                            className="block text-[11px] font-bold uppercase tracking-wider text-white/70"
+                            className="block text-xs font-medium text-white/70"
                           >
                             About Me
                           </label>
@@ -1512,28 +1548,20 @@ export function SettingsPage({
                               onChange={(e) =>
                                 setDraft({ ...draft, aboutMe: e.target.value })
                               }
-                              placeholder="Share a little about yourself or paste a Spotify song / playlist link..."
+                              placeholder="Write a short bio or paste a Spotify link..."
                               className="w-full p-3 pb-7 rounded-lg discord-glass-input text-[16px] sm:text-sm text-white placeholder:text-white/35 focus:outline-none focus:border-white/45 transition-colors resize-none"
                             />
-                            <span className="absolute right-3 bottom-2 text-[11px] text-white/45 tabular-nums">
+                            <span className="absolute right-3 bottom-2 text-[11px] text-white/40 tabular-nums">
                               {280 - draft.aboutMe.length}
                             </span>
                           </div>
-                          <p className="text-[11px] text-white/45">
-                            Tip: Paste any Spotify song, album, or playlist link in your bio to render a playable mini player on your profile.
-                          </p>
                         </div>
 
-                        <div className="border-t border-white/10 pt-3.5 space-y-2">
+                        <div className="border-t border-white/[0.08] pt-5 space-y-2.5">
                           <div className="flex items-center justify-between gap-2">
-                            <div>
-                              <span className="block text-[11px] font-bold uppercase tracking-wider text-white/70">
-                                Server Guild Tag
-                              </span>
-                              <p className="text-[11px] text-white/45 mt-0.5">
-                                Equip a guild tag from any server you&apos;ve joined that has one enabled.
-                              </p>
-                            </div>
+                            <span className="text-xs font-medium text-white/70">
+                              Guild Tag
+                            </span>
                             {draft.equippedGuildTagServerId && (
                               <button
                                 type="button"
@@ -1543,7 +1571,7 @@ export function SettingsPage({
                                     equippedGuildTagServerId: null,
                                   }))
                                 }
-                                className="text-[11px] font-medium text-white/60 hover:text-white cursor-pointer"
+                                className="text-xs text-white/55 hover:text-white cursor-pointer"
                               >
                                 Clear
                               </button>
@@ -1551,8 +1579,8 @@ export function SettingsPage({
                           </div>
 
                           {availableGuildTagServers.length === 0 ? (
-                            <p className="text-xs text-white/40 italic rounded-lg bg-black/30 border border-white/10 px-3 py-2.5">
-                              None of your servers have an active Guild Tag yet. Server admins can enable one in Server Settings → Guild Tag.
+                            <p className="text-xs text-white/40">
+                              No servers with an active guild tag yet.
                             </p>
                           ) : (
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -1564,13 +1592,13 @@ export function SettingsPage({
                                     equippedGuildTagServerId: null,
                                   }))
                                 }
-                                className={`px-3 py-2 rounded-lg border text-left text-xs font-semibold flex items-center justify-between gap-2 transition-colors cursor-pointer ${
+                                className={`px-3 py-2.5 rounded-lg border text-left text-xs font-medium flex items-center justify-between gap-2 transition-colors cursor-pointer ${
                                   !draft.equippedGuildTagServerId
-                                    ? 'bg-white/[0.14] border-white/45 text-white'
-                                    : 'bg-black/30 border-white/10 text-white/65 hover:text-white hover:bg-white/[0.06]'
+                                    ? 'bg-white/[0.12] border-white/45 text-white'
+                                    : 'bg-white/[0.02] border-white/10 text-white/60 hover:text-white hover:bg-white/[0.05]'
                                 }`}
                               >
-                                <span>No Guild Tag</span>
+                                <span>None</span>
                                 {!draft.equippedGuildTagServerId && (
                                   <Check className="w-3.5 h-3.5 shrink-0" />
                                 )}
@@ -1588,10 +1616,10 @@ export function SettingsPage({
                                         equippedGuildTagServerId: srv.id,
                                       }))
                                     }
-                                    className={`px-3 py-2 rounded-lg border text-left flex items-center justify-between gap-2 transition-colors cursor-pointer ${
+                                    className={`px-3 py-2.5 rounded-lg border text-left flex items-center justify-between gap-2 transition-colors cursor-pointer ${
                                       selected
-                                        ? 'bg-white/[0.14] border-white/45 text-white'
-                                        : 'bg-black/30 border-white/10 text-white/80 hover:text-white hover:bg-white/[0.06]'
+                                        ? 'bg-white/[0.12] border-white/45 text-white'
+                                        : 'bg-white/[0.02] border-white/10 text-white/80 hover:text-white hover:bg-white/[0.05]'
                                     }`}
                                   >
                                     <div className="min-w-0 flex items-center gap-2">
@@ -1621,46 +1649,48 @@ export function SettingsPage({
                     )}
 
                     {profileSectionTab === 'appearance' && (
-                      <>
-                        {/* Avatar, Banner & Backdrop Media Card */}
-                        <div className="mac-glass-subtle rounded-xl border border-white/10 p-4 space-y-4">
-                          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-2.5">
-                            <div>
-                              <h2 className="text-xs font-bold uppercase tracking-wider text-white/85">
-                                Profile Media
-                              </h2>
-                              <p className="text-[11px] text-white/45">
-                                Supports PNG, JPG, WEBP, and animated .GIF — or click directly on the preview.
-                              </p>
-                            </div>
-                          </div>
+                      <div className="space-y-6">
+                        {/* Clean Media Rows */}
+                        <section className="space-y-2.5">
+                          <h2 className="text-xs font-medium text-white/60">Media</h2>
 
-                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                            <div className="rounded-lg bg-black/35 border border-white/10 p-3 space-y-2">
-                              <span className="block text-[11px] font-bold uppercase tracking-wider text-white/70">
-                                Avatar
-                              </span>
+                          <div className="rounded-xl border border-white/10 bg-white/[0.02] divide-y divide-white/[0.07]">
+                            {/* Avatar Row */}
+                            <div className="p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                              <div className="flex items-center gap-3">
+                                <AvatarMedia
+                                  avatarUrl={draft.avatarUrl}
+                                  avatarColor={draft.avatarColor}
+                                  avatarCrop={draft.avatarCrop}
+                                  sizeClass="w-10 h-10 shrink-0"
+                                  logoClass="w-5 h-5"
+                                />
+                                <div>
+                                  <p className="text-sm font-medium text-white">Avatar</p>
+                                  <p className="text-xs text-white/45">PNG, JPG, WEBP, or GIF</p>
+                                </div>
+                              </div>
                               <div className="flex flex-wrap items-center gap-2">
                                 <button
                                   type="button"
                                   onClick={() => avatarInputRef.current?.click()}
-                                  className="mac-glass-button glass-sheen-layer px-3 py-1.5 rounded-lg text-xs font-semibold text-white cursor-pointer whitespace-nowrap"
+                                  className="h-8 px-3 rounded-lg bg-white/[0.08] hover:bg-white/[0.14] border border-white/10 text-xs font-medium text-white cursor-pointer whitespace-nowrap"
                                 >
-                                  Change Avatar
+                                  Upload
                                 </button>
                                 <button
                                   type="button"
                                   onClick={() => setProfileImageSearchKind('avatar')}
-                                  className="px-2.5 py-1.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/12 text-xs font-medium text-white/85 hover:text-white inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+                                  className="h-8 px-3 rounded-lg bg-white/[0.04] hover:bg-white/[0.1] border border-white/10 text-xs font-medium text-white/85 inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
                                 >
-                                  <Globe className="w-3.5 h-3.5 text-sky-300" />
-                                  <span>Search Google</span>
+                                  <Globe className="w-3.5 h-3.5 text-white/65" />
+                                  <span>Search</span>
                                 </button>
                                 {draft.avatarUrl && (
                                   <button
                                     type="button"
                                     onClick={() => handleRemoveMediaImmediate('avatar')}
-                                    className="px-2.5 py-1.5 rounded-lg text-xs font-medium text-white/70 hover:text-white hover:bg-white/[0.08] transition-colors cursor-pointer"
+                                    className="h-8 px-2.5 rounded-lg text-xs text-white/55 hover:text-white cursor-pointer"
                                   >
                                     Remove
                                   </button>
@@ -1668,138 +1698,164 @@ export function SettingsPage({
                               </div>
                             </div>
 
-                            <div className="rounded-lg bg-black/35 border border-white/10 p-3 space-y-2">
-                              <span className="block text-[11px] font-bold uppercase tracking-wider text-white/70">
-                                Profile Backdrop
-                              </span>
-                              <div className="flex flex-wrap items-center gap-2">
-                                <button
-                                  type="button"
-                                  onClick={() => profileBgInputRef.current?.click()}
-                                  className="mac-glass-button glass-sheen-layer px-3 py-1.5 rounded-lg text-xs font-semibold text-white cursor-pointer whitespace-nowrap"
-                                >
-                                  {draft.profileBgUrl ? 'Change Backdrop' : 'Upload Backdrop'}
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => setProfileImageSearchKind('profile-bg')}
-                                  className="px-2.5 py-1.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/12 text-xs font-medium text-white/85 hover:text-white inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
-                                >
-                                  <Globe className="w-3.5 h-3.5 text-sky-300" />
-                                  <span>Search Google</span>
-                                </button>
-                                {draft.profileBgUrl && (
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      handleRemoveMediaImmediate('profile-bg')
-                                    }
-                                    className="px-2.5 py-1.5 rounded-lg text-xs font-medium text-white/70 hover:text-white hover:bg-white/[0.08] transition-colors cursor-pointer"
-                                  >
-                                    Remove
-                                  </button>
-                                )}
-                              </div>
-                            </div>
-                          </div>
-
-                          {draft.profileBgUrl && (
-                            <div className="pt-1">
-                              <CustomSlider
-                                label="Backdrop Opacity"
-                                min={15}
-                                max={100}
-                                step={1}
-                                unit="%"
-                                value={Math.round((draft.profileBgOpacity ?? 1) * 100)}
-                                onChange={(pct) =>
-                                  setDraft({
-                                    ...draft,
-                                    profileBgOpacity: Number((pct / 100).toFixed(2)),
-                                  })
-                                }
-                              />
-                            </div>
-                          )}
-
-                          <div className="border-t border-white/10 pt-3 space-y-2.5">
-                            <div className="flex flex-wrap items-center justify-between gap-2">
-                              <span className="text-[11px] font-bold uppercase tracking-wider text-white/70">
-                                Profile Banner
-                              </span>
-                              <div className="flex flex-wrap items-center gap-2">
-                                <button
-                                  type="button"
-                                  onClick={() => bannerInputRef.current?.click()}
-                                  className="mac-glass-button glass-sheen-layer px-3 py-1.5 rounded-lg text-xs font-semibold text-white cursor-pointer whitespace-nowrap"
-                                >
-                                  Change Banner
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => setProfileImageSearchKind('banner')}
-                                  className="px-2.5 py-1.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/12 text-xs font-medium text-white/85 hover:text-white inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
-                                >
-                                  <Globe className="w-3.5 h-3.5 text-sky-300" />
-                                  <span>Search Google</span>
-                                </button>
-                                {draft.bannerUrl && (
-                                  <button
-                                    type="button"
-                                    onClick={() => handleRemoveMediaImmediate('banner')}
-                                    className="px-2.5 py-1.5 rounded-lg text-xs font-medium text-white/70 hover:text-white hover:bg-white/[0.08] transition-colors cursor-pointer"
-                                  >
-                                    Remove
-                                  </button>
-                                )}
-                              </div>
-                            </div>
-
-                            <div className="flex items-center gap-2 flex-wrap">
-                              {AVATAR_COLORS.map((color) => {
-                                const active = draft.bannerColor === color && !draft.bannerUrl;
-                                return (
-                                  <button
-                                    key={color}
-                                    type="button"
-                                    aria-label={`Select banner color ${color}`}
-                                    onClick={() =>
-                                      setDraft({
-                                        ...draft,
-                                        bannerColor: color,
-                                        bannerUrl: null,
-                                        bannerCrop: { ...DEFAULT_CROP },
-                                      })
-                                    }
-                                    className={`w-6 h-6 rounded-md cursor-pointer transition-transform hover:scale-105 ${
-                                      active
-                                        ? 'ring-2 ring-white ring-offset-2 ring-offset-[#161616]'
-                                        : ''
-                                    }`}
-                                    style={{ backgroundColor: color }}
+                            {/* Banner Row */}
+                            <div className="p-3.5 space-y-3">
+                              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                                <div className="flex items-center gap-3">
+                                  <div
+                                    className="w-14 h-10 rounded-md border border-white/12 overflow-hidden shrink-0"
+                                    style={{
+                                      backgroundColor: draft.bannerColor || '#1f2937',
+                                      backgroundImage: draft.bannerUrl
+                                        ? `url("${draft.bannerUrl}")`
+                                        : undefined,
+                                      backgroundSize: 'cover',
+                                      backgroundPosition: 'center',
+                                    }}
                                   />
-                                );
-                              })}
+                                  <div>
+                                    <p className="text-sm font-medium text-white">Banner</p>
+                                    <p className="text-xs text-white/45">Image or solid color</p>
+                                  </div>
+                                </div>
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <button
+                                    type="button"
+                                    onClick={() => bannerInputRef.current?.click()}
+                                    className="h-8 px-3 rounded-lg bg-white/[0.08] hover:bg-white/[0.14] border border-white/10 text-xs font-medium text-white cursor-pointer whitespace-nowrap"
+                                  >
+                                    Upload
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => setProfileImageSearchKind('banner')}
+                                    className="h-8 px-3 rounded-lg bg-white/[0.04] hover:bg-white/[0.1] border border-white/10 text-xs font-medium text-white/85 inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                                  >
+                                    <Globe className="w-3.5 h-3.5 text-white/65" />
+                                    <span>Search</span>
+                                  </button>
+                                  {draft.bannerUrl && (
+                                    <button
+                                      type="button"
+                                      onClick={() => handleRemoveMediaImmediate('banner')}
+                                      className="h-8 px-2.5 rounded-lg text-xs text-white/55 hover:text-white cursor-pointer"
+                                    >
+                                      Remove
+                                    </button>
+                                  )}
+                                </div>
+                              </div>
+
+                              <div className="flex items-center gap-2 flex-wrap">
+                                {AVATAR_COLORS.map((color) => {
+                                  const active = draft.bannerColor === color && !draft.bannerUrl;
+                                  return (
+                                    <button
+                                      key={color}
+                                      type="button"
+                                      aria-label={`Select banner color ${color}`}
+                                      onClick={() =>
+                                        setDraft({
+                                          ...draft,
+                                          bannerColor: color,
+                                          bannerUrl: null,
+                                          bannerCrop: { ...DEFAULT_CROP },
+                                        })
+                                      }
+                                      className={`w-6 h-6 rounded-md cursor-pointer transition-transform hover:scale-105 ${
+                                        active
+                                          ? 'ring-2 ring-white ring-offset-2 ring-offset-[#111111]'
+                                          : ''
+                                      }`}
+                                      style={{ backgroundColor: color }}
+                                    />
+                                  );
+                                })}
+                              </div>
+                            </div>
+
+                            {/* Backdrop Row */}
+                            <div className="p-3.5 space-y-3">
+                              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                                <div className="flex items-center gap-3">
+                                  <div
+                                    className="w-14 h-10 rounded-md border border-white/12 bg-white/[0.04] overflow-hidden shrink-0"
+                                    style={
+                                      draft.profileBgUrl
+                                        ? {
+                                            backgroundImage: `url("${draft.profileBgUrl}")`,
+                                            backgroundSize: 'cover',
+                                            backgroundPosition: 'center',
+                                          }
+                                        : undefined
+                                    }
+                                  />
+                                  <div>
+                                    <p className="text-sm font-medium text-white">Backdrop</p>
+                                    <p className="text-xs text-white/45">Full-card background</p>
+                                  </div>
+                                </div>
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <button
+                                    type="button"
+                                    onClick={() => profileBgInputRef.current?.click()}
+                                    className="h-8 px-3 rounded-lg bg-white/[0.08] hover:bg-white/[0.14] border border-white/10 text-xs font-medium text-white cursor-pointer whitespace-nowrap"
+                                  >
+                                    Upload
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => setProfileImageSearchKind('profile-bg')}
+                                    className="h-8 px-3 rounded-lg bg-white/[0.04] hover:bg-white/[0.1] border border-white/10 text-xs font-medium text-white/85 inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                                  >
+                                    <Globe className="w-3.5 h-3.5 text-white/65" />
+                                    <span>Search</span>
+                                  </button>
+                                  {draft.profileBgUrl && (
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        handleRemoveMediaImmediate('profile-bg')
+                                      }
+                                      className="h-8 px-2.5 rounded-lg text-xs text-white/55 hover:text-white cursor-pointer"
+                                    >
+                                      Remove
+                                    </button>
+                                  )}
+                                </div>
+                              </div>
+
+                              {draft.profileBgUrl && (
+                                <CustomSlider
+                                  label="Backdrop Opacity"
+                                  min={15}
+                                  max={100}
+                                  step={1}
+                                  unit="%"
+                                  value={Math.round((draft.profileBgOpacity ?? 1) * 100)}
+                                  onChange={(pct) =>
+                                    setDraft({
+                                      ...draft,
+                                      profileBgOpacity: Number((pct / 100).toFixed(2)),
+                                    })
+                                  }
+                                />
+                              )}
                             </div>
                           </div>
-                        </div>
+                        </section>
 
-                        {/* Two-Tone Profile Theme Card */}
-                        <div className="mac-glass-subtle rounded-xl border border-white/10 p-4 space-y-3">
+                        {/* Two-Tone Profile Theme */}
+                        <section className="border-t border-white/[0.08] pt-5 space-y-3">
                           <div className="flex items-center justify-between gap-2">
-                            <div>
-                              <span className="block text-xs font-bold uppercase tracking-wider text-white/85">
-                                Profile Theme
-                              </span>
-                              <p className="text-[11px] text-white/45 mt-0.5">
-                                Pick two colors to tint your profile card.
-                              </p>
-                            </div>
+                            <span className="text-xs font-medium text-white/60">
+                              Card Theme
+                            </span>
                             {draft.profileTheme && (
                               <button
                                 type="button"
                                 onClick={() => setDraft({ ...draft, profileTheme: null })}
-                                className="px-2.5 py-1 rounded-md text-[11px] font-medium text-white/65 hover:text-white bg-white/[0.06] hover:bg-white/[0.12] border border-white/12 cursor-pointer"
+                                className="text-xs text-white/55 hover:text-white cursor-pointer"
                               >
                                 Reset
                               </button>
@@ -1830,10 +1886,10 @@ export function SettingsPage({
                                       },
                                     })
                                   }
-                                  className={`group flex items-center gap-2 px-2.5 py-1.5 rounded-lg border text-xs font-medium transition-all cursor-pointer ${
+                                  className={`flex items-center gap-2 px-2.5 py-1.5 rounded-lg border text-xs font-medium transition-colors cursor-pointer ${
                                     active
-                                      ? 'border-white bg-white/[0.12] text-white'
-                                      : 'border-white/12 bg-black/30 text-white/70 hover:border-white/30 hover:text-white'
+                                      ? 'border-white/60 bg-white/[0.12] text-white'
+                                      : 'border-white/10 bg-white/[0.02] text-white/65 hover:border-white/30 hover:text-white'
                                   }`}
                                 >
                                   <span
@@ -1848,9 +1904,9 @@ export function SettingsPage({
                             })}
                           </div>
 
-                          <div className="grid grid-cols-2 gap-3 pt-1">
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
                             <CustomColorPicker
-                              label="Primary Color"
+                              label="Primary"
                               value={draft.profileTheme?.primaryColor ?? '#363969'}
                               onChange={(hex) => {
                                 const current: UserProfileTheme = draft.profileTheme ?? {
@@ -1868,7 +1924,7 @@ export function SettingsPage({
                               }}
                             />
                             <CustomColorPicker
-                              label="Accent Color"
+                              label="Accent"
                               align="right"
                               value={draft.profileTheme?.accentColor ?? '#7a4b9e'}
                               onChange={(hex) => {
@@ -1887,8 +1943,8 @@ export function SettingsPage({
                               }}
                             />
                           </div>
-                        </div>
-                      </>
+                        </section>
+                      </div>
                     )}
 
                     {profileSectionTab === 'links-widgets' && (
@@ -1905,9 +1961,9 @@ export function SettingsPage({
                     )}
 
                     {profileSectionTab === 'status-badges' && (
-                      <>
-                        <div className="mac-glass-subtle rounded-xl border border-white/10 p-4 space-y-3.5">
-                          <span className="block text-xs font-bold uppercase tracking-wider text-white/85">
+                      <div className="space-y-6">
+                        <section className="space-y-3">
+                          <span className="block text-xs font-medium text-white/60">
                             Online Status
                           </span>
                           <div className="grid grid-cols-2 gap-2">
@@ -1918,10 +1974,10 @@ export function SettingsPage({
                                   key={opt.id}
                                   type="button"
                                   onClick={() => setDraft({ ...draft, status: opt.id })}
-                                  className={`px-3 py-2 rounded-lg border text-left flex items-center gap-2.5 transition-colors cursor-pointer ${
+                                  className={`px-3 py-2.5 rounded-lg border text-left flex items-center gap-2.5 transition-colors cursor-pointer ${
                                     selected
-                                      ? 'bg-white/[0.14] border-white/45 text-white'
-                                      : 'bg-black/30 border-white/12 text-white/70 hover:text-white hover:border-white/25'
+                                      ? 'bg-white/[0.12] border-white/45 text-white'
+                                      : 'bg-white/[0.02] border-white/10 text-white/70 hover:text-white hover:border-white/25'
                                   }`}
                                 >
                                   <PresenceDot
@@ -1929,20 +1985,18 @@ export function SettingsPage({
                                     size="sm"
                                     ringColor="#111111"
                                   />
-                                  <div className="min-w-0">
-                                    <p className="text-xs font-semibold truncate">
-                                      {opt.label}
-                                    </p>
-                                  </div>
+                                  <span className="text-xs font-medium truncate">
+                                    {opt.label}
+                                  </span>
                                 </button>
                               );
                             })}
                           </div>
 
-                          <div className="space-y-1.5 pt-1">
+                          <div className="space-y-1.5 pt-2">
                             <label
                               htmlFor="profile-custom-status"
-                              className="block text-[10px] font-bold uppercase tracking-wider text-white/55"
+                              className="block text-xs font-medium text-white/60"
                             >
                               Custom Status
                             </label>
@@ -1958,8 +2012,8 @@ export function SettingsPage({
                                   })
                                 }
                                 aria-label="Custom status emoji"
-                                placeholder="✨"
-                                className="w-11 h-9 px-2 rounded-lg discord-glass-input text-center text-[16px] sm:text-sm text-white placeholder:text-white/30 focus:outline-none focus:border-white/45"
+                                placeholder="😊"
+                                className="w-11 h-10 px-2 rounded-lg discord-glass-input text-center text-[16px] sm:text-sm text-white placeholder:text-white/30 focus:outline-none focus:border-white/45"
                               />
                               <input
                                 id="profile-custom-status"
@@ -1969,8 +2023,8 @@ export function SettingsPage({
                                 onChange={(e) =>
                                   setDraft({ ...draft, customStatusText: e.target.value })
                                 }
-                                placeholder="What's on your mind?"
-                                className="flex-1 min-w-0 h-9 px-3 rounded-lg discord-glass-input text-[16px] sm:text-sm text-white placeholder:text-white/35 focus:outline-none focus:border-white/45 transition-colors"
+                                placeholder="Set a status..."
+                                className="flex-1 min-w-0 h-10 px-3 rounded-lg discord-glass-input text-[16px] sm:text-sm text-white placeholder:text-white/35 focus:outline-none focus:border-white/45 transition-colors"
                               />
                               {(draft.customStatusText || draft.customStatusEmoji) && (
                                 <button
@@ -1983,107 +2037,99 @@ export function SettingsPage({
                                     })
                                   }
                                   aria-label="Clear custom status"
-                                  className="h-9 px-2.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/12 text-xs text-white/70 hover:text-white cursor-pointer"
+                                  className="h-10 px-3 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-xs text-white/75 hover:text-white cursor-pointer"
                                 >
                                   Clear
                                 </button>
                               )}
                             </div>
                           </div>
-                        </div>
+                        </section>
 
-                        <div className="mac-glass-subtle rounded-xl border border-white/10 p-4 space-y-2.5">
+                        <section className="border-t border-white/[0.08] pt-5 space-y-2.5">
                           <div className="flex items-center justify-between gap-2">
-                            <span className="block text-xs font-bold uppercase tracking-wider text-white/85">
+                            <span className="text-xs font-medium text-white/60">
                               Badges
                             </span>
-                            <span className="text-[11px] font-semibold text-white/55 tabular-nums">
+                            <span className="text-xs text-white/45 tabular-nums">
                               {(draft.equippedBadgeIds ?? []).length} /{' '}
-                              {MAX_EQUIPPED_BADGES} Equipped
+                              {MAX_EQUIPPED_BADGES}
                             </span>
                           </div>
                           {assignedBadges.length === 0 ? (
-                            <p className="text-xs text-white/45">
-                              You haven&apos;t unlocked any badges yet. Apply for badges, submit accepted suggestions, or report valid bugs to earn badges!
+                            <p className="text-xs text-white/40">
+                              No badges unlocked yet.
                             </p>
                           ) : (
-                            <>
-                              <div className="flex flex-wrap gap-2">
-                                {assignedBadges.map((badge) => {
-                                  const currentIds = draft.equippedBadgeIds ?? [];
-                                  const isEquipped = currentIds.includes(badge.id);
-                                  const atLimit =
-                                    !isEquipped &&
-                                    currentIds.length >= MAX_EQUIPPED_BADGES;
+                            <div className="flex flex-wrap gap-2">
+                              {assignedBadges.map((badge) => {
+                                const currentIds = draft.equippedBadgeIds ?? [];
+                                const isEquipped = currentIds.includes(badge.id);
+                                const atLimit =
+                                  !isEquipped &&
+                                  currentIds.length >= MAX_EQUIPPED_BADGES;
 
-                                  return (
-                                    <button
-                                      key={badge.id}
-                                      type="button"
-                                      disabled={atLimit}
-                                      title={
-                                        atLimit
-                                          ? `Maximum of ${MAX_EQUIPPED_BADGES} badges can be equipped`
-                                          : isEquipped
-                                            ? `Unequip ${badge.name}`
-                                            : `Equip ${badge.name}`
-                                      }
-                                      onClick={() =>
-                                        setDraft((prev) => {
-                                          const ids = prev.equippedBadgeIds ?? [];
-                                          if (ids.includes(badge.id)) {
-                                            return {
-                                              ...prev,
-                                              equippedBadgeIds: ids.filter(
-                                                (id) => id !== badge.id,
-                                              ),
-                                            };
-                                          }
-                                          if (ids.length >= MAX_EQUIPPED_BADGES) {
-                                            return prev;
-                                          }
+                                return (
+                                  <button
+                                    key={badge.id}
+                                    type="button"
+                                    disabled={atLimit}
+                                    title={
+                                      atLimit
+                                        ? `Maximum of ${MAX_EQUIPPED_BADGES} badges`
+                                        : isEquipped
+                                          ? `Unequip ${badge.name}`
+                                          : `Equip ${badge.name}`
+                                    }
+                                    onClick={() =>
+                                      setDraft((prev) => {
+                                        const ids = prev.equippedBadgeIds ?? [];
+                                        if (ids.includes(badge.id)) {
                                           return {
                                             ...prev,
-                                            equippedBadgeIds: [...ids, badge.id],
+                                            equippedBadgeIds: ids.filter(
+                                              (id) => id !== badge.id,
+                                            ),
                                           };
-                                        })
-                                      }
-                                      className={`px-2.5 py-1.5 rounded-lg border text-xs font-medium inline-flex items-center gap-2 transition-colors ${
-                                        atLimit
-                                          ? 'opacity-45 cursor-not-allowed border-white/10 bg-black/25 text-white/50'
-                                          : isEquipped
-                                            ? 'cursor-pointer border-white bg-white/[0.16] text-white'
-                                            : 'cursor-pointer border-white/12 bg-black/30 text-white/75 hover:border-white/35 hover:text-white'
-                                      }`}
-                                    >
-                                      <img
-                                        src={badge.imageUrl}
-                                        alt={badge.name}
-                                        referrerPolicy="no-referrer"
-                                        className="w-4 h-4 object-contain"
-                                      />
-                                      <span>{badge.name}</span>
-                                    </button>
-                                  );
-                                })}
-                              </div>
-                              <p className="text-[11px] text-white/45">
-                                Click a badge to equip or unequip it (up to{' '}
-                                {MAX_EQUIPPED_BADGES}).
-                              </p>
-                            </>
+                                        }
+                                        if (ids.length >= MAX_EQUIPPED_BADGES) {
+                                          return prev;
+                                        }
+                                        return {
+                                          ...prev,
+                                          equippedBadgeIds: [...ids, badge.id],
+                                        };
+                                      })
+                                    }
+                                    className={`px-3 py-1.5 rounded-lg border text-xs font-medium inline-flex items-center gap-2 transition-colors ${
+                                      atLimit
+                                        ? 'opacity-40 cursor-not-allowed border-white/10 bg-white/[0.02] text-white/50'
+                                        : isEquipped
+                                          ? 'cursor-pointer border-white/60 bg-white/[0.14] text-white'
+                                          : 'cursor-pointer border-white/10 bg-white/[0.02] text-white/75 hover:border-white/30 hover:text-white'
+                                    }`}
+                                  >
+                                    <img
+                                      src={badge.imageUrl}
+                                      alt={badge.name}
+                                      referrerPolicy="no-referrer"
+                                      className="w-4 h-4 object-contain"
+                                    />
+                                    <span>{badge.name}</span>
+                                  </button>
+                                );
+                              })}
+                            </div>
                           )}
-                        </div>
-                      </>
+                        </section>
+                      </div>
                     )}
                     </motion.div>
                   </AnimatePresence>
 
-                  {/* Live Compact Discord Profile Card Preview */}
-                  <div className="space-y-2 lg:sticky lg:top-8 w-full max-w-[300px]">
-                    <p className="text-[11px] font-bold uppercase tracking-wider text-white/60">
-                      Preview
-                    </p>
+                  {/* Sticky Desktop Profile Preview */}
+                  <div className="hidden lg:block space-y-2 lg:sticky lg:top-8 w-full max-w-[300px]">
+                    <p className="text-xs font-medium text-white/50">Preview</p>
                     <ProfileCard
                       profile={draft}
                       globalBadges={globalBadges}
@@ -3666,21 +3712,21 @@ export function SettingsPage({
                 transition={{ type: 'spring', stiffness: 420, damping: 28 }}
                 className="fixed bottom-[max(1rem,env(safe-area-inset-bottom))] sm:bottom-5 inset-x-0 z-40 px-3 sm:px-4 flex justify-center pointer-events-none"
               >
-                <div className="pointer-events-auto discord-glass-popover w-full max-w-[660px] rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
-                  <div className="space-y-0.5">
-                    <p className="text-sm font-medium text-white">
-                      Careful — you have unsaved changes!
+                <div className="pointer-events-auto discord-glass-popover w-full max-w-[600px] rounded-xl px-4 py-2.5 flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="text-xs sm:text-sm font-medium text-white truncate">
+                      Unsaved changes
                     </p>
                     {saveError && (
-                      <p className="text-xs font-medium text-rose-300">{saveError}</p>
+                      <p className="text-xs font-medium text-rose-300 truncate">{saveError}</p>
                     )}
                   </div>
 
-                  <div className="flex items-center gap-2.5 ml-auto">
+                  <div className="flex items-center gap-2 shrink-0">
                     <button
                       type="button"
                       onClick={handleReset}
-                      className="px-3 py-1.5 rounded-lg text-xs font-medium text-white/75 hover:text-white hover:underline cursor-pointer whitespace-nowrap"
+                      className="h-8 px-3 rounded-lg text-xs font-medium text-white/70 hover:text-white cursor-pointer whitespace-nowrap"
                     >
                       Reset
                     </button>
@@ -3688,9 +3734,9 @@ export function SettingsPage({
                       type="button"
                       onClick={handleSave}
                       disabled={saving}
-                      className="px-4 py-1.5 rounded-lg text-xs font-semibold text-black bg-white hover:bg-neutral-200 border border-white transition-colors shadow-sm cursor-pointer disabled:opacity-60 whitespace-nowrap"
+                      className="h-8 px-4 rounded-lg text-xs font-semibold text-black bg-white hover:bg-neutral-200 transition-colors cursor-pointer disabled:opacity-60 whitespace-nowrap"
                     >
-                      {saving ? 'Saving...' : 'Save Changes'}
+                      {saving ? 'Saving...' : 'Save'}
                     </button>
                   </div>
                 </div>

@@ -13,6 +13,8 @@ export default defineConfig(() => {
       VitePWA({
         registerType: 'autoUpdate',
         includeAssets: [
+          'favicon.ico',
+          'favicon-32x32.png',
           'logo.png',
           'apple-touch-icon.png',
           'pwa-192x192.png',
@@ -24,8 +26,8 @@ export default defineConfig(() => {
           name: 'Talky v3',
           short_name: 'Talky v3',
           description: 'Talky v3 — Dark macOS glass messaging experience.',
-          theme_color: '#04090c',
-          background_color: '#04090c',
+          theme_color: '#050816',
+          background_color: '#050816',
           display: 'standalone',
           orientation: 'portrait-primary',
           prefer_related_applications: false,
@@ -58,6 +60,8 @@ export default defineConfig(() => {
           // lazy chunks & fonts are cached automatically on first use via runtimeCaching.
           globPatterns: [
             'index.html',
+            'favicon.ico',
+            'favicon-*.png',
             'pwa-*.png',
             'logo.png',
             'apple-touch-icon.png',

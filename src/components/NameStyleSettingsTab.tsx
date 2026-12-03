@@ -1,4 +1,5 @@
-import { Check, RotateCcw } from 'lucide-react';
+import { useState } from 'react';
+import { Check, Eye, EyeOff, RotateCcw } from 'lucide-react';
 import type { UserProfile } from '../lib/storage';
 import type { GlobalBadge } from '../lib/badges';
 import type { GlobalRank } from '../lib/ranks';
@@ -45,6 +46,8 @@ export function NameStyleSettingsTab({
   effectiveStatus,
   onChangeNameStyle,
 }: NameStyleSettingsTabProps) {
+  const [mobilePreviewOpen, setMobilePreviewOpen] = useState(false);
+
   const activeStyle: UserNameStyle = draft.nameStyle ?? DEFAULT_USER_NAME_STYLE;
   const namePresentation = buildUserNamePresentation(draft.nameStyle);
   const displayName = draft.displayName.trim() || draft.username.trim() || 'Display Name';
@@ -61,42 +64,80 @@ export function NameStyleSettingsTab({
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-4">
-        <div>
-          <h1
-            className="text-[20px] font-bold tracking-tight text-white"
-            style={{ fontFamily: 'var(--font-display)' }}
-          >
-            Display Name Styles
-          </h1>
-          <p className="mt-1 text-xs text-white/55">
-            Choose a typeface, effect, and color palette for how your name appears in chat and profiles.
-          </p>
-        </div>
+        <h1
+          className="text-[20px] font-bold tracking-tight text-white"
+          style={{ fontFamily: 'var(--font-display)' }}
+        >
+          Name Styles
+        </h1>
 
-        {draft.nameStyle && (
+        <div className="flex items-center gap-2">
           <button
             type="button"
-            onClick={() => onChangeNameStyle(null)}
-            className="h-8 px-3 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/12 text-xs font-semibold text-white/80 hover:text-white inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            onClick={() => setMobilePreviewOpen((v) => !v)}
+            className="lg:hidden h-8 px-3 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-xs font-medium text-white inline-flex items-center gap-1.5 cursor-pointer"
           >
-            <RotateCcw className="w-3.5 h-3.5" />
-            <span>Reset to Default</span>
+            {mobilePreviewOpen ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+            <span>{mobilePreviewOpen ? 'Hide Preview' : 'Preview'}</span>
           </button>
+
+          {draft.nameStyle && (
+            <button
+              type="button"
+              onClick={() => onChangeNameStyle(null)}
+              className="h-8 px-3 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-xs font-medium text-white/80 hover:text-white inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              <span>Reset</span>
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Live Inline Chat Bar on Mobile */}
+      <div className="lg:hidden rounded-xl border border-white/10 bg-white/[0.02] p-3">
+        <div className="flex items-center gap-2.5">
+          <AvatarMedia
+            avatarUrl={draft.avatarUrl}
+            avatarColor={draft.avatarColor}
+            avatarCrop={draft.avatarCrop}
+            sizeClass="w-8 h-8 shrink-0"
+            logoClass="w-4 h-4"
+            decorationAsset={decoAsset}
+          />
+          <div className="min-w-0 flex-1 flex items-center gap-1.5 flex-wrap">
+            <span
+              className={`text-sm font-semibold text-white truncate ${namePresentation.className}`}
+              style={namePresentation.style}
+            >
+              {displayName}
+            </span>
+            <VerifiedBadgeInline verified={draft.verified} size="xs" />
+            <GuildTagInline guildTag={guildTag} compact />
+          </div>
+        </div>
+        {mobilePreviewOpen && (
+          <div className="mt-3 pt-3 border-t border-white/[0.08] flex justify-center">
+            <div className="w-full max-w-[300px]">
+              <ProfileCard
+                profile={draft}
+                globalBadges={globalBadges}
+                globalRanks={globalRanks}
+                guildTag={guildTag}
+                effectiveStatus={effectiveStatus}
+                customStatusText={draft.customStatusText}
+                customStatusEmoji={draft.customStatusEmoji}
+              />
+            </div>
+          </div>
         )}
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-[1fr_300px] gap-6 items-start">
-        {/* Left: Organized Classic Discord Controls */}
+      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_300px] gap-8 items-start">
         <div className="space-y-6">
-          {/* Quick Presets */}
+          {/* Presets */}
           <section className="space-y-2.5">
-            <div className="flex items-center justify-between gap-2">
-              <h2 className="text-[11px] font-bold uppercase tracking-wider text-white/70">
-                Style Presets
-              </h2>
-              <span className="text-[11px] text-white/45">One-click combinations</span>
-            </div>
-
+            <h2 className="text-xs font-medium text-white/60">Presets</h2>
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
               {USER_NAME_STYLE_PRESETS.map((preset) => {
                 const selected = isSameNameStyle(draft.nameStyle, preset.style);
@@ -106,10 +147,10 @@ export function NameStyleSettingsTab({
                     key={preset.id}
                     type="button"
                     onClick={() => onChangeNameStyle({ ...preset.style })}
-                    className={`px-3 py-2.5 rounded-xl border text-left flex items-center justify-between gap-2 transition-colors cursor-pointer ${
+                    className={`px-3 py-2.5 rounded-lg border text-left flex items-center justify-between gap-2 transition-colors cursor-pointer ${
                       selected
-                        ? 'bg-white/[0.13] border-white/60 text-white'
-                        : 'bg-black/35 border-white/10 hover:border-white/30 hover:bg-white/[0.05]'
+                        ? 'bg-white/[0.12] border-white/55 text-white'
+                        : 'bg-white/[0.02] border-white/10 hover:border-white/30 hover:bg-white/[0.05]'
                     }`}
                   >
                     <span
@@ -125,11 +166,9 @@ export function NameStyleSettingsTab({
             </div>
           </section>
 
-          {/* Font Selector */}
-          <section className="border-t border-white/10 pt-5 space-y-2.5">
-            <h2 className="text-[11px] font-bold uppercase tracking-wider text-white/70">
-              Font
-            </h2>
+          {/* Font */}
+          <section className="border-t border-white/[0.08] pt-5 space-y-2.5">
+            <h2 className="text-xs font-medium text-white/60">Font</h2>
             <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
               {USER_NAME_FONTS.map((fontOpt) => {
                 const selected = activeStyle.font === fontOpt.id;
@@ -138,10 +177,10 @@ export function NameStyleSettingsTab({
                     key={fontOpt.id}
                     type="button"
                     onClick={() => updatePatch({ font: fontOpt.id })}
-                    className={`px-2.5 py-2.5 rounded-xl border flex flex-col items-center justify-center gap-1 transition-colors cursor-pointer ${
+                    className={`px-2.5 py-2.5 rounded-lg border flex flex-col items-center justify-center gap-1 transition-colors cursor-pointer ${
                       selected
-                        ? 'bg-white/[0.14] border-white/60 text-white'
-                        : 'bg-black/35 border-white/10 text-white/70 hover:text-white hover:border-white/30'
+                        ? 'bg-white/[0.12] border-white/55 text-white'
+                        : 'bg-white/[0.02] border-white/10 text-white/70 hover:text-white hover:border-white/30'
                     }`}
                   >
                     <span
@@ -159,11 +198,9 @@ export function NameStyleSettingsTab({
             </div>
           </section>
 
-          {/* Effect Selector */}
-          <section className="border-t border-white/10 pt-5 space-y-2.5">
-            <h2 className="text-[11px] font-bold uppercase tracking-wider text-white/70">
-              Effect
-            </h2>
+          {/* Effect */}
+          <section className="border-t border-white/[0.08] pt-5 space-y-2.5">
+            <h2 className="text-xs font-medium text-white/60">Effect</h2>
             <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
               {USER_NAME_EFFECTS.map((eff) => {
                 const selected = activeStyle.effect === eff.id;
@@ -187,10 +224,10 @@ export function NameStyleSettingsTab({
                         animated: eff.id === 'gradient' ? activeStyle.animated : false,
                       })
                     }
-                    className={`px-2.5 py-2.5 rounded-xl border flex flex-col items-center justify-center gap-1 transition-colors cursor-pointer ${
+                    className={`px-2.5 py-2.5 rounded-lg border flex flex-col items-center justify-center gap-1 transition-colors cursor-pointer ${
                       selected
-                        ? 'bg-white/[0.14] border-white/60 text-white'
-                        : 'bg-black/35 border-white/10 text-white/70 hover:text-white hover:border-white/30'
+                        ? 'bg-white/[0.12] border-white/55 text-white'
+                        : 'bg-white/[0.02] border-white/10 text-white/70 hover:text-white hover:border-white/30'
                     }`}
                   >
                     <span
@@ -199,27 +236,25 @@ export function NameStyleSettingsTab({
                     >
                       Aa
                     </span>
-                    <span className="text-[11px] font-semibold">{eff.label}</span>
+                    <span className="text-[11px] font-medium">{eff.label}</span>
                   </button>
                 );
               })}
             </div>
           </section>
 
-          {/* Color & Motion Controls */}
-          <section className="border-t border-white/10 pt-5 space-y-4">
-            <h2 className="text-[11px] font-bold uppercase tracking-wider text-white/70">
-              Colors &amp; Motion
-            </h2>
+          {/* Colors & Motion */}
+          <section className="border-t border-white/[0.08] pt-5 space-y-4">
+            <h2 className="text-xs font-medium text-white/60">Colors</h2>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
               <CustomColorPicker
                 label={
                   activeStyle.effect === 'solid'
-                    ? 'Name Color'
+                    ? 'Color'
                     : activeStyle.effect === 'gradient'
-                      ? 'Gradient Start'
-                      : 'Primary Color'
+                      ? 'Start'
+                      : 'Primary'
                 }
                 value={activeStyle.colorStart}
                 onChange={(hex) => updatePatch({ colorStart: hex })}
@@ -229,10 +264,10 @@ export function NameStyleSettingsTab({
                 <CustomColorPicker
                   label={
                     activeStyle.effect === 'gradient'
-                      ? 'Gradient End'
+                      ? 'End'
                       : activeStyle.effect === 'neon'
-                        ? 'Glow Color'
-                        : 'Shadow Color'
+                        ? 'Glow'
+                        : 'Shadow'
                   }
                   align="right"
                   value={activeStyle.colorEnd}
@@ -242,11 +277,11 @@ export function NameStyleSettingsTab({
             </div>
 
             {activeStyle.effect === 'gradient' && (
-              <div className="rounded-xl border border-white/10 bg-black/30 px-4 py-3 flex items-center justify-between gap-4">
+              <div className="flex items-center justify-between gap-4 pt-1">
                 <div>
-                  <p className="text-xs font-semibold text-white">Animated Shimmer</p>
-                  <p className="text-[11px] text-white/45 mt-0.5">
-                    Smoothly glides the gradient across your display name.
+                  <p className="text-xs font-medium text-white">Animated Shimmer</p>
+                  <p className="text-[11px] text-white/45">
+                    Subtle moving gradient highlight
                   </p>
                 </div>
                 <button
@@ -274,58 +309,46 @@ export function NameStyleSettingsTab({
           </section>
         </div>
 
-        {/* Right: Sticky Live Chat + Profile Preview */}
-        <div className="space-y-4 lg:sticky lg:top-8 w-full max-w-[300px]">
-          <div className="space-y-2">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-white/60">
-              Chat Preview
-            </p>
-            <div className="mac-glass-subtle rounded-xl border border-white/10 p-3.5">
-              <div className="flex items-start gap-2.5">
-                <AvatarMedia
-                  avatarUrl={draft.avatarUrl}
-                  avatarColor={draft.avatarColor}
-                  avatarCrop={draft.avatarCrop}
-                  sizeClass="w-9 h-9 shrink-0"
-                  logoClass="w-5 h-5"
-                  decorationAsset={decoAsset}
-                />
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-1.5 flex-wrap leading-tight">
-                    <span
-                      className={`text-[14px] font-semibold text-white truncate ${namePresentation.className}`}
-                      style={namePresentation.style}
-                    >
-                      {displayName}
-                    </span>
-                    <VerifiedBadgeInline verified={draft.verified} size="xs" />
-                    <GuildTagInline guildTag={guildTag} compact />
-                    <span className="text-[10px] text-white/40 tabular-nums">
-                      Today at 12:00 PM
-                    </span>
-                  </div>
-                  <p className="text-[13px] text-white/80 mt-0.5 leading-snug">
-                    Looking fresh in classic dark glass.
-                  </p>
+        {/* Desktop Sticky Preview */}
+        <div className="hidden lg:block space-y-4 lg:sticky lg:top-8 w-full max-w-[300px]">
+          <div className="rounded-xl border border-white/10 bg-white/[0.02] p-3.5">
+            <div className="flex items-start gap-2.5">
+              <AvatarMedia
+                avatarUrl={draft.avatarUrl}
+                avatarColor={draft.avatarColor}
+                avatarCrop={draft.avatarCrop}
+                sizeClass="w-9 h-9 shrink-0"
+                logoClass="w-5 h-5"
+                decorationAsset={decoAsset}
+              />
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-1.5 flex-wrap leading-tight">
+                  <span
+                    className={`text-[14px] font-semibold text-white truncate ${namePresentation.className}`}
+                    style={namePresentation.style}
+                  >
+                    {displayName}
+                  </span>
+                  <VerifiedBadgeInline verified={draft.verified} size="xs" />
+                  <GuildTagInline guildTag={guildTag} compact />
+                  <span className="text-[10px] text-white/40 tabular-nums">12:00 PM</span>
                 </div>
+                <p className="text-[13px] text-white/75 mt-0.5 leading-snug">
+                  Preview in chat
+                </p>
               </div>
             </div>
           </div>
 
-          <div className="space-y-2">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-white/60">
-              Profile Preview
-            </p>
-            <ProfileCard
-              profile={draft}
-              globalBadges={globalBadges}
-              globalRanks={globalRanks}
-              guildTag={guildTag}
-              effectiveStatus={effectiveStatus}
-              customStatusText={draft.customStatusText}
-              customStatusEmoji={draft.customStatusEmoji}
-            />
-          </div>
+          <ProfileCard
+            profile={draft}
+            globalBadges={globalBadges}
+            globalRanks={globalRanks}
+            guildTag={guildTag}
+            effectiveStatus={effectiveStatus}
+            customStatusText={draft.customStatusText}
+            customStatusEmoji={draft.customStatusEmoji}
+          />
         </div>
       </div>
     </div>
