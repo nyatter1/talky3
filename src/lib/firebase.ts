@@ -13,32 +13,14 @@ function readPublicEnv(key: string, fallback = ''): string {
 }
 
 const firebaseConfig = {
-  apiKey: readPublicEnv(
-    'VITE_FIREBASE_API_KEY',
-    'AIzaSyBRHvPZfdnWJRqB91eXvJsF0d02qRlV2BY',
-  ),
-  authDomain: readPublicEnv(
-    'VITE_FIREBASE_AUTH_DOMAIN',
-    'yapperv3.firebaseapp.com',
-  ),
-  databaseURL: readPublicEnv(
-    'VITE_FIREBASE_DATABASE_URL',
-    'https://yapperv3-default-rtdb.firebaseio.com',
-  ),
-  projectId: readPublicEnv('VITE_FIREBASE_PROJECT_ID', 'yapperv3'),
-  storageBucket: readPublicEnv(
-    'VITE_FIREBASE_STORAGE_BUCKET',
-    'yapperv3.firebasestorage.app',
-  ),
-  messagingSenderId: readPublicEnv(
-    'VITE_FIREBASE_MESSAGING_SENDER_ID',
-    '873974642176',
-  ),
-  appId: readPublicEnv(
-    'VITE_FIREBASE_APP_ID',
-    '1:873974642176:web:1db337d7f5c3acf3768ae5',
-  ),
-  measurementId: readPublicEnv('VITE_FIREBASE_MEASUREMENT_ID', 'G-6KQ3CB849J'),
+  apiKey: readPublicEnv('VITE_FIREBASE_API_KEY'),
+  authDomain: readPublicEnv('VITE_FIREBASE_AUTH_DOMAIN'),
+  databaseURL: readPublicEnv('VITE_FIREBASE_DATABASE_URL'),
+  projectId: readPublicEnv('VITE_FIREBASE_PROJECT_ID'),
+  storageBucket: readPublicEnv('VITE_FIREBASE_STORAGE_BUCKET'),
+  messagingSenderId: readPublicEnv('VITE_FIREBASE_MESSAGING_SENDER_ID'),
+  appId: readPublicEnv('VITE_FIREBASE_APP_ID'),
+  measurementId: readPublicEnv('VITE_FIREBASE_MEASUREMENT_ID'),
 };
 
 const resolvedDatabaseUrl =

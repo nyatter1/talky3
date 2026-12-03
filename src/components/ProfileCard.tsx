@@ -9,15 +9,19 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import {
+  ArrowLeftRight,
   Ban,
+  Calendar,
   Camera,
   Check,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  Copy,
   Disc3,
   ExternalLink,
   Eye,
+  FileText,
   Gamepad2,
   Github,
   Globe,
@@ -27,14 +31,19 @@ import {
   Link2,
   Lock,
   MessageSquare,
+  MoreHorizontal,
   Music2,
   Pause,
+  Pencil,
   Play,
   Plus,
+  Shield,
+  ShieldOff,
   Tv,
   UserCheck,
   UserMinus,
   UserPlus,
+  Users,
   Volume2,
   VolumeX,
   X,
@@ -73,6 +82,7 @@ import {
 import type { ResolvedGuildTag } from '../lib/guildTags';
 import type { EffectiveStatus } from '../lib/servers';
 import { TwemojiText } from './Twemoji';
+import { Tooltip } from './Tooltip';
 
 export interface ProfileSocialActions {
   areFriends: boolean;
@@ -125,6 +135,9 @@ interface ProfileCardProps {
   belowCenterContent?: ReactNode;
   disableMusicAutoplay?: boolean;
   profileViewsCount?: number;
+  isOwnProfile?: boolean;
+  onEditProfile?: (subTab?: 'identity' | 'appearance' | 'links-widgets' | 'gallery' | 'status-badges') => void;
+  onSwitchAccount?: () => void;
 }
 
 function formatMusicTime(sec: number): string {
@@ -133,6 +146,17 @@ function formatMusicTime(sec: number): string {
   const mins = Math.floor(total / 60);
   const secs = total % 60;
   return `${mins}:${secs.toString().padStart(2, '0')}`;
+}
+
+function formatCompactCount(count: number): string {
+  if (!Number.isFinite(count) || count < 0) return '0';
+  if (count >= 1_000_000) {
+    return `${(count / 1_000_000).toFixed(1).replace(/\.0$/, '')}M`;
+  }
+  if (count >= 1_000) {
+    return `${(count / 1_000).toFixed(1).replace(/\.0$/, '')}K`;
+  }
+  return count.toLocaleString();
 }
 
 function getCleanLinkHost(url: string): string {
@@ -201,6 +225,9 @@ export function ProfileCard({
   belowCenterContent,
   disableMusicAutoplay = false,
   profileViewsCount,
+  isOwnProfile = false,
+  onEditProfile,
+  onSwitchAccount,
 }: ProfileCardProps) {
   const [roleDropdownOpen, setRoleDropdownOpen] = useState(false);
   const [roleSearch, setRoleSearch] = useState('');
@@ -215,6 +242,7 @@ export function ProfileCard({
   const roleDropdownRef = useRef<HTMLDivElement>(null);
   const roleTriggerRef = useRef<HTMLButtonElement>(null);
   const roleMenuRef = useRef<HTMLDivElement>(null);
+  const moreMenuRef = useRef<HTMLDivElement>(null);
   const cardRef = useRef<HTMLDivElement>(null);
   const musicAudioRef = useRef<HTMLAudioElement>(null);
   const [musicPlaying, setMusicPlaying] = useState(false);
@@ -222,6 +250,10 @@ export function ProfileCard({
   const [musicTime, setMusicTime] = useState(0);
   const [musicDuration, setMusicDuration] = useState(0);
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
+  const [allLinksModalOpen, setAllLinksModalOpen] = useState(false);
+  const [moreMenuOpen, setMoreMenuOpen] = useState(false);
+  const [copiedHandle, setCopiedHandle] = useState(false);
+  const [copiedId, setCopiedId] = useState(false);
 
   const profileGallery = profile.profileGallery ?? [];
 
@@ -248,7 +280,35 @@ export function ProfileCard({
     setRoleDropdownOpen(false);
     setRoleSearch('');
     setLightboxIndex(null);
+    setAllLinksModalOpen(false);
+    setMoreMenuOpen(false);
+    setCopiedHandle(false);
+    setCopiedId(false);
   }, [profile.id]);
+
+  useEffect(() => {
+    if (!moreMenuOpen) return;
+    function handleOutside(e: MouseEvent) {
+      if (moreMenuRef.current && !moreMenuRef.current.contains(e.target as Node)) {
+        setMoreMenuOpen(false);
+      }
+    }
+    document.addEventListener('mousedown', handleOutside);
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, [moreMenuOpen]);
+
+  function handleCopyHandle() {
+    const clean = String(profile.username ?? '').trim().replace(/^@+/, '') || 'user';
+    navigator.clipboard?.writeText(`@${clean}`).catch(() => {});
+    setCopiedHandle(true);
+    window.setTimeout(() => setCopiedHandle(false), 1600);
+  }
+
+  function handleCopyUserId() {
+    navigator.clipboard?.writeText(profile.id).catch(() => {});
+    setCopiedId(true);
+    window.setTimeout(() => setCopiedId(false), 1600);
+  }
 
   useEffect(() => {
     if (lightboxIndex === null || profileGallery.length === 0) return;
@@ -584,99 +644,1281 @@ export function ProfileCard({
     );
   };
 
-  return (
-    <div
-      className={
-        isFull
-          ? 'w-full flex flex-col md:flex-row items-center md:items-start justify-center gap-3.5 overflow-visible'
-          : 'w-full overflow-visible'
-      }
-    >
-      {/* Left Links Section (Full Profile) */}
-      {hasLeftLinks && (
-        <aside
-          aria-label="Profile links"
-          className="order-2 md:order-1 w-full max-w-[308px] md:w-[228px] shrink-0"
-          style={isFull && extraTop > 0 ? { marginTop: `${extraTop}px` } : undefined}
+  const cleanUsername =
+    String(profile.username ?? '').trim().replace(/^@+/, '') || 'user';
+  const cleanDisplayName =
+    String(profile.displayName ?? '').trim() || cleanUsername;
+  const cleanPronouns = String(profile.pronouns ?? '').trim();
+  const memberSinceLabel = profile.createdAt
+    ? new Date(profile.createdAt).toLocaleDateString('en-US', {
+        month: 'short',
+        day: 'numeric',
+        year: 'numeric',
+      })
+    : 'Talky v3';
+
+  const bentoTileClass = `rounded-xl border p-3.5 flex flex-col justify-between gap-2.5 ${
+    profileTheme
+      ? 'bg-black/45 border-white/15'
+      : profile.profileBgUrl
+        ? 'bg-black/62 backdrop-blur-md border-white/15'
+        : 'bg-[#1a1a22]/90 border-white/[0.08]'
+  }`;
+
+  const renderRolePickerPortal = () =>
+    roleDropdownOpen &&
+    roleMenuPosition &&
+    typeof document !== 'undefined' &&
+    createPortal(
+      <div
+        ref={roleMenuRef}
+        role="menu"
+        data-profile-role-menu="true"
+        onMouseDown={(e) => e.stopPropagation()}
+        onClick={(e) => e.stopPropagation()}
+        style={{
+          left: `${roleMenuPosition.left}px`,
+          width: `${roleMenuPosition.width}px`,
+          ...(roleMenuPosition.top !== undefined
+            ? { top: `${roleMenuPosition.top}px` }
+            : { bottom: `${roleMenuPosition.bottom ?? 8}px` }),
+        }}
+        className="fixed z-[130] discord-glass-popover rounded-xl p-1.5 space-y-1 shadow-2xl"
+      >
+        {assignableRoles.length > 5 && (
+          <input
+            type="text"
+            value={roleSearch}
+            onChange={(e) => setRoleSearch(e.target.value)}
+            placeholder="Search roles..."
+            autoFocus
+            className="w-full h-7 px-2 rounded-md discord-glass-input border text-xs text-white placeholder:text-white/35 focus:outline-none focus:border-white/40"
+          />
+        )}
+        <div
+          style={{ maxHeight: `${roleMenuPosition.maxListHeight}px` }}
+          className="overflow-y-auto space-y-0.5 pr-0.5"
         >
-          <div
-            className="mac-glass rounded-xl overflow-hidden border border-white/15 relative shadow-2xl"
-            style={themedOuterStyle}
-          >
-            {profile.profileBgUrl && (
-              <div className="pointer-events-none absolute inset-0 z-0 overflow-hidden bg-transparent">
-                <img
-                  src={profile.profileBgUrl}
-                  alt=""
-                  aria-hidden="true"
-                  referrerPolicy="no-referrer"
-                  draggable={false}
-                  className="w-full h-full object-cover pointer-events-none opacity-45"
-                  style={{
-                    transform: `translate(${profile.profileBgCrop.x}%, ${profile.profileBgCrop.y}%) scale(${profile.profileBgCrop.scale})`,
-                    transformOrigin: 'center center',
-                  }}
-                />
-              </div>
-            )}
-            <div className="relative z-10 p-3">
-              <div
-                style={themedInnerStyle}
-                className={`rounded-lg border p-2.5 space-y-2 ${
-                  profileTheme
-                    ? ''
-                    : profile.profileBgUrl
-                      ? 'bg-black/65 border-white/15'
-                      : 'bg-black/40 border-white/[0.08]'
-                }`}
-              >
-                <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-white/10">
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-white/65">
-                    Links
-                  </p>
-                  <span className="text-[10px] font-semibold text-white/45 tabular-nums">
-                    {profileLinks.length}
+          {filteredAssignableRoles.length === 0 ? (
+            <p className="px-2 py-2 text-[11px] text-white/45 text-center">
+              No matching roles
+            </p>
+          ) : (
+            filteredAssignableRoles.map((role) => {
+              const has = memberRoleIds?.includes(role.id) ?? false;
+              const pres = buildRoleNamePresentation(role);
+              return (
+                <button
+                  key={role.id}
+                  type="button"
+                  role="menuitemcheckbox"
+                  aria-checked={has}
+                  onClick={() => onToggleRole?.(role.id)}
+                  className={`w-full px-2 py-1.5 rounded-lg text-left text-xs font-semibold flex items-center justify-between gap-2 transition-colors cursor-pointer ${
+                    has
+                      ? 'bg-white/[0.11] hover:bg-white/[0.16]'
+                      : 'hover:bg-white/[0.08]'
+                  }`}
+                >
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span
+                      className="w-2.5 h-2.5 rounded-full shrink-0 border border-white/20"
+                      style={{ backgroundColor: role.colorStart }}
+                    />
+                    <RoleIconGlyph
+                      icon={role.icon}
+                      color={role.colorStart}
+                      className="w-3.5 h-3.5 shrink-0"
+                    />
+                    <span
+                      className={`truncate ${pres.className}`}
+                      style={pres.style}
+                    >
+                      {role.name}
+                    </span>
+                  </div>
+                  <span
+                    className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 ${
+                      has
+                        ? 'bg-white border-white text-black'
+                        : 'border-white/25 bg-black/40 text-transparent'
+                    }`}
+                  >
+                    <Check className="w-2.5 h-2.5 stroke-[3]" />
                   </span>
+                </button>
+              );
+            })
+          )}
+        </div>
+      </div>,
+      document.body,
+    );
+
+  const renderGalleryLightbox = () =>
+    lightboxIndex !== null &&
+    profileGallery[lightboxIndex] &&
+    typeof document !== 'undefined' &&
+    createPortal(
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Profile gallery viewer"
+        onClick={(e) => {
+          e.stopPropagation();
+          setLightboxIndex(null);
+        }}
+        className="fixed inset-0 z-[140] bg-black/90 backdrop-blur-md flex flex-col items-center justify-between p-4 sm:p-6"
+      >
+        <div
+          onClick={(e) => e.stopPropagation()}
+          className="w-full max-w-4xl flex items-center justify-between gap-3 text-white"
+        >
+          <div className="min-w-0">
+            <p className="text-sm font-semibold truncate">
+              {cleanDisplayName} · Gallery
+            </p>
+            <p className="text-xs text-white/55 tabular-nums">
+              {lightboxIndex + 1} / {profileGallery.length}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setLightboxIndex(null)}
+            aria-label="Close gallery"
+            className="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 border border-white/20 text-white flex items-center justify-center transition-colors cursor-pointer shrink-0"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        <div
+          onClick={(e) => e.stopPropagation()}
+          className="relative flex-1 w-full max-w-4xl min-h-0 flex items-center justify-center my-3"
+        >
+          {profileGallery.length > 1 && (
+            <button
+              type="button"
+              onClick={() =>
+                setLightboxIndex(
+                  (lightboxIndex - 1 + profileGallery.length) % profileGallery.length,
+                )
+              }
+              aria-label="Previous image"
+              className="absolute left-1 sm:left-2 z-10 w-10 h-10 rounded-full bg-black/70 hover:bg-black border border-white/20 text-white flex items-center justify-center transition-colors cursor-pointer"
+            >
+              <ChevronLeft className="w-5 h-5" />
+            </button>
+          )}
+
+          <img
+            src={profileGallery[lightboxIndex].url}
+            alt={
+              profileGallery[lightboxIndex].caption ||
+              `Gallery photo ${lightboxIndex + 1}`
+            }
+            referrerPolicy="no-referrer"
+            className="max-w-full max-h-full rounded-xl object-contain border border-white/10 shadow-2xl"
+          />
+
+          {profileGallery.length > 1 && (
+            <button
+              type="button"
+              onClick={() =>
+                setLightboxIndex((lightboxIndex + 1) % profileGallery.length)
+              }
+              aria-label="Next image"
+              className="absolute right-1 sm:right-2 z-10 w-10 h-10 rounded-full bg-black/70 hover:bg-black border border-white/20 text-white flex items-center justify-center transition-colors cursor-pointer"
+            >
+              <ChevronRight className="w-5 h-5" />
+            </button>
+          )}
+        </div>
+
+        <div
+          onClick={(e) => e.stopPropagation()}
+          className="w-full max-w-4xl flex flex-col items-center gap-3"
+        >
+          {profileGallery[lightboxIndex].caption && (
+            <p className="text-sm text-white/85 text-center max-w-xl">
+              {profileGallery[lightboxIndex].caption}
+            </p>
+          )}
+          {profileGallery.length > 1 && (
+            <div className="flex items-center gap-1.5 overflow-x-auto max-w-full pb-1">
+              {profileGallery.map((thumb, tIdx) => (
+                <button
+                  key={thumb.id}
+                  type="button"
+                  onClick={() => setLightboxIndex(tIdx)}
+                  aria-label={`View image ${tIdx + 1}`}
+                  className={`w-12 h-12 rounded-lg overflow-hidden border shrink-0 transition-all cursor-pointer ${
+                    tIdx === lightboxIndex
+                      ? 'border-white scale-105'
+                      : 'border-white/20 opacity-60 hover:opacity-100'
+                  }`}
+                >
+                  <img
+                    src={thumb.url}
+                    alt=""
+                    referrerPolicy="no-referrer"
+                    className="w-full h-full object-cover"
+                  />
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>,
+      document.body,
+    );
+
+  if (isFull) {
+    const gallerySlots = profileGallery.slice(0, isOwnProfile && onEditProfile ? 3 : 4);
+    return (
+      <div className="w-full max-w-[660px] mx-auto overflow-visible">
+        <div
+          className="relative overflow-visible w-full"
+          style={{
+            paddingTop: extraTop > 0 ? `${extraTop}px` : undefined,
+            paddingBottom: extraBottom > 0 ? `${extraBottom}px` : undefined,
+            paddingLeft: extraHorizontal > 0 ? `${extraHorizontal}px` : undefined,
+            paddingRight: extraHorizontal > 0 ? `${extraHorizontal}px` : undefined,
+          }}
+        >
+          <div ref={cardRef} className="relative overflow-visible w-full">
+            <ProfileFrameOverlay frame={activeFrame} order="back" targetWidth={targetWidth} />
+
+            <div
+              className="mac-glass rounded-[20px] overflow-hidden border border-white/12 relative z-10 flex flex-col shadow-2xl bg-[#121217]"
+              style={themedOuterStyle}
+            >
+              <ProfileEffectOverlay effect={activeEffect} />
+
+              {/* Top Banner */}
+              <div
+                onClick={interactiveMedia ? onClickBanner : undefined}
+                role={interactiveMedia ? 'button' : undefined}
+                tabIndex={interactiveMedia ? 0 : undefined}
+                onKeyDown={
+                  interactiveMedia
+                    ? (e) => {
+                        if (e.key === 'Enter' || e.key === ' ') onClickBanner?.();
+                      }
+                    : undefined
+                }
+                title={interactiveMedia ? 'Click to upload or change banner' : undefined}
+                className={`relative shrink-0 ${interactiveMedia ? 'group cursor-pointer' : ''}`}
+              >
+                <BannerMedia
+                  bannerUrl={profile.bannerUrl}
+                  bannerColor={profile.bannerColor}
+                  bannerCrop={profile.bannerCrop}
+                  heightClass="h-[116px] sm:h-[136px]"
+                />
+                {!profile.bannerUrl && (
+                  <svg
+                    aria-hidden="true"
+                    viewBox="0 0 660 136"
+                    preserveAspectRatio="none"
+                    className="pointer-events-none absolute inset-0 w-full h-full opacity-25"
+                  >
+                    <path
+                      d="M0 95 C 120 40, 240 130, 380 75 C 490 35, 580 105, 660 65 L 660 136 L 0 136 Z"
+                      fill="rgba(255,255,255,0.14)"
+                    />
+                    <path
+                      d="M0 60 C 160 110, 290 25, 440 85 C 540 120, 610 55, 660 80 L 660 136 L 0 136 Z"
+                      fill="rgba(255,255,255,0.08)"
+                    />
+                  </svg>
+                )}
+
+                {interactiveMedia && (
+                  <div className="absolute inset-0 bg-black/45 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-white z-10">
+                    <Camera className="w-3.5 h-3.5" />
+                    <span>Change Banner</span>
+                  </div>
+                )}
+
+                {/* Top-right Banner Controls: Switch Account, Edit Profile, Close */}
+                <div
+                  onClick={(e) => e.stopPropagation()}
+                  className="absolute top-3 right-3 z-30 flex items-center gap-2 flex-wrap justify-end"
+                >
+                  {onSwitchAccount && (
+                    <button
+                      type="button"
+                      onClick={onSwitchAccount}
+                      title="Switch Account"
+                      className="h-8 px-3 rounded-full bg-black/65 hover:bg-black/88 border border-white/18 text-xs font-semibold text-white/90 hover:text-white inline-flex items-center gap-1.5 backdrop-blur-md transition-colors cursor-pointer whitespace-nowrap shrink-0 shadow-lg"
+                    >
+                      <ArrowLeftRight className="w-3.5 h-3.5" />
+                      <span>Switch Account</span>
+                    </button>
+                  )}
+                  {isOwnProfile && onEditProfile && (
+                    <button
+                      type="button"
+                      onClick={() => onEditProfile('identity')}
+                      className="h-8 px-3.5 rounded-full bg-[#1a1a22]/90 hover:bg-white text-white hover:text-black border border-white/20 text-xs font-semibold inline-flex items-center gap-1.5 backdrop-blur-md transition-colors cursor-pointer whitespace-nowrap shrink-0 shadow-lg"
+                    >
+                      <Pencil className="w-3.5 h-3.5" />
+                      <span>Edit Profile</span>
+                    </button>
+                  )}
+                  {onClose && (
+                    <button
+                      type="button"
+                      onClick={onClose}
+                      aria-label={closeLabel}
+                      className="w-8 h-8 rounded-full bg-black/75 hover:bg-white border border-white/25 text-white hover:text-black flex items-center justify-center backdrop-blur-md transition-colors cursor-pointer shrink-0 shadow-lg"
+                    >
+                      <X className="w-4 h-4 stroke-[2.25]" />
+                    </button>
+                  )}
                 </div>
-                <div className="space-y-1.5 max-h-[340px] overflow-y-auto pr-0.5">
+              </div>
+
+              {/* Main Lower Profile Surface */}
+              <div className="px-4 sm:px-5 pb-4 sm:pb-5 relative z-10 flex-1 flex flex-col gap-3.5">
+                {profile.profileBgUrl && (
+                  <div className="pointer-events-none absolute inset-0 z-0 overflow-hidden bg-transparent">
+                    <img
+                      src={profile.profileBgUrl}
+                      alt="Profile backdrop"
+                      referrerPolicy="no-referrer"
+                      draggable={false}
+                      className="w-full h-full object-cover pointer-events-none transition-opacity duration-150"
+                      style={{
+                        opacity: profile.profileBgOpacity ?? 1,
+                        transform: `translate(${profile.profileBgCrop.x}%, ${profile.profileBgCrop.y}%) scale(${profile.profileBgCrop.scale})`,
+                        transformOrigin: 'center center',
+                      }}
+                    />
+                  </div>
+                )}
+
+                {/* Identity Header Row */}
+                <div className="relative z-20 flex flex-col sm:flex-row sm:items-start gap-3 sm:gap-4">
+                  {/* Avatar Overlapping Banner */}
+                  <div
+                    onClick={interactiveMedia ? onClickAvatar : undefined}
+                    role={interactiveMedia ? 'button' : undefined}
+                    tabIndex={interactiveMedia ? 0 : undefined}
+                    onKeyDown={
+                      interactiveMedia
+                        ? (e) => {
+                            if (e.key === 'Enter' || e.key === ' ') onClickAvatar?.();
+                          }
+                        : undefined
+                    }
+                    title={interactiveMedia ? 'Click to upload or change avatar' : undefined}
+                    style={
+                      profileTheme
+                        ? { boxShadow: `0 0 0 5px ${profileTheme.primaryColor}` }
+                        : undefined
+                    }
+                    className={`-mt-11 sm:-mt-12 w-[88px] h-[88px] sm:w-[96px] sm:h-[96px] rounded-full ${
+                      profileTheme ? '' : 'ring-[5px] ring-[#121217]'
+                    } relative z-20 overflow-visible shrink-0 ${
+                      interactiveMedia ? 'group cursor-pointer' : ''
+                    }`}
+                  >
+                    <AvatarMedia
+                      avatarUrl={profile.avatarUrl}
+                      avatarColor={profile.avatarColor}
+                      avatarCrop={profile.avatarCrop}
+                      sizeClass="w-[88px] h-[88px] sm:w-[96px] sm:h-[96px]"
+                      logoClass="w-12 h-12"
+                      decorationAsset={decorationAsset}
+                      decorationAnimate
+                    />
+                    <PresenceDot
+                      status={resolvedStatus}
+                      size="lg"
+                      ringColor={avatarRingColor}
+                      className="absolute bottom-0.5 right-0.5 z-30"
+                    />
+                    {interactiveMedia && (
+                      <div className="absolute inset-0 rounded-full bg-black/55 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col items-center justify-center text-[10px] font-bold uppercase tracking-wider text-white text-center px-1 z-30">
+                        <Camera className="w-4 h-4 mb-0.5" />
+                        <span>Change</span>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Username, Tag, Pronouns, Status Pill & Right Quick Action Buttons */}
+                  <div className="flex-1 min-w-0 pt-1 sm:pt-3 flex items-start justify-between gap-3">
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <h2
+                          className={`text-lg sm:text-[21px] font-bold text-white leading-tight break-words ${namePres.className}`}
+                          style={namePres.style}
+                        >
+                          {cleanDisplayName}
+                        </h2>
+                        <BotBadgeInline isBot={profile.isBot} />
+                        <VerifiedBadgeInline verified={profile.verified} size="md" />
+                        <GuildTagInline guildTag={guildTag} />
+                        <RankBadgeInline rank={resolvedRank} />
+                      </div>
+
+                      <div className="flex items-center gap-1.5 text-xs text-white/60 flex-wrap">
+                        <span className="font-medium">@{cleanUsername}</span>
+                        {cleanPronouns && (
+                          <>
+                            <span aria-hidden="true">·</span>
+                            <span className="inline-flex items-center gap-0.5 text-white/75">
+                              <span>{cleanPronouns}</span>
+                              {isOwnProfile && onEditProfile && (
+                                <button
+                                  type="button"
+                                  onClick={() => onEditProfile('identity')}
+                                  aria-label="Edit pronouns"
+                                  className="text-white/45 hover:text-white transition-colors cursor-pointer"
+                                >
+                                  <ChevronDown className="w-3.5 h-3.5" />
+                                </button>
+                              )}
+                            </span>
+                          </>
+                        )}
+                      </div>
+
+                      <div className="pt-1">
+                        <div className="inline-flex items-center gap-2 max-w-full px-3 py-1.5 rounded-full bg-white/[0.06] border border-white/[0.09] text-xs text-white/80">
+                          {resolvedCustomEmoji ? (
+                            <span className="shrink-0 leading-none">
+                              <TwemojiText text={resolvedCustomEmoji} />
+                            </span>
+                          ) : resolvedCustomText ? (
+                            <Headphones className="w-3.5 h-3.5 text-white/55 shrink-0" />
+                          ) : (
+                            <PresenceDot status={resolvedStatus} size="xs" ringColor="#191921" />
+                          )}
+                          <span className="truncate">
+                            {resolvedCustomText ? (
+                              <TwemojiText text={resolvedCustomText} />
+                            ) : (
+                              STATUS_LABELS[resolvedStatus]
+                            )}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Right Quick Action Icon Cluster */}
+                    <div className="flex items-center gap-1.5 shrink-0 relative" ref={moreMenuRef}>
+                      {socialActions ? (
+                        <>
+                          {socialActions.onMessage && (
+                            <button
+                              type="button"
+                              disabled={Boolean(socialActions.busyAction)}
+                              onClick={socialActions.onMessage}
+                              title={
+                                socialActions.dmAllowed
+                                  ? 'Send Direct Message'
+                                  : socialActions.dmReason || 'Direct messages restricted'
+                              }
+                              aria-label="Send Direct Message"
+                              className={`w-8 h-8 rounded-lg border flex items-center justify-center transition-colors cursor-pointer disabled:opacity-50 ${
+                                socialActions.dmAllowed
+                                  ? 'bg-white/[0.08] hover:bg-white text-white hover:text-black border-white/15'
+                                  : 'bg-white/[0.04] text-white/45 border-white/10'
+                              }`}
+                            >
+                              {socialActions.dmAllowed ? (
+                                <MessageSquare className="w-4 h-4" />
+                              ) : (
+                                <Lock className="w-3.5 h-3.5" />
+                              )}
+                            </button>
+                          )}
+
+                          {socialActions.isBlocked ? (
+                            socialActions.onUnblock && (
+                              <button
+                                type="button"
+                                disabled={Boolean(socialActions.busyAction)}
+                                onClick={socialActions.onUnblock}
+                                title="Unblock User"
+                                aria-label="Unblock User"
+                                className="w-8 h-8 rounded-lg bg-white/[0.08] hover:bg-emerald-500/20 border border-white/15 hover:border-emerald-400/40 text-white hover:text-emerald-200 flex items-center justify-center transition-colors cursor-pointer disabled:opacity-50"
+                              >
+                                <ShieldOff className="w-4 h-4" />
+                              </button>
+                            )
+                          ) : socialActions.areFriends ? (
+                            socialActions.onRemoveFriend && (
+                              <button
+                                type="button"
+                                disabled={Boolean(socialActions.busyAction)}
+                                onClick={socialActions.onRemoveFriend}
+                                title="Friends (click to remove)"
+                                aria-label="Remove Friend"
+                                className="w-8 h-8 rounded-lg bg-white/[0.08] hover:bg-rose-500/20 border border-white/15 hover:border-rose-400/40 text-emerald-300 hover:text-rose-200 flex items-center justify-center transition-colors cursor-pointer disabled:opacity-50"
+                              >
+                                <UserCheck className="w-4 h-4" />
+                              </button>
+                            )
+                          ) : socialActions.incomingRequest ? (
+                            socialActions.onAcceptFriend && (
+                              <button
+                                type="button"
+                                disabled={Boolean(socialActions.busyAction)}
+                                onClick={socialActions.onAcceptFriend}
+                                title="Accept Friend Request"
+                                aria-label="Accept Friend Request"
+                                className="w-8 h-8 rounded-lg bg-white text-black hover:bg-neutral-200 border border-white flex items-center justify-center transition-colors cursor-pointer disabled:opacity-50"
+                              >
+                                <Check className="w-4 h-4" />
+                              </button>
+                            )
+                          ) : socialActions.outgoingRequest ? (
+                            socialActions.onCancelFriend && (
+                              <button
+                                type="button"
+                                disabled={Boolean(socialActions.busyAction)}
+                                onClick={socialActions.onCancelFriend}
+                                title="Pending Friend Request (click to cancel)"
+                                aria-label="Cancel Friend Request"
+                                className="w-8 h-8 rounded-lg bg-white/[0.08] hover:bg-white/[0.15] border border-white/15 text-amber-300 hover:text-white flex items-center justify-center transition-colors cursor-pointer disabled:opacity-50"
+                              >
+                                <UserMinus className="w-4 h-4" />
+                              </button>
+                            )
+                          ) : (
+                            socialActions.onAddFriend && (
+                              <button
+                                type="button"
+                                disabled={!socialActions.friendAllowed || Boolean(socialActions.busyAction)}
+                                onClick={socialActions.onAddFriend}
+                                title={
+                                  socialActions.friendAllowed
+                                    ? 'Send Friend Request'
+                                    : socialActions.friendReason || 'Not accepting friend requests'
+                                }
+                                aria-label="Send Friend Request"
+                                className={`w-8 h-8 rounded-lg border flex items-center justify-center transition-colors ${
+                                  socialActions.friendAllowed
+                                    ? 'bg-white/[0.06] hover:bg-white/[0.14] border-white/12 text-white/85 hover:text-white cursor-pointer'
+                                    : 'bg-white/[0.03] border-white/10 text-white/35 cursor-not-allowed'
+                                }`}
+                              >
+                                <UserPlus className="w-4 h-4" />
+                              </button>
+                            )
+                          )}
+                        </>
+                      ) : (
+                        onSwitchAccount && (
+                          <button
+                            type="button"
+                            onClick={onSwitchAccount}
+                            title="Switch Account"
+                            aria-label="Switch Account"
+                            className="w-8 h-8 rounded-lg bg-white/[0.06] hover:bg-white/[0.14] border border-white/12 text-white/80 hover:text-white flex items-center justify-center transition-colors cursor-pointer"
+                          >
+                            <ArrowLeftRight className="w-4 h-4" />
+                          </button>
+                        )
+                      )}
+
+                      <button
+                        type="button"
+                        onClick={handleCopyHandle}
+                        title={copiedHandle ? 'Copied @username!' : 'Copy @username'}
+                        aria-label="Copy username"
+                        className="w-8 h-8 rounded-lg bg-white/[0.06] hover:bg-white/[0.14] border border-white/12 text-white/80 hover:text-white flex items-center justify-center transition-colors cursor-pointer"
+                      >
+                        {copiedHandle ? (
+                          <Check className="w-4 h-4 text-emerald-300" />
+                        ) : (
+                          <Link2 className="w-4 h-4" />
+                        )}
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => setMoreMenuOpen((v) => !v)}
+                        title="More options"
+                        aria-label="More options"
+                        aria-expanded={moreMenuOpen}
+                        className="w-8 h-8 rounded-lg bg-white/[0.06] hover:bg-white/[0.14] border border-white/12 text-white/80 hover:text-white flex items-center justify-center transition-colors cursor-pointer"
+                      >
+                        <MoreHorizontal className="w-4 h-4" />
+                      </button>
+
+                      {moreMenuOpen && (
+                        <div className="absolute right-0 top-10 z-50 w-48 discord-glass-popover rounded-xl p-1.5 shadow-2xl space-y-0.5">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              handleCopyUserId();
+                              setMoreMenuOpen(false);
+                            }}
+                            className="w-full px-2.5 py-1.5 rounded-lg text-left text-xs font-medium text-white/85 hover:text-white hover:bg-white/[0.1] flex items-center gap-2 transition-colors cursor-pointer"
+                          >
+                            <Copy className="w-3.5 h-3.5 text-white/60" />
+                            <span>{copiedId ? 'Copied ID!' : 'Copy User ID'}</span>
+                          </button>
+                          {isOwnProfile && onEditProfile && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setMoreMenuOpen(false);
+                                onEditProfile('identity');
+                              }}
+                              className="w-full px-2.5 py-1.5 rounded-lg text-left text-xs font-medium text-white/85 hover:text-white hover:bg-white/[0.1] flex items-center gap-2 transition-colors cursor-pointer"
+                            >
+                              <Pencil className="w-3.5 h-3.5 text-white/60" />
+                              <span>Edit Profile</span>
+                            </button>
+                          )}
+                          {onSwitchAccount && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setMoreMenuOpen(false);
+                                onSwitchAccount();
+                              }}
+                              className="w-full px-2.5 py-1.5 rounded-lg text-left text-xs font-medium text-white/85 hover:text-white hover:bg-white/[0.1] flex items-center gap-2 transition-colors cursor-pointer"
+                            >
+                              <ArrowLeftRight className="w-3.5 h-3.5 text-white/60" />
+                              <span>Switch Account</span>
+                            </button>
+                          )}
+                          {socialActions && !socialActions.isBlocked && socialActions.onBlock && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setMoreMenuOpen(false);
+                                socialActions.onBlock?.();
+                              }}
+                              className="w-full px-2.5 py-1.5 rounded-lg text-left text-xs font-medium text-rose-300 hover:bg-rose-500/15 flex items-center gap-2 transition-colors cursor-pointer"
+                            >
+                              <Ban className="w-3.5 h-3.5" />
+                              <span>Block User</span>
+                            </button>
+                          )}
+                          {socialActions && socialActions.isBlocked && socialActions.onUnblock && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setMoreMenuOpen(false);
+                                socialActions.onUnblock?.();
+                              }}
+                              className="w-full px-2.5 py-1.5 rounded-lg text-left text-xs font-medium text-emerald-300 hover:bg-emerald-500/15 flex items-center gap-2 transition-colors cursor-pointer"
+                            >
+                              <ShieldOff className="w-3.5 h-3.5" />
+                              <span>Unblock User</span>
+                            </button>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Inline Social Banners (Incoming Request / Blocked / Errors) */}
+                {socialActions &&
+                  (socialActions.incomingRequest ||
+                    socialActions.isBlocked ||
+                    socialActions.actionError) && (
+                    <div className="relative z-10 flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-white/[0.05] border border-white/10">
+                      {socialActions.incomingRequest && (
+                        <>
+                          <span className="text-xs text-white/80">
+                            {cleanDisplayName} sent you a friend request
+                          </span>
+                          <div className="flex items-center gap-1.5">
+                            {socialActions.onAcceptFriend && (
+                              <button
+                                type="button"
+                                disabled={Boolean(socialActions.busyAction)}
+                                onClick={socialActions.onAcceptFriend}
+                                className="h-7 px-3 rounded-lg bg-white text-black hover:bg-neutral-200 text-xs font-semibold cursor-pointer"
+                              >
+                                Accept
+                              </button>
+                            )}
+                            {socialActions.onDeclineFriend && (
+                              <button
+                                type="button"
+                                disabled={Boolean(socialActions.busyAction)}
+                                onClick={socialActions.onDeclineFriend}
+                                className="h-7 px-3 rounded-lg bg-white/[0.08] hover:bg-white/[0.15] text-xs font-semibold text-white/80 cursor-pointer"
+                              >
+                                Ignore
+                              </button>
+                            )}
+                          </div>
+                        </>
+                      )}
+                      {socialActions.isBlocked && (
+                        <>
+                          <span className="text-xs text-rose-200/90">
+                            You have blocked this user
+                          </span>
+                          {socialActions.onUnblock && (
+                            <button
+                              type="button"
+                              disabled={Boolean(socialActions.busyAction)}
+                              onClick={socialActions.onUnblock}
+                              className="h-7 px-3 rounded-lg bg-white/[0.1] hover:bg-white/[0.2] text-xs font-semibold text-white cursor-pointer"
+                            >
+                              Unblock
+                            </button>
+                          )}
+                        </>
+                      )}
+                      {socialActions.actionError && (
+                        <p className="text-xs font-medium text-rose-300 w-full">
+                          {socialActions.actionError}
+                        </p>
+                      )}
+                    </div>
+                  )}
+
+                {/* 2-Column Bento Grid */}
+                <div className="relative z-10 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {/* 1. Links */}
+                  <section aria-label="Links" className={bentoTileClass}>
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 text-xs font-semibold text-white/80">
+                        <Link2 className="w-3.5 h-3.5 text-white/55" />
+                        <span>Links</span>
+                      </div>
+                      {profileLinks.length > 0 ? (
+                        <button
+                          type="button"
+                          onClick={() => setAllLinksModalOpen(true)}
+                          className="text-[11px] font-medium text-white/55 hover:text-white transition-colors inline-flex items-center gap-1 cursor-pointer"
+                        >
+                          <span>View all</span>
+                          <span aria-hidden="true">→</span>
+                        </button>
+                      ) : isOwnProfile && onEditProfile ? (
+                        <button
+                          type="button"
+                          onClick={() => onEditProfile('links-widgets')}
+                          className="text-[11px] font-medium text-white/55 hover:text-white transition-colors cursor-pointer"
+                        >
+                          + Add
+                        </button>
+                      ) : null}
+                    </div>
+
+                    {profileLinks.length > 0 ? (
+                      <div className="flex items-center gap-2 flex-wrap">
+                        {profileLinks.slice(0, 4).map((lnk) => (
+                          <Tooltip
+                            key={lnk.id}
+                            content={`${lnk.label} · ${getCleanLinkHost(lnk.url)}`}
+                            side="top"
+                          >
+                            <a
+                              href={lnk.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              aria-label={lnk.label}
+                              className="w-11 h-9 rounded-lg bg-white/[0.06] hover:bg-white/[0.15] border border-white/10 hover:border-white/25 flex items-center justify-center transition-colors"
+                            >
+                              {renderPlatformIcon(lnk.platform)}
+                            </a>
+                          </Tooltip>
+                        ))}
+                      </div>
+                    ) : (
+                      <p className="text-xs text-white/40 py-1">No links added yet</p>
+                    )}
+                  </section>
+
+                  {/* 2. Badges */}
+                  <section aria-label="Badges" className={bentoTileClass}>
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 text-xs font-semibold text-white/80">
+                        <Shield className="w-3.5 h-3.5 text-white/55" />
+                        <span>Badges</span>
+                      </div>
+                    </div>
+
+                    {equippedBadges.length > 0 || profile.verified || profile.isBot || resolvedRank ? (
+                      <div className="flex items-center gap-2 flex-wrap">
+                        {profile.verified && (
+                          <span className="w-9 h-9 rounded-full bg-white/[0.06] border border-white/10 flex items-center justify-center">
+                            <VerifiedBadgeInline verified size="sm" />
+                          </span>
+                        )}
+                        {profile.isBot && (
+                          <span className="px-2 h-9 rounded-full bg-white/[0.06] border border-white/10 flex items-center justify-center">
+                            <BotBadgeInline isBot compact />
+                          </span>
+                        )}
+                        {resolvedRank && (
+                          <span className="px-2.5 h-9 rounded-full bg-white/[0.06] border border-white/10 flex items-center justify-center">
+                            <RankBadgeInline rank={resolvedRank} compact />
+                          </span>
+                        )}
+                        {equippedBadges.map((badge) => (
+                          <Tooltip key={badge.id} content={badge.name} side="top">
+                            <span className="w-9 h-9 rounded-full bg-white/[0.06] border border-white/10 flex items-center justify-center hover:border-white/25 transition-colors">
+                              <img
+                                src={badge.imageUrl}
+                                alt={badge.name}
+                                referrerPolicy="no-referrer"
+                                draggable={false}
+                                className="w-4 h-4 object-contain"
+                              />
+                            </span>
+                          </Tooltip>
+                        ))}
+                      </div>
+                    ) : (
+                      <p className="text-xs text-white/40 py-1">No badges equipped</p>
+                    )}
+                  </section>
+
+                  {/* 3. Profile Music */}
+                  <section aria-label="Profile Music" className={bentoTileClass}>
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 text-xs font-semibold text-white/80">
+                        <Music2 className="w-3.5 h-3.5 text-white/55" />
+                        <span>Profile Music</span>
+                      </div>
+                      {profile.profileMusicUrl ? (
+                        <button
+                          type="button"
+                          onClick={() => setMusicMuted((m) => !m)}
+                          aria-label={musicMuted ? 'Unmute music' : 'Mute music'}
+                          className="w-6 h-6 rounded-md text-white/50 hover:text-white hover:bg-white/[0.08] flex items-center justify-center transition-colors cursor-pointer"
+                        >
+                          {musicMuted ? (
+                            <VolumeX className="w-3.5 h-3.5" />
+                          ) : (
+                            <Volume2 className="w-3.5 h-3.5" />
+                          )}
+                        </button>
+                      ) : isOwnProfile && onEditProfile ? (
+                        <button
+                          type="button"
+                          onClick={() => onEditProfile('appearance')}
+                          className="text-[11px] font-medium text-white/55 hover:text-white transition-colors cursor-pointer"
+                        >
+                          + Add
+                        </button>
+                      ) : null}
+                    </div>
+
+                    {profile.profileMusicUrl ? (
+                      <div className="flex items-center gap-3">
+                        <audio
+                          ref={musicAudioRef}
+                          src={profile.profileMusicUrl}
+                          loop
+                          preload="metadata"
+                          onTimeUpdate={(e) => setMusicTime(e.currentTarget.currentTime)}
+                          onLoadedMetadata={(e) => setMusicDuration(e.currentTarget.duration || 0)}
+                          onPlay={() => setMusicPlaying(true)}
+                          onPause={() => setMusicPlaying(false)}
+                        />
+                        <div className="w-11 h-11 rounded-lg bg-white/[0.06] border border-white/10 flex items-center justify-center shrink-0">
+                          <Music2 className="w-5 h-5 text-white/55" />
+                        </div>
+                        <div className="min-w-0 flex-1 space-y-1">
+                          <div>
+                            <p className="text-xs font-semibold text-white truncate leading-tight">
+                              {profile.profileMusicTitle?.trim() || 'Profile Theme'}
+                            </p>
+                            <p className="text-[11px] text-white/50 truncate leading-tight mt-0.5">
+                              {profile.profileMusicArtist?.trim() || 'Profile Music'}
+                            </p>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <input
+                              type="range"
+                              min={0}
+                              max={musicDuration > 0 ? musicDuration : 1}
+                              step={0.1}
+                              value={Math.min(musicTime, musicDuration || 0)}
+                              aria-label="Seek profile music"
+                              onChange={(e) => {
+                                const next = Number(e.target.value);
+                                setMusicTime(next);
+                                if (musicAudioRef.current) {
+                                  musicAudioRef.current.currentTime = next;
+                                }
+                              }}
+                              className="flex-1 h-1 accent-white bg-white/15 rounded-full cursor-pointer"
+                            />
+                            <span className="text-[10px] text-white/45 tabular-nums shrink-0">
+                              {formatMusicTime(musicTime)}
+                            </span>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={toggleProfileMusic}
+                          aria-label={musicPlaying ? 'Pause profile music' : 'Play profile music'}
+                          className="w-9 h-9 rounded-full bg-white/[0.1] hover:bg-white text-white hover:text-black flex items-center justify-center shrink-0 transition-colors cursor-pointer"
+                        >
+                          {musicPlaying ? (
+                            <Pause className="w-3.5 h-3.5 fill-current" />
+                          ) : (
+                            <Play className="w-3.5 h-3.5 fill-current ml-0.5" />
+                          )}
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="flex items-center gap-3 opacity-65">
+                        <div className="w-11 h-11 rounded-lg bg-white/[0.04] border border-white/10 flex items-center justify-center shrink-0">
+                          <Music2 className="w-5 h-5 text-white/35" />
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <p className="text-xs font-medium text-white/60 truncate">
+                            No track selected
+                          </p>
+                          <p className="text-[11px] text-white/35 truncate">
+                            Profile Music
+                          </p>
+                        </div>
+                      </div>
+                    )}
+                  </section>
+
+                  {/* 4. Roles */}
+                  <section aria-label="Roles" className={bentoTileClass}>
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 text-xs font-semibold text-white/80">
+                        <Users className="w-3.5 h-3.5 text-white/55" />
+                        <span>Roles</span>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {assignedRoles.map((role) => {
+                        const allowed = Boolean(
+                          canManageRoles &&
+                            onToggleRole &&
+                            (canToggleRole ? canToggleRole(role) : true),
+                        );
+                        const pres = buildRoleNamePresentation(role);
+                        return (
+                          <span
+                            key={role.id}
+                            style={{
+                              borderColor: hexToRgba(role.colorStart, 0.35),
+                              backgroundColor: hexToRgba(role.colorStart, 0.12),
+                            }}
+                            className="px-2.5 py-1 rounded-full text-xs font-medium inline-flex items-center gap-1.5 border"
+                          >
+                            <span
+                              className="w-2 h-2 rounded-full shrink-0"
+                              style={{ backgroundColor: role.colorStart }}
+                            />
+                            <RoleIconGlyph
+                              icon={role.icon}
+                              color={role.colorStart}
+                              className="w-3 h-3 shrink-0"
+                            />
+                            <span className={pres.className} style={pres.style}>
+                              {role.name}
+                            </span>
+                            {allowed ? (
+                              <button
+                                type="button"
+                                onClick={() => onToggleRole?.(role.id)}
+                                title={`Remove ${role.name}`}
+                                aria-label={`Remove ${role.name}`}
+                                className="ml-0.5 w-3.5 h-3.5 rounded-full hover:bg-white/15 text-white/60 hover:text-white inline-flex items-center justify-center transition-colors cursor-pointer"
+                              >
+                                <X className="w-2.5 h-2.5" />
+                              </button>
+                            ) : canManageRoles ? (
+                              <span
+                                title={`Locked: "${role.name}" is ranked equal to or above your highest role`}
+                                className="text-white/45 inline-flex items-center"
+                              >
+                                <Lock className="w-2.5 h-2.5" />
+                              </span>
+                            ) : null}
+                          </span>
+                        );
+                      })}
+
+                      {assignableRoles.length > 0 && onToggleRole && (
+                        <div ref={roleDropdownRef} className="relative shrink-0">
+                          <button
+                            ref={roleTriggerRef}
+                            type="button"
+                            aria-expanded={roleDropdownOpen}
+                            aria-haspopup="menu"
+                            aria-label="Add or manage roles"
+                            onClick={() => setRoleDropdownOpen((v) => !v)}
+                            className="w-7 h-7 rounded-full bg-white/[0.07] hover:bg-white/[0.16] border border-white/12 text-white/80 hover:text-white flex items-center justify-center transition-colors cursor-pointer"
+                          >
+                            <Plus className="w-3.5 h-3.5" />
+                          </button>
+                          {renderRolePickerPortal()}
+                        </div>
+                      )}
+
+                      {assignedRoles.length === 0 && assignableRoles.length === 0 && (
+                        <p className="text-xs text-white/40 py-0.5">No server roles</p>
+                      )}
+                    </div>
+                  </section>
+
+                  {/* 5. Profile Gallery */}
+                  <section aria-label="Profile Gallery" className={bentoTileClass}>
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 text-xs font-semibold text-white/80">
+                        <Images className="w-3.5 h-3.5 text-white/55" />
+                        <span>Profile Gallery</span>
+                      </div>
+                      {profileGallery.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => setLightboxIndex(0)}
+                          className="text-[11px] font-medium text-white/55 hover:text-white transition-colors inline-flex items-center gap-1 cursor-pointer"
+                        >
+                          <span>View all</span>
+                          <span aria-hidden="true">→</span>
+                        </button>
+                      )}
+                    </div>
+
+                    {profileGallery.length > 0 || (isOwnProfile && onEditProfile) ? (
+                      <div className="grid grid-cols-4 gap-2">
+                        {gallerySlots.map((item, idx) => {
+                          const extraCount =
+                            idx === gallerySlots.length - 1 &&
+                            profileGallery.length > gallerySlots.length
+                              ? profileGallery.length - gallerySlots.length
+                              : 0;
+                          return (
+                            <button
+                              key={item.id}
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setLightboxIndex(idx);
+                              }}
+                              title={item.caption || `View gallery image ${idx + 1}`}
+                              className="relative aspect-square rounded-lg overflow-hidden border border-white/12 bg-black/50 group cursor-pointer"
+                            >
+                              <img
+                                src={item.url}
+                                alt={item.caption || `Gallery photo ${idx + 1}`}
+                                referrerPolicy="no-referrer"
+                                className="w-full h-full object-cover transition-transform duration-200 group-hover:scale-105"
+                              />
+                              {extraCount > 0 && (
+                                <div className="absolute inset-0 bg-black/65 flex items-center justify-center text-xs font-bold text-white tabular-nums">
+                                  +{extraCount}
+                                </div>
+                              )}
+                            </button>
+                          );
+                        })}
+                        {isOwnProfile && onEditProfile && (
+                          <button
+                            type="button"
+                            onClick={() => onEditProfile('gallery')}
+                            title="Add gallery photo"
+                            aria-label="Add gallery photo"
+                            className="aspect-square rounded-lg border border-dashed border-white/22 hover:border-white/50 bg-white/[0.02] hover:bg-white/[0.07] flex items-center justify-center text-white/50 hover:text-white transition-colors cursor-pointer"
+                          >
+                            <Plus className="w-4 h-4" />
+                          </button>
+                        )}
+                      </div>
+                    ) : (
+                      <p className="text-xs text-white/40 py-1">No gallery photos yet</p>
+                    )}
+                  </section>
+
+                  {/* 6. About Me */}
+                  <section aria-label="About Me" className={bentoTileClass}>
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 text-xs font-semibold text-white/80">
+                        <FileText className="w-3.5 h-3.5 text-white/55" />
+                        <span>About Me</span>
+                      </div>
+                    </div>
+
+                    {!profile.aboutMe.trim() ? (
+                      <p className="text-xs text-white/40">
+                        No bio added yet.
+                      </p>
+                    ) : (
+                      <div className="space-y-2">
+                        {bioText && (
+                          <p className="text-xs text-white/82 whitespace-pre-wrap break-words leading-relaxed max-h-24 overflow-y-auto pr-0.5">
+                            {bioText}
+                          </p>
+                        )}
+                        {bioSpotifyEmbeds.length > 0 && (
+                          <div className="space-y-1.5">
+                            {bioSpotifyEmbeds.map((embed) => (
+                              <div
+                                key={`${embed.type}_${embed.id}`}
+                                className="rounded-lg overflow-hidden border border-[#1DB954]/30 bg-black/70"
+                              >
+                                <iframe
+                                  title={`Spotify ${embed.type}`}
+                                  src={embed.embedUrl}
+                                  width="100%"
+                                  height={embed.height}
+                                  allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
+                                  loading="lazy"
+                                  className="block w-full border-0 bg-[#121212]"
+                                />
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </section>
+
+                  {/* 7. Profile Views */}
+                  <section aria-label="Profile Views" className={bentoTileClass}>
+                    <div className="flex items-center gap-2 text-xs font-semibold text-white/65">
+                      <Eye className="w-3.5 h-3.5 text-white/50" />
+                      <span>Profile Views</span>
+                    </div>
+                    <p
+                      title={
+                        typeof profileViewsCount === 'number'
+                          ? `${profileViewsCount.toLocaleString()} profile views`
+                          : undefined
+                      }
+                      className="text-base font-bold text-white tabular-nums"
+                    >
+                      {formatCompactCount(profileViewsCount ?? 0)}
+                    </p>
+                  </section>
+
+                  {/* 8. Member Since */}
+                  <section aria-label="Member Since" className={bentoTileClass}>
+                    <div className="flex items-center gap-2 text-xs font-semibold text-white/65">
+                      <Calendar className="w-3.5 h-3.5 text-white/50" />
+                      <span>Member Since</span>
+                    </div>
+                    <p className="text-base font-bold text-white">
+                      {memberSinceLabel}
+                    </p>
+                  </section>
+                </div>
+
+                {/* Custom Widgets (when configured) */}
+                {visibleWidgets.length > 0 && (
+                  <div className="relative z-10 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {visibleWidgets.map((widget) => renderWidgetItem(widget))}
+                  </div>
+                )}
+
+                {/* Mutual Servers (when viewing another user) */}
+                {socialActions?.mutualServerNames && (
+                  <div className={`relative z-10 ${bentoTileClass}`}>
+                    <p className="text-xs font-semibold text-white/75 tabular-nums">
+                      Mutual Servers ({socialActions.mutualServerNames.length})
+                    </p>
+                    {socialActions.mutualServerNames.length > 0 ? (
+                      <p className="text-xs text-white/70 leading-snug break-words">
+                        {socialActions.mutualServerNames.join(', ')}
+                      </p>
+                    ) : (
+                      <p className="text-xs text-white/40">No mutual servers</p>
+                    )}
+                  </div>
+                )}
+
+                {footerContent && (
+                  <div className="relative z-10 pt-2 border-t border-white/10">
+                    {footerContent}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <ProfileFrameOverlay frame={activeFrame} order="front" targetWidth={targetWidth} />
+          </div>
+        </div>
+
+        {belowCenterContent}
+
+        {/* View All Links Modal */}
+        {allLinksModalOpen &&
+          typeof document !== 'undefined' &&
+          createPortal(
+            <div
+              onClick={() => setAllLinksModalOpen(false)}
+              role="dialog"
+              aria-modal="true"
+              aria-label="Profile Links"
+              className="fixed inset-0 z-[140] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4"
+            >
+              <div
+                onClick={(e) => e.stopPropagation()}
+                className="discord-glass-popover w-full max-w-[380px] rounded-2xl p-4 space-y-3 shadow-2xl"
+              >
+                <div className="flex items-center justify-between gap-2 pb-2 border-b border-white/10">
+                  <div className="flex items-center gap-2">
+                    <Link2 className="w-4 h-4 text-white/70" />
+                    <h3 className="text-sm font-bold text-white">
+                      {cleanDisplayName}&apos;s Links
+                    </h3>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setAllLinksModalOpen(false)}
+                    aria-label="Close links"
+                    className="w-7 h-7 rounded-lg text-white/60 hover:text-white hover:bg-white/[0.08] flex items-center justify-center cursor-pointer"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+                <div className="space-y-1.5 max-h-[320px] overflow-y-auto pr-0.5">
                   {profileLinks.map((lnk) => (
                     <a
                       key={lnk.id}
                       href={lnk.url}
                       target="_blank"
                       rel="noopener noreferrer"
-                      title={lnk.url}
-                      className="flex items-center gap-2 px-2 py-1.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.14] border border-white/10 hover:border-white/28 transition-colors group"
+                      className="flex items-center gap-2.5 px-2.5 py-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.14] border border-white/10 hover:border-white/25 transition-colors group"
                     >
-                      <span className="w-7 h-7 rounded-md bg-black/45 border border-white/10 flex items-center justify-center shrink-0">
+                      <span className="w-8 h-8 rounded-lg bg-black/45 border border-white/10 flex items-center justify-center shrink-0">
                         {renderPlatformIcon(lnk.platform)}
                       </span>
                       <div className="min-w-0 flex-1">
-                        <p className="text-xs font-semibold text-white/95 group-hover:text-white truncate leading-tight">
+                        <p className="text-xs font-semibold text-white truncate">
                           {lnk.label}
                         </p>
-                        <p className="text-[10px] text-white/45 truncate mt-0.5">
+                        <p className="text-[11px] text-white/45 truncate">
                           {getCleanLinkHost(lnk.url)}
                         </p>
                       </div>
-                      <ExternalLink className="w-3 h-3 text-white/40 group-hover:text-white/80 shrink-0 transition-colors" />
+                      <ExternalLink className="w-3.5 h-3.5 text-white/40 group-hover:text-white/80 shrink-0" />
                     </a>
                   ))}
                 </div>
               </div>
-            </div>
-          </div>
-        </aside>
-      )}
+            </div>,
+            document.body,
+          )}
+      {renderGalleryLightbox()}
+      </div>
+    );
+  }
 
-      {/* Center Main Profile Card */}
-      <div
-        className={
-          isFull
-            ? 'order-1 md:order-2 w-full max-w-[308px] shrink-0 overflow-visible'
-            : 'w-full overflow-visible'
-        }
-      >
+  return (
+    <div className="w-full overflow-visible">
+      {/* Center Main Profile Card (Compact Sidebar / Settings Preview Layout) */}
+      <div className="w-full overflow-visible">
         <div
           className="relative overflow-visible w-full"
           style={{
@@ -1532,178 +2774,7 @@ export function ProfileCard({
         {belowCenterContent}
       </div>
 
-      {/* Right Widgets Section (Full Profile) */}
-      {hasRightWidgets && (
-        <aside
-          aria-label="Profile widgets"
-          className="order-3 w-full max-w-[308px] md:w-[258px] shrink-0"
-          style={isFull && extraTop > 0 ? { marginTop: `${extraTop}px` } : undefined}
-        >
-          <div
-            className="mac-glass rounded-xl overflow-hidden border border-white/15 relative shadow-2xl"
-            style={themedOuterStyle}
-          >
-            {profile.profileBgUrl && (
-              <div className="pointer-events-none absolute inset-0 z-0 overflow-hidden bg-transparent">
-                <img
-                  src={profile.profileBgUrl}
-                  alt=""
-                  aria-hidden="true"
-                  referrerPolicy="no-referrer"
-                  draggable={false}
-                  className="w-full h-full object-cover pointer-events-none opacity-45"
-                  style={{
-                    transform: `translate(${profile.profileBgCrop.x}%, ${profile.profileBgCrop.y}%) scale(${profile.profileBgCrop.scale})`,
-                    transformOrigin: 'center center',
-                  }}
-                />
-              </div>
-            )}
-            <div className="relative z-10 p-3">
-              <div
-                style={themedInnerStyle}
-                className={`rounded-lg border p-2.5 space-y-2 ${
-                  profileTheme
-                    ? ''
-                    : profile.profileBgUrl
-                      ? 'bg-black/65 border-white/15'
-                      : 'bg-black/40 border-white/[0.08]'
-                }`}
-              >
-                <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-white/10">
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-white/65">
-                    Widgets
-                  </p>
-                  <span className="text-[10px] font-semibold text-white/45 tabular-nums">
-                    {visibleWidgets.length}
-                  </span>
-                </div>
-                <div className="space-y-2 max-h-[380px] overflow-y-auto pr-0.5">
-                  {visibleWidgets.map((widget) => renderWidgetItem(widget))}
-                </div>
-              </div>
-            </div>
-          </div>
-        </aside>
-      )}
-
-      {/* Fullscreen Profile Gallery Lightbox */}
-      {lightboxIndex !== null &&
-        profileGallery[lightboxIndex] &&
-        typeof document !== 'undefined' &&
-        createPortal(
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="Profile gallery viewer"
-            onClick={(e) => {
-              e.stopPropagation();
-              setLightboxIndex(null);
-            }}
-            className="fixed inset-0 z-[140] bg-black/90 backdrop-blur-md flex flex-col items-center justify-between p-4 sm:p-6"
-          >
-            <div
-              onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-4xl flex items-center justify-between gap-3 text-white"
-            >
-              <div className="min-w-0">
-                <p className="text-sm font-semibold truncate">
-                  {String(profile.displayName ?? '').trim() || profile.username} · Gallery
-                </p>
-                <p className="text-xs text-white/55 tabular-nums">
-                  {lightboxIndex + 1} / {profileGallery.length}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setLightboxIndex(null)}
-                aria-label="Close gallery"
-                className="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 border border-white/20 text-white flex items-center justify-center transition-colors cursor-pointer shrink-0"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div
-              onClick={(e) => e.stopPropagation()}
-              className="relative flex-1 w-full max-w-4xl min-h-0 flex items-center justify-center my-3"
-            >
-              {profileGallery.length > 1 && (
-                <button
-                  type="button"
-                  onClick={() =>
-                    setLightboxIndex(
-                      (lightboxIndex - 1 + profileGallery.length) % profileGallery.length,
-                    )
-                  }
-                  aria-label="Previous image"
-                  className="absolute left-1 sm:left-2 z-10 w-10 h-10 rounded-full bg-black/70 hover:bg-black border border-white/20 text-white flex items-center justify-center transition-colors cursor-pointer"
-                >
-                  <ChevronLeft className="w-5 h-5" />
-                </button>
-              )}
-
-              <img
-                src={profileGallery[lightboxIndex].url}
-                alt={
-                  profileGallery[lightboxIndex].caption ||
-                  `Gallery photo ${lightboxIndex + 1}`
-                }
-                referrerPolicy="no-referrer"
-                className="max-w-full max-h-full rounded-xl object-contain border border-white/10 shadow-2xl"
-              />
-
-              {profileGallery.length > 1 && (
-                <button
-                  type="button"
-                  onClick={() =>
-                    setLightboxIndex((lightboxIndex + 1) % profileGallery.length)
-                  }
-                  aria-label="Next image"
-                  className="absolute right-1 sm:right-2 z-10 w-10 h-10 rounded-full bg-black/70 hover:bg-black border border-white/20 text-white flex items-center justify-center transition-colors cursor-pointer"
-                >
-                  <ChevronRight className="w-5 h-5" />
-                </button>
-              )}
-            </div>
-
-            <div
-              onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-4xl flex flex-col items-center gap-3"
-            >
-              {profileGallery[lightboxIndex].caption && (
-                <p className="text-sm text-white/85 text-center max-w-xl">
-                  {profileGallery[lightboxIndex].caption}
-                </p>
-              )}
-              {profileGallery.length > 1 && (
-                <div className="flex items-center gap-1.5 overflow-x-auto max-w-full pb-1">
-                  {profileGallery.map((thumb, tIdx) => (
-                    <button
-                      key={thumb.id}
-                      type="button"
-                      onClick={() => setLightboxIndex(tIdx)}
-                      aria-label={`View image ${tIdx + 1}`}
-                      className={`w-12 h-12 rounded-lg overflow-hidden border shrink-0 transition-all cursor-pointer ${
-                        tIdx === lightboxIndex
-                          ? 'border-white scale-105'
-                          : 'border-white/20 opacity-60 hover:opacity-100'
-                      }`}
-                    >
-                      <img
-                        src={thumb.url}
-                        alt=""
-                        referrerPolicy="no-referrer"
-                        className="w-full h-full object-cover"
-                      />
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>,
-          document.body,
-        )}
+      {renderGalleryLightbox()}
     </div>
   );
 }

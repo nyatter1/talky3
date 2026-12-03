@@ -5498,7 +5498,7 @@ export function AppShellPage({
                               transition={openAnim.transition}
                               onClick={(e) => e.stopPropagation()}
                               style={{ willChange: 'transform, opacity' }}
-                              className="w-fit max-w-[min(860px,calc(100vw-1.5rem))] relative"
+                              className="w-full max-w-[660px] relative"
                             >
                             <ProfileCard
                               layout="full"
@@ -5510,6 +5510,23 @@ export function AppShellPage({
                               customStatusText={selectedMemberPresence?.customStatusText}
                               customStatusEmoji={selectedMemberPresence?.customStatusEmoji}
                               profileViewsCount={profileViewsMap[selectedMember.id]?.totalCount ?? 0}
+                              isOwnProfile={selectedMember.id === user.id}
+                              onEditProfile={
+                                selectedMember.id === user.id
+                                  ? () => {
+                                      setSelectedMemberId(null);
+                                      onOpenSettings('profiles');
+                                    }
+                                  : undefined
+                              }
+                              onSwitchAccount={
+                                selectedMember.id === user.id
+                                  ? () => {
+                                      setSelectedMemberId(null);
+                                      setAccountSwitcherOpen(true);
+                                    }
+                                  : undefined
+                              }
                               onClose={() => setSelectedMemberId(null)}
                               serverRoles={
                                 activeSpace === 'server' ? server.roles : undefined
@@ -5541,34 +5558,6 @@ export function AppShellPage({
                                   : undefined
                               }
                               socialActions={buildSocialActionsForTarget(selectedMember)}
-                              footerContent={
-                                selectedMember.id === user.id ? (
-                                  <div className="flex items-center gap-2">
-                                    <button
-                                      type="button"
-                                      onClick={() => {
-                                        setSelectedMemberId(null);
-                                        onOpenSettings();
-                                      }}
-                                      className="flex-1 h-8 px-3 rounded-lg bg-white text-black hover:bg-neutral-200 text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
-                                    >
-                                      <Pencil className="w-3.5 h-3.5" />
-                                      <span>Edit Profile</span>
-                                    </button>
-                                    <button
-                                      type="button"
-                                      onClick={() => {
-                                        setSelectedMemberId(null);
-                                        setAccountSwitcherOpen(true);
-                                      }}
-                                      className="h-8 px-2.5 rounded-lg bg-white/[0.08] hover:bg-white/[0.15] border border-white/12 text-xs font-semibold text-white/85 hover:text-white inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
-                                    >
-                                      <ArrowLeftRight className="w-3.5 h-3.5" />
-                                      <span>Switch</span>
-                                    </button>
-                                  </div>
-                                ) : undefined
-                              }
                               belowCenterContent={(() => {
                                 const canModerateHierarchy =
                                   selectedMember.id !== user.id &&
