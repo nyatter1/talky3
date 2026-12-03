@@ -1257,7 +1257,7 @@ export function AppShellPage({
               const notif = new Notification(`${authorName} ${titleAction} in #${ch.name}`, {
                 body: previewText.slice(0, 140),
                 silent: true,
-                icon: '/logo.png?v=4',
+                icon: '/logo.png?v=5',
                 tag: msg.id,
               });
               notif.onclick = () => {
@@ -1346,7 +1346,7 @@ export function AppShellPage({
           const notif = new Notification(`${authorName} sent you a Direct Message`, {
             body: previewText,
             silent: true,
-            icon: '/logo.png?v=4',
+            icon: '/logo.png?v=5',
             tag: toastId,
           });
           notif.onclick = () => {
@@ -2783,7 +2783,7 @@ export function AppShellPage({
                   : 'h-0 opacity-0 group-hover:h-5 group-hover:opacity-100'
             }`}
           />
-          <div className="relative w-12 h-12 shrink-0">
+          <div className="relative w-[52px] h-[52px] shrink-0">
             <Tooltip content="Direct Messages" side="right">
               <button
                 type="button"
@@ -2793,17 +2793,13 @@ export function AppShellPage({
                   setServerMenuOpen(false);
                 }}
                 aria-label="Direct Messages"
-                className={`w-12 h-12 flex items-center justify-center transition-all duration-150 cursor-pointer ${
-                  activeSpace === 'dms'
-                    ? 'rounded-[16px] bg-white/[0.16] border border-white/[0.24] shadow-[inset_0_1px_0_rgba(255,255,255,0.22)]'
-                    : 'rounded-[24px] hover:rounded-[16px] bg-white/[0.08] hover:bg-white/[0.14] border border-white/[0.1]'
-                }`}
+                className="w-[52px] h-[52px] bg-transparent border-0 shadow-none flex items-center justify-center transition-transform duration-150 hover:scale-105 active:scale-95 cursor-pointer"
               >
                 <img
-                  src="/logo.png?v=4"
+                  src="/logo.png?v=5"
                   alt="Direct Messages"
                   referrerPolicy="no-referrer"
-                  className="w-8 h-8 object-contain"
+                  className="w-[50px] h-[50px] object-contain drop-shadow-[0_4px_12px_rgba(0,0,0,0.5)]"
                 />
               </button>
             </Tooltip>

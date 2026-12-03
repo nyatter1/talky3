@@ -28,7 +28,7 @@ export default defineConfig(() => {
           scope: '/',
           icons: [
             {
-              src: '/logo.png?v=4',
+              src: '/logo.png?v=5',
               sizes: '512x512',
               type: 'image/png',
               purpose: 'any',

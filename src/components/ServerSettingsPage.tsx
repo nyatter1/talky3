@@ -1364,7 +1364,7 @@ export function ServerSettingsPage({
                       <div className="flex items-center gap-2.5 flex-wrap rounded-lg bg-black/45 border border-white/10 px-3.5 py-3">
                         <div className="w-8 h-8 rounded-full bg-white/10 border border-white/15 overflow-hidden flex items-center justify-center shrink-0">
                           <img
-                            src={user.avatarUrl || '/logo.png?v=4'}
+                            src={user.avatarUrl || '/logo.png?v=5'}
                             alt=""
                             referrerPolicy="no-referrer"
                             className="w-full h-full object-cover"

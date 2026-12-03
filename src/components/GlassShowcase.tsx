@@ -137,7 +137,7 @@ export function GlassShowcase({ userEmail }: { userEmail: string | null }) {
             </div>
             <div className="flex items-center gap-2 text-xs font-medium text-white/75 tracking-wide">
               <img
-                src="/logo.png?v=4"
+                src="/logo.png?v=5"
                 alt=""
                 aria-hidden="true"
                 referrerPolicy="no-referrer"
@@ -307,7 +307,7 @@ export function GlassShowcase({ userEmail }: { userEmail: string | null }) {
       >
         <div className="flex items-center gap-2 text-white/75 font-medium">
           <img
-            src="/logo.png?v=4"
+            src="/logo.png?v=5"
             alt="Talky v3 logo"
             referrerPolicy="no-referrer"
             className="w-4 h-4 object-contain"

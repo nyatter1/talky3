@@ -126,7 +126,7 @@ export function DiscordAuthPage({
           <form onSubmit={handleSubmit} className="space-y-5" noValidate>
             <div className="text-center space-y-1.5 pb-1">
               <img
-                src="/logo.png?v=4"
+                src="/logo.png?v=5"
                 alt="Talky v3 logo"
                 referrerPolicy="no-referrer"
                 className="w-16 h-16 object-contain mx-auto mb-3 drop-shadow-[0_0_16px_rgba(255,255,255,0.28)]"
@@ -240,7 +240,7 @@ export function DiscordAuthPage({
           <form onSubmit={handleSubmit} className="space-y-4" noValidate>
             <div className="text-center pb-1 space-y-1">
               <img
-                src="/logo.png?v=4"
+                src="/logo.png?v=5"
                 alt="Talky v3 logo"
                 referrerPolicy="no-referrer"
                 className="w-14 h-14 object-contain mx-auto mb-2.5"
