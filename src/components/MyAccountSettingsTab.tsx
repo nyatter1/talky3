@@ -47,7 +47,7 @@ interface MyAccountSettingsTabProps {
   globalRanks?: GlobalRank[];
   guildTag: ResolvedGuildTag | null;
   onUserUpdated: (updated: UserProfile) => void;
-  onEditProfile: (subTab?: 'identity' | 'appearance' | 'links-widgets' | 'status-badges') => void;
+  onEditProfile: (subTab?: 'identity' | 'appearance' | 'links-widgets' | 'gallery' | 'status-badges') => void;
   onOpenNameStyles: () => void;
   onOpenDecorations: () => void;
   onOpenSwitchAccounts: () => void;

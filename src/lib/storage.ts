@@ -9,8 +9,10 @@ import {
   type UserProfileTheme,
 } from './userStyles';
 import {
+  normalizeProfileGallery,
   normalizeProfileLinks,
   normalizeProfileWidgets,
+  type ProfileGalleryItem,
   type ProfileLinkItem,
   type ProfileWidgetItem,
 } from './profileExtras';
@@ -125,6 +127,7 @@ export interface UserProfile {
   equippedGuildTagServerId?: string | null;
   profileLinks?: ProfileLinkItem[];
   profileWidgets?: ProfileWidgetItem[];
+  profileGallery?: ProfileGalleryItem[];
   privacy?: UserPrivacySettings;
   isPlatformAdmin?: boolean;
   verified?: boolean;
@@ -402,6 +405,7 @@ export function normalizeUserProfile(raw: Partial<UserProfile> & { id: string })
         : null,
     profileLinks: normalizeProfileLinks(raw.profileLinks),
     profileWidgets: normalizeProfileWidgets(raw.profileWidgets),
+    profileGallery: normalizeProfileGallery(raw.profileGallery),
     privacy: normalizePrivacySettings(raw.privacy),
     isPlatformAdmin: Boolean(raw.isPlatformAdmin),
     verified: Boolean(raw.verified),
@@ -952,6 +956,9 @@ export async function updateUserProfile(
           : null,
       profileLinks: normalizeProfileLinks(updated.profileLinks),
       profileWidgets: normalizeProfileWidgets(updated.profileWidgets),
+      profileGallery: normalizeProfileGallery(
+        updated.profileGallery ?? previousUser.profileGallery,
+      ),
       privacy: normalizePrivacySettings(updated.privacy ?? previousUser.privacy),
       isPlatformAdmin: Boolean(previousUser.isPlatformAdmin),
       verified: Boolean(previousUser.verified),
@@ -991,6 +998,19 @@ export async function updateUserProfile(
       previousUser.profileMusicUrl.includes('res.cloudinary.com')
     ) {
       removeMediaFromRegistryAndCloudinary(previousUser.profileMusicUrl).catch(() => {});
+    }
+
+    const nextGalleryUrls = new Set(
+      (finalUser.profileGallery ?? []).map((item) => item.url),
+    );
+    for (const prevItem of previousUser.profileGallery ?? []) {
+      if (
+        prevItem?.url &&
+        !nextGalleryUrls.has(prevItem.url) &&
+        prevItem.url.includes('res.cloudinary.com')
+      ) {
+        removeMediaFromRegistryAndCloudinary(prevItem.url).catch(() => {});
+      }
     }
 
     return { ok: true, user: finalUser };

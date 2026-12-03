@@ -315,3 +315,63 @@ export function extractSpotifyEmbedsFromBio(
 
   return { cleanText, embeds };
 }
+
+export const MAX_PROFILE_GALLERY = 10;
+
+export interface ProfileGalleryItem {
+  id: string;
+  url: string;
+  caption?: string;
+  createdAt: number;
+}
+
+export function normalizeGalleryImageUrl(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  if (
+    trimmed.startsWith('https://') ||
+    trimmed.startsWith('http://') ||
+    trimmed.startsWith('data:image/')
+  ) {
+    return trimmed;
+  }
+  return null;
+}
+
+export function normalizeProfileGallery(raw: unknown): ProfileGalleryItem[] {
+  const list = Array.isArray(raw)
+    ? raw
+    : raw && typeof raw === 'object'
+      ? Object.values(raw as Record<string, unknown>)
+      : [];
+
+  const out: ProfileGalleryItem[] = [];
+  const seenUrls = new Set<string>();
+  for (let i = 0; i < list.length && out.length < MAX_PROFILE_GALLERY; i++) {
+    const item = list[i] as Partial<ProfileGalleryItem> | null;
+    if (!item || typeof item !== 'object') continue;
+    const url = normalizeGalleryImageUrl(item.url);
+    if (!url || seenUrls.has(url)) continue;
+    seenUrls.add(url);
+    const caption =
+      typeof item.caption === 'string' && item.caption.trim()
+        ? item.caption.trim().slice(0, 80)
+        : '';
+    const createdAt =
+      typeof item.createdAt === 'number' && Number.isFinite(item.createdAt)
+        ? item.createdAt
+        : Date.now();
+    out.push({
+      id:
+        typeof item.id === 'string' && item.id.trim()
+          ? item.id.trim()
+          : `gal_${i}_${Math.random().toString(36).slice(2, 6)}`,
+      url,
+      ...(caption ? { caption } : {}),
+      createdAt,
+    });
+  }
+  return out;
+}
+

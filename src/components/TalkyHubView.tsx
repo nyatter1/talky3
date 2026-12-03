@@ -1,0 +1,293 @@
+import {
+  ArrowLeft,
+  ChevronLeft,
+  ChevronRight,
+  Compass,
+  Gift,
+  ShoppingBag,
+  Trophy,
+} from 'lucide-react';
+import { DEFAULT_STARTING_STARS, type UserProfile } from '../lib/storage';
+import type { CustomAccessoryRecord } from '../lib/customAccessories';
+import type { GlobalBadge } from '../lib/badges';
+import type { GlobalRank } from '../lib/ranks';
+import type { ResolvedGuildTag } from '../lib/guildTags';
+import type { UserProfileViewsRecord } from '../lib/profileViews';
+import { VitroMarketplaceView } from './VitroMarketplaceView';
+import { AdventCalendarView } from './AdventCalendarView';
+import { TalkyLeaderboardsView } from './TalkyLeaderboardsView';
+
+export type TalkyHubSection = 'menu' | 'store' | 'leaderboards' | 'advent';
+
+interface TalkyHubViewProps {
+  section: TalkyHubSection;
+  onChangeSection: (next: TalkyHubSection) => void;
+  user: UserProfile;
+  allUsers: UserProfile[];
+  profileViewsMap: Record<string, UserProfileViewsRecord>;
+  customAccessories: CustomAccessoryRecord[];
+  globalBadges: GlobalBadge[];
+  globalRanks: GlobalRank[];
+  guildTag: ResolvedGuildTag | null;
+  readyAdventCount: number;
+  onUserUpdated: (updated: UserProfile) => void;
+  onOpenMyAccessories: () => void;
+  onInspectProfile: (userId: string) => void;
+  onOpenMobileNav: () => void;
+}
+
+export function TalkyHubView({
+  section,
+  onChangeSection,
+  user,
+  allUsers,
+  profileViewsMap,
+  customAccessories,
+  globalBadges,
+  globalRanks,
+  guildTag,
+  readyAdventCount,
+  onUserUpdated,
+  onOpenMyAccessories,
+  onInspectProfile,
+  onOpenMobileNav,
+}: TalkyHubViewProps) {
+  const userStars =
+    typeof user.stars === 'number' && Number.isFinite(user.stars)
+      ? Math.max(0, Math.floor(user.stars))
+      : DEFAULT_STARTING_STARS;
+  const myViewsCount = profileViewsMap[user.id]?.totalCount ?? 0;
+
+  return (
+    <div className="flex-1 min-h-0 flex flex-col">
+      {/* Top Bar */}
+      <div className="min-h-12 shrink-0 px-3 sm:px-4 pt-[env(safe-area-inset-top)] discord-glass-header flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2 min-w-0">
+          <button
+            type="button"
+            onClick={onOpenMobileNav}
+            aria-label="Open navigation"
+            className="md:hidden w-10 h-10 -ml-1 rounded-lg flex items-center justify-center text-white/80 hover:text-white hover:bg-white/[0.08] shrink-0 cursor-pointer"
+          >
+            <ChevronLeft className="w-5 h-5" />
+          </button>
+
+          {section !== 'menu' ? (
+            <button
+              type="button"
+              onClick={() => onChangeSection('menu')}
+              className="h-8 px-2.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-xs font-medium text-white/85 hover:text-white inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              <span>Talky Hub</span>
+            </button>
+          ) : (
+            <div className="flex items-center gap-2 min-w-0">
+              <Compass className="w-4 h-4 text-white/85 shrink-0" />
+              <span className="text-[15px] font-semibold text-white truncate">
+                Talky Hub
+              </span>
+            </div>
+          )}
+        </div>
+
+        {/* Clean Section Switcher when inside a Hub destination */}
+        {section !== 'menu' && (
+          <div className="flex items-center gap-1 p-1 rounded-lg bg-white/[0.04] border border-white/10 overflow-x-auto no-scrollbar">
+            <button
+              type="button"
+              onClick={() => onChangeSection('store')}
+              className={`h-7 px-2.5 rounded-md text-xs font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                section === 'store'
+                  ? 'bg-white text-black font-semibold'
+                  : 'text-white/65 hover:text-white hover:bg-white/[0.06]'
+              }`}
+            >
+              <ShoppingBag className="w-3.5 h-3.5 shrink-0" />
+              <span>Store</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onChangeSection('leaderboards')}
+              className={`h-7 px-2.5 rounded-md text-xs font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                section === 'leaderboards'
+                  ? 'bg-white text-black font-semibold'
+                  : 'text-white/65 hover:text-white hover:bg-white/[0.06]'
+              }`}
+            >
+              <Trophy className="w-3.5 h-3.5 shrink-0" />
+              <span>Leaderboards</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onChangeSection('advent')}
+              className={`h-7 px-2.5 rounded-md text-xs font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                section === 'advent'
+                  ? 'bg-white text-black font-semibold'
+                  : 'text-white/65 hover:text-white hover:bg-white/[0.06]'
+              }`}
+            >
+              <Gift className="w-3.5 h-3.5 shrink-0" />
+              <span>Advent Calendar</span>
+              {readyAdventCount > 0 && (
+                <span
+                  className={`ml-0.5 text-[10px] font-bold tabular-nums ${
+                    section === 'advent' ? 'text-amber-700' : 'text-amber-300'
+                  }`}
+                >
+                  ({readyAdventCount})
+                </span>
+              )}
+            </button>
+          </div>
+        )}
+      </div>
+
+      {/* Main Content */}
+      <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-6">
+        {section === 'menu' ? (
+          <div className="max-w-4xl mx-auto py-4 sm:py-8 space-y-8">
+            <div className="space-y-2">
+              <h1
+                className="text-2xl sm:text-3xl font-bold tracking-tight text-white text-balance"
+                style={{ fontFamily: 'var(--font-display)' }}
+              >
+                Talky Hub
+              </h1>
+              <p className="text-sm text-white/55">
+                What do you want to view? Pick a destination below.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              {/* Store Button */}
+              <button
+                type="button"
+                onClick={() => onChangeSection('store')}
+                className="group rounded-2xl border border-white/12 bg-white/[0.03] hover:bg-white/[0.07] hover:border-white/30 p-5 text-left flex flex-col justify-between gap-6 transition-all cursor-pointer"
+              >
+                <div className="space-y-3">
+                  <div className="w-11 h-11 rounded-xl bg-white/[0.08] border border-white/12 flex items-center justify-center">
+                    <ShoppingBag className="w-5 h-5 text-white" />
+                  </div>
+                  <div className="space-y-1">
+                    <h2 className="text-base font-bold text-white">Store</h2>
+                    <p className="text-xs text-white/55 leading-relaxed">
+                      Browse Vitro profile accessories, effects, and frames with your Stars.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="pt-3 border-t border-white/[0.08] flex items-center justify-between gap-2 text-xs">
+                  <span className="inline-flex items-center gap-1.5 text-amber-200 font-semibold tabular-nums">
+                    <img src="/stars.png" alt="" className="w-3.5 h-3.5 object-contain" />
+                    <span>{userStars.toLocaleString()} Stars</span>
+                  </span>
+                  <span className="inline-flex items-center gap-1 text-white/60 group-hover:text-white transition-colors">
+                    <span>Open</span>
+                    <ChevronRight className="w-3.5 h-3.5" />
+                  </span>
+                </div>
+              </button>
+
+              {/* Leaderboards Button */}
+              <button
+                type="button"
+                onClick={() => onChangeSection('leaderboards')}
+                className="group rounded-2xl border border-white/12 bg-white/[0.03] hover:bg-white/[0.07] hover:border-white/30 p-5 text-left flex flex-col justify-between gap-6 transition-all cursor-pointer"
+              >
+                <div className="space-y-3">
+                  <div className="w-11 h-11 rounded-xl bg-white/[0.08] border border-white/12 flex items-center justify-center">
+                    <Trophy className="w-5 h-5 text-sky-300" />
+                  </div>
+                  <div className="space-y-1">
+                    <h2 className="text-base font-bold text-white">Leaderboards</h2>
+                    <p className="text-xs text-white/55 leading-relaxed">
+                      See most profile views, who viewed your profile, and top Star holders.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="pt-3 border-t border-white/[0.08] flex items-center justify-between gap-2 text-xs">
+                  <span className="text-white/75 font-medium tabular-nums">
+                    {myViewsCount.toLocaleString()} profile view{myViewsCount === 1 ? '' : 's'}
+                  </span>
+                  <span className="inline-flex items-center gap-1 text-white/60 group-hover:text-white transition-colors">
+                    <span>Open</span>
+                    <ChevronRight className="w-3.5 h-3.5" />
+                  </span>
+                </div>
+              </button>
+
+              {/* Advent Calendar Button */}
+              <button
+                type="button"
+                onClick={() => onChangeSection('advent')}
+                className="group rounded-2xl border border-white/12 bg-white/[0.03] hover:bg-white/[0.07] hover:border-white/30 p-5 text-left flex flex-col justify-between gap-6 transition-all cursor-pointer"
+              >
+                <div className="space-y-3">
+                  <div className="w-11 h-11 rounded-xl bg-white/[0.08] border border-white/12 flex items-center justify-center">
+                    <Gift className="w-5 h-5 text-amber-300" />
+                  </div>
+                  <div className="space-y-1">
+                    <h2 className="text-base font-bold text-white">Advent Calendar</h2>
+                    <p className="text-xs text-white/55 leading-relaxed">
+                      Open daily December doors to unwrap Stars throughout the holiday countdown.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="pt-3 border-t border-white/[0.08] flex items-center justify-between gap-2 text-xs">
+                  <span
+                    className={`font-semibold tabular-nums ${
+                      readyAdventCount > 0 ? 'text-amber-200' : 'text-white/60'
+                    }`}
+                  >
+                    {readyAdventCount > 0
+                      ? `${readyAdventCount} door${readyAdventCount === 1 ? '' : 's'} ready`
+                      : 'Dec 1 – 25, 2026'}
+                  </span>
+                  <span className="inline-flex items-center gap-1 text-white/60 group-hover:text-white transition-colors">
+                    <span>Open</span>
+                    <ChevronRight className="w-3.5 h-3.5" />
+                  </span>
+                </div>
+              </button>
+            </div>
+          </div>
+        ) : section === 'store' ? (
+          <div className="max-w-5xl mx-auto">
+            <VitroMarketplaceView
+              user={user}
+              customAccessories={customAccessories}
+              globalBadges={globalBadges}
+              globalRanks={globalRanks}
+              guildTag={guildTag}
+              onUserUpdated={onUserUpdated}
+              onOpenMyAccessories={onOpenMyAccessories}
+            />
+          </div>
+        ) : section === 'leaderboards' ? (
+          <div className="max-w-4xl mx-auto">
+            <TalkyLeaderboardsView
+              user={user}
+              allUsers={allUsers}
+              profileViewsMap={profileViewsMap}
+              onInspectProfile={onInspectProfile}
+            />
+          </div>
+        ) : (
+          <div className="max-w-6xl mx-auto">
+            <AdventCalendarView
+              user={user}
+              onUserUpdated={onUserUpdated}
+              onOpenStore={() => onChangeSection('store')}
+            />
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

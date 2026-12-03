@@ -165,6 +165,7 @@ async function isUrlReferencedInDatabase(targetUrl: string): Promise<boolean> {
           bannerUrl?: string | null;
           profileBgUrl?: string | null;
           profileMusicUrl?: string | null;
+          profileGallery?: Array<{ url?: string | null }> | Record<string, { url?: string | null }>;
         }
       >;
       for (const u of Object.values(users)) {
@@ -175,6 +176,14 @@ async function isUrlReferencedInDatabase(targetUrl: string): Promise<boolean> {
           u?.profileMusicUrl === targetUrl
         ) {
           return true;
+        }
+        if (u?.profileGallery) {
+          const items = Array.isArray(u.profileGallery)
+            ? u.profileGallery
+            : Object.values(u.profileGallery);
+          if (items.some((item) => item?.url === targetUrl)) {
+            return true;
+          }
         }
       }
     }
@@ -743,4 +752,25 @@ export async function uploadCustomAccessoryMediaToCloudinary(
     : data.secure_url;
   return { url: optimized, assetType: 'image' };
 }
+
+export async function uploadProfileGalleryImage(
+  file: File,
+  onProgress?: (percent: number) => void,
+): Promise<{ url: string; width?: number; height?: number }> {
+  if (!isSupportedChatImage(file)) {
+    throw new Error(
+      `Unsupported image "${file.name}". Please upload PNG, JPG, WEBP, or GIF files.`,
+    );
+  }
+  const attachment = await uploadChatAttachmentToCloudinary(file, onProgress);
+  if (attachment.kind !== 'image' || !attachment.url) {
+    throw new Error(`Could not upload "${file.name}" as a gallery image.`);
+  }
+  return {
+    url: attachment.url,
+    width: attachment.width,
+    height: attachment.height,
+  };
+}
+
 

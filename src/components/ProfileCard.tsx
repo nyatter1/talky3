@@ -13,12 +13,16 @@ import {
   Camera,
   Check,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   Disc3,
   ExternalLink,
+  Eye,
   Gamepad2,
   Github,
   Globe,
   Headphones,
+  Images,
   Instagram,
   Link2,
   Lock,
@@ -120,6 +124,7 @@ interface ProfileCardProps {
   footerContent?: ReactNode;
   belowCenterContent?: ReactNode;
   disableMusicAutoplay?: boolean;
+  profileViewsCount?: number;
 }
 
 function formatMusicTime(sec: number): string {
@@ -195,6 +200,7 @@ export function ProfileCard({
   footerContent,
   belowCenterContent,
   disableMusicAutoplay = false,
+  profileViewsCount,
 }: ProfileCardProps) {
   const [roleDropdownOpen, setRoleDropdownOpen] = useState(false);
   const [roleSearch, setRoleSearch] = useState('');
@@ -215,6 +221,9 @@ export function ProfileCard({
   const [musicMuted, setMusicMuted] = useState(false);
   const [musicTime, setMusicTime] = useState(0);
   const [musicDuration, setMusicDuration] = useState(0);
+  const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
+
+  const profileGallery = profile.profileGallery ?? [];
 
   const { cleanText: bioText, embeds: bioSpotifyEmbeds } = useMemo(
     () => extractSpotifyEmbedsFromBio(profile.aboutMe, 2),
@@ -238,7 +247,30 @@ export function ProfileCard({
   useEffect(() => {
     setRoleDropdownOpen(false);
     setRoleSearch('');
+    setLightboxIndex(null);
   }, [profile.id]);
+
+  useEffect(() => {
+    if (lightboxIndex === null || profileGallery.length === 0) return;
+    function handleKey(e: KeyboardEvent) {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        setLightboxIndex(null);
+      } else if (e.key === 'ArrowLeft') {
+        e.stopPropagation();
+        setLightboxIndex((prev) =>
+          prev === null ? null : (prev - 1 + profileGallery.length) % profileGallery.length,
+        );
+      } else if (e.key === 'ArrowRight') {
+        e.stopPropagation();
+        setLightboxIndex((prev) =>
+          prev === null ? null : (prev + 1) % profileGallery.length,
+        );
+      }
+    }
+    window.addEventListener('keydown', handleKey, true);
+    return () => window.removeEventListener('keydown', handleKey, true);
+  }, [lightboxIndex, profileGallery.length]);
 
   useEffect(() => {
     const audio = musicAudioRef.current;
@@ -1388,27 +1420,84 @@ export function ProfileCard({
                 </div>
               )}
 
-              <div className="pt-2 border-t border-white/10 flex items-center justify-between gap-2">
-                <p className="text-[10px] font-bold uppercase tracking-wider text-white/55">
-                  Member Since
-                </p>
-                <div className="flex items-center gap-1.5 text-[11px] font-medium text-white/80">
-                  <img
-                    src="/logo.png?v=5"
-                    alt=""
-                    className="w-3.5 h-3.5 object-contain opacity-90"
-                    draggable={false}
-                  />
-                  <span>
-                    {profile.createdAt
-                      ? new Date(profile.createdAt).toLocaleDateString('en-US', {
-                          month: 'short',
-                          day: 'numeric',
-                          year: 'numeric',
-                        })
-                      : 'Talky v3'}
-                  </span>
+              {profileGallery.length > 0 && (
+                <div className="pt-2 border-t border-white/10 space-y-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-white/60 inline-flex items-center gap-1">
+                      <Images className="w-3 h-3 text-white/55" />
+                      <span>Gallery</span>
+                    </p>
+                    <span className="text-[10px] font-medium text-white/45 tabular-nums">
+                      {profileGallery.length} photo{profileGallery.length === 1 ? '' : 's'}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {profileGallery.slice(0, 6).map((item, idx) => {
+                      const extraCount = idx === 5 ? profileGallery.length - 6 : 0;
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setLightboxIndex(idx);
+                          }}
+                          title={item.caption || `View gallery image ${idx + 1}`}
+                          className="relative aspect-square rounded-md overflow-hidden border border-white/15 bg-black/50 group cursor-pointer focus-visible:outline-2 focus-visible:outline-white"
+                        >
+                          <img
+                            src={item.url}
+                            alt={item.caption || `Gallery photo ${idx + 1}`}
+                            referrerPolicy="no-referrer"
+                            className="w-full h-full object-cover transition-transform duration-200 group-hover:scale-105"
+                          />
+                          {extraCount > 0 && (
+                            <div className="absolute inset-0 bg-black/70 flex items-center justify-center text-xs font-bold text-white tabular-nums">
+                              +{extraCount}
+                            </div>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
+              )}
+
+              <div className="pt-2 border-t border-white/10 space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-white/55">
+                    Member Since
+                  </p>
+                  <div className="flex items-center gap-1.5 text-[11px] font-medium text-white/80">
+                    <img
+                      src="/logo.png?v=5"
+                      alt=""
+                      className="w-3.5 h-3.5 object-contain opacity-90"
+                      draggable={false}
+                    />
+                    <span>
+                      {profile.createdAt
+                        ? new Date(profile.createdAt).toLocaleDateString('en-US', {
+                            month: 'short',
+                            day: 'numeric',
+                            year: 'numeric',
+                          })
+                        : 'Talky v3'}
+                    </span>
+                  </div>
+                </div>
+
+                {typeof profileViewsCount === 'number' && (
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-white/55">
+                      Profile Views
+                    </p>
+                    <div className="flex items-center gap-1.5 text-[11px] font-medium text-white/80 tabular-nums">
+                      <Eye className="w-3 h-3 text-white/55" />
+                      <span>{profileViewsCount.toLocaleString()}</span>
+                    </div>
+                  </div>
+                )}
               </div>
 
               {footerContent && (
@@ -1497,6 +1586,124 @@ export function ProfileCard({
           </div>
         </aside>
       )}
+
+      {/* Fullscreen Profile Gallery Lightbox */}
+      {lightboxIndex !== null &&
+        profileGallery[lightboxIndex] &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Profile gallery viewer"
+            onClick={(e) => {
+              e.stopPropagation();
+              setLightboxIndex(null);
+            }}
+            className="fixed inset-0 z-[140] bg-black/90 backdrop-blur-md flex flex-col items-center justify-between p-4 sm:p-6"
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-4xl flex items-center justify-between gap-3 text-white"
+            >
+              <div className="min-w-0">
+                <p className="text-sm font-semibold truncate">
+                  {String(profile.displayName ?? '').trim() || profile.username} · Gallery
+                </p>
+                <p className="text-xs text-white/55 tabular-nums">
+                  {lightboxIndex + 1} / {profileGallery.length}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setLightboxIndex(null)}
+                aria-label="Close gallery"
+                className="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 border border-white/20 text-white flex items-center justify-center transition-colors cursor-pointer shrink-0"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="relative flex-1 w-full max-w-4xl min-h-0 flex items-center justify-center my-3"
+            >
+              {profileGallery.length > 1 && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setLightboxIndex(
+                      (lightboxIndex - 1 + profileGallery.length) % profileGallery.length,
+                    )
+                  }
+                  aria-label="Previous image"
+                  className="absolute left-1 sm:left-2 z-10 w-10 h-10 rounded-full bg-black/70 hover:bg-black border border-white/20 text-white flex items-center justify-center transition-colors cursor-pointer"
+                >
+                  <ChevronLeft className="w-5 h-5" />
+                </button>
+              )}
+
+              <img
+                src={profileGallery[lightboxIndex].url}
+                alt={
+                  profileGallery[lightboxIndex].caption ||
+                  `Gallery photo ${lightboxIndex + 1}`
+                }
+                referrerPolicy="no-referrer"
+                className="max-w-full max-h-full rounded-xl object-contain border border-white/10 shadow-2xl"
+              />
+
+              {profileGallery.length > 1 && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setLightboxIndex((lightboxIndex + 1) % profileGallery.length)
+                  }
+                  aria-label="Next image"
+                  className="absolute right-1 sm:right-2 z-10 w-10 h-10 rounded-full bg-black/70 hover:bg-black border border-white/20 text-white flex items-center justify-center transition-colors cursor-pointer"
+                >
+                  <ChevronRight className="w-5 h-5" />
+                </button>
+              )}
+            </div>
+
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-4xl flex flex-col items-center gap-3"
+            >
+              {profileGallery[lightboxIndex].caption && (
+                <p className="text-sm text-white/85 text-center max-w-xl">
+                  {profileGallery[lightboxIndex].caption}
+                </p>
+              )}
+              {profileGallery.length > 1 && (
+                <div className="flex items-center gap-1.5 overflow-x-auto max-w-full pb-1">
+                  {profileGallery.map((thumb, tIdx) => (
+                    <button
+                      key={thumb.id}
+                      type="button"
+                      onClick={() => setLightboxIndex(tIdx)}
+                      aria-label={`View image ${tIdx + 1}`}
+                      className={`w-12 h-12 rounded-lg overflow-hidden border shrink-0 transition-all cursor-pointer ${
+                        tIdx === lightboxIndex
+                          ? 'border-white scale-105'
+                          : 'border-white/20 opacity-60 hover:opacity-100'
+                      }`}
+                    >
+                      <img
+                        src={thumb.url}
+                        alt=""
+                        referrerPolicy="no-referrer"
+                        className="w-full h-full object-cover"
+                      />
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>,
+          document.body,
+        )}
     </div>
   );
 }

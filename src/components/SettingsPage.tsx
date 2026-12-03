@@ -25,6 +25,7 @@ import {
   X,
 } from 'lucide-react';
 import { ProfileLinksAndWidgetsEditor } from './ProfileLinksAndWidgetsEditor';
+import { ProfileGalleryEditor } from './ProfileGalleryEditor';
 import { MyAccountSettingsTab } from './MyAccountSettingsTab';
 import { NameStyleSettingsTab } from './NameStyleSettingsTab';
 import { BotAuthSettingsTab } from './BotAuthSettingsTab';
@@ -245,7 +246,7 @@ export function SettingsPage({
     }
   }, [initialTab]);
   const [profileSectionTab, setProfileSectionTab] = useState<
-    'identity' | 'appearance' | 'links-widgets' | 'status-badges'
+    'identity' | 'appearance' | 'links-widgets' | 'gallery' | 'status-badges'
   >('identity');
   const [sidebarQuery, setSidebarQuery] = useState('');
   const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
@@ -530,6 +531,8 @@ export function SettingsPage({
         JSON.stringify(user.profileLinks ?? []) ||
       JSON.stringify(draft.profileWidgets ?? []) !==
         JSON.stringify(user.profileWidgets ?? []) ||
+      JSON.stringify(draft.profileGallery ?? []) !==
+        JSON.stringify(user.profileGallery ?? []) ||
       JSON.stringify(normalizePrivacySettings(draft.privacy)) !==
         JSON.stringify(normalizePrivacySettings(user.privacy)) ||
       JSON.stringify(draft.avatarCrop) !== JSON.stringify(user.avatarCrop) ||
@@ -1698,6 +1701,7 @@ export function SettingsPage({
                         { id: 'identity', label: 'Profile' },
                         { id: 'appearance', label: 'Appearance' },
                         { id: 'links-widgets', label: 'Links & Widgets' },
+                        { id: 'gallery', label: 'Gallery' },
                         { id: 'status-badges', label: 'Status & Badges' },
                       ] as const
                     ).map((tab) => {
@@ -2408,6 +2412,15 @@ export function SettingsPage({
                         }
                         onChangeWidgets={(nextWidgets) =>
                           setDraft((prev) => ({ ...prev, profileWidgets: nextWidgets }))
+                        }
+                      />
+                    )}
+
+                    {profileSectionTab === 'gallery' && (
+                      <ProfileGalleryEditor
+                        gallery={draft.profileGallery ?? []}
+                        onChange={(nextGallery) =>
+                          setDraft((prev) => ({ ...prev, profileGallery: nextGallery }))
                         }
                       />
                     )}
