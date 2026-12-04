@@ -6,7 +6,12 @@ import {
   type RecordMinigameRunResult,
 } from '../lib/minigames';
 
-type GamePhase = 'TITLE_MENU' | 'PLAYING' | 'PAUSED' | 'GAME_OVER';
+type GamePhase =
+  | 'TITLE_MENU'
+  | 'PLAYING'
+  | 'PAUSED'
+  | 'REVIVE_COUNTDOWN'
+  | 'GAME_OVER';
 type BirdColor = 'yellow' | 'blue' | 'red';
 type BackdropTheme = 'day' | 'night';
 
@@ -102,8 +107,11 @@ export function FlappyBirdGame({
   const [savingReward, setSavingReward] = useState(false);
   const [reviving, setReviving] = useState(false);
   const [reviveError, setReviveError] = useState<string | null>(null);
+  const [countdownValue, setCountdownValue] = useState<number>(0);
 
   const phaseRef = useRef<GamePhase>('TITLE_MENU');
+  const pendingRunSaveRef = useRef<Promise<void> | null>(null);
+  const audioCtxRef = useRef<AudioContext | null>(null);
   const birdColorRef = useRef<BirdColor>('yellow');
   const backdropRef = useRef<BackdropTheme>('day');
   const mutedRef = useRef(muted);
@@ -127,9 +135,41 @@ export function FlappyBirdGame({
     }
   }, []);
 
+  const playCountdownBeep = useCallback((stepNum: number) => {
+    if (mutedRef.current || typeof window === 'undefined') return;
+    try {
+      const AudioCtx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext?: typeof AudioContext })
+          .webkitAudioContext;
+      if (!AudioCtx) return;
+      if (!audioCtxRef.current) {
+        audioCtxRef.current = new AudioCtx();
+      }
+      const ctx = audioCtxRef.current;
+      if (ctx.state === 'suspended') {
+        void ctx.resume().catch(() => {});
+      }
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(stepNum <= 0 ? 784 : 523.25, ctx.currentTime);
+      gain.gain.setValueAtTime(0.08, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.14);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + 0.15);
+    } catch {
+      // Ignore Web Audio restrictions
+    }
+  }, []);
+
   // Mutable simulation state inside RAF loop
   const simRef = useRef({
     birdY: 238,
+    deathBirdY: 238,
+    reviveSpotY: 238,
     birdVy: 0,
     birdRot: 0,
     wingTick: 0,
@@ -140,11 +180,14 @@ export function FlappyBirdGame({
     dying: false,
     runId: makeRunId(),
     reportedGameOver: false,
+    gameOverAt: 0,
     segmentIndex: 0,
     creditedPipes: 0,
     pbBonusClaimed: false,
     invincibleUntil: 0,
     revivesUsed: 0,
+    countdownStartedAt: 0,
+    lastCountdownNum: 0,
   });
 
   const setPhaseSync = useCallback((next: GamePhase) => {
@@ -154,35 +197,53 @@ export function FlappyBirdGame({
 
   const finishRun = useCallback((finalScore: number, runId: string) => {
     const sim = simRef.current;
-    const segRunId = `${runId}_s${sim.segmentIndex}`;
+    const mySegIdx = sim.segmentIndex;
+    const segRunId = `${runId}_s${mySegIdx}`;
     const alreadyCreditedPipes = sim.creditedPipes;
     const pbBonusClaimed = sim.pbBonusClaimed;
-    const isReviveContinuation = sim.segmentIndex > 0;
+    const isReviveContinuation = mySegIdx > 0;
     sim.creditedPipes = finalScore;
 
     setSavingReward(true);
-    void onRunCompleteRef
+    const savePromise = onRunCompleteRef
       .current(finalScore, segRunId, {
         alreadyCreditedPipes,
         pbBonusClaimed,
         isReviveContinuation,
       })
       .then((res) => {
-        if (res) {
-          setLastResult(res);
+        if (res && simRef.current.runId === runId) {
           if (res.newBestBonus > 0) {
-            sim.pbBonusClaimed = true;
+            simRef.current.pbBonusClaimed = true;
+          }
+          if (
+            simRef.current.segmentIndex === mySegIdx &&
+            phaseRef.current === 'GAME_OVER'
+          ) {
+            setLastResult(res);
           }
         }
       })
       .finally(() => {
-        setSavingReward(false);
+        if (
+          simRef.current.runId === runId &&
+          simRef.current.segmentIndex === mySegIdx
+        ) {
+          setSavingReward(false);
+        }
+        if (pendingRunSaveRef.current === savePromise) {
+          pendingRunSaveRef.current = null;
+        }
       });
+
+    pendingRunSaveRef.current = savePromise;
   }, []);
 
   const resetToTitle = useCallback(() => {
     simRef.current = {
       birdY: 238,
+      deathBirdY: 238,
+      reviveSpotY: 238,
       birdVy: 0,
       birdRot: 0,
       wingTick: 0,
@@ -193,13 +254,17 @@ export function FlappyBirdGame({
       dying: false,
       runId: makeRunId(),
       reportedGameOver: false,
+      gameOverAt: 0,
       segmentIndex: 0,
       creditedPipes: 0,
       pbBonusClaimed: false,
       invincibleUntil: 0,
       revivesUsed: 0,
+      countdownStartedAt: 0,
+      lastCountdownNum: 0,
     };
     setScore(0);
+    setCountdownValue(0);
     setLastResult(null);
     setSavingReward(false);
     setReviving(false);
@@ -211,6 +276,8 @@ export function FlappyBirdGame({
   const startFreshRunAndFlap = useCallback(() => {
     simRef.current = {
       birdY: 238,
+      deathBirdY: 238,
+      reviveSpotY: 238,
       birdVy: FLAP_VELOCITY,
       birdRot: -25,
       wingTick: 0,
@@ -227,13 +294,17 @@ export function FlappyBirdGame({
       dying: false,
       runId: makeRunId(),
       reportedGameOver: false,
+      gameOverAt: 0,
       segmentIndex: 0,
       creditedPipes: 0,
       pbBonusClaimed: false,
       invincibleUntil: 0,
       revivesUsed: 0,
+      countdownStartedAt: 0,
+      lastCountdownNum: 0,
     };
     setScore(0);
+    setCountdownValue(0);
     setLastResult(null);
     setSavingReward(false);
     setReviving(false);
@@ -244,44 +315,71 @@ export function FlappyBirdGame({
 
   const handleRevive = useCallback(async () => {
     if (reviving || phaseRef.current !== 'GAME_OVER') return;
-    if (userStars < FLAPPY_REVIVE_COST_STARS) {
-      setReviveError(`Need ${FLAPPY_REVIVE_COST_STARS} Stars to revive.`);
-      return;
-    }
     setReviving(true);
     setReviveError(null);
     try {
+      // Wait for the just-finished death reward transaction before deducting revive cost
+      if (pendingRunSaveRef.current) {
+        await pendingRunSaveRef.current.catch(() => {});
+      }
+
       const res = await onReviveWithStars();
       if (!res.ok) {
         setReviveError(res.error || 'Could not revive right now.');
         return;
       }
+
       const sim = simRef.current;
-      sim.pipes = sim.pipes.filter((p) => p.x > BIRD_X + 150);
+      // Restore bird right back to the exact spot where it died
+      let reviveY = Math.min(
+        GROUND_Y - BIRD_H - 32,
+        Math.max(18, sim.deathBirdY),
+      );
+
+      // If death happened while horizontally overlapping a pipe, nudge just inside that pipe's gap nearest to deathBirdY
+      const overlappingPipe = sim.pipes.find(
+        (p) => p.x + PIPE_W > BIRD_X + 2 && p.x < BIRD_X + BIRD_W - 2,
+      );
+      if (overlappingPipe) {
+        const minSafeY = overlappingPipe.gapTop + 6;
+        const maxSafeY = overlappingPipe.gapTop + PIPE_GAP - BIRD_H - 6;
+        if (maxSafeY >= minSafeY) {
+          reviveY = Math.min(Math.max(reviveY, minSafeY), maxSafeY);
+        }
+      }
+
       if (sim.pipes.length === 0) {
         sim.pipes.push({
-          x: CANVAS_W + 60,
+          x: CANVAS_W + 40,
           gapTop: 92 + Math.random() * (GROUND_Y - PIPE_GAP - 165),
           scored: false,
         });
       }
-      sim.birdY = 195;
-      sim.birdVy = FLAP_VELOCITY * 0.72;
-      sim.birdRot = -18;
+
+      sim.birdY = reviveY;
+      sim.reviveSpotY = reviveY;
+      sim.birdVy = 0;
+      sim.birdRot = 0;
+      sim.bobTick = 0;
       sim.dying = false;
       sim.reportedGameOver = false;
       sim.segmentIndex += 1;
       sim.revivesUsed += 1;
-      sim.invincibleUntil = performance.now() + 1600;
+      sim.countdownStartedAt = performance.now();
+      sim.lastCountdownNum = 3;
+      sim.invincibleUntil = 0;
+
+      setScore(sim.score);
       setLastResult(null);
       setReviveError(null);
-      setPhaseSync('PLAYING');
+      setCountdownValue(3);
+      setPhaseSync('REVIVE_COUNTDOWN');
       playSound('swoosh');
-      playSound('wing');
+      playCountdownBeep(3);
     } finally {
       setReviving(false);
     }
-  }, [onReviveWithStars, playSound, reviving, setPhaseSync, userStars]);
+  }, [onReviveWithStars, playCountdownBeep, playSound, reviving, setPhaseSync]);
 
   const triggerFlap = useCallback(() => {
     const current = phaseRef.current;
@@ -345,10 +443,20 @@ export function FlappyBirdGame({
         return;
       }
       if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
-        e.preventDefault();
+        if (phaseRef.current === 'REVIVE_COUNTDOWN') {
+          e.preventDefault();
+          return;
+        }
         if (phaseRef.current === 'GAME_OVER') {
-          startFreshRunAndFlap();
+          if (target && target.tagName === 'BUTTON') {
+            return;
+          }
+          e.preventDefault();
+          if (performance.now() - simRef.current.gameOverAt > 450) {
+            startFreshRunAndFlap();
+          }
         } else {
+          e.preventDefault();
           triggerFlap();
         }
       } else if (e.code === 'KeyP' || e.code === 'Escape') {
@@ -409,6 +517,31 @@ export function FlappyBirdGame({
         sim.bobTick += 0.08 * step;
         sim.birdY = 238 + Math.sin(sim.bobTick) * 6;
         sim.birdRot = 0;
+      } else if (curPhase === 'REVIVE_COUNTDOWN') {
+        sim.wingTick += 0.16 * step;
+        sim.bobTick += 0.1 * step;
+        sim.birdY = sim.reviveSpotY + Math.sin(sim.bobTick) * 2;
+        sim.birdRot = 0;
+        const elapsed = now - sim.countdownStartedAt;
+        const stepMs = 800;
+        if (elapsed < stepMs * 3) {
+          const nextNum = 3 - Math.floor(elapsed / stepMs);
+          if (nextNum !== sim.lastCountdownNum) {
+            sim.lastCountdownNum = nextNum;
+            setCountdownValue(nextNum);
+            playCountdownBeep(nextNum);
+          }
+        } else {
+          sim.birdY = sim.reviveSpotY;
+          sim.birdVy = FLAP_VELOCITY * 0.72;
+          sim.birdRot = -18;
+          sim.invincibleUntil = now + 1500;
+          sim.lastCountdownNum = 0;
+          setCountdownValue(0);
+          setPhaseSync('PLAYING');
+          playCountdownBeep(0);
+          playSound('wing');
+        }
       } else if (curPhase === 'PLAYING') {
         if (!sim.dying) {
           sim.groundX = (sim.groundX - PIPE_SPEED * step) % 48;
@@ -467,6 +600,7 @@ export function FlappyBirdGame({
               const px2 = pipe.x + PIPE_W - 2;
               if (bx2 > px1 && bx1 < px2) {
                 if (by1 < pipe.gapTop || by2 > pipe.gapTop + PIPE_GAP) {
+                  sim.deathBirdY = sim.birdY;
                   sim.dying = true;
                   sim.birdVy = Math.max(0, sim.birdVy);
                   playSound('hit');
@@ -480,13 +614,15 @@ export function FlappyBirdGame({
 
         // Ground collision
         if (sim.birdY + BIRD_H >= GROUND_Y) {
-          sim.birdY = GROUND_Y - BIRD_H;
           if (!sim.dying) {
+            sim.deathBirdY = GROUND_Y - BIRD_H - 36;
             playSound('hit');
           }
+          sim.birdY = GROUND_Y - BIRD_H;
           sim.dying = false;
           if (!sim.reportedGameOver) {
             sim.reportedGameOver = true;
+            sim.gameOverAt = now;
             setPhaseSync('GAME_OVER');
             finishRun(sim.score, sim.runId);
           }
@@ -558,7 +694,9 @@ export function FlappyBirdGame({
             : frameSeq[Math.floor(sim.wingTick) % frameSeq.length];
         const birdImg = imagesRef.current[birdFrames[frameIdx]];
 
-        const isShielded = curPhase === 'PLAYING' && now < sim.invincibleUntil;
+        const isShielded =
+          curPhase === 'REVIVE_COUNTDOWN' ||
+          (curPhase === 'PLAYING' && now < sim.invincibleUntil);
         ctx.save();
         ctx.translate(BIRD_X + BIRD_W / 2, sim.birdY + BIRD_H / 2);
         if (isShielded) {
@@ -590,7 +728,7 @@ export function FlappyBirdGame({
           }
         }
 
-        // Score HUD during play / pause / game over
+        // Score HUD during play / pause / countdown / game over
         if (curPhase !== 'TITLE_MENU') {
           drawDigitScore(ctx, sim.score, 34);
         }
@@ -613,7 +751,7 @@ export function FlappyBirdGame({
 
     rafId = window.requestAnimationFrame(stepFrame);
     return () => window.cancelAnimationFrame(rafId);
-  }, [finishRun, playSound, setPhaseSync]);
+  }, [finishRun, playCountdownBeep, playSound, setPhaseSync]);
 
   const effectiveBest = Math.max(
     bestScore,
@@ -719,12 +857,28 @@ export function FlappyBirdGame({
           height={CANVAS_H}
           onPointerDown={(e) => {
             e.preventDefault();
-            if (phase !== 'GAME_OVER') {
+            if (phase !== 'GAME_OVER' && phase !== 'REVIVE_COUNTDOWN') {
               triggerFlap();
             }
           }}
           className="w-full h-full block touch-manipulation cursor-pointer [image-rendering:pixelated]"
         />
+
+        {phase === 'REVIVE_COUNTDOWN' && (
+          <div className="pointer-events-none absolute inset-x-4 bottom-3 flex flex-col items-center justify-end text-center">
+            <div className="rounded-2xl mac-glass border border-amber-300/35 bg-black/60 px-4 py-2.5 shadow-2xl space-y-0.5">
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-amber-200/90">
+                Reviving at Score {score}
+              </div>
+              <div className="text-4xl font-black text-white tabular-nums leading-none drop-shadow-[0_2px_10px_rgba(250,204,21,0.45)]">
+                {countdownValue > 0 ? countdownValue : 1}
+              </div>
+              <div className="text-[10px] text-white/75">
+                Get ready to flap!
+              </div>
+            </div>
+          </div>
+        )}
 
         {phase === 'PAUSED' && (
           <div className="absolute inset-0 bg-black/60 backdrop-blur-sm flex flex-col items-center justify-center gap-3 p-5 text-center">

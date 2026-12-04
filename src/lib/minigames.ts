@@ -1090,12 +1090,19 @@ export async function payFlappyBirdRevive(
   let updatedSender: UserProfile | undefined;
 
   try {
-    await dbGet(dbRef(`users/${actingUser.id}`)).catch(() => null);
+    const preSnap = await dbGet(dbRef(`users/${actingUser.id}`)).catch(() => null);
+    const preVal =
+      preSnap && preSnap.exists() && typeof preSnap.val() === 'object'
+        ? (preSnap.val() as Partial<UserProfile>)
+        : null;
     let insufficient = false;
 
     const debitTx = await dbRunTransaction(dbRef(`users/${actingUser.id}`), (raw) => {
+      insufficient = false;
       const baseObj =
-        raw && typeof raw === 'object' ? (raw as Partial<UserProfile>) : actingUser;
+        raw && typeof raw === 'object'
+          ? (raw as Partial<UserProfile>)
+          : preVal ?? actingUser;
       const currStars =
         typeof baseObj.stars === 'number' && Number.isFinite(baseObj.stars)
           ? Math.max(0, Math.floor(baseObj.stars))
@@ -1141,55 +1148,74 @@ export async function payFlappyBirdRevive(
     let developerCredited = false;
 
     if (devUserId) {
-      await dbGet(dbRef(`users/${devUserId}`)).catch(() => null);
-      const devTx = await dbRunTransaction(dbRef(`users/${devUserId}`), (raw) => {
-        if (!raw || typeof raw !== 'object') {
+      try {
+        const devSnap = await dbGet(dbRef(`users/${devUserId}`)).catch(() => null);
+        const devPreVal =
+          devSnap && devSnap.exists() && typeof devSnap.val() === 'object'
+            ? (devSnap.val() as Partial<UserProfile>)
+            : null;
+
+        const devTx = await dbRunTransaction(dbRef(`users/${devUserId}`), (raw) => {
+          const source =
+            raw && typeof raw === 'object'
+              ? (raw as Partial<UserProfile>)
+              : devPreVal;
+          if (!source || typeof source !== 'object') {
+            return {
+              id: devUserId,
+              email: FLAPPY_REVIVE_RECIPIENT_EMAIL,
+              stars: DEFAULT_STARTING_STARS + reviveCost,
+              updatedAt: now,
+            };
+          }
+          const currStars =
+            typeof source.stars === 'number' && Number.isFinite(source.stars)
+              ? Math.max(0, Math.floor(source.stars))
+              : DEFAULT_STARTING_STARS;
           return {
-            id: devUserId,
-            email: FLAPPY_REVIVE_RECIPIENT_EMAIL,
-            stars: DEFAULT_STARTING_STARS + reviveCost,
+            ...source,
+            stars: currStars + reviveCost,
             updatedAt: now,
           };
-        }
-        const baseObj = raw as Partial<UserProfile>;
-        const currStars =
-          typeof baseObj.stars === 'number' && Number.isFinite(baseObj.stars)
-            ? Math.max(0, Math.floor(baseObj.stars))
-            : DEFAULT_STARTING_STARS;
-        return {
-          ...baseObj,
-          stars: currStars + reviveCost,
-          updatedAt: now,
-        };
-      });
-
-      developerCredited = Boolean(devTx.committed);
-
-      if (developerCredited && devUserId === actingUser.id && devTx.value && typeof devTx.value === 'object') {
-        const selfUpdated = normalizeUserProfile({
-          ...updatedSender,
-          ...(devTx.value as Partial<UserProfile>),
-          id: actingUser.id,
         });
-        updatedSender = selfUpdated;
-        syncUserProfileLocalCache(selfUpdated);
-      }
 
-      if (developerCredited && devUserId !== actingUser.id) {
-        const inboxRef = dbPush(dbRef(`starTips/inbox/${devUserId}`));
-        const tipId =
-          inboxRef.key || `revive_${now}_${Math.random().toString(36).slice(2, 6)}`;
-        await dbSet(dbRef(`starTips/inbox/${devUserId}/${tipId}`), {
-          id: tipId,
-          senderId: actingUser.id,
-          senderName: actingUser.displayName || actingUser.username,
-          senderAvatarUrl: actingUser.avatarUrl ?? null,
-          amount: reviveCost,
-          preview: 'Flappy Bird Revive',
-          createdAt: now,
-        }).catch(() => {});
+        developerCredited = Boolean(devTx.committed);
+
+        if (
+          developerCredited &&
+          devUserId === actingUser.id &&
+          devTx.value &&
+          typeof devTx.value === 'object'
+        ) {
+          const selfUpdated = normalizeUserProfile({
+            ...updatedSender,
+            ...(devTx.value as Partial<UserProfile>),
+            id: actingUser.id,
+          });
+          updatedSender = selfUpdated;
+          syncUserProfileLocalCache(selfUpdated);
+        }
+
+        if (developerCredited && devUserId !== actingUser.id) {
+          const inboxRef = dbPush(dbRef(`starTips/inbox/${devUserId}`));
+          const tipId =
+            inboxRef.key || `revive_${now}_${Math.random().toString(36).slice(2, 6)}`;
+          await dbSet(dbRef(`starTips/inbox/${devUserId}/${tipId}`), {
+            id: tipId,
+            senderId: actingUser.id,
+            senderName: actingUser.displayName || actingUser.username,
+            senderAvatarUrl: actingUser.avatarUrl ?? null,
+            amount: reviveCost,
+            preview: 'Flappy Bird Revive',
+            createdAt: now,
+          }).catch(() => {});
+        }
+      } catch {
+        developerCredited = false;
       }
-    } else {
+    }
+
+    if (!developerCredited) {
       await dbRunTransaction(
         dbRef('flappyRevives/unclaimedDeveloperStars'),
         (curr) => {
@@ -1202,17 +1228,22 @@ export async function payFlappyBirdRevive(
       ).catch(() => {});
     }
 
-    const logRef = dbPush(dbRef('flappyRevives/history'));
-    const logId = logRef.key || `rev_${now}`;
-    await dbSet(dbRef(`flappyRevives/history/${logId}`), {
-      id: logId,
-      userId: actingUser.id,
-      username: actingUser.username,
-      recipientEmail: FLAPPY_REVIVE_RECIPIENT_EMAIL,
-      recipientUserId: devUserId ?? null,
-      amount: reviveCost,
-      createdAt: now,
-    }).catch(() => {});
+    try {
+      const logRef = dbPush(dbRef('flappyRevives/history'));
+      const logId = logRef.key || `rev_${now}`;
+      await dbSet(dbRef(`flappyRevives/history/${logId}`), {
+        id: logId,
+        userId: actingUser.id,
+        username: actingUser.username,
+        recipientEmail: FLAPPY_REVIVE_RECIPIENT_EMAIL,
+        recipientUserId: devUserId ?? null,
+        amount: reviveCost,
+        developerCredited,
+        createdAt: now,
+      });
+    } catch {
+      // Ignore non-critical history logging failures
+    }
 
     return {
       ok: true,
