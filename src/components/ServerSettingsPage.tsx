@@ -74,6 +74,8 @@ import {
   type ServerGuildTag,
 } from '../lib/guildTags';
 import { GuildTagInline } from './BadgeStrip';
+import { LobbySettingsTab } from './LobbySettingsTab';
+import { normalizeServerLobby } from '../lib/lobby';
 
 interface ServerSettingsPageProps {
   user: UserProfile;
@@ -88,6 +90,7 @@ interface ServerSettingsPageProps {
 
 export type ServerSettingsTab =
   | 'overview'
+  | 'lobby'
   | 'boosts'
   | 'guild-tag'
   | 'name-style'
@@ -165,7 +168,7 @@ export function ServerSettingsPage({
 
   const allowedTabs = useMemo<ServerSettingsTab[]>(() => {
     const tabs: ServerSettingsTab[] = [];
-    if (canEditOverview) tabs.push('overview', 'guild-tag', 'name-style', 'theme');
+    if (canEditOverview) tabs.push('overview', 'lobby', 'guild-tag', 'name-style', 'theme');
     if (canEditServer) tabs.push('boosts');
     if (canEditChannels) tabs.push('channels');
     if (owner) tabs.push('emojis');
@@ -241,6 +244,8 @@ export function ServerSettingsPage({
       JSON.stringify(draft.bannerCrop) !== JSON.stringify(server.bannerCrop) ||
       JSON.stringify(draft.nameStyle) !== JSON.stringify(server.nameStyle) ||
       JSON.stringify(draft.theme) !== JSON.stringify(server.theme) ||
+      JSON.stringify(normalizeServerLobby(draft.lobby)) !==
+        JSON.stringify(normalizeServerLobby(server.lobby)) ||
       JSON.stringify(draft.items) !== JSON.stringify(server.items) ||
       JSON.stringify(draft.customEmojis || []) !== JSON.stringify(server.customEmojis || []) ||
       JSON.stringify(draft.roles) !== JSON.stringify(server.roles) ||
@@ -800,6 +805,7 @@ export function ServerSettingsPage({
 
   const serverTabLabel: Record<ServerSettingsTab, string> = {
     overview: 'Overview',
+    lobby: 'Lobby',
     boosts: 'Server Boosts',
     'guild-tag': 'Guild Tag',
     'name-style': 'Server Name',
@@ -976,6 +982,25 @@ export function ServerSettingsPage({
                   <span>Appearance &amp; Theme</span>
                   <ChevronRight className="w-4 h-4 text-white/35 md:hidden" />
                 </button>
+                <button
+                  type="button"
+                  onClick={() => selectServerTab('lobby')}
+                  className={`w-full text-left min-h-[48px] md:min-h-0 px-3.5 py-2.5 md:px-2.5 md:py-1.5 rounded-none md:rounded-[6px] text-[15px] md:text-[14px] flex items-center justify-between transition-colors cursor-pointer ${
+                    activeTab === 'lobby'
+                      ? 'font-semibold text-white bg-white/[0.11] md:bg-white/[0.13] md:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
+                      : 'font-medium text-white/75 md:text-white/60 hover:text-white/95 hover:bg-white/[0.06]'
+                  }`}
+                >
+                  <span className="flex items-center gap-2">
+                    <span>Lobby</span>
+                    {draft.lobby?.enabled && (
+                      <span className="px-1.5 py-[1px] rounded bg-emerald-400/15 border border-emerald-400/30 text-[10px] font-bold uppercase text-emerald-300">
+                        On
+                      </span>
+                    )}
+                  </span>
+                  <ChevronRight className="w-4 h-4 text-white/35 md:hidden" />
+                </button>
               </div>
             </div>
           )}
@@ -1127,22 +1152,26 @@ export function ServerSettingsPage({
 
         <div
           className={`mx-auto flex items-start justify-between px-4 sm:px-10 py-6 md:py-10 pb-32 gap-8 ${
-            activeTab === 'theme' ||
-            activeTab === 'roles' ||
-            activeTab === 'onboarding' ||
-            activeTab === 'automod'
-              ? 'max-w-[1140px]'
-              : 'max-w-[920px]'
+            activeTab === 'lobby'
+              ? 'max-w-[1280px]'
+              : activeTab === 'theme' ||
+                  activeTab === 'roles' ||
+                  activeTab === 'onboarding' ||
+                  activeTab === 'automod'
+                ? 'max-w-[1140px]'
+                : 'max-w-[920px]'
           }`}
         >
           <div
             className={`flex-1 min-w-0 ${
-              activeTab === 'theme' ||
-              activeTab === 'roles' ||
-              activeTab === 'onboarding' ||
-              activeTab === 'automod'
-                ? 'max-w-[1000px]'
-                : 'max-w-[780px]'
+              activeTab === 'lobby'
+                ? 'max-w-[1180px]'
+                : activeTab === 'theme' ||
+                    activeTab === 'roles' ||
+                    activeTab === 'onboarding' ||
+                    activeTab === 'automod'
+                  ? 'max-w-[1000px]'
+                  : 'max-w-[780px]'
             }`}
           >
             {!canEditServer || !allowedTabs.includes(activeTab) ? (
@@ -2894,6 +2923,18 @@ export function ServerSettingsPage({
                   </div>
                 </div>
               </div>
+            ) : activeTab === 'lobby' ? (
+              <LobbySettingsTab
+                user={user}
+                server={draft}
+                members={members}
+                onChangeLobby={(nextLobby) =>
+                  setDraft((prev) => ({
+                    ...prev,
+                    lobby: nextLobby,
+                  }))
+                }
+              />
             ) : activeTab === 'channels' ? (
               /* Channels & Dividers Builder Tab */
               <div className="space-y-6">

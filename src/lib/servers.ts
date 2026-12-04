@@ -85,6 +85,11 @@ import {
   type ServerGuildTag,
 } from './guildTags';
 
+import {
+  normalizeServerLobby,
+  type ServerLobbyConfig,
+} from './lobby';
+
 export {
   MAX_SERVER_EMOJIS,
   MAX_GUILD_TAG_LENGTH,
@@ -94,6 +99,7 @@ export {
   type ServerBoosterRecord,
   type ServerGuildTag,
   type ResolvedGuildTag,
+  type ServerLobbyConfig,
 };
 
 export const DEFAULT_SERVER_ID = 'talky_hq';
@@ -175,6 +181,7 @@ export interface ServerProfile {
   autoMod: ServerAutoModConfig;
   onboarding: ServerOnboardingConfig;
   onboardingProgress?: Record<string, UserOnboardingProgress>;
+  lobby?: ServerLobbyConfig;
   templateVersion?: number;
   createdAt?: number;
   updatedAt?: number;
@@ -1007,6 +1014,7 @@ export function normalizeServerProfile(
     autoMod?: Partial<ServerAutoModConfig> | null;
     onboarding?: Partial<ServerOnboardingConfig> | null;
     onboardingProgress?: unknown;
+    lobby?: Partial<ServerLobbyConfig> | null;
   }) | null | undefined,
   fallbackId = DEFAULT_SERVER_ID,
 ): ServerProfile {
@@ -1056,6 +1064,7 @@ export function normalizeServerProfile(
     autoMod: normalizeServerAutoMod(raw?.autoMod),
     onboarding: normalizeServerOnboarding(raw?.onboarding),
     onboardingProgress: normalizeOnboardingProgressMap(raw?.onboardingProgress),
+    lobby: normalizeServerLobby(raw?.lobby),
     ...(typeof raw?.templateVersion === 'number' && Number.isFinite(raw.templateVersion)
       ? { templateVersion: raw.templateVersion }
       : {}),
@@ -1766,6 +1775,7 @@ export async function updateServerSettings(
   const cleanTheme = normalizeServerTheme(updated.theme);
   const cleanAutoMod = normalizeServerAutoMod(updated.autoMod);
   const cleanGuildTag = normalizeGuildTag(updated.guildTag);
+  const cleanLobby = normalizeServerLobby(updated.lobby);
   const now = Date.now();
 
   const nextPayload = {
@@ -1785,6 +1795,7 @@ export async function updateServerSettings(
     nameStyle: cleanStyle,
     theme: cleanTheme,
     autoMod: cleanAutoMod,
+    lobby: cleanLobby,
     updatedAt: now,
   };
 

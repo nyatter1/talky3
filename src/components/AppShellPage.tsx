@@ -23,6 +23,7 @@ import {
   Gamepad2,
   Hash,
   Headphones,
+  Home,
   Lock,
   LogOut,
   MessageCircle,
@@ -121,6 +122,7 @@ import {
   canAssignSpecificRole,
   canKickMembers,
   canManageChannels,
+  canManageServer,
   canPinMessages,
   canTimeoutMembers,
   canUserConnectVoice,
@@ -273,6 +275,7 @@ import {
   userHasBoostedServer,
 } from '../lib/serverBoosts';
 import { ServerBoostModal } from './ServerBoostModal';
+import { ServerLobbyView } from './ServerLobbyView';
 
 interface AppShellPageProps {
   user: UserProfile;
@@ -662,6 +665,8 @@ export function AppShellPage({
   const [kickingMember, setKickingMember] = useState(false);
   const [timingOutMember, setTimingOutMember] = useState(false);
   const [channelViewMode, setChannelViewMode] = useState<'my' | 'all'>('my');
+  const [viewingLobby, setViewingLobby] = useState<boolean>(false);
+  const lastLobbyServerIdRef = useRef<string | null>(null);
   const voice = useVoiceSession(user.id);
   const [audioPlaybackBlocked, setAudioPlaybackBlocked] = useState(false);
   const [audioUnlockNonce, setAudioUnlockNonce] = useState(0);
@@ -904,6 +909,22 @@ export function AppShellPage({
   useEffect(() => {
     if (!userPopupOpen) setStatusPickerOpen(false);
   }, [userPopupOpen]);
+
+  useEffect(() => {
+    if (!server.id || !server.lobby?.enabled) {
+      lastLobbyServerIdRef.current = server.id || null;
+      setViewingLobby(false);
+      return;
+    }
+    if (lastLobbyServerIdRef.current !== server.id) {
+      lastLobbyServerIdRef.current = server.id;
+      if (pendingJumpChannelIdRef.current) {
+        setViewingLobby(false);
+      } else {
+        setViewingLobby(Boolean(server.lobby.landOnLobbyByDefault));
+      }
+    }
+  }, [server.id, server.lobby?.enabled, server.lobby?.landOnLobbyByDefault]);
 
   useEffect(() => {
     if (visibleChannels.length === 0) {
@@ -1242,6 +1263,7 @@ export function AppShellPage({
       return;
     }
     pendingJumpChannelIdRef.current = toast.channelId;
+    setViewingLobby(false);
     setActiveSpace('server');
     onSelectServerRef.current(toast.serverId);
     setActiveChannelId(toast.channelId);
@@ -4460,6 +4482,42 @@ export function AppShellPage({
               </div>
             )}
 
+            {Boolean(server.id) && server.lobby?.enabled && (
+              <div className="px-2 pt-1 pb-0.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setViewingLobby(true);
+                    setPinnedDrawerOpen(false);
+                    setSearchDrawerOpen(false);
+                    setMobilePanel('chat');
+                  }}
+                  className={`w-full px-2.5 py-2 rounded-lg border flex items-center justify-between gap-2 text-left transition-colors cursor-pointer ${
+                    viewingLobby
+                      ? 'bg-white/[0.15] border-white/30 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]'
+                      : 'bg-white/[0.035] hover:bg-white/[0.09] border-white/[0.08] text-white/90'
+                  }`}
+                >
+                  <span className="flex items-center gap-2 min-w-0">
+                    <Home
+                      className="w-3.5 h-3.5 shrink-0"
+                      style={
+                        viewingLobby
+                          ? { color: theme.accentColor || '#ffffff' }
+                          : undefined
+                      }
+                    />
+                    <span className="text-[12.5px] font-semibold truncate">
+                      {server.lobby.buttonLabel?.trim() || 'Lobby'}
+                    </span>
+                  </span>
+                  <span className="text-[10.5px] font-mono text-white/55 tabular-nums shrink-0">
+                    {onlineMembers.length} online
+                  </span>
+                </button>
+              </div>
+            )}
+
             {hasOnboarding && (
               <div className="px-2 pt-2 pb-1 shrink-0 space-y-1.5">
                 <button
@@ -4548,7 +4606,10 @@ export function AppShellPage({
                   <ChannelRowView
                     key={item.id}
                     item={item}
-                    active={activeChannel?.id === item.id}
+                    active={
+                      (!server.lobby?.enabled || !viewingLobby) &&
+                      activeChannel?.id === item.id
+                    }
                     connectedVoice={
                       voice.connectedRoom?.serverId === server.id &&
                       voice.connectedRoom?.channelId === item.id
@@ -4583,6 +4644,7 @@ export function AppShellPage({
                     )}
                     onSelect={() => {
                       if (consumeLongPressClick() || hasRecentLongPress()) return;
+                      setViewingLobby(false);
                       setActiveChannelId(item.id);
                       setMobilePanel('chat');
                       if (item.kind === 'voice' && canUserConnectVoice(user, server, item)) {
@@ -4628,6 +4690,7 @@ export function AppShellPage({
               onClick={() => {
                 const room = voice.connectedRoom;
                 if (!room) return;
+                setViewingLobby(false);
                 setActiveSpace('server');
                 if (room.serverId !== server.id) {
                   pendingJumpChannelIdRef.current = room.channelId;
@@ -4959,6 +5022,7 @@ export function AppShellPage({
                 onInboxOpened={markInboxOpened}
                 onJumpToChannelMessage={(srvId, chId, msgId) => {
                   pendingJumpChannelIdRef.current = chId;
+                  setViewingLobby(false);
                   setActiveSpace('server');
                   onSelectServer(srvId);
                   setActiveChannelId(chId);
@@ -5077,6 +5141,23 @@ export function AppShellPage({
                       >
                         Start from Scratch
                       </span>
+                    ) : server.lobby?.enabled && viewingLobby ? (
+                      <>
+                        <Home
+                          className="w-4 h-4 shrink-0"
+                          style={{ color: theme.accentColor || '#ffffff' }}
+                        />
+                        <span className="text-[15px] font-semibold text-white truncate">
+                          {server.lobby.buttonLabel?.trim() || 'Lobby'}
+                        </span>
+                        <span className="w-px h-4 bg-white/15 shrink-0 hidden sm:block" />
+                        <span
+                          className={`text-xs font-semibold truncate hidden sm:block ${serverNamePresentation.className}`}
+                          style={serverNamePresentation.style}
+                        >
+                          {server.name}
+                        </span>
+                      </>
                     ) : activeChannel ? (
                       <>
                         {renderChannelGlyph(activeChannel, 'w-5 h-5')}
@@ -5136,7 +5217,7 @@ export function AppShellPage({
                   </div>
 
                   <div className="flex items-center gap-0.5 sm:gap-1 shrink-0">
-                    {activeChannel && (
+                    {activeChannel && (!server.lobby?.enabled || !viewingLobby) && (
                       <>
                         <Tooltip
                           content={`Pinned Messages (${pinnedMessages.length})`}
@@ -5226,6 +5307,7 @@ export function AppShellPage({
                       onInboxOpened={markInboxOpened}
                       onJumpToChannelMessage={(srvId, chId, msgId) => {
                         pendingJumpChannelIdRef.current = chId;
+                        setViewingLobby(false);
                         setActiveSpace('server');
                         onSelectServer(srvId);
                         setActiveChannelId(chId);
@@ -5383,6 +5465,7 @@ export function AppShellPage({
                       onInboxOpened={markInboxOpened}
                       onJumpToChannelMessage={(srvId, chId, msgId) => {
                         pendingJumpChannelIdRef.current = chId;
+                        setViewingLobby(false);
                         setActiveSpace('server');
                         onSelectServer(srvId);
                         setActiveChannelId(chId);
@@ -5653,6 +5736,7 @@ export function AppShellPage({
                       onInboxOpened={markInboxOpened}
                       onJumpToChannelMessage={(srvId, chId, msgId) => {
                         pendingJumpChannelIdRef.current = chId;
+                        setViewingLobby(false);
                         setActiveSpace('server');
                         onSelectServer(srvId);
                         setActiveChannelId(chId);
@@ -5717,7 +5801,9 @@ export function AppShellPage({
 
             <div className="flex-1 min-h-0 relative flex flex-col">
               {/* Pinned Messages Popover Drawer */}
-              {((activeSpace === 'server' && activeChannel) ||
+              {((activeSpace === 'server' &&
+                activeChannel &&
+                (!server.lobby?.enabled || !viewingLobby)) ||
                 (activeSpace === 'dms' &&
                   dmView === 'chat' &&
                   Boolean(activeDmPeer || activeGroupDm) &&
@@ -5850,7 +5936,9 @@ export function AppShellPage({
               )}
 
               {/* In-Channel / In-DM Search Popover Drawer */}
-              {((activeSpace === 'server' && activeChannel) ||
+              {((activeSpace === 'server' &&
+                activeChannel &&
+                (!server.lobby?.enabled || !viewingLobby)) ||
                 (activeSpace === 'dms' &&
                   dmView === 'chat' &&
                   Boolean(activeDmPeer || activeGroupDm) &&
@@ -5977,7 +6065,37 @@ export function AppShellPage({
                 </div>
               )}
 
-              {activeSpace === 'server' && activeChannel ? (
+              {activeSpace === 'server' &&
+              hasServers &&
+              server.lobby?.enabled &&
+              viewingLobby ? (
+                <ServerLobbyView
+                  key={`${server.id}_lobby`}
+                  user={user}
+                  server={server}
+                  members={members}
+                  visibleChannels={visibleChannels}
+                  presenceMap={presence}
+                  friendIds={socialState.friendIds}
+                  serverVoiceMap={serverVoiceMap}
+                  globalBadges={globalBadges}
+                  globalRanks={resolvedGlobalRanks}
+                  onSelectChannel={(cid) => {
+                    setViewingLobby(false);
+                    setActiveChannelId(cid);
+                    setMobilePanel('chat');
+                  }}
+                  onSelectMember={(uid) =>
+                    setSelectedMemberId((curr) => (curr === uid ? null : uid))
+                  }
+                  onOpenLobbySettings={
+                    canManageServer(user, server)
+                      ? () => onOpenServerSettings('lobby')
+                      : undefined
+                  }
+                  onOpenMobileNav={() => setMobilePanel('browse')}
+                />
+              ) : activeSpace === 'server' && activeChannel ? (
                 activeChannel.kind === 'voice' ? (
                   <VoiceChannelView
                     key={`${server.id}_${activeChannel.id}_voice`}
@@ -6000,6 +6118,7 @@ export function AppShellPage({
                       setSelectedMemberId((curr) => (curr === authorId ? null : authorId))
                     }
                     onSelectChannel={(cid) => {
+                      setViewingLobby(false);
                       setActiveChannelId(cid);
                       setMobilePanel('chat');
                     }}
@@ -6027,6 +6146,7 @@ export function AppShellPage({
                       setSelectedMemberId((curr) => (curr === authorId ? null : authorId))
                     }
                     onSelectChannel={(cid) => {
+                      setViewingLobby(false);
                       setActiveChannelId(cid);
                       setMobilePanel('chat');
                     }}
@@ -7262,6 +7382,7 @@ export function AppShellPage({
             handleOpenDm(dest.peer);
           } else {
             pendingJumpChannelIdRef.current = dest.channelId;
+            setViewingLobby(false);
             setActiveSpace('server');
             onSelectServer(dest.server.id);
             setActiveChannelId(dest.channelId);
@@ -7312,6 +7433,7 @@ export function AppShellPage({
               }));
               setOnboardingModalOpen(false);
               if (highlightedChannelId) {
+                setViewingLobby(false);
                 setActiveChannelId(highlightedChannelId);
                 setMobilePanel('chat');
               }
