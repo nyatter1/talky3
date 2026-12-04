@@ -289,7 +289,7 @@ export function TalkyHubView({
                   <div className="space-y-1">
                     <h2 className="text-base font-bold text-white">Minigames</h2>
                     <p className="text-xs text-white/55 leading-relaxed">
-                      Play Pac-Man, Tetris, Hangman, Minesweeper, Flappy Bird &amp; Snake to earn Stars.
+                      Play Pac-Man, Tetris, 2048, Breakout, Wordle, Hangman, Minesweeper, Flappy Bird &amp; Snake for Stars.
                     </p>
                   </div>
                 </div>

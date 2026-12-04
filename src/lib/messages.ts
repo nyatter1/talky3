@@ -103,6 +103,8 @@ export interface ChannelMessage {
   attachments?: MessageAttachment[];
   mentions?: MessageMentions;
   poll?: MessagePoll | null;
+  duelId?: string | null;
+  starTipsTotal?: number;
   reactions?: Record<string, Record<string, boolean>>;
 }
 
@@ -237,8 +239,12 @@ export function subscribeToChannelMessages(
       if (!entry || !entry.authorId) continue;
       const attachments = normalizeAttachments(entry.attachments);
       const poll = normalizePoll(entry.poll);
+      const duelId =
+        typeof entry.duelId === 'string' && entry.duelId.trim()
+          ? entry.duelId.trim()
+          : null;
       const content = typeof entry.content === 'string' ? entry.content : '';
-      if (!content && (!attachments || attachments.length === 0) && !poll) continue;
+      if (!content && (!attachments || attachments.length === 0) && !poll && !duelId) continue;
 
       const pushTs = decodePushIdTimestamp(id);
       const rawCreatedAt = Number(entry.createdAt) || 0;
@@ -273,6 +279,11 @@ export function subscribeToChannelMessages(
         attachments,
         mentions: normalizeMentions(entry.mentions),
         poll: poll ?? null,
+        duelId,
+        starTipsTotal:
+          typeof entry.starTipsTotal === 'number' && Number.isFinite(entry.starTipsTotal)
+            ? Math.max(0, Math.floor(entry.starTipsTotal))
+            : 0,
         reactions: normalizeReactions(entry.reactions),
       });
     }
@@ -324,12 +335,14 @@ export async function sendChannelMessage(
     attachments?: MessageAttachment[];
     mentions?: MessageMentions;
     poll?: MessagePoll;
+    duelId?: string | null;
   },
 ): Promise<{ ok: boolean; messageId?: string; error?: string }> {
   const content = rawContent.trim();
   const attachments = options?.attachments?.filter((a) => Boolean(a.url)) ?? [];
   const poll = options?.poll;
-  if (!content && attachments.length === 0 && !poll) {
+  const duelId = options?.duelId?.trim() || null;
+  if (!content && attachments.length === 0 && !poll && !duelId) {
     return { ok: false, error: 'Message cannot be empty.' };
   }
 
@@ -367,6 +380,9 @@ export async function sendChannelMessage(
         closesAt: poll.closesAt,
         closed: false,
       };
+    }
+    if (duelId) {
+      payload.duelId = duelId;
     }
     if (
       options?.mentions &&

@@ -1,11 +1,17 @@
-import { useMemo, useState } from 'react';
-import { ArrowUpDown, Eye, Search, Trophy, Users } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { ArrowUpDown, Eye, Gamepad2, Search, Trophy, Users } from 'lucide-react';
 import {
   DEFAULT_CROP,
   DEFAULT_STARTING_STARS,
   type UserProfile,
 } from '../lib/storage';
 import type { UserProfileViewsRecord } from '../lib/profileViews';
+import {
+  MINIGAME_DISPLAY_NAMES,
+  subscribeToAllMinigameStats,
+  type MinigameId,
+  type UserMinigameStats,
+} from '../lib/minigames';
 import { AvatarMedia } from './ProfileMedia';
 
 interface TalkyLeaderboardsViewProps {
@@ -15,7 +21,87 @@ interface TalkyLeaderboardsViewProps {
   onInspectProfile: (userId: string) => void;
 }
 
-type LeaderboardTab = 'most-views' | 'my-views' | 'most-stars';
+type LeaderboardTab = 'most-views' | 'my-views' | 'most-stars' | 'minigames';
+
+const MINIGAME_BOARD_ORDER: MinigameId[] = [
+  'pacman',
+  'tetris',
+  'g2048',
+  'breakout',
+  'flappybird',
+  'snake',
+  'wordle',
+  'hangman',
+  'minesweeper',
+];
+
+function getMinigameMetric(
+  stats: UserMinigameStats,
+  game: MinigameId,
+): {
+  primary: number;
+  unitLabel: string;
+  secondaryLabel: string;
+  ascending?: boolean;
+} {
+  switch (game) {
+    case 'pacman':
+      return {
+        primary: stats.pacmanBestScore,
+        unitLabel: 'pts',
+        secondaryLabel: `${stats.pacmanRuns} run${stats.pacmanRuns === 1 ? '' : 's'} · ${stats.pacmanStarsEarned} ⭐`,
+      };
+    case 'tetris':
+      return {
+        primary: stats.tetrisBestScore,
+        unitLabel: 'pts',
+        secondaryLabel: `${stats.tetrisRuns} run${stats.tetrisRuns === 1 ? '' : 's'} · ${stats.tetrisStarsEarned} ⭐`,
+      };
+    case 'g2048':
+      return {
+        primary: stats.g2048BestScore,
+        unitLabel: 'pts',
+        secondaryLabel: `${stats.g2048Runs} run${stats.g2048Runs === 1 ? '' : 's'} · ${stats.g2048StarsEarned} ⭐`,
+      };
+    case 'breakout':
+      return {
+        primary: stats.breakoutBestScore,
+        unitLabel: 'pts',
+        secondaryLabel: `${stats.breakoutRuns} run${stats.breakoutRuns === 1 ? '' : 's'} · ${stats.breakoutStarsEarned} ⭐`,
+      };
+    case 'flappybird':
+      return {
+        primary: stats.flappyBestScore,
+        unitLabel: 'pipes',
+        secondaryLabel: `${stats.flappyRuns} run${stats.flappyRuns === 1 ? '' : 's'} · ${stats.flappyStarsEarned} ⭐`,
+      };
+    case 'snake':
+      return {
+        primary: stats.snakeBestScore,
+        unitLabel: 'apples',
+        secondaryLabel: `${stats.snakeRuns} run${stats.snakeRuns === 1 ? '' : 's'} · ${stats.snakeStarsEarned} ⭐`,
+      };
+    case 'wordle':
+      return {
+        primary: stats.wordleBestStreak,
+        unitLabel: 'streak',
+        secondaryLabel: `${stats.wordleWins} win${stats.wordleWins === 1 ? '' : 's'} · ${stats.wordleStarsEarned} ⭐`,
+      };
+    case 'hangman':
+      return {
+        primary: stats.hangmanBestStreak,
+        unitLabel: 'streak',
+        secondaryLabel: `${stats.hangmanWins} win${stats.hangmanWins === 1 ? '' : 's'} · ${stats.hangmanStarsEarned} ⭐`,
+      };
+    case 'minesweeper':
+      return {
+        primary: stats.minesweeperBestTimeSec,
+        unitLabel: 'sec best',
+        secondaryLabel: `${stats.minesweeperWins} win${stats.minesweeperWins === 1 ? '' : 's'} · ${stats.minesweeperStarsEarned} ⭐`,
+        ascending: true,
+      };
+  }
+}
 
 function formatRelativeOrDate(ts: number): string {
   if (!ts || !Number.isFinite(ts)) return 'Recently';
@@ -47,8 +133,14 @@ export function TalkyLeaderboardsView({
   onInspectProfile,
 }: TalkyLeaderboardsViewProps) {
   const [activeTab, setActiveTab] = useState<LeaderboardTab>('most-views');
+  const [selectedGame, setSelectedGame] = useState<MinigameId>('pacman');
+  const [allGameStats, setAllGameStats] = useState<Record<string, UserMinigameStats>>({});
   const [searchQuery, setSearchQuery] = useState('');
   const [myViewsSort, setMyViewsSort] = useState<'recent' | 'count'>('recent');
+
+  useEffect(() => {
+    return subscribeToAllMinigameStats(setAllGameStats);
+  }, []);
 
   const humanUsers = useMemo(() => {
     const map = new Map<string, UserProfile>();
@@ -101,6 +193,31 @@ export function TalkyLeaderboardsView({
         return a.member.username.localeCompare(b.member.username);
       });
   }, [humanUsers]);
+
+  const minigameRanked = useMemo(() => {
+    const rows = humanUsers
+      .map((member) => {
+        const st = allGameStats[member.id];
+        if (!st) return null;
+        const metric = getMinigameMetric(st, selectedGame);
+        if (metric.primary <= 0) return null;
+        return { member, stats: st, metric };
+      })
+      .filter((row): row is NonNullable<typeof row> => Boolean(row));
+
+    rows.sort((a, b) => {
+      if (a.metric.ascending) {
+        if (a.metric.primary !== b.metric.primary) {
+          return a.metric.primary - b.metric.primary;
+        }
+      } else if (b.metric.primary !== a.metric.primary) {
+        return b.metric.primary - a.metric.primary;
+      }
+      return a.member.username.localeCompare(b.member.username);
+    });
+
+    return rows;
+  }, [humanUsers, allGameStats, selectedGame]);
 
   const myViewsRecord = profileViewsMap[user.id];
   const myTotalViews = myViewsRecord?.totalCount ?? 0;
@@ -167,6 +284,15 @@ export function TalkyLeaderboardsView({
     });
   }, [myVisitorsList, cleanQuery]);
 
+  const filteredMinigames = useMemo(() => {
+    if (!cleanQuery) return minigameRanked;
+    return minigameRanked.filter(
+      ({ member }) =>
+        member.displayName.toLowerCase().includes(cleanQuery) ||
+        member.username.toLowerCase().includes(cleanQuery),
+    );
+  }, [minigameRanked, cleanQuery]);
+
   return (
     <div className="space-y-6 pb-8">
       {/* Header & Personal Standing Summary */}
@@ -179,7 +305,7 @@ export function TalkyLeaderboardsView({
             Leaderboards
           </h1>
           <p className="text-xs sm:text-sm text-white/55 mt-1">
-            Community rankings for profile views, who visited your profile, and Stars.
+            Community rankings for profile views, arcade high scores, and Stars.
           </p>
         </div>
 
@@ -221,6 +347,7 @@ export function TalkyLeaderboardsView({
               { id: 'most-views', label: 'Most Profile Views', icon: Eye },
               { id: 'my-views', label: 'Your Profile Views', icon: Users },
               { id: 'most-stars', label: 'Most Stars', icon: Trophy },
+              { id: 'minigames', label: 'Arcade High Scores', icon: Gamepad2 },
             ] as const
           ).map((tab) => {
             const Icon = tab.icon;
@@ -512,6 +639,104 @@ export function TalkyLeaderboardsView({
               })}
             </div>
           )}
+        </div>
+      )}
+
+      {/* Tab 4: Minigame High Scores */}
+      {activeTab === 'minigames' && (
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {MINIGAME_BOARD_ORDER.map((gid) => {
+              const active = selectedGame === gid;
+              return (
+                <button
+                  key={gid}
+                  type="button"
+                  onClick={() => setSelectedGame(gid)}
+                  className={`h-8 px-3 rounded-lg border text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+                    active
+                      ? 'bg-white text-black border-white'
+                      : 'bg-white/[0.04] hover:bg-white/[0.09] text-white/75 border-white/10'
+                  }`}
+                >
+                  {MINIGAME_DISPLAY_NAMES[gid]}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="rounded-xl border border-white/10 bg-white/[0.02] overflow-hidden">
+            <div className="px-4 py-2.5 border-b border-white/[0.08] flex items-center justify-between text-[11px] font-medium text-white/45">
+              <span>Rank &amp; Player ({MINIGAME_DISPLAY_NAMES[selectedGame]})</span>
+              <span>{selectedGame === 'minesweeper' ? 'Fastest Clear' : 'Best Record'}</span>
+            </div>
+
+            {filteredMinigames.length === 0 ? (
+              <div className="py-12 px-4 text-center space-y-1.5">
+                <Gamepad2 className="w-6 h-6 text-white/25 mx-auto" />
+                <p className="text-sm font-medium text-white/75">
+                  No recorded scores for {MINIGAME_DISPLAY_NAMES[selectedGame]} yet
+                </p>
+                <p className="text-xs text-white/45">
+                  Play a round in the Minigames Arcade to claim #1 on this board.
+                </p>
+              </div>
+            ) : (
+              <div className="divide-y divide-white/[0.07]">
+                {filteredMinigames.map(({ member, metric }) => {
+                  const trueRank =
+                    minigameRanked.findIndex((r) => r.member.id === member.id) + 1;
+                  const isSelf = member.id === user.id;
+                  return (
+                    <button
+                      key={member.id}
+                      type="button"
+                      onClick={() => onInspectProfile(member.id)}
+                      className={`w-full px-4 py-3 flex items-center justify-between gap-3 text-left transition-colors cursor-pointer ${
+                        isSelf ? 'bg-white/[0.06] hover:bg-white/[0.1]' : 'hover:bg-white/[0.04]'
+                      }`}
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <span
+                          className={`w-8 text-xs font-mono tabular-nums shrink-0 ${getRankTone(
+                            trueRank,
+                          )}`}
+                        >
+                          #{trueRank}
+                        </span>
+                        <AvatarMedia
+                          avatarUrl={member.avatarUrl}
+                          avatarColor={member.avatarColor}
+                          avatarCrop={member.avatarCrop ?? DEFAULT_CROP}
+                          sizeClass="w-9 h-9 shrink-0"
+                          logoClass="w-5 h-5"
+                        />
+                        <div className="min-w-0">
+                          <p className="text-sm font-semibold text-white truncate">
+                            {member.displayName || member.username}
+                            {isSelf && (
+                              <span className="ml-1.5 text-[11px] font-normal text-white/55">
+                                (You)
+                              </span>
+                            )}
+                          </p>
+                          <p className="text-xs text-white/45 truncate">
+                            @{member.username} · {metric.secondaryLabel}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="text-right shrink-0 tabular-nums">
+                        <p className="text-sm font-bold text-amber-200">
+                          {metric.primary.toLocaleString()} {metric.unitLabel}
+                        </p>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
         </div>
       )}
     </div>

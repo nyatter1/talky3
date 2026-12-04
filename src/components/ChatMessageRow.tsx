@@ -10,6 +10,7 @@ import {
   Pin,
   PinOff,
   SmilePlus,
+  Sparkles,
   Trash2,
 } from 'lucide-react';
 import { DEFAULT_CROP, type UserProfile } from '../lib/storage';
@@ -52,7 +53,9 @@ import {
 } from './BadgeStrip';
 import type { ResolvedGuildTag } from '../lib/guildTags';
 import { ChatMediaGallery } from './ChatMediaGallery';
+import { ChatDuelCard } from './ChatDuelCard';
 import { PollMessageCard } from './PollMessageCard';
+import { STAR_TIP_PRESETS } from '../lib/starTips';
 import { Tooltip } from './Tooltip';
 import { CustomEmojiImg, TwemojiImg, TwemojiText } from './Twemoji';
 import { useContextMenuBinder } from './ContextMenu';
@@ -316,6 +319,10 @@ export interface ChatMessageRowProps {
   onCommitEdit: (msg: ChannelMessage) => void;
   onDelete: (msg: ChannelMessage) => void;
   onTogglePin: (msg: ChannelMessage) => void;
+  onSendStarTip?: (
+    msg: ChannelMessage,
+    amount: number,
+  ) => Promise<{ ok: boolean; error?: string }>;
   onOpenContextMenu?: (
     msg: ChannelMessage,
     coords: { x: number; y: number },
@@ -368,11 +375,15 @@ export const ChatMessageRow = memo(function ChatMessageRow({
   onCommitEdit,
   onDelete,
   onTogglePin,
+  onSendStarTip,
   onOpenContextMenu,
   onOpenUserContextMenu,
 }: ChatMessageRowProps) {
   const [isHovered, setIsHovered] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [tipMenuOpen, setTipMenuOpen] = useState(false);
+  const [tipBusy, setTipBusy] = useState(false);
+  const [tipFeedback, setTipFeedback] = useState<string | null>(null);
   const { bind: bindContextMenu, consumeLongPressClick } = useContextMenuBinder();
 
   const displayName =
@@ -468,6 +479,23 @@ export const ChatMessageRow = memo(function ChatMessageRow({
     }
   }
 
+  const canTipAuthor = Boolean(onSendStarTip && !isOwn && !authorProfile?.isBot);
+
+  async function handleTipAmount(amount: number) {
+    if (!onSendStarTip || tipBusy) return;
+    setTipBusy(true);
+    setTipFeedback(null);
+    const res = await onSendStarTip(msg, amount);
+    setTipBusy(false);
+    if (res.ok) {
+      setTipMenuOpen(false);
+      setTipFeedback(`Sent ${amount} ⭐`);
+      window.setTimeout(() => setTipFeedback(null), 2200);
+    } else {
+      setTipFeedback(res.error || 'Could not send tip.');
+    }
+  }
+
   return (
     <div
       data-msg-id={msg.id}
@@ -510,11 +538,11 @@ export const ChatMessageRow = memo(function ChatMessageRow({
       } ${isGrouped ? 'py-[2px]' : 'mt-[17px] pt-0.5 pb-[2px]'}`}
     >
       {/* Floating hover / tap toolbar */}
-      {!isEditing && (canReact || canReply || canEdit || canDelete || canPin || msg.content) && (
+      {!isEditing && (canReact || canReply || canEdit || canDelete || canPin || canTipAuthor || msg.content) && (
         <div
           data-reaction-picker="true"
           className={`transition-opacity absolute -top-4 right-2 sm:right-3 z-20 flex items-center gap-0.5 rounded-lg discord-glass-popover p-0.5 ${
-            pickerOpen || isTapped
+            pickerOpen || isTapped || tipMenuOpen
               ? 'opacity-100 pointer-events-auto'
               : 'opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto focus-within:opacity-100 focus-within:pointer-events-auto'
           }`}
@@ -557,6 +585,52 @@ export const ChatMessageRow = memo(function ChatMessageRow({
                 <CornerUpLeft className="w-4 h-4 md:w-3.5 md:h-3.5" />
               </button>
             </Tooltip>
+          )}
+
+          {canTipAuthor && (
+            <div className="relative">
+              <Tooltip content="Gift Stars" side="top">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTipFeedback(null);
+                    setTipMenuOpen((v) => !v);
+                  }}
+                  aria-label="Gift Stars to author"
+                  className={`w-8 h-8 md:w-7 md:h-7 rounded-md flex items-center justify-center transition-colors cursor-pointer ${
+                    tipMenuOpen
+                      ? 'bg-amber-400/20 text-amber-200'
+                      : 'text-amber-300/85 hover:text-amber-200 hover:bg-white/[0.1]'
+                  }`}
+                >
+                  <Sparkles className="w-4 h-4 md:w-3.5 md:h-3.5" />
+                </button>
+              </Tooltip>
+
+              {tipMenuOpen && (
+                <div className="absolute right-0 top-9 z-40 rounded-xl discord-glass-popover border border-white/15 p-2 shadow-2xl w-52 space-y-1.5">
+                  <div className="flex items-center justify-between text-[11px] font-semibold text-white/80">
+                    <span>Gift Stars to {displayName}</span>
+                  </div>
+                  <div className="grid grid-cols-4 gap-1">
+                    {STAR_TIP_PRESETS.map((amt) => (
+                      <button
+                        key={amt}
+                        type="button"
+                        disabled={tipBusy}
+                        onClick={() => handleTipAmount(amt)}
+                        className="h-7 rounded-lg bg-amber-500/15 hover:bg-amber-400 hover:text-black border border-amber-400/30 text-[11px] font-bold text-amber-200 transition-colors cursor-pointer disabled:opacity-50 tabular-nums"
+                      >
+                        {amt}
+                      </button>
+                    ))}
+                  </div>
+                  {tipFeedback && (
+                    <p className="text-[10.5px] text-rose-300">{tipFeedback}</p>
+                  )}
+                </div>
+              )}
+            </div>
           )}
 
           {canPin && (
@@ -971,6 +1045,26 @@ export const ChatMessageRow = memo(function ChatMessageRow({
                   currentUser={currentUser}
                   canModerate={canModerate}
                 />
+              )}
+
+              {msg.duelId && (
+                <ChatDuelCard duelId={msg.duelId} currentUser={currentUser} />
+              )}
+
+              {((msg.starTipsTotal && msg.starTipsTotal > 0) || tipFeedback) && (
+                <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                  {msg.starTipsTotal && msg.starTipsTotal > 0 ? (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-500/15 border border-amber-400/30 text-[11px] font-semibold text-amber-200 tabular-nums">
+                      <img src="/stars.png" alt="" className="w-3 h-3 object-contain" />
+                      <span>{msg.starTipsTotal.toLocaleString()} Stars gifted</span>
+                    </span>
+                  ) : null}
+                  {tipFeedback && !tipMenuOpen && (
+                    <span className="text-[11px] font-medium text-amber-200">
+                      {tipFeedback}
+                    </span>
+                  )}
+                </div>
               )}
 
               {reactionEntries.length > 0 && (

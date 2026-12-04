@@ -89,7 +89,7 @@ import {
   VerifiedBadgeInline,
 } from './BadgeStrip';
 import type { ResolvedGuildTag } from '../lib/guildTags';
-import type { EffectiveStatus } from '../lib/servers';
+import type { EffectiveStatus, PresenceActivity } from '../lib/servers';
 import { TwemojiText } from './Twemoji';
 import { Tooltip } from './Tooltip';
 
@@ -127,6 +127,7 @@ interface ProfileCardProps {
   effectiveStatus?: EffectiveStatus;
   customStatusText?: string;
   customStatusEmoji?: string | null;
+  activity?: PresenceActivity | null;
   onClose?: () => void;
   closeLabel?: string;
   effectIdOverride?: string | null;
@@ -227,6 +228,7 @@ export function ProfileCard({
   effectiveStatus,
   customStatusText,
   customStatusEmoji,
+  activity,
   onClose,
   closeLabel = 'Close profile',
   effectIdOverride,
@@ -1435,7 +1437,15 @@ export function ProfileCard({
                           <span className="text-white/75">{cleanPronouns}</span>
                         </>
                       )}
-                      {!(resolvedCustomText || resolvedCustomEmoji) && (
+                      {activity ? (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-300">
+                            <Gamepad2 className="w-3 h-3 shrink-0" />
+                            <span>Playing {activity.gameName}</span>
+                          </span>
+                        </>
+                      ) : !(resolvedCustomText || resolvedCustomEmoji) && (
                         <>
                           <span aria-hidden="true">·</span>
                           <span className="inline-flex items-center gap-1 text-[11px] text-white/60">
@@ -2086,20 +2096,31 @@ export function ProfileCard({
               className={`${tileCls} px-3 py-2 flex items-center`}
             >
               <div className="inline-flex items-center gap-2 max-w-full text-xs text-white/85">
-                {resolvedCustomEmoji ? (
-                  <span className="shrink-0 leading-none">
-                    <TwemojiText text={resolvedCustomEmoji} />
-                  </span>
+                {activity ? (
+                  <>
+                    <Gamepad2 className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
+                    <span className="truncate font-medium text-emerald-200">
+                      Playing {activity.gameName}
+                    </span>
+                  </>
                 ) : (
-                  <PresenceDot status={resolvedStatus} size="xs" ringColor="#191921" />
+                  <>
+                    {resolvedCustomEmoji ? (
+                      <span className="shrink-0 leading-none">
+                        <TwemojiText text={resolvedCustomEmoji} />
+                      </span>
+                    ) : (
+                      <PresenceDot status={resolvedStatus} size="xs" ringColor="#191921" />
+                    )}
+                    <span className="truncate font-medium">
+                      {resolvedCustomText ? (
+                        <TwemojiText text={resolvedCustomText} />
+                      ) : (
+                        STATUS_LABELS[resolvedStatus]
+                      )}
+                    </span>
+                  </>
                 )}
-                <span className="truncate font-medium">
-                  {resolvedCustomText ? (
-                    <TwemojiText text={resolvedCustomText} />
-                  ) : (
-                    STATUS_LABELS[resolvedStatus]
-                  )}
-                </span>
               </div>
             </div>
           );
@@ -2909,22 +2930,33 @@ export function ProfileCard({
 
                       <div className="pt-1">
                         <div className="inline-flex items-center gap-2 max-w-full px-3 py-1.5 rounded-full bg-white/[0.06] border border-white/[0.09] text-xs text-white/80">
-                          {resolvedCustomEmoji ? (
-                            <span className="shrink-0 leading-none">
-                              <TwemojiText text={resolvedCustomEmoji} />
-                            </span>
-                          ) : resolvedCustomText ? (
-                            <Headphones className="w-3.5 h-3.5 text-white/55 shrink-0" />
+                          {activity ? (
+                            <>
+                              <Gamepad2 className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
+                              <span className="truncate text-emerald-200 font-medium">
+                                Playing {activity.gameName}
+                              </span>
+                            </>
                           ) : (
-                            <PresenceDot status={resolvedStatus} size="xs" ringColor="#191921" />
+                            <>
+                              {resolvedCustomEmoji ? (
+                                <span className="shrink-0 leading-none">
+                                  <TwemojiText text={resolvedCustomEmoji} />
+                                </span>
+                              ) : resolvedCustomText ? (
+                                <Headphones className="w-3.5 h-3.5 text-white/55 shrink-0" />
+                              ) : (
+                                <PresenceDot status={resolvedStatus} size="xs" ringColor="#191921" />
+                              )}
+                              <span className="truncate">
+                                {resolvedCustomText ? (
+                                  <TwemojiText text={resolvedCustomText} />
+                                ) : (
+                                  STATUS_LABELS[resolvedStatus]
+                                )}
+                              </span>
+                            </>
                           )}
-                          <span className="truncate">
-                            {resolvedCustomText ? (
-                              <TwemojiText text={resolvedCustomText} />
-                            ) : (
-                              STATUS_LABELS[resolvedStatus]
-                            )}
-                          </span>
                         </div>
                       </div>
                     </div>
@@ -3954,7 +3986,12 @@ export function ProfileCard({
                         {String(profile.pronouns ?? '').trim() ? ` · ${String(profile.pronouns ?? '').trim()}` : ''}
                       </p>
                       {!isFull &&
-                        ((resolvedCustomText || resolvedCustomEmoji) ? (
+                        (activity ? (
+                          <div className="mt-1 inline-flex items-center gap-1.5 text-[11px] font-medium text-emerald-300">
+                            <Gamepad2 className="w-3 h-3 shrink-0" />
+                            <span className="truncate">Playing {activity.gameName}</span>
+                          </div>
+                        ) : (resolvedCustomText || resolvedCustomEmoji) ? (
                           <div className="mt-1.5 inline-flex items-center gap-1.5 max-w-full px-2 py-0.5 rounded-md bg-white/[0.06] border border-white/12 text-[11px] text-white/90">
                             <PresenceDot status={resolvedStatus} size="xs" ringColor="#141414" />
                             {resolvedCustomEmoji && (

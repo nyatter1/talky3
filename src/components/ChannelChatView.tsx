@@ -29,6 +29,7 @@ import {
   Smile,
   Square,
   Strikethrough,
+  Swords,
   Trash2,
   Type,
   Underline,
@@ -133,7 +134,10 @@ import {
   MentionAutocompletePopup,
 } from './MentionAutocompletePopup';
 import { ChatMessageRow } from './ChatMessageRow';
+import { DuelChallengeModal } from './DuelChallengeModal';
 import { PollModal } from './PollModal';
+import { createDuel, type DuelGameType } from '../lib/duels';
+import { sendStarTip } from '../lib/starTips';
 import { AvatarMedia } from './ProfileMedia';
 import { BotBadgeInline, RankBadgeInline, VerifiedBadgeInline } from './BadgeStrip';
 import { GifPicker, type GiphyGifResult } from './GifPicker';
@@ -514,6 +518,7 @@ export function ChannelChatView({
   const [reactionPickerMsgId, setReactionPickerMsgId] = useState<string | null>(null);
   const [composerEmojiOpen, setComposerEmojiOpen] = useState(false);
   const [pollModalOpen, setPollModalOpen] = useState(false);
+  const [duelModalOpen, setDuelModalOpen] = useState(false);
   const [composerGifOpen, setComposerGifOpen] = useState(false);
   const [chatImageSearchOpen, setChatImageSearchOpen] = useState(false);
   const [formattingBarOpen, setFormattingBarOpen] = useState(false);
@@ -2204,6 +2209,63 @@ export function ChannelChatView({
     setNowTick(Date.now());
   }
 
+  async function handleSendDuel(params: {
+    gameType: DuelGameType;
+    wager: number;
+    targetOpponent: UserProfile | null;
+  }) {
+    if (!canSpeak) {
+      throw new Error('You do not have permission to start games in this channel.');
+    }
+    const created = await createDuel({
+      creator: user,
+      serverId: server.id,
+      channelId: channel.id,
+      gameType: params.gameType,
+      wager: params.wager,
+      targetOpponent: isDm ? dmContext?.peer ?? null : params.targetOpponent,
+    });
+    if (!created.ok || !created.duel) {
+      throw new Error(created.error || 'Could not create 1v1 game.');
+    }
+    shouldStickBottomRef.current = true;
+    setIsScrolledUp(false);
+    const res = await sendChannelMessage(server.id, channel.id, user, '', replyingTo, {
+      duelId: created.duel.id,
+    });
+    if (!res.ok) {
+      throw new Error(res.error || 'Could not post 1v1 challenge.');
+    }
+    setReplyingTo(null);
+    setDuelModalOpen(false);
+    setNowTick(Date.now());
+  }
+
+  const handleSendStarTip = useCallback(
+    async (targetMsg: ChannelMessage, amount: number) => {
+      const recipient =
+        members.find((m) => m.id === targetMsg.authorId) ??
+        (isDm && dmContext?.peer.id === targetMsg.authorId ? dmContext.peer : undefined);
+      const recipientName =
+        recipient?.displayName ||
+        recipient?.username ||
+        targetMsg.authorName ||
+        targetMsg.authorUsername ||
+        'Member';
+      return sendStarTip({
+        sender: user,
+        recipientId: targetMsg.authorId,
+        recipientName,
+        amount,
+        serverId: server.id,
+        channelId: channel.id,
+        messageId: targetMsg.id,
+        preview: targetMsg.content || targetMsg.poll?.question || 'Message',
+      });
+    },
+    [members, isDm, dmContext?.peer, user, server.id, channel.id],
+  );
+
   async function dispatchOutgoingMessage(params: {
     targetServerId: string;
     targetChannelId: string;
@@ -2317,6 +2379,18 @@ export function ChannelChatView({
       if (composerRef.current) composerRef.current.innerHTML = '';
       clearLocalTyping();
       setPollModalOpen(true);
+      return;
+    }
+    if (lowerCmd === '/duel') {
+      if (!canSpeak) {
+        setSendError('You do not have permission to start games in this channel.');
+        return;
+      }
+      setComposerText('');
+      setComposerCursor(0);
+      if (composerRef.current) composerRef.current.innerHTML = '';
+      clearLocalTyping();
+      setDuelModalOpen(true);
       return;
     }
 
@@ -2863,6 +2937,7 @@ export function ChannelChatView({
                     onCommitEdit={commitEdit}
                     onDelete={handleDelete}
                     onTogglePin={handleTogglePin}
+                    onSendStarTip={!pendingEntry ? handleSendStarTip : undefined}
                     onOpenContextMenu={
                       onOpenContextMenu && !pendingEntry
                         ? handleOpenMessageContextMenu
@@ -3460,6 +3535,21 @@ export function ChannelChatView({
                       </button>
                     </Tooltip>
                   )}
+                  <Tooltip content="1v1 Game (/duel)" side="top">
+                    <button
+                      type="button"
+                      disabled={sending || voiceSending}
+                      onClick={() => {
+                        setComposerEmojiOpen(false);
+                        setComposerGifOpen(false);
+                        setDuelModalOpen(true);
+                      }}
+                      aria-label="Challenge to a 1v1 game"
+                      className="hidden sm:flex w-8 h-9 md:w-8 md:h-8 rounded-lg items-center justify-center text-white/65 hover:text-amber-200 hover:bg-white/[0.1] disabled:opacity-35 transition-colors shrink-0 cursor-pointer"
+                    >
+                      <Swords className="w-[17px] h-[17px]" />
+                    </button>
+                  </Tooltip>
                   <Tooltip content="Text Formatting" side="top">
                     <button
                       type="button"
@@ -3706,6 +3796,18 @@ export function ChannelChatView({
           />
         )}
       </AnimatePresence>
+
+      {/* 1v1 Chat Duel Challenge Modal */}
+      {duelModalOpen && (
+        <DuelChallengeModal
+          channelName={isDm ? `@${dmContext?.peer.username}` : channel.name}
+          currentUser={user}
+          members={members}
+          fixedOpponent={isDm ? dmContext?.peer ?? null : null}
+          onCancel={() => setDuelModalOpen(false)}
+          onSubmit={handleSendDuel}
+        />
+      )}
 
       {/* Google Image Search Attachment Picker */}
       <ImageSearchModal

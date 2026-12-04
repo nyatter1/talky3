@@ -1,10 +1,11 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import {
   Award,
   Ban,
   Check,
   ChevronLeft,
   Clock,
+  Gamepad2,
   Lock,
   MessageSquare,
   Search,
@@ -55,6 +56,8 @@ interface FriendsViewProps {
   onOpenDm: (peer: UserProfile) => void;
   onInspectProfile: (peerId: string) => void;
   onOpenRecap2026?: () => void;
+  openPendingNonce?: number;
+  headerRight?: ReactNode;
 }
 
 export function FriendsView({
@@ -68,12 +71,20 @@ export function FriendsView({
   onOpenDm,
   onInspectProfile,
   onOpenRecap2026,
+  openPendingNonce,
+  headerRight,
 }: FriendsViewProps) {
   const [activeTab, setActiveTab] = useState<FriendsTab>(() =>
     social.friends.length === 0 && social.incomingRequests.length === 0
       ? 'add'
       : 'online',
   );
+  useEffect(() => {
+    if (openPendingNonce && openPendingNonce > 0) {
+      setActiveTab('pending');
+      setRowError('');
+    }
+  }, [openPendingNonce]);
   const [filterQuery, setFilterQuery] = useState('');
   const [addUsername, setAddUsername] = useState('');
   const [addFeedback, setAddFeedback] = useState<{
@@ -319,16 +330,19 @@ export function FriendsView({
           </button>
         </div>
 
-        {onOpenRecap2026 && (
-          <button
-            type="button"
-            onClick={onOpenRecap2026}
-            className="ml-auto h-7 px-2.5 rounded-md border border-white/20 bg-white/[0.08] hover:bg-white/[0.16] text-xs font-semibold text-white inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            <Award className="w-3.5 h-3.5 shrink-0" />
-            <span>Talky 2026</span>
-          </button>
-        )}
+        <div className="ml-auto flex items-center gap-1.5 shrink-0">
+          {headerRight}
+          {onOpenRecap2026 && (
+            <button
+              type="button"
+              onClick={onOpenRecap2026}
+              className="h-7 px-2.5 rounded-md border border-white/20 bg-white/[0.08] hover:bg-white/[0.16] text-xs font-semibold text-white inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <Award className="w-3.5 h-3.5 shrink-0" />
+              <span>Talky 2026</span>
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Main Friends Content */}
@@ -462,9 +476,18 @@ export function FriendsView({
                           >
                             {profile.displayName || profile.username}
                           </span>
-                          <p className="text-xs text-white/65 truncate">
-                            {STATUS_LABELS[resolved.status]}
-                          </p>
+                          {resolved.activity ? (
+                            <p className="text-xs text-emerald-300/90 truncate flex items-center gap-1">
+                              <Gamepad2 className="w-3 h-3 shrink-0" />
+                              <span className="truncate">
+                                Playing {resolved.activity.gameName}
+                              </span>
+                            </p>
+                          ) : (
+                            <p className="text-xs text-white/65 truncate">
+                              {STATUS_LABELS[resolved.status]}
+                            </p>
+                          )}
                         </div>
                       </button>
 

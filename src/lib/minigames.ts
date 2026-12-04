@@ -12,7 +12,10 @@ export type MinigameId =
   | 'pacman'
   | 'hangman'
   | 'tetris'
-  | 'minesweeper';
+  | 'minesweeper'
+  | 'g2048'
+  | 'breakout'
+  | 'wordle';
 
 export interface UserMinigameStats {
   flappyBestScore: number;
@@ -35,6 +38,16 @@ export interface UserMinigameStats {
   minesweeperBestTimeSec: number;
   minesweeperRuns: number;
   minesweeperStarsEarned: number;
+  g2048BestScore: number;
+  g2048Runs: number;
+  g2048StarsEarned: number;
+  breakoutBestScore: number;
+  breakoutRuns: number;
+  breakoutStarsEarned: number;
+  wordleWins: number;
+  wordleBestStreak: number;
+  wordleRuns: number;
+  wordleStarsEarned: number;
   totalStarsEarned: number;
   lastPlayedAt: number;
 }
@@ -60,6 +73,16 @@ export const EMPTY_MINIGAME_STATS: UserMinigameStats = {
   minesweeperBestTimeSec: 0,
   minesweeperRuns: 0,
   minesweeperStarsEarned: 0,
+  g2048BestScore: 0,
+  g2048Runs: 0,
+  g2048StarsEarned: 0,
+  breakoutBestScore: 0,
+  breakoutRuns: 0,
+  breakoutStarsEarned: 0,
+  wordleWins: 0,
+  wordleBestStreak: 0,
+  wordleRuns: 0,
+  wordleStarsEarned: 0,
   totalStarsEarned: 0,
   lastPlayedAt: 0,
 };
@@ -85,7 +108,30 @@ export const TETRIS_PB_MIN_SCORE = 400;
 
 export const MINESWEEPER_PB_BONUS_STARS = 15;
 
+export const G2048_POINTS_PER_STAR = 250;
+export const G2048_PB_BONUS_STARS = 20;
+export const G2048_PB_MIN_SCORE = 1000;
+
+export const BREAKOUT_POINTS_PER_STAR = 50;
+export const BREAKOUT_PB_BONUS_STARS = 20;
+export const BREAKOUT_PB_MIN_SCORE = 300;
+
+export const WORDLE_WIN_BASE_STARS = 16;
+export const WORDLE_PB_BONUS_STARS = 15;
+
 export const MAX_STARS_PER_RUN = 1000;
+
+export const MINIGAME_DISPLAY_NAMES: Record<MinigameId, string> = {
+  pacman: 'Pac-Man',
+  tetris: 'Tetris',
+  hangman: 'Hangman',
+  minesweeper: 'Minesweeper',
+  flappybird: 'Flappy Bird',
+  snake: 'Classic Snake',
+  g2048: '2048',
+  breakout: 'Breakout',
+  wordle: 'Wordle',
+};
 
 export interface StarBreakdown {
   baseStars: number;
@@ -111,6 +157,9 @@ export function normalizeMinigameStats(raw: unknown): UserMinigameStats {
   const hangmanStarsEarned = clampNonNegativeInt(obj.hangmanStarsEarned);
   const tetrisStarsEarned = clampNonNegativeInt(obj.tetrisStarsEarned);
   const minesweeperStarsEarned = clampNonNegativeInt(obj.minesweeperStarsEarned);
+  const g2048StarsEarned = clampNonNegativeInt(obj.g2048StarsEarned);
+  const breakoutStarsEarned = clampNonNegativeInt(obj.breakoutStarsEarned);
+  const wordleStarsEarned = clampNonNegativeInt(obj.wordleStarsEarned);
 
   const summedStars =
     flappyStarsEarned +
@@ -118,7 +167,10 @@ export function normalizeMinigameStats(raw: unknown): UserMinigameStats {
     pacmanStarsEarned +
     hangmanStarsEarned +
     tetrisStarsEarned +
-    minesweeperStarsEarned;
+    minesweeperStarsEarned +
+    g2048StarsEarned +
+    breakoutStarsEarned +
+    wordleStarsEarned;
 
   const totalStarsEarned = Math.max(
     clampNonNegativeInt(obj.totalStarsEarned),
@@ -146,6 +198,16 @@ export function normalizeMinigameStats(raw: unknown): UserMinigameStats {
     minesweeperBestTimeSec: clampNonNegativeInt(obj.minesweeperBestTimeSec),
     minesweeperRuns: clampNonNegativeInt(obj.minesweeperRuns),
     minesweeperStarsEarned,
+    g2048BestScore: clampNonNegativeInt(obj.g2048BestScore),
+    g2048Runs: clampNonNegativeInt(obj.g2048Runs),
+    g2048StarsEarned,
+    breakoutBestScore: clampNonNegativeInt(obj.breakoutBestScore),
+    breakoutRuns: clampNonNegativeInt(obj.breakoutRuns),
+    breakoutStarsEarned,
+    wordleWins: clampNonNegativeInt(obj.wordleWins),
+    wordleBestStreak: clampNonNegativeInt(obj.wordleBestStreak),
+    wordleRuns: clampNonNegativeInt(obj.wordleRuns),
+    wordleStarsEarned,
     totalStarsEarned,
     lastPlayedAt: clampNonNegativeInt(obj.lastPlayedAt),
   };
@@ -207,11 +269,34 @@ export function calculateTetrisStars(
   return { baseStars, newBestBonus, starsEarned, isNewBest };
 }
 
-/**
- * For Hangman, `score` represents points/stars value from round (e.g. win + lives left bonus)
- * OR direct star-equivalent score passed via meta.
- * When `won` is false, baseStars = 0.
- */
+export function calculate2048Stars(
+  rawScore: number,
+  previousBest: number,
+): StarBreakdown {
+  const score = Math.max(0, Math.floor(rawScore));
+  const best = Math.max(0, Math.floor(previousBest));
+  const baseStars = Math.floor(score / G2048_POINTS_PER_STAR);
+  const isNewBest = score > best;
+  const newBestBonus =
+    isNewBest && score >= G2048_PB_MIN_SCORE ? G2048_PB_BONUS_STARS : 0;
+  const starsEarned = Math.min(MAX_STARS_PER_RUN, baseStars + newBestBonus);
+  return { baseStars, newBestBonus, starsEarned, isNewBest };
+}
+
+export function calculateBreakoutStars(
+  rawScore: number,
+  previousBest: number,
+): StarBreakdown {
+  const score = Math.max(0, Math.floor(rawScore));
+  const best = Math.max(0, Math.floor(previousBest));
+  const baseStars = Math.floor(score / BREAKOUT_POINTS_PER_STAR);
+  const isNewBest = score > best;
+  const newBestBonus =
+    isNewBest && score >= BREAKOUT_PB_MIN_SCORE ? BREAKOUT_PB_BONUS_STARS : 0;
+  const starsEarned = Math.min(MAX_STARS_PER_RUN, baseStars + newBestBonus);
+  return { baseStars, newBestBonus, starsEarned, isNewBest };
+}
+
 export function calculateHangmanStars(
   won: boolean,
   livesRemaining: number,
@@ -219,12 +304,7 @@ export function calculateHangmanStars(
   previousBestStreak: number,
 ): StarBreakdown {
   if (!won) {
-    return {
-      baseStars: 0,
-      newBestBonus: 0,
-      starsEarned: 0,
-      isNewBest: false,
-    };
+    return { baseStars: 0, newBestBonus: 0, starsEarned: 0, isNewBest: false };
   }
   const cleanLives = Math.max(0, Math.min(6, Math.floor(livesRemaining)));
   const cleanStreak = Math.max(1, Math.floor(currentStreak));
@@ -237,6 +317,27 @@ export function calculateHangmanStars(
   return { baseStars, newBestBonus, starsEarned, isNewBest };
 }
 
+export function calculateWordleStars(
+  won: boolean,
+  guessesUsed: number,
+  currentStreak: number,
+  previousBestStreak: number,
+): StarBreakdown {
+  if (!won) {
+    return { baseStars: 0, newBestBonus: 0, starsEarned: 0, isNewBest: false };
+  }
+  const cleanGuesses = Math.max(1, Math.min(6, Math.floor(guessesUsed)));
+  const cleanStreak = Math.max(1, Math.floor(currentStreak));
+  const speedBonus = (6 - cleanGuesses) * 3;
+  const baseStars =
+    WORDLE_WIN_BASE_STARS + speedBonus + Math.min(25, (cleanStreak - 1) * 4);
+  const isNewBest = cleanStreak > previousBestStreak;
+  const newBestBonus =
+    isNewBest && cleanStreak >= 2 ? WORDLE_PB_BONUS_STARS : 0;
+  const starsEarned = Math.min(MAX_STARS_PER_RUN, baseStars + newBestBonus);
+  return { baseStars, newBestBonus, starsEarned, isNewBest };
+}
+
 export function calculateMinesweeperStars(
   won: boolean,
   difficulty: 'beginner' | 'intermediate' | 'expert',
@@ -244,12 +345,7 @@ export function calculateMinesweeperStars(
   previousBestSec: number,
 ): StarBreakdown {
   if (!won) {
-    return {
-      baseStars: 0,
-      newBestBonus: 0,
-      starsEarned: 0,
-      isNewBest: false,
-    };
+    return { baseStars: 0, newBestBonus: 0, starsEarned: 0, isNewBest: false };
   }
   const baseByDiff =
     difficulty === 'expert' ? 120 : difficulty === 'intermediate' ? 60 : 25;
@@ -295,11 +391,29 @@ export function subscribeToUserMinigameStats(
   });
 }
 
+export function subscribeToAllMinigameStats(
+  onUpdate: (statsMap: Record<string, UserMinigameStats>) => void,
+): () => void {
+  return dbOnValue(dbRef('minigames/stats'), (snap) => {
+    if (!snap.exists()) {
+      onUpdate({});
+      return;
+    }
+    const raw = snap.val() as Record<string, unknown>;
+    const normalized: Record<string, UserMinigameStats> = {};
+    for (const [uid, val] of Object.entries(raw)) {
+      normalized[uid] = normalizeMinigameStats(val);
+    }
+    onUpdate(normalized);
+  });
+}
+
 const submittedRunIds = new Set<string>();
 
 export interface MinigameRunMeta {
   won?: boolean;
   livesRemaining?: number;
+  guessesUsed?: number;
   streak?: number;
   difficulty?: 'beginner' | 'intermediate' | 'expert';
   elapsedSec?: number;
@@ -427,6 +541,28 @@ export async function recordMinigameRun({
             totalStarsEarned: curr.totalStarsEarned + breakdown.starsEarned,
             lastPlayedAt: now,
           };
+        } else if (game === 'g2048') {
+          const breakdown = calculate2048Stars(cleanScore, curr.g2048BestScore);
+          computedBreakdown = breakdown;
+          nextStats = {
+            ...curr,
+            g2048BestScore: Math.max(curr.g2048BestScore, cleanScore),
+            g2048Runs: curr.g2048Runs + 1,
+            g2048StarsEarned: curr.g2048StarsEarned + breakdown.starsEarned,
+            totalStarsEarned: curr.totalStarsEarned + breakdown.starsEarned,
+            lastPlayedAt: now,
+          };
+        } else if (game === 'breakout') {
+          const breakdown = calculateBreakoutStars(cleanScore, curr.breakoutBestScore);
+          computedBreakdown = breakdown;
+          nextStats = {
+            ...curr,
+            breakoutBestScore: Math.max(curr.breakoutBestScore, cleanScore),
+            breakoutRuns: curr.breakoutRuns + 1,
+            breakoutStarsEarned: curr.breakoutStarsEarned + breakdown.starsEarned,
+            totalStarsEarned: curr.totalStarsEarned + breakdown.starsEarned,
+            lastPlayedAt: now,
+          };
         } else if (game === 'hangman') {
           const won = Boolean(meta?.won);
           const streak = won ? Math.max(1, meta?.streak ?? 1) : 0;
@@ -443,6 +579,25 @@ export async function recordMinigameRun({
             hangmanBestStreak: Math.max(curr.hangmanBestStreak, streak),
             hangmanRuns: curr.hangmanRuns + 1,
             hangmanStarsEarned: curr.hangmanStarsEarned + breakdown.starsEarned,
+            totalStarsEarned: curr.totalStarsEarned + breakdown.starsEarned,
+            lastPlayedAt: now,
+          };
+        } else if (game === 'wordle') {
+          const won = Boolean(meta?.won);
+          const streak = won ? Math.max(1, meta?.streak ?? 1) : 0;
+          const breakdown = calculateWordleStars(
+            won,
+            meta?.guessesUsed ?? 6,
+            streak,
+            curr.wordleBestStreak,
+          );
+          computedBreakdown = breakdown;
+          nextStats = {
+            ...curr,
+            wordleWins: curr.wordleWins + (won ? 1 : 0),
+            wordleBestStreak: Math.max(curr.wordleBestStreak, streak),
+            wordleRuns: curr.wordleRuns + 1,
+            wordleStarsEarned: curr.wordleStarsEarned + breakdown.starsEarned,
             totalStarsEarned: curr.totalStarsEarned + breakdown.starsEarned,
             lastPlayedAt: now,
           };
@@ -492,9 +647,15 @@ export async function recordMinigameRun({
             ? nextStats.pacmanBestScore
             : game === 'tetris'
               ? nextStats.tetrisBestScore
-              : game === 'hangman'
-                ? nextStats.hangmanBestStreak
-                : nextStats.minesweeperBestTimeSec;
+              : game === 'g2048'
+                ? nextStats.g2048BestScore
+                : game === 'breakout'
+                  ? nextStats.breakoutBestScore
+                  : game === 'hangman'
+                    ? nextStats.hangmanBestStreak
+                    : game === 'wordle'
+                      ? nextStats.wordleBestStreak
+                      : nextStats.minesweeperBestTimeSec;
 
     if (computedBreakdown.starsEarned <= 0) {
       return {

@@ -7,7 +7,6 @@ import {
   Award,
   Ban,
   BarChart2,
-  Bell,
   Check,
   CheckCheck,
   ChevronDown,
@@ -21,6 +20,7 @@ import {
   Folder,
   FolderOpen,
   FolderPlus,
+  Gamepad2,
   Hash,
   Headphones,
   Lock,
@@ -80,6 +80,7 @@ import {
   updateMemberRoles,
   type EffectiveStatus,
   type GlobalServerEntry,
+  type PresenceActivity,
   type PresenceRecord,
   type ResolvedGuildTag,
   type ServerProfile,
@@ -154,6 +155,8 @@ import type { CustomAccessoryRecord } from '../lib/customAccessories';
 import { AvatarMedia, BannerMedia } from './ProfileMedia';
 import { NameplateBackdrop } from './NameplateBackdrop';
 import { ProfileCard, type ProfileSocialActions } from './ProfileCard';
+import { ProfileGuestbookSection } from './ProfileGuestbookSection';
+import { sendStarTip } from '../lib/starTips';
 import { FriendsView } from './FriendsView';
 import {
   Talky2026Modal,
@@ -246,6 +249,18 @@ import {
   subscribeToAllProfileViews,
   type UserProfileViewsRecord,
 } from '../lib/profileViews';
+import { ActivityInboxPopover } from './ActivityInboxPopover';
+import {
+  getNotificationPermissionState,
+  showPwaOrDesktopNotification,
+} from '../lib/notifications';
+import { subscribeToStarTipInbox, type StarTipInboxEntry } from '../lib/starTips';
+import { ActivityInboxPopover } from './ActivityInboxPopover';
+import {
+  getNotificationPermissionState,
+  showPwaOrDesktopNotification,
+} from '../lib/notifications';
+import { subscribeToStarTipInbox, type StarTipInboxEntry } from '../lib/starTips';
 
 interface AppShellPageProps {
   user: UserProfile;
@@ -276,6 +291,7 @@ type MobilePanel = 'browse' | 'chat' | 'members';
 const MemberRow = memo(function MemberRow({
   member,
   status,
+  activity,
   isSelected,
   isOfflineGroup = false,
   onSelect,
@@ -285,6 +301,7 @@ const MemberRow = memo(function MemberRow({
   status: EffectiveStatus;
   customStatusText?: string;
   customStatusEmoji?: string | null;
+  activity?: PresenceActivity | null;
   isOwner?: boolean;
   isSelected: boolean;
   isOfflineGroup?: boolean;
@@ -361,6 +378,12 @@ const MemberRow = memo(function MemberRow({
         >
           {member.displayName || member.username}
         </span>
+        {activity && !isOfflineGroup && (
+          <p className="text-[11px] text-emerald-300/90 leading-tight truncate flex items-center gap-1">
+            <Gamepad2 className="w-3 h-3 shrink-0" />
+            <span className="truncate">Playing {activity.gameName}</span>
+          </p>
+        )}
       </div>
     </button>
   );
@@ -371,6 +394,7 @@ const SelfUserDock = memo(function SelfUserDock({
   status,
   customStatusText,
   customStatusEmoji,
+  activity,
   decorationAsset,
   userPopupOpen,
   userBarBtnRef,
@@ -385,6 +409,7 @@ const SelfUserDock = memo(function SelfUserDock({
   status: EffectiveStatus;
   customStatusText: string;
   customStatusEmoji: string | null;
+  activity?: PresenceActivity | null;
   decorationAsset: string | null;
   userPopupOpen: boolean;
   userBarBtnRef: React.RefObject<HTMLButtonElement | null>;
@@ -451,9 +476,16 @@ const SelfUserDock = memo(function SelfUserDock({
             >
               {user.displayName || user.username}
             </p>
-            <p className="text-[11px] text-white/65 leading-tight truncate">
-              {STATUS_LABELS[status]}
-            </p>
+            {activity ? (
+              <p className="text-[11px] text-emerald-300/95 leading-tight truncate flex items-center gap-1">
+                <Gamepad2 className="w-3 h-3 shrink-0" />
+                <span className="truncate">Playing {activity.gameName}</span>
+              </p>
+            ) : (
+              <p className="text-[11px] text-white/65 leading-tight truncate">
+                {STATUS_LABELS[status]}
+              </p>
+            )}
             <div className="mt-0.5 flex items-center gap-1 text-[11px] font-semibold text-amber-200/95 leading-tight tabular-nums">
               <img
                 src="/stars.png"
@@ -694,9 +726,20 @@ export function AppShellPage({
 
   const [channelHeads, setChannelHeads] = useState<Record<string, ChannelMessage[]>>({});
   const [silentToasts, setSilentToasts] = useState<SilentMentionToast[]>([]);
-  const [notifPermission, setNotifPermission] = useState<NotificationPermission>(() =>
-    typeof Notification !== 'undefined' ? Notification.permission : 'denied',
-  );
+  const [notifPermission, setNotifPermission] = useState<
+    NotificationPermission | 'unsupported'
+  >(() => getNotificationPermissionState());
+  const [receivedStarTips, setReceivedStarTips] = useState<StarTipInboxEntry[]>([]);
+  const [inboxSeenAt, setInboxSeenAt] = useState<number>(() => {
+    if (typeof window === 'undefined') return 0;
+    try {
+      const raw = window.localStorage.getItem(`talky_inbox_seen_${user.id}`);
+      return raw ? Number(raw) || 0 : 0;
+    } catch {
+      return 0;
+    }
+  });
+  const [openFriendsPendingNonce, setOpenFriendsPendingNonce] = useState(0);
 
   const [serverOrg, setServerOrg] = useState<UserServerOrganization>(() =>
     loadLocalServerOrg(user.id),
@@ -750,6 +793,12 @@ export function AppShellPage({
     setDmView('friends');
     setHubSection('menu');
     setSocialError('');
+    try {
+      const raw = window.localStorage.getItem(`talky_inbox_seen_${user.id}`);
+      setInboxSeenAt(raw ? Number(raw) || 0 : 0);
+    } catch {
+      setInboxSeenAt(0);
+    }
   }, [user.id]);
 
   useEffect(() => {
@@ -783,6 +832,14 @@ export function AppShellPage({
 
   useEffect(() => {
     return subscribeToUserSocialState(user.id, setSocialState);
+  }, [user.id]);
+
+  useEffect(() => {
+    return subscribeToStarTipInbox(user.id, setReceivedStarTips);
+  }, [user.id]);
+
+  useEffect(() => {
+    return subscribeToStarTipInbox(user.id, setReceivedStarTips);
   }, [user.id]);
 
   useEffect(() => {
@@ -1275,29 +1332,15 @@ export function AppShellPage({
 
           enqueueToastRef.current(newToast);
 
-          if (
-            typeof document !== 'undefined' &&
-            document.hidden &&
-            typeof Notification !== 'undefined' &&
-            Notification.permission === 'granted'
-          ) {
-            try {
-              const titleAction =
-                notifKind === 'reply' ? 'replied to you' : 'mentioned you';
-              const notif = new Notification(`${authorName} ${titleAction} in #${ch.name}`, {
-                body: previewText.slice(0, 140),
-                silent: true,
-                icon: '/logo.png?v=5',
-                tag: msg.id,
-              });
-              notif.onclick = () => {
-                window.focus();
-                jumpToToastRef.current(newToast);
-                notif.close();
-              };
-            } catch {
-              // Ignore restricted notification contexts
-            }
+          if (typeof document !== 'undefined' && document.hidden) {
+            const titleAction =
+              notifKind === 'reply' ? 'replied to you' : 'mentioned you';
+            void showPwaOrDesktopNotification({
+              title: `${authorName} ${titleAction} in #${ch.name}`,
+              body: previewText.slice(0, 140),
+              tag: msg.id,
+              onClick: () => jumpToToastRef.current(newToast),
+            });
           }
         }
       });
@@ -1371,27 +1414,13 @@ export function AppShellPage({
 
       enqueueToastRef.current(dmToast);
 
-      if (
-        typeof document !== 'undefined' &&
-        document.hidden &&
-        typeof Notification !== 'undefined' &&
-        Notification.permission === 'granted'
-      ) {
-        try {
-          const notif = new Notification(`${authorName} sent you a Direct Message`, {
-            body: previewText,
-            silent: true,
-            icon: '/logo.png?v=5',
-            tag: toastId,
-          });
-          notif.onclick = () => {
-            window.focus();
-            jumpToToastRef.current(dmToast);
-            notif.close();
-          };
-        } catch {
-          // Ignore restricted notification contexts
-        }
+      if (typeof document !== 'undefined' && document.hidden) {
+        void showPwaOrDesktopNotification({
+          title: `${authorName} sent you a Direct Message`,
+          body: previewText,
+          tag: toastId,
+          onClick: () => jumpToToastRef.current(dmToast),
+        });
       }
     }
   }, [visibleDmThreads, user.id, allUsersMap]);
@@ -1612,6 +1641,7 @@ export function AppShellPage({
       isActive: boolean;
       customStatusText: string;
       customStatusEmoji: string | null;
+      activity: PresenceActivity | null;
     };
 
     const online: MemberWithPresence[] = [];
@@ -2012,6 +2042,86 @@ export function AppShellPage({
             next[key] = now;
             changed = true;
           }
+        }
+      }
+      if (!changed) return prev;
+      saveChannelLastSeenMap(user.id, next);
+      return next;
+    });
+  }
+
+  function markInboxOpened() {
+    const now = Date.now();
+    setInboxSeenAt(now);
+    try {
+      window.localStorage.setItem(`talky_inbox_seen_${user.id}`, String(now));
+    } catch {
+      // Ignore storage errors
+    }
+  }
+
+  function markAllInboxRead() {
+    const now = Date.now();
+    markInboxOpened();
+    setLastSeenMap((prev) => {
+      const next = { ...prev };
+      let changed = false;
+      for (const srv of servers) {
+        for (const it of srv.items || []) {
+          if (it.type === 'channel' && canUserViewChannel(user, srv, it)) {
+            const key = `${srv.id}/${it.id}`;
+            if ((next[key] ?? 0) < now) {
+              next[key] = now;
+              changed = true;
+            }
+          }
+        }
+      }
+      for (const thread of visibleDmThreads) {
+        const key = `${DM_SERVER_ID}/${thread.dmId}`;
+        if ((next[key] ?? 0) < now) {
+          next[key] = now;
+          changed = true;
+        }
+      }
+      if (!changed) return prev;
+      saveChannelLastSeenMap(user.id, next);
+      return next;
+    });
+  }
+
+  function markInboxOpened() {
+    const now = Date.now();
+    setInboxSeenAt(now);
+    try {
+      window.localStorage.setItem(`talky_inbox_seen_${user.id}`, String(now));
+    } catch {
+      // Ignore storage errors
+    }
+  }
+
+  function markAllInboxRead() {
+    const now = Date.now();
+    markInboxOpened();
+    setLastSeenMap((prev) => {
+      const next = { ...prev };
+      let changed = false;
+      for (const srv of servers) {
+        for (const it of srv.items || []) {
+          if (it.type === 'channel' && canUserViewChannel(user, srv, it)) {
+            const key = `${srv.id}/${it.id}`;
+            if ((next[key] ?? 0) < now) {
+              next[key] = now;
+              changed = true;
+            }
+          }
+        }
+      }
+      for (const thread of visibleDmThreads) {
+        const key = `${DM_SERVER_ID}/${thread.dmId}`;
+        if ((next[key] ?? 0) < now) {
+          next[key] = now;
+          changed = true;
         }
       }
       if (!changed) return prev;
@@ -4314,6 +4424,7 @@ export function AppShellPage({
           status={selfPresence.status}
           customStatusText={selfPresence.customStatusText}
           customStatusEmoji={selfPresence.customStatusEmoji}
+          activity={selfPresence.activity}
           decorationAsset={decorationAsset}
           userPopupOpen={userPopupOpen}
           userBarBtnRef={userBarBtnRef}
@@ -4479,6 +4590,48 @@ export function AppShellPage({
             onOpenDm={handleOpenDm}
             onInspectProfile={(pid) => setSelectedMemberId(pid)}
             onOpenRecap2026={() => setRecap2026Open(true)}
+            openPendingNonce={openFriendsPendingNonce}
+            headerRight={
+              <ActivityInboxPopover
+                user={user}
+                servers={servers}
+                channelHeads={channelHeads}
+                lastSeenMap={lastSeenMap}
+                sessionStartTs={sessionStartRef.current}
+                visibleDmThreads={visibleDmThreads}
+                incomingRequests={socialState.incomingRequests}
+                receivedStarTips={receivedStarTips}
+                inboxSeenAt={inboxSeenAt}
+                allUsersMap={allUsersMap}
+                notifPermission={notifPermission}
+                onNotifPermissionChange={setNotifPermission}
+                onMarkAllRead={markAllInboxRead}
+                onInboxOpened={markInboxOpened}
+                onJumpToChannelMessage={(srvId, chId, msgId) => {
+                  pendingJumpChannelIdRef.current = chId;
+                  setActiveSpace('server');
+                  onSelectServer(srvId);
+                  setActiveChannelId(chId);
+                  setMobilePanel('chat');
+                  setJumpTarget({ messageId: msgId, nonce: Date.now() });
+                  markChannelSeen(srvId, chId, Date.now());
+                }}
+                onOpenDm={(peerId, dmId) => {
+                  const peer = allUsersMap.get(peerId);
+                  if (peer) {
+                    handleOpenDm(peer);
+                    markChannelSeen(DM_SERVER_ID, dmId, Date.now());
+                  }
+                }}
+                onOpenFriendsPending={() => {
+                  setActiveSpace('dms');
+                  setDmView('friends');
+                  setOpenFriendsPendingNonce((n) => n + 1);
+                  setMobilePanel('chat');
+                }}
+                onInspectProfile={(pid) => setSelectedMemberId(pid)}
+              />
+            }
           />
         ) : (
           <>
@@ -4703,25 +4856,45 @@ export function AppShellPage({
                         </Tooltip>
                       </>
                     )}
-                    {typeof Notification !== 'undefined' && notifPermission === 'default' && (
-                      <Tooltip
-                        content="Enable silent mention alerts (no sound)"
-                        side="bottom"
-                      >
-                        <button
-                          type="button"
-                          onClick={() => {
-                            Notification.requestPermission()
-                              .then((res) => setNotifPermission(res))
-                              .catch(() => {});
-                          }}
-                          aria-label="Enable silent mention alerts"
-                          className="w-9 h-9 md:w-8 md:h-8 rounded-lg md:rounded-md flex items-center justify-center text-white/75 hover:text-white hover:bg-white/[0.1] transition-colors shrink-0 cursor-pointer"
-                        >
-                          <Bell className="w-4 h-4" />
-                        </button>
-                      </Tooltip>
-                    )}
+                    <ActivityInboxPopover
+                      user={user}
+                      servers={servers}
+                      channelHeads={channelHeads}
+                      lastSeenMap={lastSeenMap}
+                      sessionStartTs={sessionStartRef.current}
+                      visibleDmThreads={visibleDmThreads}
+                      incomingRequests={socialState.incomingRequests}
+                      receivedStarTips={receivedStarTips}
+                      inboxSeenAt={inboxSeenAt}
+                      allUsersMap={allUsersMap}
+                      notifPermission={notifPermission}
+                      onNotifPermissionChange={setNotifPermission}
+                      onMarkAllRead={markAllInboxRead}
+                      onInboxOpened={markInboxOpened}
+                      onJumpToChannelMessage={(srvId, chId, msgId) => {
+                        pendingJumpChannelIdRef.current = chId;
+                        setActiveSpace('server');
+                        onSelectServer(srvId);
+                        setActiveChannelId(chId);
+                        setMobilePanel('chat');
+                        setJumpTarget({ messageId: msgId, nonce: Date.now() });
+                        markChannelSeen(srvId, chId, Date.now());
+                      }}
+                      onOpenDm={(peerId, dmId) => {
+                        const peer = allUsersMap.get(peerId);
+                        if (peer) {
+                          handleOpenDm(peer);
+                          markChannelSeen(DM_SERVER_ID, dmId, Date.now());
+                        }
+                      }}
+                      onOpenFriendsPending={() => {
+                        setActiveSpace('dms');
+                        setDmView('friends');
+                        setOpenFriendsPendingNonce((n) => n + 1);
+                        setMobilePanel('chat');
+                      }}
+                      onInspectProfile={(pid) => setSelectedMemberId(pid)}
+                    />
                     <button
                       type="button"
                       onClick={cycleSnowMode}
@@ -4953,6 +5126,86 @@ export function AppShellPage({
                         <Search className="w-3.5 h-3.5 shrink-0" />
                       </button>
                     </Tooltip>
+
+                    <ActivityInboxPopover
+                      user={user}
+                      servers={servers}
+                      channelHeads={channelHeads}
+                      lastSeenMap={lastSeenMap}
+                      sessionStartTs={sessionStartRef.current}
+                      visibleDmThreads={visibleDmThreads}
+                      incomingRequests={socialState.incomingRequests}
+                      receivedStarTips={receivedStarTips}
+                      inboxSeenAt={inboxSeenAt}
+                      allUsersMap={allUsersMap}
+                      notifPermission={notifPermission}
+                      onNotifPermissionChange={setNotifPermission}
+                      onMarkAllRead={markAllInboxRead}
+                      onInboxOpened={markInboxOpened}
+                      onJumpToChannelMessage={(srvId, chId, msgId) => {
+                        pendingJumpChannelIdRef.current = chId;
+                        setActiveSpace('server');
+                        onSelectServer(srvId);
+                        setActiveChannelId(chId);
+                        setMobilePanel('chat');
+                        setJumpTarget({ messageId: msgId, nonce: Date.now() });
+                        markChannelSeen(srvId, chId, Date.now());
+                      }}
+                      onOpenDm={(peerId, dmId) => {
+                        const peer = allUsersMap.get(peerId);
+                        if (peer) {
+                          handleOpenDm(peer);
+                          markChannelSeen(DM_SERVER_ID, dmId, Date.now());
+                        }
+                      }}
+                      onOpenFriendsPending={() => {
+                        setActiveSpace('dms');
+                        setDmView('friends');
+                        setOpenFriendsPendingNonce((n) => n + 1);
+                        setMobilePanel('chat');
+                      }}
+                      onInspectProfile={(pid) => setSelectedMemberId(pid)}
+                    />
+
+                    <ActivityInboxPopover
+                      user={user}
+                      servers={servers}
+                      channelHeads={channelHeads}
+                      lastSeenMap={lastSeenMap}
+                      sessionStartTs={sessionStartRef.current}
+                      visibleDmThreads={visibleDmThreads}
+                      incomingRequests={socialState.incomingRequests}
+                      receivedStarTips={receivedStarTips}
+                      inboxSeenAt={inboxSeenAt}
+                      allUsersMap={allUsersMap}
+                      notifPermission={notifPermission}
+                      onNotifPermissionChange={setNotifPermission}
+                      onMarkAllRead={markAllInboxRead}
+                      onInboxOpened={markInboxOpened}
+                      onJumpToChannelMessage={(srvId, chId, msgId) => {
+                        pendingJumpChannelIdRef.current = chId;
+                        setActiveSpace('server');
+                        onSelectServer(srvId);
+                        setActiveChannelId(chId);
+                        setMobilePanel('chat');
+                        setJumpTarget({ messageId: msgId, nonce: Date.now() });
+                        markChannelSeen(srvId, chId, Date.now());
+                      }}
+                      onOpenDm={(peerId, dmId) => {
+                        const peer = allUsersMap.get(peerId);
+                        if (peer) {
+                          handleOpenDm(peer);
+                          markChannelSeen(DM_SERVER_ID, dmId, Date.now());
+                        }
+                      }}
+                      onOpenFriendsPending={() => {
+                        setActiveSpace('dms');
+                        setDmView('friends');
+                        setOpenFriendsPendingNonce((n) => n + 1);
+                        setMobilePanel('chat');
+                      }}
+                      onInspectProfile={(pid) => setSelectedMemberId(pid)}
+                    />
 
                     <Tooltip
                       content={
@@ -5449,10 +5702,25 @@ export function AppShellPage({
                         effectiveStatus={activeDmPeerPresence?.status}
                         customStatusText={activeDmPeerPresence?.customStatusText}
                         customStatusEmoji={activeDmPeerPresence?.customStatusEmoji}
+                        activity={activeDmPeerPresence?.activity}
                         profileViewsCount={profileViewsMap[activeDmPeer.id]?.totalCount ?? 0}
                         socialActions={buildSocialActionsForTarget(activeDmPeer, {
                           includeMessage: false,
                         })}
+                        belowCenterContent={
+                          <ProfileGuestbookSection
+                            targetProfile={activeDmPeer}
+                            viewerUser={user}
+                            onGiftStars={(amount) =>
+                              sendStarTip({
+                                sender: user,
+                                recipientId: activeDmPeer.id,
+                                recipientName: activeDmPeer.displayName || activeDmPeer.username,
+                                amount,
+                              })
+                            }
+                          />
+                        }
                       />
                     </aside>
                   )}
@@ -5509,6 +5777,7 @@ export function AppShellPage({
                               effectiveStatus={selectedMemberPresence?.status}
                               customStatusText={selectedMemberPresence?.customStatusText}
                               customStatusEmoji={selectedMemberPresence?.customStatusEmoji}
+                              activity={selectedMemberPresence?.activity}
                               profileViewsCount={profileViewsMap[selectedMember.id]?.totalCount ?? 0}
                               isOwnProfile={selectedMember.id === user.id}
                               onEditProfile={
@@ -5584,116 +5853,132 @@ export function AppShellPage({
                                   canKickTarget ||
                                   canTimeoutTarget;
 
-                                if (!showModActions) return null;
-
                                 return (
-                                  <div className="mt-2 rounded-xl discord-glass-popover p-2.5 space-y-2">
-                                    {memberActionError && (
-                                      <p className="text-xs font-medium text-rose-300">
-                                        {memberActionError}
-                                      </p>
-                                    )}
+                                  <>
+                                    <ProfileGuestbookSection
+                                      targetProfile={selectedMember}
+                                      viewerUser={user}
+                                      onGiftStars={(amount) =>
+                                        sendStarTip({
+                                          sender: user,
+                                          recipientId: selectedMember.id,
+                                          recipientName:
+                                            selectedMember.displayName || selectedMember.username,
+                                          amount,
+                                        })
+                                      }
+                                    />
 
-                                    {canTimeoutTarget && (
-                                      <div className="space-y-1.5">
-                                        <div className="flex items-center justify-between gap-2 text-[11px] font-bold uppercase tracking-wider text-white/55">
-                                          <span className="inline-flex items-center gap-1">
-                                            <Clock className="w-3 h-3 text-amber-300" />
-                                            Timeout Member
-                                          </span>
-                                          {targetTimedOutMs > 0 && (
-                                            <span className="text-amber-300 tabular-nums">
-                                              {Math.ceil(targetTimedOutMs / 1000)}s left
-                                            </span>
-                                          )}
-                                        </div>
-                                        <div className="flex flex-wrap items-center gap-1.5">
-                                          {(
-                                            [
-                                              { label: '1m', ms: 60_000 },
-                                              { label: '5m', ms: 5 * 60_000 },
-                                              { label: '10m', ms: 10 * 60_000 },
-                                              { label: '1h', ms: 60 * 60_000 },
-                                            ] as const
-                                          ).map((opt) => (
+                                    {showModActions && (
+                                      <div className="mt-2 rounded-xl discord-glass-popover p-2.5 space-y-2">
+                                        {memberActionError && (
+                                          <p className="text-xs font-medium text-rose-300">
+                                            {memberActionError}
+                                          </p>
+                                        )}
+
+                                        {canTimeoutTarget && (
+                                          <div className="space-y-1.5">
+                                            <div className="flex items-center justify-between gap-2 text-[11px] font-bold uppercase tracking-wider text-white/55">
+                                              <span className="inline-flex items-center gap-1">
+                                                <Clock className="w-3 h-3 text-amber-300" />
+                                                Timeout Member
+                                              </span>
+                                              {targetTimedOutMs > 0 && (
+                                                <span className="text-amber-300 tabular-nums">
+                                                  {Math.ceil(targetTimedOutMs / 1000)}s left
+                                                </span>
+                                              )}
+                                            </div>
+                                            <div className="flex flex-wrap items-center gap-1.5">
+                                              {(
+                                                [
+                                                  { label: '1m', ms: 60_000 },
+                                                  { label: '5m', ms: 5 * 60_000 },
+                                                  { label: '10m', ms: 10 * 60_000 },
+                                                  { label: '1h', ms: 60 * 60_000 },
+                                                ] as const
+                                              ).map((opt) => (
+                                                <button
+                                                  key={opt.label}
+                                                  type="button"
+                                                  disabled={timingOutMember}
+                                                  onClick={() =>
+                                                    handleTimeoutSelectedMember(
+                                                      selectedMember,
+                                                      opt.ms,
+                                                    )
+                                                  }
+                                                  className="px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/30 text-xs font-semibold text-amber-200 disabled:opacity-50 transition-colors cursor-pointer"
+                                                >
+                                                  {opt.label}
+                                                </button>
+                                              ))}
+                                              {targetTimedOutMs > 0 && (
+                                                <button
+                                                  type="button"
+                                                  disabled={timingOutMember}
+                                                  onClick={() =>
+                                                    handleTimeoutSelectedMember(
+                                                      selectedMember,
+                                                      0,
+                                                    )
+                                                  }
+                                                  className="ml-auto px-2.5 py-1 rounded-lg bg-white hover:bg-neutral-200 border border-white text-xs font-semibold text-black disabled:opacity-50 transition-colors cursor-pointer"
+                                                >
+                                                  Clear
+                                                </button>
+                                              )}
+                                            </div>
+                                          </div>
+                                        )}
+
+                                        {canKickTarget &&
+                                          (confirmKickMemberId === selectedMember.id ? (
+                                            <div className="flex items-center justify-between gap-2">
+                                              <span className="text-xs text-rose-200 truncate">
+                                                Kick{' '}
+                                                {selectedMember.displayName ||
+                                                  selectedMember.username}
+                                                ?
+                                              </span>
+                                              <div className="flex items-center gap-1.5 shrink-0">
+                                                <button
+                                                  type="button"
+                                                  onClick={() => setConfirmKickMemberId(null)}
+                                                  className="px-2.5 py-1 rounded-lg text-xs font-medium text-white/70 hover:text-white cursor-pointer"
+                                                >
+                                                  Cancel
+                                                </button>
+                                                <button
+                                                  type="button"
+                                                  disabled={kickingMember}
+                                                  onClick={() =>
+                                                    handleKickSelectedMember(selectedMember)
+                                                  }
+                                                  className="px-3 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 text-xs font-semibold text-white disabled:opacity-50 cursor-pointer"
+                                                >
+                                                  {kickingMember
+                                                    ? 'Kicking...'
+                                                    : 'Confirm Kick'}
+                                                </button>
+                                              </div>
+                                            </div>
+                                          ) : (
                                             <button
-                                              key={opt.label}
                                               type="button"
-                                              disabled={timingOutMember}
                                               onClick={() =>
-                                                handleTimeoutSelectedMember(
-                                                  selectedMember,
-                                                  opt.ms,
-                                                )
+                                                setConfirmKickMemberId(selectedMember.id)
                                               }
-                                              className="px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/30 text-xs font-semibold text-amber-200 disabled:opacity-50 transition-colors cursor-pointer"
+                                              className="w-full h-8 px-3 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/30 text-xs font-semibold text-rose-200 inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
                                             >
-                                              {opt.label}
+                                              <UserMinus className="w-3.5 h-3.5" />
+                                              <span>Kick from Server</span>
                                             </button>
                                           ))}
-                                          {targetTimedOutMs > 0 && (
-                                            <button
-                                              type="button"
-                                              disabled={timingOutMember}
-                                              onClick={() =>
-                                                handleTimeoutSelectedMember(
-                                                  selectedMember,
-                                                  0,
-                                                )
-                                              }
-                                              className="ml-auto px-2.5 py-1 rounded-lg bg-white hover:bg-neutral-200 border border-white text-xs font-semibold text-black disabled:opacity-50 transition-colors cursor-pointer"
-                                            >
-                                              Clear
-                                            </button>
-                                          )}
-                                        </div>
                                       </div>
                                     )}
-
-                                    {canKickTarget &&
-                                      (confirmKickMemberId === selectedMember.id ? (
-                                        <div className="flex items-center justify-between gap-2">
-                                          <span className="text-xs text-rose-200 truncate">
-                                            Kick{' '}
-                                            {selectedMember.displayName ||
-                                              selectedMember.username}
-                                            ?
-                                          </span>
-                                          <div className="flex items-center gap-1.5 shrink-0">
-                                            <button
-                                              type="button"
-                                              onClick={() => setConfirmKickMemberId(null)}
-                                              className="px-2.5 py-1 rounded-lg text-xs font-medium text-white/70 hover:text-white cursor-pointer"
-                                            >
-                                              Cancel
-                                            </button>
-                                            <button
-                                              type="button"
-                                              disabled={kickingMember}
-                                              onClick={() =>
-                                                handleKickSelectedMember(selectedMember)
-                                              }
-                                              className="px-3 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 text-xs font-semibold text-white disabled:opacity-50 cursor-pointer"
-                                            >
-                                              {kickingMember
-                                                ? 'Kicking...'
-                                                : 'Confirm Kick'}
-                                            </button>
-                                          </div>
-                                        </div>
-                                      ) : (
-                                        <button
-                                          type="button"
-                                          onClick={() =>
-                                            setConfirmKickMemberId(selectedMember.id)
-                                          }
-                                          className="w-full h-8 px-3 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/30 text-xs font-semibold text-rose-200 inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
-                                        >
-                                          <UserMinus className="w-3.5 h-3.5" />
-                                          <span>Kick from Server</span>
-                                        </button>
-                                      ))}
-                                  </div>
+                                  </>
                                 );
                               })()}
                             />
@@ -5778,6 +6063,7 @@ export function AppShellPage({
                       status={entry.status}
                       customStatusText={entry.customStatusText}
                       customStatusEmoji={entry.customStatusEmoji}
+                      activity={entry.activity}
                       isOwner={isMemberOwner}
                       isSelected={selectedMemberId === entry.member.id}
                       taggedRole={taggedRole}
@@ -5814,6 +6100,7 @@ export function AppShellPage({
                     status={entry.status}
                     customStatusText={entry.customStatusText}
                     customStatusEmoji={entry.customStatusEmoji}
+                    activity={entry.activity}
                     isOwner={isMemberOwner}
                     isSelected={selectedMemberId === entry.member.id}
                     taggedRole={taggedRole}

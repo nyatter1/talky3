@@ -171,11 +171,18 @@ export interface ServerProfile {
   updatedAt?: number;
 }
 
+export interface PresenceActivity {
+  gameId: string;
+  gameName: string;
+  updatedAt: number;
+}
+
 export interface PresenceRecord {
   online: boolean;
   status?: UserStatus;
   customStatusText?: string | null;
   customStatusEmoji?: string | null;
+  activity?: PresenceActivity | null;
   lastSeen?: number;
 }
 
@@ -188,6 +195,24 @@ export const STATUS_SORT_RANK: Record<EffectiveStatus, number> = {
   offline: 3,
 };
 
+const ACTIVITY_MAX_AGE_MS = 5 * 60 * 1000;
+
+function resolveValidActivity(
+  raw: PresenceActivity | null | undefined,
+  status: EffectiveStatus,
+): PresenceActivity | null {
+  if (status === 'offline' || !raw || !raw.gameName) return null;
+  const updatedAt = typeof raw.updatedAt === 'number' ? raw.updatedAt : 0;
+  if (updatedAt > 0 && Date.now() - updatedAt > ACTIVITY_MAX_AGE_MS) {
+    return null;
+  }
+  return {
+    gameId: String(raw.gameId || 'minigame'),
+    gameName: String(raw.gameName).slice(0, 48),
+    updatedAt,
+  };
+}
+
 export function resolveMemberPresence(
   member: UserProfile,
   presenceMap: Record<string, PresenceRecord | undefined>,
@@ -198,6 +223,7 @@ export function resolveMemberPresence(
   isActive: boolean;
   customStatusText: string;
   customStatusEmoji: string | null;
+  activity: PresenceActivity | null;
 } {
   if (member.isBot) {
     return {
@@ -205,6 +231,7 @@ export function resolveMemberPresence(
       isActive: true,
       customStatusText: (member.customStatusText ?? '').trim() || 'Online 24/7',
       customStatusEmoji: (member.customStatusEmoji ?? null) || null,
+      activity: null,
     };
   }
 
@@ -217,6 +244,7 @@ export function resolveMemberPresence(
         isActive: false,
         customStatusText: '',
         customStatusEmoji: null,
+        activity: null,
       };
     }
     if (statusVis === 'friends' && !options?.friendIds?.has(member.id)) {
@@ -225,6 +253,7 @@ export function resolveMemberPresence(
         isActive: false,
         customStatusText: '',
         customStatusEmoji: null,
+        activity: null,
       };
     }
   }
@@ -238,12 +267,14 @@ export function resolveMemberPresence(
     (rec?.customStatusText ?? member.customStatusText ?? '').trim();
   const customStatusEmoji =
     (rec?.customStatusEmoji ?? member.customStatusEmoji ?? null) || null;
+  const activity = resolveValidActivity(rec?.activity, status);
 
   return {
     status,
     isActive: status !== 'offline',
     customStatusText,
     customStatusEmoji,
+    activity,
   };
 }
 
@@ -1461,6 +1492,32 @@ export function subscribeToPresence(
     }
     onChange(snap.val() as Record<string, PresenceRecord>);
   });
+}
+
+export async function updateOwnPresenceActivity(
+  userId: string,
+  activity: { gameId: string; gameName: string } | null,
+): Promise<void> {
+  if (!userId) return;
+  try {
+    const activityRef = dbRef(`presence/${userId}/activity`);
+    if (activity) {
+      await dbOnDisconnect(activityRef).set(null).catch(() => {});
+      await dbUpdate(dbRef(`presence/${userId}`), {
+        activity: {
+          gameId: activity.gameId,
+          gameName: activity.gameName,
+          updatedAt: Date.now(),
+        },
+      });
+    } else {
+      await dbUpdate(dbRef(`presence/${userId}`), {
+        activity: null,
+      });
+    }
+  } catch {
+    // non-fatal
+  }
 }
 
 export async function createPersonalServer(
