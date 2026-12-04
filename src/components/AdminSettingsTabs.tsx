@@ -237,14 +237,14 @@ export function AdminUsersTab({
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="relative flex-1 min-w-[220px]">
+        <div className="relative w-full sm:flex-1 sm:min-w-[200px]">
           <Search className="w-3.5 h-3.5 text-white/40 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search by email, username, display name, or ID..."
-            className="w-full h-10 sm:h-9 pl-9 pr-3 rounded-lg discord-glass-input text-[16px] sm:text-xs text-white placeholder:text-white/35 focus:outline-none focus:border-white/45 transition-colors"
+            className="w-full h-11 sm:h-9 pl-9 pr-3 rounded-lg discord-glass-input text-[16px] sm:text-xs text-white placeholder:text-white/35 focus:outline-none focus:border-white/45 transition-colors"
           />
         </div>
         <span className="text-[11px] font-bold uppercase tracking-wider text-white/50 tabular-nums">
@@ -454,7 +454,7 @@ export function AdminUsersTab({
                                 }
                               }}
                               placeholder="Enter new password (min 4 chars)"
-                              className="w-full h-8 pl-2.5 pr-7 rounded-lg discord-glass-input text-xs text-white placeholder:text-white/35 focus:outline-none focus:border-white/45"
+                              className="w-full h-10 sm:h-8 pl-3 sm:pl-2.5 pr-9 sm:pr-7 rounded-lg discord-glass-input text-[16px] sm:text-xs text-white placeholder:text-white/35 focus:outline-none focus:border-white/45"
                             />
                             <button
                               type="button"
@@ -469,7 +469,7 @@ export function AdminUsersTab({
                                   ? 'Hide new password'
                                   : 'Show new password'
                               }
-                              className="absolute right-2 top-1/2 -translate-y-1/2 text-white/45 hover:text-white cursor-pointer"
+                              className="absolute right-2 top-1/2 -translate-y-1/2 w-7 h-7 flex items-center justify-center text-white/45 hover:text-white cursor-pointer"
                             >
                               {passwordVisible[user.id] ? (
                                 <EyeOff className="w-3.5 h-3.5" />
@@ -485,7 +485,7 @@ export function AdminUsersTab({
                               (passwordDrafts[user.id] ?? '').length < 4
                             }
                             onClick={() => void handleUpdatePassword(user)}
-                            className="h-8 px-2.5 rounded-lg bg-white text-black hover:bg-neutral-200 text-[11px] font-semibold shrink-0 cursor-pointer disabled:opacity-40"
+                            className="h-10 sm:h-8 px-3 sm:px-2.5 rounded-lg bg-white text-black hover:bg-neutral-200 text-xs sm:text-[11px] font-semibold shrink-0 cursor-pointer disabled:opacity-40"
                           >
                             {updatingPasswordId === user.id ? 'Saving...' : 'Update'}
                           </button>
@@ -1025,18 +1025,18 @@ export function AdminBadgesTab({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="relative flex-1 min-w-[200px]">
+          <div className="relative w-full sm:flex-1 sm:min-w-[200px]">
             <Search className="w-3.5 h-3.5 text-white/40 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
               value={appSearch}
               onChange={(e) => setAppSearch(e.target.value)}
               placeholder="Search badge applications..."
-              className="w-full h-9 pl-8 pr-3 rounded-lg discord-glass-input text-xs text-white placeholder:text-white/35 focus:outline-none focus:border-white/40"
+              className="w-full h-10 sm:h-9 pl-8 pr-3 rounded-lg discord-glass-input text-[16px] sm:text-xs text-white placeholder:text-white/35 focus:outline-none focus:border-white/40"
             />
           </div>
 
-          <div className="flex flex-wrap gap-1">
+          <div className="flex flex-wrap gap-1.5 sm:gap-1">
             {(
               [
                 { key: 'pending', label: `Pending (${badgeAppCounts.pending})` },
@@ -1049,7 +1049,7 @@ export function AdminBadgesTab({
                 key={item.key}
                 type="button"
                 onClick={() => setAppStatusFilter(item.key)}
-                className={`px-2.5 py-1.5 rounded-lg text-[11px] font-medium border cursor-pointer tabular-nums ${
+                className={`min-h-[38px] sm:min-h-0 px-3 sm:px-2.5 py-1.5 rounded-lg text-[11px] font-medium border cursor-pointer tabular-nums ${
                   appStatusFilter === item.key
                     ? 'bg-white/[0.15] border-white/35 text-white'
                     : 'bg-black/30 border-white/10 text-white/60 hover:text-white'
@@ -1123,9 +1123,9 @@ export function AdminBadgesTab({
                       type="button"
                       onClick={() => deleteBadgeApplication(actingUser, app.id)}
                       title="Delete application"
-                      className="w-7 h-7 rounded-lg flex items-center justify-center text-white/45 hover:text-rose-300 hover:bg-rose-500/15 cursor-pointer"
+                      className="w-10 h-10 sm:w-7 sm:h-7 rounded-lg flex items-center justify-center text-white/45 hover:text-rose-300 hover:bg-rose-500/15 cursor-pointer"
                     >
-                      <Trash2 className="w-3.5 h-3.5" />
+                      <Trash2 className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
                     </button>
                   </div>
 
@@ -1147,13 +1147,13 @@ export function AdminBadgesTab({
                         setAppNotes((prev) => ({ ...prev, [app.id]: e.target.value }))
                       }
                       placeholder="Optional note..."
-                      className="flex-1 min-w-[160px] h-8 px-2.5 rounded-lg discord-glass-input text-xs text-white placeholder:text-white/35 focus:outline-none focus:border-white/40"
+                      className="w-full sm:flex-1 sm:min-w-[160px] h-10 sm:h-8 px-3 sm:px-2.5 rounded-lg discord-glass-input text-[16px] sm:text-xs text-white placeholder:text-white/35 focus:outline-none focus:border-white/40"
                     />
                     <button
                       type="button"
                       disabled={busyAppId === app.id || !liveBadge}
                       onClick={() => handleReviewBadgeApp(app, 'accepted')}
-                      className="h-8 px-3 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-xs font-semibold text-emerald-200 inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                      className="flex-1 sm:flex-initial justify-center h-10 sm:h-8 px-3 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-xs font-semibold text-emerald-200 inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                     >
                       <Check className="w-3.5 h-3.5" />
                       <span>{app.status === 'accepted' ? 'Granted' : 'Accept & Grant'}</span>
@@ -1162,7 +1162,7 @@ export function AdminBadgesTab({
                       type="button"
                       disabled={busyAppId === app.id}
                       onClick={() => handleReviewBadgeApp(app, 'declined')}
-                      className="h-8 px-3 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/35 text-xs font-semibold text-rose-200 inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                      className="flex-1 sm:flex-initial justify-center h-10 sm:h-8 px-3 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/35 text-xs font-semibold text-rose-200 inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                     >
                       <XCircle className="w-3.5 h-3.5" />
                       <span>Decline</span>
@@ -1452,13 +1452,13 @@ export function AdminBadgesTab({
                       </div>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
                       {isAssignedToMe && (
                         <button
                           type="button"
                           disabled={togglingEquipId === badge.id}
                           onClick={() => handleToggleEquip(badge)}
-                          className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50 ${
+                          className={`h-10 sm:h-8 px-3.5 sm:px-3 rounded-lg text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50 ${
                             isEquipped
                               ? 'bg-white/[0.16] hover:bg-white/[0.22] text-white border border-white/30'
                               : 'mac-glass-button glass-sheen-layer text-white'
@@ -1479,7 +1479,7 @@ export function AdminBadgesTab({
                             allowApplications: !badge.allowApplications,
                           })
                         }
-                        className={`px-2.5 py-1.5 rounded-lg text-xs font-medium border cursor-pointer transition-colors ${
+                        className={`h-10 sm:h-8 px-3 sm:px-2.5 rounded-lg text-xs font-medium border cursor-pointer transition-colors ${
                           badge.allowApplications
                             ? 'bg-amber-500/15 border-amber-400/35 text-amber-200 hover:bg-amber-500/25'
                             : 'bg-white/[0.06] border-white/10 text-white/70 hover:text-white'
@@ -1502,7 +1502,7 @@ export function AdminBadgesTab({
                             setAssignSearch('');
                           }
                         }}
-                        className="px-3 py-1.5 rounded-lg text-xs font-semibold text-white bg-white/[0.1] hover:bg-white/[0.18] border border-white/20 inline-flex items-center gap-1.5 cursor-pointer"
+                        className="h-10 sm:h-8 px-3 rounded-lg text-xs font-semibold text-white bg-white/[0.1] hover:bg-white/[0.18] border border-white/20 inline-flex items-center gap-1.5 cursor-pointer"
                       >
                         <UserCheck className="w-3.5 h-3.5" />
                         <span>{isEditingRecipients ? 'Close' : 'Assign Users'}</span>
@@ -1513,9 +1513,9 @@ export function AdminBadgesTab({
                         onClick={() => handleDeleteBadge(badge)}
                         aria-label={`Delete ${badge.name}`}
                         title="Delete badge"
-                        className="w-8 h-8 rounded-lg flex items-center justify-center text-white/55 hover:text-rose-300 hover:bg-rose-500/15 transition-colors cursor-pointer"
+                        className="w-10 h-10 sm:w-8 sm:h-8 rounded-lg flex items-center justify-center text-white/55 hover:text-rose-300 hover:bg-rose-500/15 transition-colors cursor-pointer"
                       >
-                        <Trash2 className="w-3.5 h-3.5" />
+                        <Trash2 className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
                       </button>
                     </div>
                   </div>
@@ -1552,7 +1552,7 @@ export function AdminBadgesTab({
                           value={assignSearch}
                           onChange={(e) => setAssignSearch(e.target.value)}
                           placeholder="Search users by name, @username, or email..."
-                          className="w-full h-9 pl-8 pr-3 rounded-lg discord-glass-input text-xs text-white placeholder:text-white/35 focus:outline-none focus:border-white/40"
+                          className="w-full h-10 sm:h-9 pl-8 pr-3 rounded-lg discord-glass-input text-[16px] sm:text-xs text-white placeholder:text-white/35 focus:outline-none focus:border-white/40"
                         />
                       </div>
 
@@ -1566,7 +1566,7 @@ export function AdminBadgesTab({
                             return (
                               <label
                                 key={u.id}
-                                className={`flex items-center justify-between gap-3 px-3 py-1.5 text-xs hover:bg-white/[0.05] cursor-pointer ${
+                                className={`flex items-center justify-between gap-3 px-3 py-2.5 sm:py-1.5 text-xs hover:bg-white/[0.05] cursor-pointer ${
                                   checked ? 'bg-white/[0.06]' : ''
                                 }`}
                               >
@@ -1581,7 +1581,7 @@ export function AdminBadgesTab({
                                           : [...prev, u.id],
                                       );
                                     }}
-                                    className="rounded border-white/30 bg-black/50 accent-white"
+                                    className="w-4 h-4 rounded border-white/30 bg-black/50 accent-white"
                                   />
                                   <span className="font-semibold text-white truncate">
                                     {u.displayName || u.username}
@@ -1605,12 +1605,12 @@ export function AdminBadgesTab({
                       </div>
 
                       <div className="rounded-lg bg-black/30 border border-white/[0.08] p-3 space-y-2">
-                        <label className="flex items-center gap-2 text-xs font-semibold text-white cursor-pointer select-none">
+                        <label className="flex items-center gap-2.5 text-xs font-semibold text-white cursor-pointer select-none">
                           <input
                             type="checkbox"
                             checked={editingAllowApps}
                             onChange={(e) => setEditingAllowApps(e.target.checked)}
-                            className="rounded border-white/30 bg-black/50 accent-white"
+                            className="w-4 h-4 rounded border-white/30 bg-black/50 accent-white"
                           />
                           <span>Allow users to apply for this badge</span>
                         </label>
@@ -1621,7 +1621,7 @@ export function AdminBadgesTab({
                             value={editingPrompt}
                             onChange={(e) => setEditingPrompt(e.target.value)}
                             placeholder="Optional criteria / prompt for applicants..."
-                            className="w-full h-8 px-2.5 rounded-lg discord-glass-input text-xs text-white placeholder:text-white/35"
+                            className="w-full h-10 sm:h-8 px-3 sm:px-2.5 rounded-lg discord-glass-input text-[16px] sm:text-xs text-white placeholder:text-white/35"
                           />
                         )}
                       </div>
@@ -1633,7 +1633,7 @@ export function AdminBadgesTab({
                             setEditingBadgeId(null);
                             setAssignSearch('');
                           }}
-                          className="px-3 py-1.5 rounded-lg text-xs text-white/65 hover:text-white cursor-pointer"
+                          className="h-10 sm:h-8 px-3 rounded-lg text-xs text-white/65 hover:text-white cursor-pointer"
                         >
                           Cancel
                         </button>
@@ -1641,7 +1641,7 @@ export function AdminBadgesTab({
                           type="button"
                           disabled={savingAssign}
                           onClick={() => handleSaveAssignments(badge)}
-                          className="mac-glass-button px-4 py-1.5 rounded-lg text-xs font-semibold text-white cursor-pointer disabled:opacity-50"
+                          className="mac-glass-button h-10 sm:h-8 px-4 rounded-lg text-xs font-semibold text-white cursor-pointer disabled:opacity-50"
                         >
                           {savingAssign ? 'Saving...' : 'Save Assignments'}
                         </button>
@@ -1997,7 +1997,7 @@ export function AdminStaffApplicationsTab({
                     <button
                       type="button"
                       onClick={() => openApplication(app)}
-                      className="h-9 px-3 rounded-lg text-xs font-medium text-white/85 hover:text-white bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 inline-flex items-center gap-1.5 cursor-pointer"
+                      className="h-10 sm:h-9 px-3.5 sm:px-3 rounded-lg text-xs font-medium text-white/85 hover:text-white bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 inline-flex items-center gap-1.5 cursor-pointer"
                     >
                       <span>{isExpanded ? 'Hide Answers' : 'Inspect (50)'}</span>
                       {isExpanded ? (
@@ -2012,7 +2012,7 @@ export function AdminStaffApplicationsTab({
                       onClick={() => handleDelete(app)}
                       title="Delete application"
                       aria-label={`Delete application from ${app.username}`}
-                      className="w-9 h-9 rounded-lg flex items-center justify-center text-white/55 hover:text-rose-300 hover:bg-rose-500/15 transition-colors cursor-pointer"
+                      className="w-10 h-10 sm:w-9 sm:h-9 rounded-lg flex items-center justify-center text-white/55 hover:text-rose-300 hover:bg-rose-500/15 transition-colors cursor-pointer"
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
@@ -2042,7 +2042,7 @@ export function AdminStaffApplicationsTab({
                             onClick={() =>
                               setDraftStatuses((prev) => ({ ...prev, [app.id]: opt.value }))
                             }
-                            className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors cursor-pointer ${
+                            className={`min-h-[38px] sm:min-h-0 px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors cursor-pointer ${
                               currentDraftStatus === opt.value
                                 ? opt.badgeClass
                                 : 'bg-black/30 border-white/10 text-white/60 hover:text-white'
@@ -2073,7 +2073,7 @@ export function AdminStaffApplicationsTab({
                           type="button"
                           disabled={savingId === app.id}
                           onClick={() => openAcceptRankPrompt(app)}
-                          className="h-9 px-3.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-xs font-semibold text-emerald-200 inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                          className="flex-1 sm:flex-initial justify-center h-10 sm:h-9 px-3.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-xs font-semibold text-emerald-200 inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                         >
                           <CheckCircle2 className="w-3.5 h-3.5" />
                           <span>Accept &amp; Assign Rank</span>
@@ -2082,7 +2082,7 @@ export function AdminStaffApplicationsTab({
                           type="button"
                           disabled={savingId === app.id}
                           onClick={() => handleSaveReview(app)}
-                          className="mac-glass-button h-9 px-4 rounded-lg text-xs font-semibold text-white cursor-pointer disabled:opacity-50"
+                          className="mac-glass-button flex-1 sm:flex-initial justify-center h-10 sm:h-9 px-4 rounded-lg text-xs font-semibold text-white cursor-pointer disabled:opacity-50"
                         >
                           {savingId === app.id
                             ? 'Saving...'
@@ -2271,11 +2271,11 @@ export function AdminStaffApplicationsTab({
               </div>
             )}
 
-            <div className="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-white/10">
+            <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2 pt-2 border-t border-white/10">
               <button
                 type="button"
                 onClick={() => setRankPromptApp(null)}
-                className="px-3.5 py-2 rounded-lg text-xs text-white/65 hover:text-white cursor-pointer"
+                className="h-10 sm:h-9 px-3.5 rounded-lg text-xs text-white/65 hover:text-white cursor-pointer"
               >
                 Cancel
               </button>
@@ -2289,7 +2289,7 @@ export function AdminStaffApplicationsTab({
                   setRankPromptApp(null);
                   await commitReview(targetApp, 'accepted', chosenRank);
                 }}
-                className="px-4 py-2 rounded-lg bg-emerald-500/25 hover:bg-emerald-500/35 border border-emerald-400/45 text-xs font-semibold text-emerald-100 cursor-pointer disabled:opacity-50"
+                className="h-10 sm:h-9 w-full sm:w-auto px-4 rounded-lg bg-emerald-500/25 hover:bg-emerald-500/35 border border-emerald-400/45 text-xs font-semibold text-emerald-100 cursor-pointer disabled:opacity-50"
               >
                 {resolvedRanks.length > 0
                   ? 'Accept & Grant Rank'

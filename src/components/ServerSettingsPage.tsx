@@ -855,11 +855,11 @@ export function ServerSettingsPage({
       <aside
         className={`${
           mobileShowNav ? 'flex flex-1 min-h-0' : 'hidden md:flex'
-        } md:flex-none md:w-[232px] lg:w-[260px] shrink-0 h-full discord-glass-sidebar flex-col md:flex-row md:justify-end overflow-y-auto`}
+        } md:flex-none md:w-[232px] lg:w-[260px] shrink-0 h-full discord-glass-sidebar flex-col md:flex-row md:justify-end overflow-y-auto overflow-x-hidden`}
       >
-        <div className="md:hidden h-12 shrink-0 px-4 pt-[env(safe-area-inset-top)] flex items-center justify-between discord-glass-header sticky top-0 z-10">
+        <div className="md:hidden min-h-13 shrink-0 px-4 pt-[env(safe-area-inset-top)] flex items-center justify-between discord-glass-header sticky top-0 z-10">
           <span
-            className="text-sm font-bold text-white truncate"
+            className="text-base font-bold text-white truncate"
             style={{ fontFamily: 'var(--font-display)' }}
           >
             {draft.name || 'Server Settings'}
@@ -868,164 +868,201 @@ export function ServerSettingsPage({
             type="button"
             onClick={onClose}
             aria-label="Close Server Settings"
-            className="w-9 h-9 -mr-1 rounded-full flex items-center justify-center text-white/75 hover:text-white hover:bg-white/[0.08] cursor-pointer"
+            className="w-10 h-10 -mr-1.5 rounded-full flex items-center justify-center text-white/75 hover:text-white hover:bg-white/[0.08] cursor-pointer"
           >
-            <X className="w-4 h-4" />
+            <X className="w-5 h-5" />
           </button>
         </div>
 
-        <div className="w-full md:max-w-[208px] py-5 md:py-12 px-3 space-y-0.5">
+        <div className="w-full md:max-w-[208px] py-5 md:py-12 px-4 md:px-3 space-y-4 md:space-y-0.5">
+          {/* Mobile Server Summary Card */}
+          <div className="md:hidden rounded-2xl border border-white/[0.09] bg-white/[0.03] p-3.5 flex items-center gap-3">
+            <div className="w-11 h-11 rounded-2xl bg-black/50 border border-white/15 overflow-hidden flex items-center justify-center shrink-0">
+              {draft.iconUrl ? (
+                <img
+                  src={draft.iconUrl}
+                  alt={draft.name}
+                  referrerPolicy="no-referrer"
+                  className="w-full h-full object-cover"
+                />
+              ) : (
+                <span className="text-sm font-bold text-white/90">
+                  {draft.name
+                    .trim()
+                    .split(/\s+/)
+                    .slice(0, 2)
+                    .map((w) => w[0]?.toUpperCase() || '')
+                    .join('') || 'S'}
+                </span>
+              )}
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-semibold text-white truncate">
+                {draft.name || 'My Server'}
+              </p>
+              <p className="text-xs text-white/50 truncate">
+                {draft.isPrivate ? 'Private Server' : 'Public Server'} · {members.length} {members.length === 1 ? 'member' : 'members'}
+              </p>
+            </div>
+          </div>
+
           {canEditOverview && (
-            <>
-              <p className="px-2.5 pb-1.5 text-[11px] font-bold uppercase tracking-wider text-white/45 truncate">
+            <div className="space-y-1.5 md:space-y-0.5">
+              <p className="px-1 md:px-2.5 pb-1 md:pb-1.5 text-[11px] font-bold uppercase tracking-wider text-white/45 truncate">
                 {draft.name || 'Server Settings'}
               </p>
-              <button
-                type="button"
-                onClick={() => selectServerTab('overview')}
-                className={`w-full text-left px-2.5 py-2 md:py-1.5 rounded-[6px] text-[15px] flex items-center justify-between transition-colors cursor-pointer ${
-                  activeTab === 'overview'
-                    ? 'font-semibold text-white bg-white/[0.13] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
-                    : 'font-medium text-white/60 hover:text-white/90 hover:bg-white/[0.06]'
-                }`}
-              >
-                <span>Overview</span>
-                <ChevronRight className="w-4 h-4 text-white/35 md:hidden" />
-              </button>
-              <button
-                type="button"
-                onClick={() => selectServerTab('guild-tag')}
-                className={`w-full text-left px-2.5 py-2 md:py-1.5 rounded-[6px] text-[15px] flex items-center justify-between transition-colors cursor-pointer ${
-                  activeTab === 'guild-tag'
-                    ? 'font-semibold text-white bg-white/[0.13] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
-                    : 'font-medium text-white/60 hover:text-white/90 hover:bg-white/[0.06]'
-                }`}
-              >
-                <span className="flex items-center gap-2">
-                  <span>Guild Tag</span>
-                  {draft.guildTag?.enabled && draft.guildTag.tag && (
-                    <span className="px-1.5 py-[1px] rounded bg-white/[0.12] border border-white/15 text-[10px] font-bold uppercase text-white/85">
-                      {draft.guildTag.tag}
-                    </span>
-                  )}
-                </span>
-                <ChevronRight className="w-4 h-4 text-white/35 md:hidden" />
-              </button>
-              <button
-                type="button"
-                onClick={() => selectServerTab('name-style')}
-                className={`w-full text-left px-2.5 py-2 md:py-1.5 rounded-[6px] text-[15px] flex items-center justify-between transition-colors cursor-pointer ${
-                  activeTab === 'name-style'
-                    ? 'font-semibold text-white bg-white/[0.13] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
-                    : 'font-medium text-white/60 hover:text-white/90 hover:bg-white/[0.06]'
-                }`}
-              >
-                <span>Server Name</span>
-                <ChevronRight className="w-4 h-4 text-white/35 md:hidden" />
-              </button>
-              <button
-                type="button"
-                onClick={() => selectServerTab('theme')}
-                className={`w-full text-left px-2.5 py-2 md:py-1.5 rounded-[6px] text-[15px] flex items-center justify-between transition-colors cursor-pointer ${
-                  activeTab === 'theme'
-                    ? 'font-semibold text-white bg-white/[0.13] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
-                    : 'font-medium text-white/60 hover:text-white/90 hover:bg-white/[0.06]'
-                }`}
-              >
-                <span>Appearance &amp; Theme</span>
-                <ChevronRight className="w-4 h-4 text-white/35 md:hidden" />
-              </button>
-            </>
-          )}
-
-          {(canEditChannels || canEditRoles || owner) && (
-            <div className={canEditOverview ? 'border-t border-white/[0.08] pt-3 mt-3 space-y-0.5' : 'space-y-0.5'}>
-              <p className="px-2.5 pb-1.5 text-[11px] font-bold uppercase tracking-wider text-white/45">
-                Channels &amp; Roles
-              </p>
-              {canEditChannels && (
+              <div className="rounded-2xl md:rounded-none border border-white/[0.08] md:border-0 bg-white/[0.025] md:bg-transparent divide-y divide-white/[0.06] md:divide-y-0 overflow-hidden md:overflow-visible md:space-y-0.5">
                 <button
                   type="button"
-                  onClick={() => selectServerTab('channels')}
-                  className={`w-full text-left px-2.5 py-2 md:py-1.5 rounded-[6px] text-[15px] flex items-center justify-between transition-colors cursor-pointer ${
-                    activeTab === 'channels'
-                      ? 'font-semibold text-white bg-white/[0.13] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
-                      : 'font-medium text-white/60 hover:text-white/90 hover:bg-white/[0.06]'
+                  onClick={() => selectServerTab('overview')}
+                  className={`w-full text-left min-h-[48px] md:min-h-0 px-3.5 py-2.5 md:px-2.5 md:py-1.5 rounded-none md:rounded-[6px] text-[15px] md:text-[14px] flex items-center justify-between transition-colors cursor-pointer ${
+                    activeTab === 'overview'
+                      ? 'font-semibold text-white bg-white/[0.11] md:bg-white/[0.13] md:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
+                      : 'font-medium text-white/75 md:text-white/60 hover:text-white/95 hover:bg-white/[0.06]'
                   }`}
                 >
-                  <span>Channels &amp; Dividers</span>
+                  <span>Overview</span>
                   <ChevronRight className="w-4 h-4 text-white/35 md:hidden" />
                 </button>
-              )}
-              {owner && (
                 <button
                   type="button"
-                  onClick={() => selectServerTab('emojis')}
-                  className={`w-full text-left px-2.5 py-2 md:py-1.5 rounded-[6px] text-[15px] flex items-center justify-between transition-colors cursor-pointer ${
-                    activeTab === 'emojis'
-                      ? 'font-semibold text-white bg-white/[0.13] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
-                      : 'font-medium text-white/60 hover:text-white/90 hover:bg-white/[0.06]'
+                  onClick={() => selectServerTab('guild-tag')}
+                  className={`w-full text-left min-h-[48px] md:min-h-0 px-3.5 py-2.5 md:px-2.5 md:py-1.5 rounded-none md:rounded-[6px] text-[15px] md:text-[14px] flex items-center justify-between transition-colors cursor-pointer ${
+                    activeTab === 'guild-tag'
+                      ? 'font-semibold text-white bg-white/[0.11] md:bg-white/[0.13] md:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
+                      : 'font-medium text-white/75 md:text-white/60 hover:text-white/95 hover:bg-white/[0.06]'
                   }`}
                 >
                   <span className="flex items-center gap-2">
-                    <span>Emojis</span>
-                    <span className="text-[11px] font-mono text-white/45 tabular-nums">
-                      {(draft.customEmojis || []).length}/{MAX_SERVER_EMOJIS}
-                    </span>
+                    <span>Guild Tag</span>
+                    {draft.guildTag?.enabled && draft.guildTag.tag && (
+                      <span className="px-1.5 py-[1px] rounded bg-white/[0.12] border border-white/15 text-[10px] font-bold uppercase text-white/85">
+                        {draft.guildTag.tag}
+                      </span>
+                    )}
                   </span>
                   <ChevronRight className="w-4 h-4 text-white/35 md:hidden" />
                 </button>
-              )}
-              {canEditRoles && (
                 <button
                   type="button"
-                  onClick={() => selectServerTab('roles')}
-                  className={`w-full text-left px-2.5 py-2 md:py-1.5 rounded-[6px] text-[15px] flex items-center justify-between transition-colors cursor-pointer ${
-                    activeTab === 'roles'
-                      ? 'font-semibold text-white bg-white/[0.13] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
-                      : 'font-medium text-white/60 hover:text-white/90 hover:bg-white/[0.06]'
+                  onClick={() => selectServerTab('name-style')}
+                  className={`w-full text-left min-h-[48px] md:min-h-0 px-3.5 py-2.5 md:px-2.5 md:py-1.5 rounded-none md:rounded-[6px] text-[15px] md:text-[14px] flex items-center justify-between transition-colors cursor-pointer ${
+                    activeTab === 'name-style'
+                      ? 'font-semibold text-white bg-white/[0.11] md:bg-white/[0.13] md:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
+                      : 'font-medium text-white/75 md:text-white/60 hover:text-white/95 hover:bg-white/[0.06]'
                   }`}
                 >
-                  <span>Roles</span>
+                  <span>Server Name</span>
                   <ChevronRight className="w-4 h-4 text-white/35 md:hidden" />
                 </button>
-              )}
+                <button
+                  type="button"
+                  onClick={() => selectServerTab('theme')}
+                  className={`w-full text-left min-h-[48px] md:min-h-0 px-3.5 py-2.5 md:px-2.5 md:py-1.5 rounded-none md:rounded-[6px] text-[15px] md:text-[14px] flex items-center justify-between transition-colors cursor-pointer ${
+                    activeTab === 'theme'
+                      ? 'font-semibold text-white bg-white/[0.11] md:bg-white/[0.13] md:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
+                      : 'font-medium text-white/75 md:text-white/60 hover:text-white/95 hover:bg-white/[0.06]'
+                  }`}
+                >
+                  <span>Appearance &amp; Theme</span>
+                  <ChevronRight className="w-4 h-4 text-white/35 md:hidden" />
+                </button>
+              </div>
+            </div>
+          )}
+
+          {(canEditChannels || canEditRoles || owner) && (
+            <div className={canEditOverview ? 'md:border-t md:border-white/[0.08] md:pt-3 md:mt-3 space-y-1.5 md:space-y-0.5' : 'space-y-1.5 md:space-y-0.5'}>
+              <p className="px-1 md:px-2.5 pb-1 md:pb-1.5 text-[11px] font-bold uppercase tracking-wider text-white/45">
+                Channels &amp; Roles
+              </p>
+              <div className="rounded-2xl md:rounded-none border border-white/[0.08] md:border-0 bg-white/[0.025] md:bg-transparent divide-y divide-white/[0.06] md:divide-y-0 overflow-hidden md:overflow-visible md:space-y-0.5">
+                {canEditChannels && (
+                  <button
+                    type="button"
+                    onClick={() => selectServerTab('channels')}
+                    className={`w-full text-left min-h-[48px] md:min-h-0 px-3.5 py-2.5 md:px-2.5 md:py-1.5 rounded-none md:rounded-[6px] text-[15px] md:text-[14px] flex items-center justify-between transition-colors cursor-pointer ${
+                      activeTab === 'channels'
+                        ? 'font-semibold text-white bg-white/[0.11] md:bg-white/[0.13] md:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
+                        : 'font-medium text-white/75 md:text-white/60 hover:text-white/95 hover:bg-white/[0.06]'
+                    }`}
+                  >
+                    <span>Channels &amp; Dividers</span>
+                    <ChevronRight className="w-4 h-4 text-white/35 md:hidden" />
+                  </button>
+                )}
+                {owner && (
+                  <button
+                    type="button"
+                    onClick={() => selectServerTab('emojis')}
+                    className={`w-full text-left min-h-[48px] md:min-h-0 px-3.5 py-2.5 md:px-2.5 md:py-1.5 rounded-none md:rounded-[6px] text-[15px] md:text-[14px] flex items-center justify-between transition-colors cursor-pointer ${
+                      activeTab === 'emojis'
+                        ? 'font-semibold text-white bg-white/[0.11] md:bg-white/[0.13] md:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
+                        : 'font-medium text-white/75 md:text-white/60 hover:text-white/95 hover:bg-white/[0.06]'
+                    }`}
+                  >
+                    <span className="flex items-center gap-2">
+                      <span>Emojis</span>
+                      <span className="text-[11px] font-mono text-white/45 tabular-nums">
+                        {(draft.customEmojis || []).length}/{MAX_SERVER_EMOJIS}
+                      </span>
+                    </span>
+                    <ChevronRight className="w-4 h-4 text-white/35 md:hidden" />
+                  </button>
+                )}
+                {canEditRoles && (
+                  <button
+                    type="button"
+                    onClick={() => selectServerTab('roles')}
+                    className={`w-full text-left min-h-[48px] md:min-h-0 px-3.5 py-2.5 md:px-2.5 md:py-1.5 rounded-none md:rounded-[6px] text-[15px] md:text-[14px] flex items-center justify-between transition-colors cursor-pointer ${
+                      activeTab === 'roles'
+                        ? 'font-semibold text-white bg-white/[0.11] md:bg-white/[0.13] md:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
+                        : 'font-medium text-white/75 md:text-white/60 hover:text-white/95 hover:bg-white/[0.06]'
+                    }`}
+                  >
+                    <span>Roles</span>
+                    <ChevronRight className="w-4 h-4 text-white/35 md:hidden" />
+                  </button>
+                )}
+              </div>
             </div>
           )}
 
           {(canEditOnboarding || canEditAutoMod) && (
-            <div className={(canEditOverview || canEditChannels || canEditRoles || owner) ? 'border-t border-white/[0.08] pt-3 mt-3 space-y-0.5' : 'space-y-0.5'}>
-              <p className="px-2.5 pb-1.5 text-[11px] font-bold uppercase tracking-wider text-white/45">
+            <div className={(canEditOverview || canEditChannels || canEditRoles || owner) ? 'md:border-t md:border-white/[0.08] md:pt-3 md:mt-3 space-y-1.5 md:space-y-0.5 pb-8 md:pb-0' : 'space-y-1.5 md:space-y-0.5 pb-8 md:pb-0'}>
+              <p className="px-1 md:px-2.5 pb-1 md:pb-1.5 text-[11px] font-bold uppercase tracking-wider text-white/45">
                 Community &amp; Moderation
               </p>
-              {canEditOnboarding && (
-                <button
-                  type="button"
-                  onClick={() => selectServerTab('onboarding')}
-                  className={`w-full text-left px-2.5 py-2 md:py-1.5 rounded-[6px] text-[15px] flex items-center justify-between transition-colors cursor-pointer ${
-                    activeTab === 'onboarding'
-                      ? 'font-semibold text-white bg-white/[0.13] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
-                      : 'font-medium text-white/60 hover:text-white/90 hover:bg-white/[0.06]'
-                  }`}
-                >
-                  <span>Onboarding</span>
-                  <ChevronRight className="w-4 h-4 text-white/35 md:hidden" />
-                </button>
-              )}
-              {canEditAutoMod && (
-                <button
-                  type="button"
-                  onClick={() => selectServerTab('automod')}
-                  className={`w-full text-left px-2.5 py-2 md:py-1.5 rounded-[6px] text-[15px] flex items-center justify-between transition-colors cursor-pointer ${
-                    activeTab === 'automod'
-                      ? 'font-semibold text-white bg-white/[0.13] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
-                      : 'font-medium text-white/60 hover:text-white/90 hover:bg-white/[0.06]'
-                  }`}
-                >
-                  <span>AutoMod</span>
-                  <ChevronRight className="w-4 h-4 text-white/35 md:hidden" />
-                </button>
-              )}
+              <div className="rounded-2xl md:rounded-none border border-white/[0.08] md:border-0 bg-white/[0.025] md:bg-transparent divide-y divide-white/[0.06] md:divide-y-0 overflow-hidden md:overflow-visible md:space-y-0.5">
+                {canEditOnboarding && (
+                  <button
+                    type="button"
+                    onClick={() => selectServerTab('onboarding')}
+                    className={`w-full text-left min-h-[48px] md:min-h-0 px-3.5 py-2.5 md:px-2.5 md:py-1.5 rounded-none md:rounded-[6px] text-[15px] md:text-[14px] flex items-center justify-between transition-colors cursor-pointer ${
+                      activeTab === 'onboarding'
+                        ? 'font-semibold text-white bg-white/[0.11] md:bg-white/[0.13] md:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
+                        : 'font-medium text-white/75 md:text-white/60 hover:text-white/95 hover:bg-white/[0.06]'
+                    }`}
+                  >
+                    <span>Onboarding</span>
+                    <ChevronRight className="w-4 h-4 text-white/35 md:hidden" />
+                  </button>
+                )}
+                {canEditAutoMod && (
+                  <button
+                    type="button"
+                    onClick={() => selectServerTab('automod')}
+                    className={`w-full text-left min-h-[48px] md:min-h-0 px-3.5 py-2.5 md:px-2.5 md:py-1.5 rounded-none md:rounded-[6px] text-[15px] md:text-[14px] flex items-center justify-between transition-colors cursor-pointer ${
+                      activeTab === 'automod'
+                        ? 'font-semibold text-white bg-white/[0.11] md:bg-white/[0.13] md:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
+                        : 'font-medium text-white/75 md:text-white/60 hover:text-white/95 hover:bg-white/[0.06]'
+                    }`}
+                  >
+                    <span>AutoMod</span>
+                    <ChevronRight className="w-4 h-4 text-white/35 md:hidden" />
+                  </button>
+                )}
+              </div>
             </div>
           )}
         </div>
@@ -1035,14 +1072,14 @@ export function ServerSettingsPage({
       <main
         className={`${
           mobileShowNav ? 'hidden md:block' : 'flex-1 min-h-0 flex flex-col md:block'
-        } md:flex-1 h-full overflow-y-auto discord-glass-chat relative`}
+        } md:flex-1 h-full overflow-y-auto overflow-x-hidden discord-glass-chat relative`}
       >
         {/* Mobile Active Section Top Bar */}
-        <div className="md:hidden sticky top-0 z-20 min-h-12 px-3 pt-[env(safe-area-inset-top)] discord-glass-header flex items-center justify-between gap-2 shrink-0">
+        <div className="md:hidden sticky top-0 z-20 min-h-13 px-3 pt-[env(safe-area-inset-top)] discord-glass-header flex items-center justify-between gap-2 shrink-0">
           <button
             type="button"
             onClick={() => setMobileShowNav(true)}
-            className="h-9 px-2 -ml-1 rounded-lg flex items-center gap-1 text-sm font-semibold text-white/85 hover:text-white cursor-pointer"
+            className="h-10 px-2 -ml-1 rounded-xl flex items-center gap-1 text-sm font-semibold text-white/85 hover:text-white cursor-pointer"
           >
             <ChevronLeft className="w-5 h-5" />
             <span>Settings</span>
@@ -1054,9 +1091,9 @@ export function ServerSettingsPage({
             type="button"
             onClick={onClose}
             aria-label="Close Server Settings"
-            className="w-9 h-9 -mr-1 rounded-full flex items-center justify-center text-white/75 hover:text-white hover:bg-white/[0.08] cursor-pointer"
+            className="w-10 h-10 -mr-1.5 rounded-full flex items-center justify-center text-white/75 hover:text-white hover:bg-white/[0.08] cursor-pointer"
           >
-            <X className="w-4 h-4" />
+            <X className="w-5 h-5" />
           </button>
         </div>
 
@@ -1134,18 +1171,18 @@ export function ServerSettingsPage({
                       </div>
                     </button>
 
-                    <div className="flex flex-col items-center gap-1.5">
+                    <div className="flex flex-col items-center gap-2 w-full sm:w-auto">
                       <button
                         type="button"
                         onClick={() => iconInputRef.current?.click()}
-                        className="mac-glass-button glass-sheen-layer px-4 py-1.5 rounded-lg text-xs font-semibold text-white cursor-pointer whitespace-nowrap"
+                        className="mac-glass-button glass-sheen-layer h-10 sm:h-8 px-4 rounded-lg text-xs font-semibold text-white cursor-pointer whitespace-nowrap w-full sm:w-auto"
                       >
                         Upload Icon
                       </button>
                       <button
                         type="button"
                         onClick={() => setServerImageSearchKind('server-icon')}
-                        className="px-3 py-1.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/12 text-xs font-medium text-white/85 hover:text-white inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+                        className="h-10 sm:h-8 px-3.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/12 text-xs font-medium text-white/85 hover:text-white inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap w-full sm:w-auto"
                       >
                         <Globe className="w-3.5 h-3.5 text-sky-300" />
                         <span>Search Google</span>
@@ -1160,7 +1197,7 @@ export function ServerSettingsPage({
                               iconCrop: { ...DEFAULT_CROP },
                             }))
                           }
-                          className="text-xs font-medium text-white/55 hover:text-white transition-colors cursor-pointer"
+                          className="h-9 sm:h-7 px-3 rounded-lg text-xs font-medium text-white/55 hover:text-white transition-colors cursor-pointer"
                         >
                           Remove Icon
                         </button>
@@ -1227,14 +1264,14 @@ export function ServerSettingsPage({
                       <button
                         type="button"
                         onClick={() => bannerInputRef.current?.click()}
-                        className="mac-glass-button glass-sheen-layer px-4 py-2 rounded-lg text-xs font-semibold text-white cursor-pointer whitespace-nowrap"
+                        className="mac-glass-button glass-sheen-layer h-10 sm:h-9 px-4 rounded-lg text-xs font-semibold text-white cursor-pointer whitespace-nowrap"
                       >
                         Upload Banner
                       </button>
                       <button
                         type="button"
                         onClick={() => setServerImageSearchKind('banner')}
-                        className="px-3.5 py-2 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/12 text-xs font-semibold text-white/85 hover:text-white inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+                        className="h-10 sm:h-9 px-3.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/12 text-xs font-semibold text-white/85 hover:text-white inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
                       >
                         <Globe className="w-3.5 h-3.5 text-sky-300" />
                         <span>Search Google</span>
@@ -1249,7 +1286,7 @@ export function ServerSettingsPage({
                               bannerCrop: { ...DEFAULT_CROP },
                             }))
                           }
-                          className="px-3 py-2 rounded-lg text-xs font-medium text-white/70 hover:text-white hover:bg-white/[0.08] transition-colors cursor-pointer"
+                          className="h-10 sm:h-9 px-3 rounded-lg text-xs font-medium text-white/70 hover:text-white hover:bg-white/[0.08] transition-colors cursor-pointer"
                         >
                           Remove Banner
                         </button>
@@ -1314,11 +1351,11 @@ export function ServerSettingsPage({
                           : 'Public — anyone can discover and join from the Global Server List.'}
                       </p>
                     </div>
-                    <div className="flex items-center gap-1 discord-glass-input p-1 rounded-lg">
+                    <div className="flex items-center gap-1 discord-glass-input p-1 rounded-lg w-full sm:w-auto">
                       <button
                         type="button"
                         onClick={() => setDraft((prev) => ({ ...prev, isPrivate: false }))}
-                        className={`px-3 py-1 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
+                        className={`flex-1 sm:flex-initial h-9 sm:h-7 px-3 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
                           !draft.isPrivate
                             ? 'bg-white/[0.18] text-white border border-white/25'
                             : 'text-white/55 hover:text-white'
@@ -1329,7 +1366,7 @@ export function ServerSettingsPage({
                       <button
                         type="button"
                         onClick={() => setDraft((prev) => ({ ...prev, isPrivate: true }))}
-                        className={`px-3 py-1 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
+                        className={`flex-1 sm:flex-initial h-9 sm:h-7 px-3 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
                           draft.isPrivate
                             ? 'bg-white/[0.18] text-white border border-white/25'
                             : 'text-white/55 hover:text-white'
@@ -1353,11 +1390,11 @@ export function ServerSettingsPage({
                       </p>
                     </div>
                     {confirmDelete ? (
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-2 w-full sm:w-auto">
                         <button
                           type="button"
                           onClick={() => setConfirmDelete(false)}
-                          className="px-3 py-1.5 rounded-lg text-xs font-medium text-white/70 hover:text-white cursor-pointer"
+                          className="h-10 sm:h-8 px-3 rounded-lg text-xs font-medium text-white/70 hover:text-white cursor-pointer"
                         >
                           Cancel
                         </button>
@@ -1376,7 +1413,7 @@ export function ServerSettingsPage({
                             }
                             onServerDeleted?.(server.id);
                           }}
-                          className="px-4 py-1.5 rounded-lg text-xs font-semibold text-white bg-rose-600/85 hover:bg-rose-500 transition-colors cursor-pointer disabled:opacity-50"
+                          className="flex-1 sm:flex-initial h-10 sm:h-8 px-4 rounded-lg text-xs font-semibold text-white bg-rose-600/85 hover:bg-rose-500 transition-colors cursor-pointer disabled:opacity-50"
                         >
                           {deleting ? 'Deleting...' : 'Confirm Delete'}
                         </button>
@@ -1385,7 +1422,7 @@ export function ServerSettingsPage({
                       <button
                         type="button"
                         onClick={() => setConfirmDelete(true)}
-                        className="px-4 py-2 rounded-lg text-xs font-semibold text-rose-200 bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/25 transition-colors cursor-pointer"
+                        className="h-10 sm:h-9 px-4 rounded-lg text-xs font-semibold text-rose-200 bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/25 transition-colors cursor-pointer"
                       >
                         Delete Server
                       </button>
@@ -1442,7 +1479,7 @@ export function ServerSettingsPage({
                             enabled: !currentGuildTag.enabled,
                           })
                         }
-                        className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold border transition-colors cursor-pointer ${
+                        className={`h-10 sm:h-8 px-4 rounded-lg text-xs font-semibold border transition-colors cursor-pointer ${
                           currentGuildTag.enabled
                             ? 'bg-emerald-500/20 border-emerald-400/45 text-emerald-200'
                             : 'bg-white/[0.06] border-white/15 text-white/65 hover:text-white'
@@ -1543,14 +1580,14 @@ export function ServerSettingsPage({
                             <button
                               type="button"
                               onClick={() => guildIconInputRef.current?.click()}
-                              className="mac-glass-button glass-sheen-layer px-3.5 py-2 rounded-lg text-xs font-semibold text-white cursor-pointer whitespace-nowrap"
+                              className="mac-glass-button glass-sheen-layer h-10 sm:h-9 px-3.5 rounded-lg text-xs font-semibold text-white cursor-pointer whitespace-nowrap"
                             >
                               Upload Custom Icon
                             </button>
                             <button
                               type="button"
                               onClick={() => setServerImageSearchKind('badge')}
-                              className="px-3 py-2 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/12 text-xs font-semibold text-white/85 hover:text-white inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+                              className="h-10 sm:h-9 px-3 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/12 text-xs font-semibold text-white/85 hover:text-white inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
                             >
                               <Globe className="w-3.5 h-3.5 text-sky-300" />
                               <span>Search Google</span>
@@ -1559,7 +1596,7 @@ export function ServerSettingsPage({
                               <button
                                 type="button"
                                 onClick={() => setGuildTagDraft({ iconUrl: null })}
-                                className="px-3 py-2 rounded-lg text-xs font-medium text-white/65 hover:text-white hover:bg-white/[0.08] transition-colors cursor-pointer"
+                                className="h-10 sm:h-9 px-3 rounded-lg text-xs font-medium text-white/65 hover:text-white hover:bg-white/[0.08] transition-colors cursor-pointer"
                               >
                                 Clear Icon
                               </button>
@@ -1582,7 +1619,7 @@ export function ServerSettingsPage({
                                 })
                               }
                               placeholder="https://cdn.discordapp.com/..."
-                              className="w-full h-9 px-3 rounded-lg discord-glass-input text-xs text-white placeholder:text-white/30 focus:outline-none focus:border-white/45 transition-colors"
+                              className="w-full h-11 sm:h-9 px-3 rounded-lg discord-glass-input text-[16px] sm:text-xs text-white placeholder:text-white/30 focus:outline-none focus:border-white/45 transition-colors"
                             />
                           </div>
                         </div>
@@ -1591,7 +1628,7 @@ export function ServerSettingsPage({
 
                     {/* Online Discord Guild Icons Picker */}
                     <div className="rounded-xl mac-glass-subtle border border-white/10 p-4 space-y-3">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                         <div>
                           <h2 className="text-xs font-bold uppercase tracking-wider text-white/80">
                             Online Discord Guild Icons
@@ -1600,19 +1637,19 @@ export function ServerSettingsPage({
                             Pick any official Discord guild crest or badge icon from online sources.
                           </p>
                         </div>
-                        <div className="inline-flex items-center gap-1 p-0.5 rounded-lg bg-black/40 border border-white/10">
+                        <div className="grid grid-cols-3 sm:inline-flex items-center gap-1 p-1 sm:p-0.5 rounded-lg bg-black/40 border border-white/10 w-full sm:w-fit">
                           {(
                             [
                               { id: 'all', label: 'All' },
                               { id: 'discord-guilds', label: 'Guild Crests' },
-                              { id: 'discord-badges', label: 'Discord Badges' },
+                              { id: 'discord-badges', label: 'Badges' },
                             ] as const
                           ).map((tab) => (
                             <button
                               key={tab.id}
                               type="button"
                               onClick={() => setGuildIconFilter(tab.id)}
-                              className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-colors cursor-pointer ${
+                              className={`min-h-[34px] sm:min-h-0 px-2.5 py-1 rounded-md text-[11px] font-semibold transition-colors cursor-pointer truncate ${
                                 guildIconFilter === tab.id
                                   ? 'bg-white text-black'
                                   : 'text-white/60 hover:text-white'
@@ -1624,7 +1661,7 @@ export function ServerSettingsPage({
                         </div>
                       </div>
 
-                      <div className="grid grid-cols-6 sm:grid-cols-8 md:grid-cols-10 gap-2 max-h-[260px] overflow-y-auto pr-1">
+                      <div className="grid grid-cols-5 sm:grid-cols-8 md:grid-cols-10 gap-2 max-h-[260px] overflow-y-auto pr-1">
                         {filteredPresets.map((preset) => {
                           const selected = currentGuildTag.iconUrl === preset.url;
                           return (
@@ -1678,7 +1715,7 @@ export function ServerSettingsPage({
                         nameStyle: { ...DEFAULT_SERVER_TEXT_STYLE },
                       }))
                     }
-                    className="px-3 py-1.5 rounded-lg text-xs font-medium text-white/60 hover:text-white hover:bg-white/[0.06] transition-colors cursor-pointer"
+                    className="h-9 sm:h-8 px-3 rounded-lg text-xs font-medium text-white/60 hover:text-white hover:bg-white/[0.06] transition-colors cursor-pointer shrink-0"
                   >
                     Reset Style
                   </button>
@@ -1742,7 +1779,7 @@ export function ServerSettingsPage({
                     <span className="block text-[11px] font-bold uppercase tracking-wider text-white/60">
                       Presets
                     </span>
-                    <div className="flex flex-wrap gap-1.5">
+                    <div className="flex flex-wrap gap-2 sm:gap-1.5">
                       {TEXT_STYLE_PRESETS.map((preset) => (
                         <button
                           key={preset.name}
@@ -1756,7 +1793,7 @@ export function ServerSettingsPage({
                               },
                             }))
                           }
-                          className="px-2.5 py-1.5 rounded-lg bg-black/35 border border-white/12 hover:border-white/35 text-xs font-medium text-white/80 hover:text-white transition-colors cursor-pointer"
+                          className="min-h-[38px] sm:min-h-0 px-3 py-2 sm:px-2.5 sm:py-1.5 rounded-lg bg-black/35 border border-white/12 hover:border-white/35 text-xs font-medium text-white/80 hover:text-white transition-colors cursor-pointer"
                         >
                           {preset.name}
                         </button>
@@ -1783,7 +1820,7 @@ export function ServerSettingsPage({
                               nameStyle: { ...prev.nameStyle, font: f.id },
                             }))
                           }
-                          className={`px-3 py-2.5 rounded-lg border text-sm text-center truncate transition-colors cursor-pointer ${
+                          className={`min-h-[44px] sm:min-h-0 px-3 py-2.5 rounded-lg border text-sm text-center truncate transition-colors cursor-pointer ${
                             active
                               ? 'bg-white/[0.12] border-white/50 text-white'
                               : 'bg-black/30 border-white/10 text-white/65 hover:text-white hover:border-white/25'
@@ -1829,7 +1866,7 @@ export function ServerSettingsPage({
                             },
                           }))
                         }
-                        className="w-full h-9 px-2.5 rounded-lg discord-glass-input text-xs text-white cursor-pointer"
+                        className="w-full h-11 sm:h-9 px-2.5 rounded-lg discord-glass-input text-[16px] sm:text-xs text-white cursor-pointer"
                       >
                         <option value="none" className="bg-[#111111]">Normal</option>
                         <option value="uppercase" className="bg-[#111111]">UPPERCASE</option>
@@ -1851,7 +1888,7 @@ export function ServerSettingsPage({
                             },
                           }))
                         }
-                        className={`w-full h-9 rounded-lg border text-xs font-serif italic cursor-pointer transition-colors ${
+                        className={`w-full h-11 sm:h-9 rounded-lg border text-xs font-serif italic cursor-pointer transition-colors ${
                           draft.nameStyle.italic
                             ? 'bg-white/[0.12] border-white/45 text-white'
                             : 'bg-black/30 border-white/15 text-white/60 hover:text-white'
@@ -2231,18 +2268,18 @@ export function ServerSettingsPage({
                             </div>
                           </div>
 
-                          <div className="flex flex-wrap items-center gap-2 shrink-0">
+                          <div className="flex flex-wrap items-center gap-2 shrink-0 w-full sm:w-auto">
                             <button
                               type="button"
                               onClick={() => serverBgInputRef.current?.click()}
-                              className="h-8 px-3 rounded-lg bg-white/[0.08] hover:bg-white/[0.14] border border-white/10 text-xs font-medium text-white cursor-pointer"
+                              className="h-10 sm:h-8 px-3.5 rounded-lg bg-white/[0.08] hover:bg-white/[0.14] border border-white/10 text-xs font-medium text-white cursor-pointer"
                             >
                               Upload
                             </button>
                             <button
                               type="button"
                               onClick={() => setServerImageSearchKind('server-bg')}
-                              className="h-8 px-3 rounded-lg bg-white/[0.04] hover:bg-white/[0.1] border border-white/10 text-xs font-medium text-white/85 inline-flex items-center gap-1.5 cursor-pointer"
+                              className="h-10 sm:h-8 px-3.5 rounded-lg bg-white/[0.04] hover:bg-white/[0.1] border border-white/10 text-xs font-medium text-white/85 inline-flex items-center gap-1.5 cursor-pointer"
                             >
                               <Globe className="w-3.5 h-3.5 text-white/65" />
                               <span>Search</span>
@@ -2256,7 +2293,7 @@ export function ServerSettingsPage({
                                     theme: { ...prev.theme, backgroundUrl: null },
                                   }))
                                 }
-                                className="h-8 px-2.5 rounded-lg text-xs text-white/55 hover:text-white cursor-pointer"
+                                className="h-10 sm:h-8 px-3 rounded-lg text-xs text-white/55 hover:text-white cursor-pointer"
                               >
                                 Remove
                               </button>
@@ -2285,7 +2322,7 @@ export function ServerSettingsPage({
                               }))
                             }
                             placeholder="https://..."
-                            className="w-full h-9 px-3 rounded-lg discord-glass-input border text-xs text-white placeholder:text-white/35 focus:outline-none focus:border-white/40"
+                            className="w-full h-11 sm:h-9 px-3 rounded-lg discord-glass-input border text-[16px] sm:text-xs text-white placeholder:text-white/35 focus:outline-none focus:border-white/40"
                           />
                         </div>
 
@@ -2331,7 +2368,7 @@ export function ServerSettingsPage({
                         Background Effect
                       </span>
 
-                      <div className="grid grid-cols-3 sm:grid-cols-4 gap-2.5">
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                         {(
                           [
                             { id: 'none', label: 'None' },
@@ -2477,7 +2514,7 @@ export function ServerSettingsPage({
                                 },
                               }))
                             }
-                            className="w-full h-9 px-2.5 rounded-lg discord-glass-input text-xs text-white cursor-pointer"
+                            className="w-full h-11 sm:h-9 px-2.5 rounded-lg discord-glass-input text-[16px] sm:text-xs text-white cursor-pointer"
                           >
                             <option value="classic" className="bg-[#111111]">Classic</option>
                             <option value="pill" className="bg-[#111111]">Pill</option>
@@ -2506,7 +2543,7 @@ export function ServerSettingsPage({
                                 },
                               }))
                             }
-                            className="w-full h-9 px-2.5 rounded-lg discord-glass-input text-xs text-white cursor-pointer"
+                            className="w-full h-11 sm:h-9 px-2.5 rounded-lg discord-glass-input text-[16px] sm:text-xs text-white cursor-pointer"
                           >
                             <option value="default" className="bg-[#111111]">Default</option>
                             <option value="ring" className="bg-[#111111]">Accent Ring</option>
@@ -2534,7 +2571,7 @@ export function ServerSettingsPage({
                                 },
                               }))
                             }
-                            className="w-full h-9 px-2.5 rounded-lg discord-glass-input text-xs text-white cursor-pointer"
+                            className="w-full h-11 sm:h-9 px-2.5 rounded-lg discord-glass-input text-[16px] sm:text-xs text-white cursor-pointer"
                           >
                             <option value="compact" className="bg-[#111111]">Compact</option>
                             <option value="standard" className="bg-[#111111]">Standard</option>
@@ -2560,8 +2597,8 @@ export function ServerSettingsPage({
                       </div>
 
                       <div className="divide-y divide-white/[0.07] max-w-md pt-1">
-                        <div className="flex items-center justify-between py-2.5">
-                          <span className="text-xs text-white/80">Compact Channel List</span>
+                        <div className="flex items-center justify-between py-3 sm:py-2.5">
+                          <span className="text-sm sm:text-xs text-white/80">Compact Channel List</span>
                           <button
                             type="button"
                             onClick={() =>
@@ -2573,7 +2610,7 @@ export function ServerSettingsPage({
                                 },
                               }))
                             }
-                            className={`px-3 py-1 rounded-md text-xs font-semibold cursor-pointer ${
+                            className={`min-h-[36px] sm:min-h-0 px-3.5 py-1.5 sm:px-3 sm:py-1 rounded-md text-xs font-semibold cursor-pointer ${
                               draft.theme.compactMode
                                 ? 'bg-white/[0.18] text-white border border-white/25'
                                 : 'bg-white/10 text-white/55'
@@ -2583,8 +2620,8 @@ export function ServerSettingsPage({
                           </button>
                         </div>
 
-                        <div className="flex items-center justify-between py-2.5">
-                          <span className="text-xs text-white/80">Show Description Card</span>
+                        <div className="flex items-center justify-between py-3 sm:py-2.5">
+                          <span className="text-sm sm:text-xs text-white/80">Show Description Card</span>
                           <button
                             type="button"
                             onClick={() =>
@@ -2596,7 +2633,7 @@ export function ServerSettingsPage({
                                 },
                               }))
                             }
-                            className={`px-3 py-1 rounded-md text-xs font-semibold cursor-pointer ${
+                            className={`min-h-[36px] sm:min-h-0 px-3.5 py-1.5 sm:px-3 sm:py-1 rounded-md text-xs font-semibold cursor-pointer ${
                               draft.theme.showDescriptionBanner
                                 ? 'bg-white/[0.18] text-white border border-white/25'
                                 : 'bg-white/10 text-white/55'
@@ -2845,11 +2882,11 @@ export function ServerSettingsPage({
                     </p>
                   </div>
 
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 w-full sm:w-auto">
                     <button
                       type="button"
                       onClick={() => setItemModal({ mode: 'channel', item: null })}
-                      className="mac-glass-button glass-sheen-layer px-3.5 py-2 rounded-lg text-xs font-semibold text-white flex items-center gap-1.5 cursor-pointer"
+                      className="flex-1 sm:flex-initial mac-glass-button glass-sheen-layer h-10 sm:h-9 px-3.5 rounded-lg text-xs font-semibold text-white flex items-center justify-center gap-1.5 cursor-pointer"
                     >
                       <Plus className="w-3.5 h-3.5" />
                       <span>Add Channel</span>
@@ -2857,7 +2894,7 @@ export function ServerSettingsPage({
                     <button
                       type="button"
                       onClick={() => setItemModal({ mode: 'divider', item: null })}
-                      className="mac-glass-button glass-sheen-layer px-3.5 py-2 rounded-lg text-xs font-semibold text-white flex items-center gap-1.5 cursor-pointer"
+                      className="flex-1 sm:flex-initial mac-glass-button glass-sheen-layer h-10 sm:h-9 px-3.5 rounded-lg text-xs font-semibold text-white flex items-center justify-center gap-1.5 cursor-pointer"
                     >
                       <Sparkles className="w-3.5 h-3.5" />
                       <span>Add Divider</span>
@@ -3076,7 +3113,7 @@ export function ServerSettingsPage({
                 transition={{ type: 'spring', stiffness: 420, damping: 28 }}
                 className="fixed bottom-[max(1rem,env(safe-area-inset-bottom))] sm:bottom-5 inset-x-0 z-40 px-3 sm:px-4 flex justify-center pointer-events-none"
               >
-                <div className="pointer-events-auto discord-glass-popover w-full max-w-[660px] rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
+                <div className="pointer-events-auto discord-glass-popover w-full max-w-[660px] rounded-xl px-4 py-3 sm:py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div className="space-y-0.5">
                     <p className="text-sm font-medium text-white">
                       Careful — you have unsaved changes!
@@ -3086,11 +3123,11 @@ export function ServerSettingsPage({
                     )}
                   </div>
 
-                  <div className="flex items-center gap-2.5 ml-auto">
+                  <div className="flex items-center justify-end gap-2.5 w-full sm:w-auto sm:ml-auto">
                     <button
                       type="button"
                       onClick={handleReset}
-                      className="px-3 py-1.5 rounded-lg text-xs font-medium text-white/75 hover:text-white hover:underline cursor-pointer whitespace-nowrap"
+                      className="h-10 sm:h-8 px-3 rounded-lg text-xs font-medium text-white/75 hover:text-white hover:underline cursor-pointer whitespace-nowrap"
                     >
                       Reset
                     </button>
@@ -3098,7 +3135,7 @@ export function ServerSettingsPage({
                       type="button"
                       onClick={handleSave}
                       disabled={saving}
-                      className="px-4 py-1.5 rounded-lg text-xs font-semibold text-black bg-white hover:bg-white/90 border border-white transition-colors shadow-sm cursor-pointer disabled:opacity-60 whitespace-nowrap"
+                      className="h-10 sm:h-8 px-4 rounded-lg text-xs font-semibold text-black bg-white hover:bg-white/90 border border-white transition-colors shadow-sm cursor-pointer disabled:opacity-60 whitespace-nowrap"
                     >
                       {saving ? 'Saving...' : 'Save Changes'}
                     </button>

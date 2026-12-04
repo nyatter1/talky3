@@ -687,7 +687,7 @@ export function ChannelRowView({
         ? 'rounded-sm'
         : 'rounded-md';
 
-  const padClass = compact ? 'px-2 py-1.5 md:py-1' : 'px-2.5 py-2 md:px-2 md:py-1.5';
+  const padClass = compact ? 'px-2.5 py-2 md:px-2 md:py-1' : 'px-3 py-2.5 md:px-2 md:py-1.5';
 
   const customRowStyle: CSSProperties = {};
   if (item.rowBgColor) {

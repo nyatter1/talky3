@@ -221,7 +221,7 @@ export function OnboardingSettingsTab({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
           {(
             [
               { id: 'community', label: 'Community Preset' },
@@ -237,7 +237,7 @@ export function OnboardingSettingsTab({
                   createOnboardingPresetConfig(preset.id, serverName, items, roles),
                 )
               }
-              className="px-3 py-2 rounded-lg text-xs font-semibold text-white/85 bg-white/[0.06] hover:bg-white/[0.14] border border-white/12 inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+              className="h-10 sm:h-9 px-3 rounded-lg text-xs font-semibold text-white/85 bg-white/[0.06] hover:bg-white/[0.14] border border-white/12 inline-flex items-center gap-1.5 transition-colors cursor-pointer"
             >
               <Sparkles className="w-3.5 h-3.5 text-white/85" />
               <span>{preset.label}</span>
@@ -247,7 +247,7 @@ export function OnboardingSettingsTab({
             type="button"
             disabled={onboarding.prompts.length === 0 && channels.length === 0}
             onClick={onPreviewOnboarding}
-            className="px-3.5 py-2 rounded-lg text-xs font-semibold text-white bg-white/[0.08] hover:bg-white/[0.15] border border-white/15 disabled:opacity-40 inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+            className="h-10 sm:h-9 px-3.5 rounded-lg text-xs font-semibold text-white bg-white/[0.08] hover:bg-white/[0.15] border border-white/15 disabled:opacity-40 inline-flex items-center gap-1.5 transition-colors cursor-pointer"
           >
             <Eye className="w-3.5 h-3.5" />
             <span>Preview Member View</span>
@@ -258,7 +258,7 @@ export function OnboardingSettingsTab({
       {/* Master Enable Toggle & Welcome Copy */}
       <div className="rounded-2xl mac-glass-subtle p-4 sm:p-5 space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-4">
-          <div>
+          <div className="min-w-0 flex-1">
             <p className="text-sm font-semibold text-white">Enable Server Onboarding</p>
             <p className="text-xs text-white/55 mt-0.5">
               Shows the Channels &amp; Roles prompt when members join and adds a Channels &amp; Roles button to the top of the channel sidebar.
@@ -280,7 +280,7 @@ export function OnboardingSettingsTab({
                   }
                 : undefined
             }
-            className={`px-4 py-1.5 rounded-lg border text-xs font-bold transition-colors cursor-pointer ${
+            className={`h-10 sm:h-8 px-4 rounded-lg border text-xs font-bold transition-colors cursor-pointer shrink-0 ${
               onboarding.enabled
                 ? 'text-white'
                 : 'bg-white/[0.06] border-white/15 text-white/60 hover:text-white'
@@ -310,7 +310,7 @@ export function OnboardingSettingsTab({
                 })
               }
               placeholder={`Welcome to ${serverName || 'the server'}!`}
-              className="w-full h-10 px-3 rounded-lg discord-glass-input text-[16px] sm:text-sm text-white placeholder:text-white/35 focus:outline-none focus:border-white/40"
+              className="w-full h-11 sm:h-10 px-3 rounded-lg discord-glass-input text-[16px] sm:text-sm text-white placeholder:text-white/35 focus:outline-none focus:border-white/40"
             />
           </div>
 
@@ -333,7 +333,7 @@ export function OnboardingSettingsTab({
                 })
               }
               placeholder="Pick your roles and customize your channels."
-              className="w-full h-10 px-3 rounded-lg discord-glass-input text-[16px] sm:text-sm text-white placeholder:text-white/35 focus:outline-none focus:border-white/40"
+              className="w-full h-11 sm:h-10 px-3 rounded-lg discord-glass-input text-[16px] sm:text-sm text-white placeholder:text-white/35 focus:outline-none focus:border-white/40"
             />
           </div>
         </div>
@@ -351,7 +351,7 @@ export function OnboardingSettingsTab({
           {channels.length === 0 ? (
             <p className="text-xs text-white/45">No text channels created yet.</p>
           ) : (
-            <div className="flex flex-wrap gap-1.5">
+            <div className="flex flex-wrap gap-2 sm:gap-1.5">
               {channels.map((ch) => {
                 const selected = onboarding.defaultChannelIds.includes(ch.id);
                 return (
@@ -359,7 +359,7 @@ export function OnboardingSettingsTab({
                     key={ch.id}
                     type="button"
                     onClick={() => toggleDefaultChannel(ch.id)}
-                    className={`px-2.5 py-1 rounded-md border text-xs font-medium inline-flex items-center gap-1 transition-colors cursor-pointer ${
+                    className={`min-h-[38px] sm:min-h-0 px-3 py-1.5 sm:px-2.5 sm:py-1 rounded-md border text-xs font-medium inline-flex items-center gap-1 transition-colors cursor-pointer ${
                       selected
                         ? 'bg-white/[0.16] border-white/45 text-white'
                         : 'bg-black/35 border-white/12 text-white/60 hover:text-white hover:border-white/25'
@@ -395,7 +395,7 @@ export function OnboardingSettingsTab({
           <button
             type="button"
             onClick={addPrompt}
-            className="mac-glass-button glass-sheen-layer px-3 py-1.5 rounded-lg text-xs font-semibold text-white inline-flex items-center gap-1.5 cursor-pointer"
+            className="mac-glass-button glass-sheen-layer h-10 sm:h-8 px-3.5 rounded-lg text-xs font-semibold text-white inline-flex items-center gap-1.5 cursor-pointer"
           >
             <Plus className="w-3.5 h-3.5" />
             <span>Add Question</span>
@@ -457,8 +457,8 @@ export function OnboardingSettingsTab({
                 className="rounded-2xl mac-glass-subtle p-4 sm:p-5 space-y-4"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-white/[0.08]">
-                  <div className="flex items-center gap-2">
-                    <span className="px-2 py-0.5 rounded-md bg-white/[0.08] text-[11px] font-bold text-white/80 tabular-nums">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="px-2.5 py-1 rounded-md bg-white/[0.08] text-[11px] font-bold text-white/80 tabular-nums">
                       Question {pIdx + 1}
                     </span>
                     <button
@@ -466,7 +466,7 @@ export function OnboardingSettingsTab({
                       onClick={() =>
                         updatePrompt(prompt.id, { singleSelect: !prompt.singleSelect })
                       }
-                      className={`px-2.5 py-1 rounded-md border text-[11px] font-semibold transition-colors cursor-pointer ${
+                      className={`min-h-[36px] sm:min-h-0 px-3 py-1.5 sm:px-2.5 sm:py-1 rounded-md border text-[11px] font-semibold transition-colors cursor-pointer ${
                         prompt.singleSelect
                           ? 'bg-white/[0.16] border-white/45 text-white'
                           : 'bg-white/[0.05] border-white/12 text-white/70 hover:text-white'
@@ -479,7 +479,7 @@ export function OnboardingSettingsTab({
                       onClick={() =>
                         updatePrompt(prompt.id, { required: !prompt.required })
                       }
-                      className={`px-2.5 py-1 rounded-md border text-[11px] font-semibold transition-colors cursor-pointer ${
+                      className={`min-h-[36px] sm:min-h-0 px-3 py-1.5 sm:px-2.5 sm:py-1 rounded-md border text-[11px] font-semibold transition-colors cursor-pointer ${
                         prompt.required
                           ? 'bg-white/[0.16] border-white/45 text-white'
                           : 'bg-white/[0.05] border-white/12 text-white/60 hover:text-white'
@@ -489,14 +489,14 @@ export function OnboardingSettingsTab({
                     </button>
                   </div>
 
-                  <div className="flex items-center gap-1">
+                  <div className="flex items-center gap-1.5">
                     <button
                       type="button"
                       disabled={pIdx === 0}
                       onClick={() => movePrompt(pIdx, -1)}
                       title="Move up"
                       aria-label="Move question up"
-                      className="w-7 h-7 rounded-md bg-white/[0.05] hover:bg-white/[0.12] disabled:opacity-30 text-white/75 flex items-center justify-center cursor-pointer"
+                      className="w-9 h-9 sm:w-7 sm:h-7 rounded-md bg-white/[0.05] hover:bg-white/[0.12] disabled:opacity-30 text-white/75 flex items-center justify-center cursor-pointer"
                     >
                       <ArrowUp className="w-3.5 h-3.5" />
                     </button>
@@ -506,7 +506,7 @@ export function OnboardingSettingsTab({
                       onClick={() => movePrompt(pIdx, 1)}
                       title="Move down"
                       aria-label="Move question down"
-                      className="w-7 h-7 rounded-md bg-white/[0.05] hover:bg-white/[0.12] disabled:opacity-30 text-white/75 flex items-center justify-center cursor-pointer"
+                      className="w-9 h-9 sm:w-7 sm:h-7 rounded-md bg-white/[0.05] hover:bg-white/[0.12] disabled:opacity-30 text-white/75 flex items-center justify-center cursor-pointer"
                     >
                       <ArrowDown className="w-3.5 h-3.5" />
                     </button>
@@ -515,7 +515,7 @@ export function OnboardingSettingsTab({
                       onClick={() => removePrompt(prompt.id)}
                       title="Delete question"
                       aria-label="Delete question"
-                      className="w-7 h-7 rounded-md bg-rose-500/10 hover:bg-rose-500/25 text-rose-300 flex items-center justify-center cursor-pointer ml-1"
+                      className="w-9 h-9 sm:w-7 sm:h-7 rounded-md bg-rose-500/10 hover:bg-rose-500/25 text-rose-300 flex items-center justify-center cursor-pointer ml-1"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
@@ -535,7 +535,7 @@ export function OnboardingSettingsTab({
                         updatePrompt(prompt.id, { title: e.target.value })
                       }
                       placeholder="What do you want to do here?"
-                      className="w-full h-9 px-3 rounded-lg discord-glass-input text-[16px] sm:text-sm text-white placeholder:text-white/35 focus:outline-none focus:border-white/40"
+                      className="w-full h-11 sm:h-9 px-3 rounded-lg discord-glass-input text-[16px] sm:text-sm text-white placeholder:text-white/35 focus:outline-none focus:border-white/40"
                     />
                   </div>
                   <div className="space-y-1">
@@ -550,7 +550,7 @@ export function OnboardingSettingsTab({
                         updatePrompt(prompt.id, { subtitle: e.target.value })
                       }
                       placeholder="Select any options that fit you."
-                      className="w-full h-9 px-3 rounded-lg discord-glass-input text-[16px] sm:text-sm text-white placeholder:text-white/35 focus:outline-none focus:border-white/40"
+                      className="w-full h-11 sm:h-9 px-3 rounded-lg discord-glass-input text-[16px] sm:text-sm text-white placeholder:text-white/35 focus:outline-none focus:border-white/40"
                     />
                   </div>
                 </div>
@@ -564,9 +564,9 @@ export function OnboardingSettingsTab({
                     <button
                       type="button"
                       onClick={() => addOption(prompt.id)}
-                      className="px-2.5 py-1 rounded-md bg-white/[0.08] hover:bg-white/[0.14] border border-white/12 text-[11px] font-semibold text-white inline-flex items-center gap-1 cursor-pointer"
+                      className="h-9 sm:h-7 px-3 rounded-md bg-white/[0.08] hover:bg-white/[0.14] border border-white/12 text-xs sm:text-[11px] font-semibold text-white inline-flex items-center gap-1 cursor-pointer"
                     >
-                      <Plus className="w-3 h-3" />
+                      <Plus className="w-3.5 h-3.5 sm:w-3 sm:h-3" />
                       <span>Add Choice</span>
                     </button>
                   </div>
@@ -582,31 +582,43 @@ export function OnboardingSettingsTab({
                           key={opt.id}
                           className="rounded-xl bg-black/35 border border-white/10 p-3 space-y-3"
                         >
-                          <div className="flex flex-wrap items-start gap-2.5">
-                            <div className="space-y-1 shrink-0">
-                              <label className="block text-[10px] font-bold uppercase tracking-wider text-white/45">
-                                Emoji
-                              </label>
-                              <div className="flex items-center gap-1.5">
-                                <span className="w-9 h-9 rounded-lg bg-white/[0.06] border border-white/12 flex items-center justify-center text-base">
-                                  <TwemojiText text={opt.emoji || '✨'} />
-                                </span>
-                                <input
-                                  type="text"
-                                  maxLength={8}
-                                  value={opt.emoji}
-                                  onChange={(e) =>
-                                    updateOption(prompt.id, opt.id, {
-                                      emoji: e.target.value,
-                                    })
-                                  }
-                                  aria-label="Option emoji"
-                                  className="w-12 h-9 px-2 rounded-lg discord-glass-input text-center text-[16px] sm:text-sm text-white focus:outline-none focus:border-white/40"
-                                />
+                          <div className="grid grid-cols-1 sm:grid-cols-[auto_1fr_1.2fr_auto] gap-3 items-end">
+                            <div className="flex items-end justify-between sm:justify-start gap-2">
+                              <div className="space-y-1 shrink-0">
+                                <label className="block text-[10px] font-bold uppercase tracking-wider text-white/45">
+                                  Emoji
+                                </label>
+                                <div className="flex items-center gap-1.5">
+                                  <span className="w-11 h-11 sm:w-9 sm:h-9 rounded-lg bg-white/[0.06] border border-white/12 flex items-center justify-center text-base">
+                                    <TwemojiText text={opt.emoji || '✨'} />
+                                  </span>
+                                  <input
+                                    type="text"
+                                    maxLength={8}
+                                    value={opt.emoji}
+                                    onChange={(e) =>
+                                      updateOption(prompt.id, opt.id, {
+                                        emoji: e.target.value,
+                                      })
+                                    }
+                                    aria-label="Option emoji"
+                                    className="w-14 sm:w-12 h-11 sm:h-9 px-2 rounded-lg discord-glass-input text-center text-[16px] sm:text-sm text-white focus:outline-none focus:border-white/40"
+                                  />
+                                </div>
                               </div>
+
+                              <button
+                                type="button"
+                                onClick={() => removeOption(prompt.id, opt.id)}
+                                title="Remove choice"
+                                aria-label="Remove choice"
+                                className="sm:hidden w-10 h-11 rounded-lg text-white/55 hover:text-rose-300 bg-white/[0.04] hover:bg-rose-500/15 flex items-center justify-center shrink-0 cursor-pointer"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
                             </div>
 
-                            <div className="flex-1 min-w-[160px] space-y-1">
+                            <div className="min-w-0 space-y-1">
                               <label className="block text-[10px] font-bold uppercase tracking-wider text-white/45">
                                 Choice Label
                               </label>
@@ -620,11 +632,11 @@ export function OnboardingSettingsTab({
                                   })
                                 }
                                 placeholder="e.g. Gamer"
-                                className="w-full h-9 px-2.5 rounded-lg discord-glass-input text-[16px] sm:text-xs text-white placeholder:text-white/35 focus:outline-none focus:border-white/40"
+                                className="w-full h-11 sm:h-9 px-3 sm:px-2.5 rounded-lg discord-glass-input text-[16px] sm:text-xs text-white placeholder:text-white/35 focus:outline-none focus:border-white/40"
                               />
                             </div>
 
-                            <div className="flex-1 min-w-[180px] space-y-1">
+                            <div className="min-w-0 space-y-1">
                               <label className="block text-[10px] font-bold uppercase tracking-wider text-white/45">
                                 Short Description
                               </label>
@@ -638,7 +650,7 @@ export function OnboardingSettingsTab({
                                   })
                                 }
                                 placeholder="Optional details shown on the card"
-                                className="w-full h-9 px-2.5 rounded-lg discord-glass-input text-[16px] sm:text-xs text-white placeholder:text-white/35 focus:outline-none focus:border-white/40"
+                                className="w-full h-11 sm:h-9 px-3 sm:px-2.5 rounded-lg discord-glass-input text-[16px] sm:text-xs text-white placeholder:text-white/35 focus:outline-none focus:border-white/40"
                               />
                             </div>
 
@@ -647,14 +659,14 @@ export function OnboardingSettingsTab({
                               onClick={() => removeOption(prompt.id, opt.id)}
                               title="Remove choice"
                               aria-label="Remove choice"
-                              className="mt-5 w-8 h-9 rounded-lg text-white/45 hover:text-rose-300 hover:bg-rose-500/15 flex items-center justify-center shrink-0 cursor-pointer"
+                              className="hidden sm:flex w-8 h-9 rounded-lg text-white/45 hover:text-rose-300 hover:bg-rose-500/15 items-center justify-center shrink-0 cursor-pointer"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
                             </button>
                           </div>
 
                           {/* Quick emoji strip */}
-                          <div className="flex flex-wrap items-center gap-1">
+                          <div className="flex flex-wrap items-center gap-1.5 sm:gap-1">
                             {QUICK_OPTION_EMOJIS.map((em) => (
                               <button
                                 key={em}
@@ -662,7 +674,7 @@ export function OnboardingSettingsTab({
                                 onClick={() =>
                                   updateOption(prompt.id, opt.id, { emoji: em })
                                 }
-                                className={`w-6 h-6 rounded flex items-center justify-center text-xs transition-colors cursor-pointer ${
+                                className={`w-8 h-8 sm:w-6 sm:h-6 rounded flex items-center justify-center text-sm sm:text-xs transition-colors cursor-pointer ${
                                   opt.emoji === em
                                     ? 'bg-white/20'
                                     : 'hover:bg-white/10 opacity-75 hover:opacity-100'
@@ -695,7 +707,7 @@ export function OnboardingSettingsTab({
                                         onClick={() =>
                                           toggleOptionRole(prompt.id, opt.id, role.id)
                                         }
-                                        className={`px-2 py-1 rounded-md border text-[11px] font-semibold inline-flex items-center gap-1 transition-all cursor-pointer ${
+                                        className={`min-h-[36px] sm:min-h-0 px-2.5 py-1.5 sm:px-2 sm:py-1 rounded-md border text-[11px] font-semibold inline-flex items-center gap-1 transition-all cursor-pointer ${
                                           active
                                             ? 'bg-white/[0.16] border-white/40'
                                             : 'bg-black/35 border-white/10 opacity-65 hover:opacity-100'
@@ -735,7 +747,7 @@ export function OnboardingSettingsTab({
                                         onClick={() =>
                                           toggleOptionChannel(prompt.id, opt.id, ch.id)
                                         }
-                                        className={`px-2 py-1 rounded-md border text-[11px] font-medium inline-flex items-center gap-1 transition-colors cursor-pointer ${
+                                        className={`min-h-[36px] sm:min-h-0 px-2.5 py-1.5 sm:px-2 sm:py-1 rounded-md border text-[11px] font-medium inline-flex items-center gap-1 transition-colors cursor-pointer ${
                                           active
                                             ? 'bg-white/[0.16] border-white/45 text-white'
                                             : 'bg-black/35 border-white/10 text-white/60 hover:text-white'

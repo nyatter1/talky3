@@ -259,7 +259,7 @@ export function RolesSettingsTab({
         <button
           type="button"
           onClick={handleCreateRole}
-          className="mac-glass-button glass-sheen-layer px-3.5 py-2 rounded-lg text-xs font-semibold text-white flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
+          className="mac-glass-button glass-sheen-layer h-10 sm:h-9 w-full sm:w-auto px-3.5 rounded-lg text-xs font-semibold text-white flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
         >
           <Plus className="w-3.5 h-3.5" />
           <span>Create Role</span>
@@ -377,7 +377,7 @@ export function RolesSettingsTab({
                             ? 'Cannot move above your highest role'
                             : 'Move Up'
                         }
-                        className="p-1 rounded text-white/45 hover:text-white hover:bg-white/10 disabled:opacity-25 disabled:cursor-not-allowed cursor-pointer"
+                        className="w-8 h-8 sm:w-7 sm:h-7 rounded-md flex items-center justify-center text-white/45 hover:text-white hover:bg-white/10 disabled:opacity-25 disabled:cursor-not-allowed cursor-pointer"
                       >
                         <ArrowUp className="w-3.5 h-3.5" />
                       </button>
@@ -389,7 +389,7 @@ export function RolesSettingsTab({
                           handleMoveRole(role.id, 1);
                         }}
                         title="Move Down"
-                        className="p-1 rounded text-white/45 hover:text-white hover:bg-white/10 disabled:opacity-25 disabled:cursor-not-allowed cursor-pointer"
+                        className="w-8 h-8 sm:w-7 sm:h-7 rounded-md flex items-center justify-center text-white/45 hover:text-white hover:bg-white/10 disabled:opacity-25 disabled:cursor-not-allowed cursor-pointer"
                       >
                         <ArrowDown className="w-3.5 h-3.5" />
                       </button>
@@ -401,7 +401,7 @@ export function RolesSettingsTab({
                           handleDuplicateRole(role);
                         }}
                         title={locked ? 'Role locked by hierarchy' : 'Duplicate Role'}
-                        className="p-1 rounded text-white/45 hover:text-white hover:bg-white/10 disabled:opacity-25 disabled:cursor-not-allowed cursor-pointer"
+                        className="w-8 h-8 sm:w-7 sm:h-7 rounded-md flex items-center justify-center text-white/45 hover:text-white hover:bg-white/10 disabled:opacity-25 disabled:cursor-not-allowed cursor-pointer"
                       >
                         <Copy className="w-3.5 h-3.5" />
                       </button>
@@ -413,7 +413,7 @@ export function RolesSettingsTab({
                           handleDeleteRole(role.id);
                         }}
                         title={locked ? 'Role locked by hierarchy' : 'Delete Role'}
-                        className="p-1 rounded text-white/45 hover:text-rose-300 hover:bg-rose-500/15 disabled:opacity-25 disabled:cursor-not-allowed cursor-pointer"
+                        className="w-8 h-8 sm:w-7 sm:h-7 rounded-md flex items-center justify-center text-white/45 hover:text-rose-300 hover:bg-rose-500/15 disabled:opacity-25 disabled:cursor-not-allowed cursor-pointer"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
@@ -458,43 +458,43 @@ export function RolesSettingsTab({
 
                 {/* Section Navigation Buttons */}
                 <div className="px-3.5 sm:px-5 py-3 border-b border-white/10 bg-black/20">
-                  <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+                  <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-1.5">
                     <button
                       type="button"
                       onClick={() => setActiveSection('display')}
-                      className={`px-3 py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
+                      className={`min-h-[40px] sm:min-h-0 px-3 py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer flex items-center justify-center sm:justify-start gap-1.5 whitespace-nowrap ${
                         activeSection === 'display'
                           ? 'bg-white/[0.15] text-white border border-white/25'
                           : 'bg-black/30 text-white/55 hover:text-white border border-transparent hover:bg-white/[0.06]'
                       }`}
                     >
-                      <SlidersHorizontal className="w-3.5 h-3.5" />
+                      <SlidersHorizontal className="w-3.5 h-3.5 shrink-0" />
                       <span>Display</span>
                     </button>
 
                     <button
                       type="button"
                       onClick={() => setActiveSection('style')}
-                      className={`px-3 py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
+                      className={`min-h-[40px] sm:min-h-0 px-3 py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer flex items-center justify-center sm:justify-start gap-1.5 whitespace-nowrap ${
                         activeSection === 'style'
                           ? 'bg-white/[0.15] text-white border border-white/25'
                           : 'bg-black/30 text-white/55 hover:text-white border border-transparent hover:bg-white/[0.06]'
                       }`}
                     >
-                      <Palette className="w-3.5 h-3.5" />
+                      <Palette className="w-3.5 h-3.5 shrink-0" />
                       <span>Style &amp; Colors</span>
                     </button>
 
                     <button
                       type="button"
                       onClick={() => setActiveSection('permissions')}
-                      className={`px-3 py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
+                      className={`min-h-[40px] sm:min-h-0 px-3 py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer flex items-center justify-center sm:justify-start gap-1.5 whitespace-nowrap ${
                         activeSection === 'permissions'
                           ? 'bg-white/[0.15] text-white border border-white/25'
                           : 'bg-black/30 text-white/55 hover:text-white border border-transparent hover:bg-white/[0.06]'
                       }`}
                     >
-                      <Shield className="w-3.5 h-3.5" />
+                      <Shield className="w-3.5 h-3.5 shrink-0" />
                       <span className="tabular-nums">
                         Permissions ({enabledPermissionCount})
                       </span>
@@ -503,13 +503,13 @@ export function RolesSettingsTab({
                     <button
                       type="button"
                       onClick={() => setActiveSection('members')}
-                      className={`px-3 py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
+                      className={`min-h-[40px] sm:min-h-0 px-3 py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer flex items-center justify-center sm:justify-start gap-1.5 whitespace-nowrap ${
                         activeSection === 'members'
                           ? 'bg-white/[0.15] text-white border border-white/25'
                           : 'bg-black/30 text-white/55 hover:text-white border border-transparent hover:bg-white/[0.06]'
                       }`}
                     >
-                      <Users className="w-3.5 h-3.5" />
+                      <Users className="w-3.5 h-3.5 shrink-0" />
                       <span className="tabular-nums">
                         Members ({selectedMemberCount})
                       </span>
@@ -557,7 +557,7 @@ export function RolesSettingsTab({
                         <span className="block text-xs font-semibold text-white/75">
                           Role Icon
                         </span>
-                        <div className="grid grid-cols-3 sm:grid-cols-4 gap-1.5">
+                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                           {ROLE_ICONS.map((iconOpt) => {
                             const active = selectedRole.icon === iconOpt.id;
                             return (
@@ -565,7 +565,7 @@ export function RolesSettingsTab({
                                 key={iconOpt.id}
                                 type="button"
                                 onClick={() => updateSelectedRole({ icon: iconOpt.id })}
-                                className={`px-2.5 py-2 rounded-lg border text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
+                                className={`min-h-[40px] sm:min-h-0 px-3 py-2 rounded-lg border text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
                                   active
                                     ? 'bg-white/[0.15] border-white/40 text-white'
                                     : 'bg-black/30 border-white/10 text-white/60 hover:text-white'
@@ -800,7 +800,7 @@ export function RolesSettingsTab({
                               onChange={(e) =>
                                 updateSelectedRole({ font: e.target.value })
                               }
-                              className="w-full h-9 px-3 rounded-lg discord-glass-input text-sm text-white focus:outline-none focus:border-white/45"
+                              className="w-full h-11 sm:h-9 px-3 rounded-lg discord-glass-input text-[16px] sm:text-sm text-white focus:outline-none focus:border-white/45"
                             >
                               {SERVER_FONTS.map((f) => (
                                 <option key={f.id} value={f.id} className="bg-[#111111]">
@@ -814,7 +814,7 @@ export function RolesSettingsTab({
                             <span className="block text-xs font-medium text-white/65">
                               Letter Case
                             </span>
-                            <div className="flex gap-1">
+                            <div className="flex gap-1.5">
                               {(
                                 [
                                   { id: 'uppercase', label: 'UPPER' },
@@ -828,7 +828,7 @@ export function RolesSettingsTab({
                                   onClick={() =>
                                     updateSelectedRole({ textTransform: opt.id })
                                   }
-                                  className={`flex-1 h-9 rounded-lg border text-xs font-medium cursor-pointer transition-colors whitespace-nowrap ${
+                                  className={`flex-1 h-11 sm:h-9 rounded-lg border text-xs font-medium cursor-pointer transition-colors whitespace-nowrap ${
                                     (selectedRole.textTransform || 'uppercase') === opt.id
                                       ? 'bg-white/[0.15] border-white/35 text-white'
                                       : 'bg-black/30 border-white/10 text-white/55 hover:text-white'
@@ -871,7 +871,7 @@ export function RolesSettingsTab({
                             type="button"
                             disabled={selectedRoleLocked}
                             onClick={() => setAllPermissions(false)}
-                            className="px-2.5 py-1 rounded-md text-xs font-medium text-white/60 hover:text-white hover:bg-white/[0.08] disabled:opacity-40 transition-colors cursor-pointer whitespace-nowrap"
+                            className="h-9 sm:h-7 px-3 rounded-md text-xs font-medium text-white/60 hover:text-white hover:bg-white/[0.08] disabled:opacity-40 transition-colors cursor-pointer whitespace-nowrap"
                           >
                             Clear All
                           </button>
@@ -879,7 +879,7 @@ export function RolesSettingsTab({
                             type="button"
                             disabled={selectedRoleLocked}
                             onClick={() => setAllPermissions(true)}
-                            className="px-2.5 py-1 rounded-md text-xs font-medium text-white/80 bg-white/[0.08] hover:bg-white/[0.14] border border-white/10 disabled:opacity-40 transition-colors cursor-pointer whitespace-nowrap"
+                            className="h-9 sm:h-7 px-3 rounded-md text-xs font-medium text-white/80 bg-white/[0.08] hover:bg-white/[0.14] border border-white/10 disabled:opacity-40 transition-colors cursor-pointer whitespace-nowrap"
                           >
                             Enable All
                           </button>
@@ -1002,7 +1002,7 @@ export function RolesSettingsTab({
                                 onClick={() =>
                                   toggleMemberRoleAssignment(member, selectedRole.id)
                                 }
-                                className={`w-full px-3 py-2 rounded-lg border flex items-center justify-between gap-3 text-left transition-colors ${
+                                className={`w-full min-h-[52px] px-3.5 py-2.5 rounded-lg border flex items-center justify-between gap-3 text-left transition-colors ${
                                   !canModifyThisMember
                                     ? 'bg-black/20 border-white/[0.05] opacity-55 cursor-not-allowed'
                                     : assigned

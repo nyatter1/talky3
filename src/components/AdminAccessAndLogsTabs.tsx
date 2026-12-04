@@ -225,7 +225,7 @@ export function AdminLogsTab({ actingUser }: { actingUser: UserProfile }) {
           <button
             type="button"
             onClick={() => setCategoryFilter('all')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-medium border cursor-pointer tabular-nums ${
+            className={`min-h-[38px] sm:min-h-0 px-3 py-1.5 rounded-lg text-xs font-medium border cursor-pointer tabular-nums ${
               categoryFilter === 'all'
                 ? 'bg-white/[0.15] border-white/35 text-white'
                 : 'bg-black/30 border-white/10 text-white/60 hover:text-white'
@@ -240,7 +240,7 @@ export function AdminLogsTab({ actingUser }: { actingUser: UserProfile }) {
                 key={cat}
                 type="button"
                 onClick={() => setCategoryFilter(cat)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-medium border cursor-pointer tabular-nums ${
+                className={`min-h-[38px] sm:min-h-0 px-3 py-1.5 rounded-lg text-xs font-medium border cursor-pointer tabular-nums ${
                   categoryFilter === cat
                     ? 'bg-white/[0.15] border-white/35 text-white'
                     : 'bg-black/30 border-white/10 text-white/60 hover:text-white'
@@ -430,14 +430,14 @@ export function AdminAccessTab({
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="relative flex-1 min-w-[220px]">
+        <div className="relative w-full sm:flex-1 sm:min-w-[200px]">
           <Search className="w-3.5 h-3.5 text-white/40 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search accounts to promote or manage..."
-            className="w-full h-10 sm:h-9 pl-9 pr-3 rounded-lg discord-glass-input text-[16px] sm:text-xs text-white placeholder:text-white/35 focus:outline-none focus:border-white/45"
+            className="w-full h-11 sm:h-9 pl-9 pr-3 rounded-lg discord-glass-input text-[16px] sm:text-xs text-white placeholder:text-white/35 focus:outline-none focus:border-white/45"
           />
         </div>
         <span className="text-[11px] font-bold uppercase tracking-wider text-white/55 tabular-nums">
@@ -509,7 +509,7 @@ export function AdminAccessTab({
                   </div>
                 </div>
 
-                <div className="shrink-0">
+                <div className="w-full sm:w-auto shrink-0 flex sm:block justify-end">
                   {targetIsSuper ? (
                     <span className="text-[11px] font-semibold text-white/50 px-2.5 py-1.5 rounded-lg bg-black/30 border border-white/10 inline-block">
                       Permanent Owner
@@ -519,7 +519,7 @@ export function AdminAccessTab({
                       type="button"
                       disabled={busy}
                       onClick={() => handleToggleFullAdmin(target, false)}
-                      className="px-3 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/35 text-xs font-semibold text-rose-200 inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                      className="h-10 sm:h-8 px-3.5 sm:px-3 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/35 text-xs font-semibold text-rose-200 inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                     >
                       <UserMinus className="w-3.5 h-3.5" />
                       <span>{busy ? 'Updating...' : 'Revoke Full Admin'}</span>
@@ -529,7 +529,7 @@ export function AdminAccessTab({
                       type="button"
                       disabled={busy}
                       onClick={() => handleToggleFullAdmin(target, true)}
-                      className="mac-glass-button glass-sheen-layer px-3.5 py-1.5 rounded-lg text-xs font-semibold text-white inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                      className="mac-glass-button glass-sheen-layer h-10 sm:h-8 px-3.5 rounded-lg text-xs font-semibold text-white inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                     >
                       <ShieldCheck className="w-3.5 h-3.5" />
                       <span>{busy ? 'Promoting...' : 'Make Full Admin'}</span>
@@ -955,13 +955,13 @@ export function AdminRanksTab({
             </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 sm:gap-2">
             {GLOBAL_RANK_PERMISSION_ITEMS.map((item) => {
               const checked = permissions[item.key];
               return (
                 <label
                   key={item.key}
-                  className={`rounded-lg border p-2.5 flex items-start gap-2.5 cursor-pointer transition-colors ${
+                  className={`rounded-lg border p-3 sm:p-2.5 flex items-start gap-3 sm:gap-2.5 cursor-pointer transition-colors ${
                     checked
                       ? 'bg-white/[0.1] border-white/35'
                       : 'bg-black/30 border-white/10 hover:bg-white/[0.05]'
@@ -976,7 +976,7 @@ export function AdminRanksTab({
                         [item.key]: !prev[item.key],
                       }))
                     }
-                    className="mt-0.5 rounded accent-white"
+                    className="mt-0.5 w-4 h-4 rounded accent-white shrink-0"
                   />
                   <div className="min-w-0">
                     <p className="text-xs font-semibold text-white">{item.label}</p>
@@ -1054,7 +1054,7 @@ export function AdminRanksTab({
                       <button
                         type="button"
                         onClick={() => startEditing(rank)}
-                        className="px-2.5 py-1.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.14] border border-white/10 text-xs font-medium text-white inline-flex items-center gap-1 cursor-pointer"
+                        className="h-10 sm:h-8 px-3 sm:px-2.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.14] border border-white/10 text-xs font-medium text-white inline-flex items-center gap-1 cursor-pointer"
                       >
                         <Edit3 className="w-3 h-3" />
                         <span>Edit</span>
@@ -1065,14 +1065,14 @@ export function AdminRanksTab({
                           <button
                             type="button"
                             onClick={() => setConfirmDeleteId(null)}
-                            className="px-2 py-1 rounded text-[11px] text-white/60 hover:text-white cursor-pointer"
+                            className="h-10 sm:h-8 px-2.5 rounded text-[11px] text-white/60 hover:text-white cursor-pointer"
                           >
                             Cancel
                           </button>
                           <button
                             type="button"
                             onClick={() => handleDeleteRank(rank)}
-                            className="px-2.5 py-1 rounded bg-rose-500/20 border border-rose-400/40 text-[11px] font-semibold text-rose-200 cursor-pointer"
+                            className="h-10 sm:h-8 px-2.5 rounded bg-rose-500/20 border border-rose-400/40 text-[11px] font-semibold text-rose-200 cursor-pointer"
                           >
                             Confirm
                           </button>
@@ -1082,9 +1082,9 @@ export function AdminRanksTab({
                           type="button"
                           onClick={() => setConfirmDeleteId(rank.id)}
                           aria-label={`Delete ${rank.name}`}
-                          className="w-8 h-8 rounded-lg flex items-center justify-center text-white/55 hover:text-rose-300 hover:bg-rose-500/15 cursor-pointer"
+                          className="w-10 h-10 sm:w-8 sm:h-8 rounded-lg flex items-center justify-center text-white/55 hover:text-rose-300 hover:bg-rose-500/15 cursor-pointer"
                         >
-                          <Trash2 className="w-3.5 h-3.5" />
+                          <Trash2 className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
                         </button>
                       )}
                     </div>
@@ -1173,7 +1173,7 @@ export function AdminRanksTab({
                     value={target.staffRankId || ''}
                     disabled={assigningUserId === target.id}
                     onChange={(e) => handleAssignRank(target, e.target.value)}
-                    className="h-8 px-2.5 rounded-lg discord-glass-input text-xs text-white focus:outline-none focus:border-white/45 cursor-pointer"
+                    className="w-full sm:w-auto h-10 sm:h-8 px-2.5 rounded-lg discord-glass-input text-[16px] sm:text-xs text-white focus:outline-none focus:border-white/45 cursor-pointer"
                   >
                     <option value="" className="bg-neutral-900 text-white">
                       No Global Rank
@@ -1456,7 +1456,7 @@ export function AdminVerificationTab({ actingUser }: { actingUser: UserProfile }
                     type="button"
                     onClick={() => handleDeleteApp(app)}
                     title="Delete application"
-                    className="w-8 h-8 rounded-lg flex items-center justify-center text-white/50 hover:text-rose-300 hover:bg-rose-500/15 cursor-pointer"
+                    className="w-10 h-10 sm:w-8 sm:h-8 rounded-lg flex items-center justify-center text-white/50 hover:text-rose-300 hover:bg-rose-500/15 cursor-pointer"
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>
@@ -1497,14 +1497,14 @@ export function AdminVerificationTab({ actingUser }: { actingUser: UserProfile }
                       setDraftNotes((prev) => ({ ...prev, [app.id]: e.target.value }))
                     }
                     placeholder="Optional note to applicant..."
-                    className="flex-1 min-w-[180px] h-9 px-3 rounded-lg discord-glass-input text-xs text-white placeholder:text-white/35 focus:outline-none focus:border-white/40"
+                    className="w-full sm:flex-1 sm:min-w-[180px] h-10 sm:h-9 px-3 rounded-lg discord-glass-input text-[16px] sm:text-xs text-white placeholder:text-white/35 focus:outline-none focus:border-white/40"
                   />
 
                   <button
                     type="button"
                     disabled={busyId === app.id}
                     onClick={() => handleReview(app, 'accepted')}
-                    className="h-9 px-3.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-xs font-semibold text-emerald-200 inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                    className="flex-1 sm:flex-initial justify-center h-10 sm:h-9 px-3.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-xs font-semibold text-emerald-200 inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                   >
                     <Check className="w-3.5 h-3.5" />
                     <span>{app.status === 'accepted' ? 'Verified' : 'Accept & Verify'}</span>
@@ -1514,7 +1514,7 @@ export function AdminVerificationTab({ actingUser }: { actingUser: UserProfile }
                     type="button"
                     disabled={busyId === app.id}
                     onClick={() => handleReview(app, 'declined')}
-                    className="h-9 px-3.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/35 text-xs font-semibold text-rose-200 inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                    className="flex-1 sm:flex-initial justify-center h-10 sm:h-9 px-3.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/35 text-xs font-semibold text-rose-200 inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                   >
                     <XCircle className="w-3.5 h-3.5" />
                     <span>Decline</span>
@@ -1578,7 +1578,7 @@ export function AdminVerificationTab({ actingUser }: { actingUser: UserProfile }
                 type="button"
                 disabled={busyId === target.id}
                 onClick={() => handleToggleUserVerified(target, !target.verified)}
-                className={`px-3 py-1 rounded-lg text-xs font-semibold border cursor-pointer disabled:opacity-50 ${
+                className={`h-9 sm:h-auto px-3 py-1.5 sm:py-1 rounded-lg text-xs font-semibold border cursor-pointer disabled:opacity-50 ${
                   target.verified
                     ? 'bg-rose-500/15 hover:bg-rose-500/25 border-rose-400/35 text-rose-200'
                     : 'bg-sky-500/15 hover:bg-sky-500/25 border-sky-400/35 text-sky-200'

@@ -81,8 +81,10 @@ interface ProfileLayoutEditorProps {
 }
 
 const CANVAS_ROW_HEIGHT = 44;
-const CANVAS_GAP = 8;
-const CANVAS_PAD = 12;
+const CANVAS_GAP_DESKTOP = 8;
+const CANVAS_PAD_DESKTOP = 12;
+const CANVAS_GAP_MOBILE = 5;
+const CANVAS_PAD_MOBILE = 8;
 
 type DragSession =
   | {
@@ -179,6 +181,20 @@ export function ProfileLayoutEditor({
   const [canvasPreviewOpen, setCanvasPreviewOpen] = useState(false);
   const [nonCustomPreviewSize, setNonCustomPreviewSize] = useState<'full' | 'compact'>('full');
   const [dragSession, setDragSession] = useState<DragSession | null>(null);
+  const [isCompactCanvas, setIsCompactCanvas] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.innerWidth < 540 : false,
+  );
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onResize = () => setIsCompactCanvas(window.innerWidth < 540);
+    onResize();
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+
+  const canvasGap = isCompactCanvas ? CANVAS_GAP_MOBILE : CANVAS_GAP_DESKTOP;
+  const canvasPad = isCompactCanvas ? CANVAS_PAD_MOBILE : CANVAS_PAD_DESKTOP;
 
   const canvasRef = useRef<HTMLDivElement>(null);
   const blocksRef = useRef<CustomProfileBlock[]>(blocks);
@@ -201,7 +217,7 @@ export function ProfileLayoutEditor({
   }, [blocks, dragSession]);
 
   const canvasInnerHeight =
-    totalRows * CANVAS_ROW_HEIGHT + Math.max(0, totalRows - 1) * CANVAS_GAP;
+    totalRows * CANVAS_ROW_HEIGHT + Math.max(0, totalRows - 1) * canvasGap;
 
   const equippedBadges = useMemo(
     () => getUserEquippedBadges(globalBadges, draft),
@@ -283,10 +299,10 @@ export function ProfileLayoutEditor({
     const el = canvasRef.current;
     if (!el) return null;
     const rect = el.getBoundingClientRect();
-    const innerWidth = Math.max(120, rect.width - CANVAS_PAD * 2);
-    const colWidth = (innerWidth - (PROFILE_CANVAS_COLS - 1) * CANVAS_GAP) / PROFILE_CANVAS_COLS;
-    const stepX = colWidth + CANVAS_GAP;
-    const stepY = CANVAS_ROW_HEIGHT + CANVAS_GAP;
+    const innerWidth = Math.max(120, rect.width - canvasPad * 2);
+    const colWidth = (innerWidth - (PROFILE_CANVAS_COLS - 1) * canvasGap) / PROFILE_CANVAS_COLS;
+    const stepX = colWidth + canvasGap;
+    const stepY = CANVAS_ROW_HEIGHT + canvasGap;
     return { rect, innerWidth, colWidth, stepX, stepY };
   }
 
@@ -302,8 +318,8 @@ export function ProfileLayoutEditor({
     const metrics = getCanvasMetrics();
     if (!metrics) return;
 
-    const blockLeft = metrics.rect.left + CANVAS_PAD + block.x * metrics.stepX;
-    const blockTop = metrics.rect.top + CANVAS_PAD + block.y * metrics.stepY;
+    const blockLeft = metrics.rect.left + canvasPad + block.x * metrics.stepX;
+    const blockTop = metrics.rect.top + canvasPad + block.y * metrics.stepY;
     setSelectedBlockId(block.id);
 
     setDragSession({
@@ -352,6 +368,7 @@ export function ProfileLayoutEditor({
   ) {
     if (e.button !== 0) return;
     if ((e.target as HTMLElement).closest('[data-remove-feature="true"]')) return;
+    if (e.pointerType === 'touch') return;
 
     const def = PROFILE_BLOCK_MAP[type];
     const startX = e.clientX;
@@ -372,8 +389,8 @@ export function ProfileLayoutEditor({
         ev.clientY >= metrics.rect.top &&
         ev.clientY <= metrics.rect.bottom;
 
-      const rawX = (ev.clientX - metrics.rect.left - CANVAS_PAD) / metrics.stepX - def.defaultW / 2;
-      const rawY = (ev.clientY - metrics.rect.top - CANVAS_PAD) / metrics.stepY - def.defaultH / 2;
+      const rawX = (ev.clientX - metrics.rect.left - canvasPad) / metrics.stepX - def.defaultW / 2;
+      const rawY = (ev.clientY - metrics.rect.top - canvasPad) / metrics.stepY - def.defaultH / 2;
       const otherBlocks = blocksRef.current.filter((b) => b.type !== type);
       const snapped = computeSnappedPlacement(
         rawX,
@@ -454,8 +471,8 @@ export function ProfileLayoutEditor({
       if (!metrics) return;
 
       if (current.kind === 'move') {
-        const rawLeftPx = e.clientX - current.offsetX - (metrics.rect.left + CANVAS_PAD);
-        const rawTopPx = e.clientY - current.offsetY - (metrics.rect.top + CANVAS_PAD);
+        const rawLeftPx = e.clientX - current.offsetX - (metrics.rect.left + canvasPad);
+        const rawTopPx = e.clientY - current.offsetY - (metrics.rect.top + canvasPad);
         const candidateX = rawLeftPx / metrics.stepX;
         const candidateY = rawTopPx / metrics.stepY;
         const otherBlocks = blocksRef.current.filter((b) => b.id !== current.blockId);
@@ -904,7 +921,7 @@ export function ProfileLayoutEditor({
                 </p>
               </div>
 
-              <div className="flex flex-wrap items-center gap-1.5">
+              <div className="flex flex-wrap items-center gap-2 sm:gap-1.5">
                 <button
                   type="button"
                   onClick={() =>
@@ -913,7 +930,7 @@ export function ProfileLayoutEditor({
                       blocks: createDefaultCustomBlocks(),
                     })
                   }
-                  className="h-7 px-2.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-[11px] font-medium text-white/80 hover:text-white cursor-pointer"
+                  className="h-9 sm:h-7 px-3 sm:px-2.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-xs sm:text-[11px] font-medium text-white/80 hover:text-white cursor-pointer"
                 >
                   Bento Preset
                 </button>
@@ -925,7 +942,7 @@ export function ProfileLayoutEditor({
                       blocks: createDiscordStarterBlocks(),
                     })
                   }
-                  className="h-7 px-2.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-[11px] font-medium text-white/80 hover:text-white cursor-pointer"
+                  className="h-9 sm:h-7 px-3 sm:px-2.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-xs sm:text-[11px] font-medium text-white/80 hover:text-white cursor-pointer"
                 >
                   Discord Preset
                 </button>
@@ -937,7 +954,7 @@ export function ProfileLayoutEditor({
                       blocks: createMinimalStarterBlocks(),
                     })
                   }
-                  className="h-7 px-2.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-[11px] font-medium text-white/80 hover:text-white cursor-pointer"
+                  className="h-9 sm:h-7 px-3 sm:px-2.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-xs sm:text-[11px] font-medium text-white/80 hover:text-white cursor-pointer"
                 >
                   Minimal
                 </button>
@@ -950,7 +967,7 @@ export function ProfileLayoutEditor({
                     })
                   }
                   title="Remove empty vertical gaps"
-                  className="h-7 px-2.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-[11px] font-medium text-white/80 hover:text-white inline-flex items-center gap-1 cursor-pointer"
+                  className="h-9 sm:h-7 px-3 sm:px-2.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-xs sm:text-[11px] font-medium text-white/80 hover:text-white inline-flex items-center gap-1 cursor-pointer"
                 >
                   <Minimize2 className="w-3 h-3" />
                   <span>Auto-Compact</span>
@@ -962,7 +979,7 @@ export function ProfileLayoutEditor({
                     setSelectedBlockId(null);
                   }}
                   title="Clear all blocks from canvas"
-                  className="h-7 px-2.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 border border-rose-400/25 text-[11px] font-medium text-rose-200 inline-flex items-center gap-1 cursor-pointer"
+                  className="h-9 sm:h-7 px-3 sm:px-2.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 border border-rose-400/25 text-xs sm:text-[11px] font-medium text-rose-200 inline-flex items-center gap-1 cursor-pointer"
                 >
                   <RotateCcw className="w-3 h-3" />
                   <span>Clear</span>
@@ -970,7 +987,7 @@ export function ProfileLayoutEditor({
               </div>
             </div>
 
-            <div className="flex flex-wrap gap-1.5">
+            <div className="flex flex-wrap gap-2 sm:gap-1.5">
               {PROFILE_BLOCK_DEFINITIONS.map((def) => {
                 const isPlaced = placedTypeSet.has(def.type);
                 const placedBlock = isPlaced
@@ -982,12 +999,18 @@ export function ProfileLayoutEditor({
                     key={def.type}
                     type="button"
                     onPointerDown={(e) => startPaletteDrag(e, def.type)}
+                    onClick={(e) => {
+                      if ((e.target as HTMLElement).closest('[data-remove-feature="true"]')) return;
+                      if (e.detail === 0 || isCompactCanvas) {
+                        handleAddFeatureToCanvas(def.type);
+                      }
+                    }}
                     title={
                       isPlaced
-                        ? `${def.label} is on the canvas (drag to reposition or click to select)`
-                        : `Drag onto canvas or click to add ${def.label}`
+                        ? `${def.label} is on the canvas (drag to reposition or tap to select)`
+                        : `Drag onto canvas or tap to add ${def.label}`
                     }
-                    className={`h-8 px-2.5 rounded-lg border text-xs font-medium inline-flex items-center gap-1.5 select-none touch-none transition-colors cursor-grab active:cursor-grabbing ${
+                    className={`min-h-[40px] sm:min-h-0 sm:h-8 px-3 sm:px-2.5 py-1.5 sm:py-0 rounded-lg border text-xs font-medium inline-flex items-center gap-1.5 select-none sm:touch-none transition-colors cursor-pointer sm:cursor-grab sm:active:cursor-grabbing ${
                       isPlaced
                         ? 'bg-white/[0.11] border-white/30 text-white'
                         : 'bg-black/40 border-white/12 text-white/75 hover:text-white hover:border-white/35 hover:bg-white/[0.07]'
@@ -1011,7 +1034,7 @@ export function ProfileLayoutEditor({
                             handleRemoveBlock(placedBlock.id);
                           }
                         }}
-                        className="ml-0.5 w-4 h-4 rounded-full bg-white/15 hover:bg-rose-500/70 text-white flex items-center justify-center cursor-pointer"
+                        className="ml-0.5 w-5 h-5 sm:w-4 sm:h-4 rounded-full bg-white/15 hover:bg-rose-500/70 text-white flex items-center justify-center cursor-pointer"
                       >
                         <X className="w-2.5 h-2.5" />
                       </span>
@@ -1025,18 +1048,20 @@ export function ProfileLayoutEditor({
           </div>
 
           {/* Canvas Header Controls + Selected Block Inspector */}
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-2 text-xs text-white/60">
+          <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-3">
+            <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2 text-xs text-white/60">
               {selectedBlock ? (
                 <>
-                  <span className="font-semibold text-white">
-                    {PROFILE_BLOCK_MAP[selectedBlock.type].label}
-                  </span>
-                  <span className="text-white/40">·</span>
-                  <span className="text-[11px] tabular-nums text-white/55">
-                    {selectedBlock.w}/12 cols · {selectedBlock.h} rows
-                  </span>
-                  <div className="flex items-center gap-1 ml-1">
+                  <div className="flex items-center gap-2">
+                    <span className="font-semibold text-white">
+                      {PROFILE_BLOCK_MAP[selectedBlock.type].label}
+                    </span>
+                    <span className="text-white/40">·</span>
+                    <span className="text-[11px] tabular-nums text-white/55">
+                      {selectedBlock.w}/12 cols · {selectedBlock.h} rows
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5 sm:ml-1">
                     {[
                       { label: '1/4', w: 3 },
                       { label: '1/3', w: 4 },
@@ -1053,7 +1078,7 @@ export function ProfileLayoutEditor({
                           type="button"
                           disabled={disabled}
                           onClick={() => handleQuickSpan(selectedBlock, preset.w)}
-                          className={`h-6 px-2 rounded text-[11px] font-medium transition-colors ${
+                          className={`h-9 sm:h-6 px-3 sm:px-2 rounded-lg sm:rounded text-xs sm:text-[11px] font-medium transition-colors ${
                             disabled
                               ? 'opacity-30 cursor-not-allowed bg-white/[0.03] text-white/40'
                               : active
@@ -1070,7 +1095,7 @@ export function ProfileLayoutEditor({
                       onClick={() => handleQuickHeight(selectedBlock, -1)}
                       disabled={selectedBlock.h <= PROFILE_BLOCK_MAP[selectedBlock.type].minH}
                       title="Shorter"
-                      className="h-6 px-2 rounded bg-white/[0.08] hover:bg-white/[0.16] disabled:opacity-30 text-[11px] font-semibold text-white/85 cursor-pointer"
+                      className="h-9 sm:h-6 px-3 sm:px-2 rounded-lg sm:rounded bg-white/[0.08] hover:bg-white/[0.16] disabled:opacity-30 text-xs sm:text-[11px] font-semibold text-white/85 cursor-pointer"
                     >
                       -H
                     </button>
@@ -1079,7 +1104,7 @@ export function ProfileLayoutEditor({
                       onClick={() => handleQuickHeight(selectedBlock, 1)}
                       disabled={selectedBlock.h >= PROFILE_BLOCK_MAP[selectedBlock.type].maxH}
                       title="Taller"
-                      className="h-6 px-2 rounded bg-white/[0.08] hover:bg-white/[0.16] disabled:opacity-30 text-[11px] font-semibold text-white/85 cursor-pointer"
+                      className="h-9 sm:h-6 px-3 sm:px-2 rounded-lg sm:rounded bg-white/[0.08] hover:bg-white/[0.16] disabled:opacity-30 text-xs sm:text-[11px] font-semibold text-white/85 cursor-pointer"
                     >
                       +H
                     </button>
@@ -1093,7 +1118,7 @@ export function ProfileLayoutEditor({
             <button
               type="button"
               onClick={() => setCanvasPreviewOpen((v) => !v)}
-              className={`h-8 px-3 rounded-lg border text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
+              className={`h-10 sm:h-8 px-3.5 sm:px-3 rounded-lg border text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer w-full sm:w-auto ${
                 canvasPreviewOpen
                   ? 'bg-white text-black border-white'
                   : 'bg-white/[0.06] hover:bg-white/[0.12] border-white/15 text-white'
@@ -1124,15 +1149,15 @@ export function ProfileLayoutEditor({
               </div>
             </div>
           ) : (
-            <div className="overflow-x-auto pb-1">
+            <div className="pb-1">
               {/* Snap Canvas Surface */}
               <div
                 ref={canvasRef}
                 style={{
                   ...(themedPreviewBg ?? {}),
-                  padding: `${CANVAS_PAD}px`,
+                  padding: `${canvasPad}px`,
                 }}
-                className="relative w-full min-w-[560px] max-w-[680px] mx-auto rounded-[20px] border border-white/15 bg-[#121217] shadow-2xl overflow-hidden select-none"
+                className="relative w-full max-w-[680px] mx-auto rounded-[20px] border border-white/15 bg-[#121217] shadow-2xl overflow-hidden select-none"
               >
                 {draft.profileBgUrl && (
                   <div className="pointer-events-none absolute inset-0 z-0 overflow-hidden">
@@ -1160,7 +1185,7 @@ export function ProfileLayoutEditor({
                       display: 'grid',
                       gridTemplateColumns: `repeat(${PROFILE_CANVAS_COLS}, minmax(0, 1fr))`,
                       gridAutoRows: `${CANVAS_ROW_HEIGHT}px`,
-                      gap: `${CANVAS_GAP}px`,
+                      gap: `${canvasGap}px`,
                     }}
                     className="pointer-events-none absolute inset-0"
                   >
@@ -1191,7 +1216,7 @@ export function ProfileLayoutEditor({
                           );
                         })}
                         {dragSession.horizontalGuides.map((row) => {
-                          const topPx = row * (CANVAS_ROW_HEIGHT + CANVAS_GAP) - CANVAS_GAP / 2;
+                          const topPx = row * (CANVAS_ROW_HEIGHT + canvasGap) - canvasGap / 2;
                           return (
                             <div
                               key={`hg_${row}`}
@@ -1221,10 +1246,10 @@ export function ProfileLayoutEditor({
                         gx > 0 ? 1 : 0
                       }px)`;
                       const widthCalc = `calc(${(gw / PROFILE_CANVAS_COLS) * 100}% - ${
-                        CANVAS_GAP * (1 - gw / PROFILE_CANVAS_COLS)
+                        canvasGap * (1 - gw / PROFILE_CANVAS_COLS)
                       }px)`;
-                      const topPx = gy * (CANVAS_ROW_HEIGHT + CANVAS_GAP);
-                      const heightPx = gh * CANVAS_ROW_HEIGHT + Math.max(0, gh - 1) * CANVAS_GAP;
+                      const topPx = gy * (CANVAS_ROW_HEIGHT + canvasGap);
+                      const heightPx = gh * CANVAS_ROW_HEIGHT + Math.max(0, gh - 1) * canvasGap;
 
                       return (
                         <div
@@ -1268,11 +1293,11 @@ export function ProfileLayoutEditor({
 
                     const leftCalc = `calc(${(displayX / PROFILE_CANVAS_COLS) * 100}%)`;
                     const widthCalc = `calc(${(displayW / PROFILE_CANVAS_COLS) * 100}% - ${
-                      CANVAS_GAP * (1 - displayW / PROFILE_CANVAS_COLS)
+                      canvasGap * (1 - displayW / PROFILE_CANVAS_COLS)
                     }px)`;
-                    const topPx = displayY * (CANVAS_ROW_HEIGHT + CANVAS_GAP);
+                    const topPx = displayY * (CANVAS_ROW_HEIGHT + canvasGap);
                     const heightPx =
-                      displayH * CANVAS_ROW_HEIGHT + Math.max(0, displayH - 1) * CANVAS_GAP;
+                      displayH * CANVAS_ROW_HEIGHT + Math.max(0, displayH - 1) * canvasGap;
 
                     return (
                       <div
@@ -1294,9 +1319,9 @@ export function ProfileLayoutEditor({
                         }`}
                       >
                         {/* Block Drag Handle Header */}
-                        <div className="h-6 px-2 bg-black/45 border-b border-white/10 flex items-center justify-between gap-1.5 shrink-0">
-                          <div className="flex items-center gap-1 min-w-0 text-[10px] font-bold uppercase tracking-wider text-white/75">
-                            <GripVertical className="w-3 h-3 text-white/40 shrink-0" />
+                        <div className="h-7 sm:h-6 px-1.5 sm:px-2 bg-black/45 border-b border-white/10 flex items-center justify-between gap-1 shrink-0">
+                          <div className="flex items-center gap-1 min-w-0 text-[9px] sm:text-[10px] font-bold uppercase tracking-wider text-white/75">
+                            <GripVertical className="w-3 h-3 text-white/40 shrink-0 hidden sm:block" />
                             {getBlockIcon(block.type, 'w-3 h-3 text-white/60 shrink-0')}
                             <span className="truncate">{def.shortLabel}</span>
                           </div>
@@ -1308,14 +1333,14 @@ export function ProfileLayoutEditor({
                             }}
                             title={`Remove ${def.label}`}
                             aria-label={`Remove ${def.label}`}
-                            className="w-4 h-4 rounded text-white/45 hover:text-rose-300 hover:bg-white/10 flex items-center justify-center shrink-0 cursor-pointer"
+                            className="w-5 h-5 sm:w-4 sm:h-4 rounded text-white/45 hover:text-rose-300 hover:bg-white/10 flex items-center justify-center shrink-0 cursor-pointer"
                           >
-                            <Trash2 className="w-2.5 h-2.5" />
+                            <Trash2 className="w-3 h-3 sm:w-2.5 sm:h-2.5" />
                           </button>
                         </div>
 
                         {/* Live Preview Body */}
-                        <div className="flex-1 min-h-0 p-2 overflow-hidden flex flex-col justify-center">
+                        <div className="flex-1 min-h-0 p-1.5 sm:p-2 overflow-hidden flex flex-col justify-center">
                           {renderCanvasBlockPreviewContent(block)}
                         </div>
 
@@ -1325,7 +1350,7 @@ export function ProfileLayoutEditor({
                           onPointerDown={(e) => startResizeDrag(e, block)}
                           title="Drag to resize block"
                           aria-label={`Resize ${def.label}`}
-                          className="absolute bottom-0.5 right-0.5 w-5 h-5 rounded flex items-center justify-center text-white/45 hover:text-white cursor-nwse-resize touch-none z-20"
+                          className="absolute bottom-0.5 right-0.5 w-6 h-6 sm:w-5 sm:h-5 rounded flex items-center justify-center text-white/45 hover:text-white cursor-nwse-resize touch-none z-20"
                         >
                           <Maximize2 className="w-3 h-3 rotate-90" />
                         </button>

@@ -76,22 +76,24 @@ export function GlobalServerDirectory({
   }
 
   return (
-    <div className="h-full w-full overflow-y-auto discord-glass-chat flex flex-col">
+    <div className="h-full w-full overflow-y-auto overflow-x-hidden discord-glass-chat flex flex-col">
       {onOpenMobileNav && (
-        <div className="md:hidden h-12 shrink-0 px-3 discord-glass-header flex items-center justify-between gap-2 pt-[env(safe-area-inset-top)]">
-          <button
-            type="button"
-            onClick={onOpenMobileNav}
-            className="h-9 px-2 -ml-1 rounded-lg flex items-center gap-1.5 text-sm font-semibold text-white/85 hover:text-white hover:bg-white/[0.08] cursor-pointer"
-          >
-            <ChevronLeft className="w-5 h-5" />
-            <span>Servers</span>
-          </button>
-          <span className="text-sm font-bold text-white flex items-center gap-1.5">
-            <Compass className="w-4 h-4 text-white/85" />
-            Discover
-          </span>
-          <div className="w-16" />
+        <div className="md:hidden shrink-0 pt-[env(safe-area-inset-top)] discord-glass-header">
+          <div className="h-12 px-3 flex items-center justify-between gap-2">
+            <button
+              type="button"
+              onClick={onOpenMobileNav}
+              className="h-10 px-2.5 -ml-1 rounded-xl flex items-center gap-1.5 text-sm font-semibold text-white/85 hover:text-white hover:bg-white/[0.08] cursor-pointer"
+            >
+              <ChevronLeft className="w-5 h-5" />
+              <span>Servers</span>
+            </button>
+            <span className="text-sm font-bold text-white flex items-center gap-1.5">
+              <Compass className="w-4 h-4 text-white/85" />
+              Discover
+            </span>
+            <div className="w-16" />
+          </div>
         </div>
       )}
 
@@ -126,7 +128,7 @@ export function GlobalServerDirectory({
                 <button
                   type="button"
                   onClick={onCreateServer}
-                  className="mac-glass-button glass-sheen-layer px-3.5 py-2 rounded-lg text-xs font-semibold text-white cursor-pointer whitespace-nowrap shrink-0"
+                  className="mac-glass-button glass-sheen-layer h-10 sm:h-9 px-3.5 rounded-xl sm:rounded-lg text-xs font-semibold text-white cursor-pointer whitespace-nowrap shrink-0 inline-flex items-center justify-center"
                 >
                   Create Server
                 </button>
@@ -134,10 +136,10 @@ export function GlobalServerDirectory({
             </div>
 
             {onChangeFilter && (
-              <div className="flex md:hidden items-center gap-1.5 overflow-x-auto no-scrollbar">
+              <div className="grid grid-cols-3 md:hidden gap-1.5">
                 {(
                   [
-                    { id: 'all' as DirectoryFilter, label: 'All Servers', count: entries.length },
+                    { id: 'all' as DirectoryFilter, label: 'All', count: entries.length },
                     {
                       id: 'joined' as DirectoryFilter,
                       label: 'Joined',
@@ -145,7 +147,7 @@ export function GlobalServerDirectory({
                     },
                     {
                       id: 'discover' as DirectoryFilter,
-                      label: 'Not Joined',
+                      label: 'Explore',
                       count: entries.filter((e) => !e.isMember).length,
                     },
                   ]
@@ -156,13 +158,16 @@ export function GlobalServerDirectory({
                       key={tab.id}
                       type="button"
                       onClick={() => onChangeFilter(tab.id)}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-semibold border whitespace-nowrap cursor-pointer transition-colors ${
+                      className={`min-h-[38px] px-2 py-1.5 rounded-xl text-xs font-semibold border cursor-pointer transition-colors flex items-center justify-center gap-1 ${
                         active
-                          ? 'bg-white/[0.15] border-white/30 text-white'
-                          : 'bg-black/35 border-white/10 text-white/60 hover:text-white'
+                          ? 'bg-white/[0.16] border-white/30 text-white'
+                          : 'bg-black/35 border-white/10 text-white/65 hover:text-white'
                       }`}
                     >
-                      {tab.label} ({tab.count})
+                      <span className="truncate">{tab.label}</span>
+                      <span className="text-[11px] opacity-75 tabular-nums shrink-0">
+                        ({tab.count})
+                      </span>
                     </button>
                   );
                 })}
@@ -307,7 +312,7 @@ export function GlobalServerDirectory({
                           <button
                             type="button"
                             onClick={() => onOpenServer(server)}
-                            className="flex-1 h-9 rounded-lg bg-white/[0.1] hover:bg-white/[0.16] border border-white/15 text-xs font-semibold text-white transition-colors cursor-pointer whitespace-nowrap"
+                            className="flex-1 h-10 sm:h-9 rounded-xl sm:rounded-lg bg-white/[0.1] hover:bg-white/[0.16] border border-white/15 text-xs font-semibold text-white transition-colors cursor-pointer whitespace-nowrap"
                           >
                             Open Server
                           </button>
@@ -316,7 +321,7 @@ export function GlobalServerDirectory({
                             type="button"
                             disabled={isBusy}
                             onClick={() => handleJoin(entry)}
-                            className="flex-1 h-9 rounded-lg bg-white hover:bg-white/90 border border-white text-xs font-semibold text-black transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap"
+                            className="flex-1 h-10 sm:h-9 rounded-xl sm:rounded-lg bg-white hover:bg-white/90 border border-white text-xs font-semibold text-black transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap"
                           >
                             {isBusy ? 'Joining...' : 'Join Server'}
                           </button>
@@ -329,9 +334,9 @@ export function GlobalServerDirectory({
                             onClick={() => handleLeave(entry)}
                             title="Leave Server"
                             aria-label={`Leave ${server.name}`}
-                            className="h-9 px-2.5 rounded-lg bg-black/35 hover:bg-rose-500/20 border border-white/10 hover:border-rose-400/35 text-white/60 hover:text-rose-200 transition-colors cursor-pointer disabled:opacity-50 shrink-0"
+                            className="h-10 w-10 sm:h-9 sm:w-auto sm:px-2.5 rounded-xl sm:rounded-lg bg-black/35 hover:bg-rose-500/20 border border-white/10 hover:border-rose-400/35 text-white/60 hover:text-rose-200 transition-colors cursor-pointer disabled:opacity-50 shrink-0 inline-flex items-center justify-center"
                           >
-                            <LogOut className="w-3.5 h-3.5" />
+                            <LogOut className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
                           </button>
                         )}
                       </div>

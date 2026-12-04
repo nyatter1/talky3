@@ -726,7 +726,7 @@ export function BotAuthSettingsTab({ user, servers }: BotAuthSettingsTabProps) {
           <button
             type="button"
             onClick={startCreateFlow}
-            className="h-9 px-4 rounded-lg bg-white text-black hover:bg-neutral-200 text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+            className="h-10 sm:h-9 px-4 rounded-lg bg-white text-black hover:bg-neutral-200 text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
           >
             <Plus className="w-4 h-4" />
             <span>New Bot</span>
@@ -738,7 +738,7 @@ export function BotAuthSettingsTab({ user, servers }: BotAuthSettingsTabProps) {
               setMode('list');
               setErrorMsg('');
             }}
-            className="h-9 px-3 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/12 text-xs font-medium text-white/85 hover:text-white inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+            className="h-10 sm:h-9 px-3.5 sm:px-3 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/12 text-xs font-medium text-white/85 hover:text-white inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
             <span>Back</span>
@@ -841,14 +841,14 @@ export function BotAuthSettingsTab({ user, servers }: BotAuthSettingsTabProps) {
                       <button
                         type="button"
                         onClick={() => openEditBotProfile(bot)}
-                        className="h-8 px-3 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-xs font-medium text-white/90 cursor-pointer transition-colors"
+                        className="h-10 sm:h-8 px-3.5 sm:px-3 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-xs font-medium text-white/90 cursor-pointer transition-colors"
                       >
                         Edit
                       </button>
                       <button
                         type="button"
                         onClick={() => openReactionRoles(bot)}
-                        className="h-8 px-3 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-xs font-medium text-white/90 inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                        className="h-10 sm:h-8 px-3.5 sm:px-3 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-xs font-medium text-white/90 inline-flex items-center gap-1.5 cursor-pointer transition-colors"
                       >
                         <SmilePlus className="w-3.5 h-3.5 text-white/70" />
                         <span>Roles</span>
@@ -856,7 +856,7 @@ export function BotAuthSettingsTab({ user, servers }: BotAuthSettingsTabProps) {
                       <button
                         type="button"
                         onClick={() => openEditBotCode(bot)}
-                        className="h-8 px-3 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-xs font-medium text-white/90 inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                        className="h-10 sm:h-8 px-3.5 sm:px-3 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-xs font-medium text-white/90 inline-flex items-center gap-1.5 cursor-pointer transition-colors"
                       >
                         <Code2 className="w-3.5 h-3.5 text-white/70" />
                         <span>Code</span>
@@ -864,7 +864,7 @@ export function BotAuthSettingsTab({ user, servers }: BotAuthSettingsTabProps) {
                       <button
                         type="button"
                         onClick={() => setInviteModalBot(bot)}
-                        className="h-8 px-3 rounded-lg bg-white text-black hover:bg-neutral-200 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                        className="h-10 sm:h-8 px-3.5 sm:px-3 rounded-lg bg-white text-black hover:bg-neutral-200 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors"
                       >
                         <ServerIcon className="w-3.5 h-3.5" />
                         <span>Invite</span>
@@ -876,14 +876,14 @@ export function BotAuthSettingsTab({ user, servers }: BotAuthSettingsTabProps) {
                             type="button"
                             disabled={deletingBotId === bot.id}
                             onClick={() => void handleDeleteBot(bot)}
-                            className="h-8 px-2.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-xs font-semibold text-white cursor-pointer disabled:opacity-50"
+                            className="h-10 sm:h-8 px-3 sm:px-2.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-xs font-semibold text-white cursor-pointer disabled:opacity-50"
                           >
                             {deletingBotId === bot.id ? '...' : 'Confirm'}
                           </button>
                           <button
                             type="button"
                             onClick={() => setConfirmDeleteId(null)}
-                            className="h-8 px-2 rounded-lg text-xs text-white/60 hover:text-white cursor-pointer"
+                            className="h-10 sm:h-8 px-2.5 sm:px-2 rounded-lg text-xs text-white/60 hover:text-white cursor-pointer"
                           >
                             Cancel
                           </button>
@@ -893,9 +893,9 @@ export function BotAuthSettingsTab({ user, servers }: BotAuthSettingsTabProps) {
                           type="button"
                           onClick={() => setConfirmDeleteId(bot.id)}
                           aria-label={`Delete ${bot.displayName}`}
-                          className="w-8 h-8 rounded-lg text-white/45 hover:text-rose-300 hover:bg-rose-500/15 flex items-center justify-center cursor-pointer transition-colors"
+                          className="w-10 h-10 sm:w-8 sm:h-8 rounded-lg text-white/45 hover:text-rose-300 hover:bg-rose-500/15 flex items-center justify-center cursor-pointer transition-colors"
                         >
-                          <Trash2 className="w-3.5 h-3.5" />
+                          <Trash2 className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
                         </button>
                       )}
                     </div>
@@ -933,14 +933,14 @@ export function BotAuthSettingsTab({ user, servers }: BotAuthSettingsTabProps) {
                 <button
                   type="button"
                   onClick={() => avatarInputRef.current?.click()}
-                  className="h-8 px-3 rounded-lg bg-white/[0.08] hover:bg-white/[0.14] border border-white/12 text-xs font-medium text-white cursor-pointer transition-colors"
+                  className="h-10 sm:h-8 px-3.5 sm:px-3 rounded-lg bg-white/[0.08] hover:bg-white/[0.14] border border-white/12 text-xs font-medium text-white cursor-pointer transition-colors"
                 >
                   Upload Icon
                 </button>
                 <button
                   type="button"
                   onClick={() => setImageSearchTarget('avatar')}
-                  className="h-8 px-3 rounded-lg bg-white/[0.05] hover:bg-white/[0.12] border border-white/10 text-xs font-medium text-white/85 inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                  className="h-10 sm:h-8 px-3.5 sm:px-3 rounded-lg bg-white/[0.05] hover:bg-white/[0.12] border border-white/10 text-xs font-medium text-white/85 inline-flex items-center gap-1.5 cursor-pointer transition-colors"
                 >
                   <Globe className="w-3.5 h-3.5 text-white/65" />
                   <span>Search Web</span>
@@ -956,7 +956,7 @@ export function BotAuthSettingsTab({ user, servers }: BotAuthSettingsTabProps) {
                         avatarCrop: { ...DEFAULT_CROP },
                       }))
                     }
-                    className="h-8 px-2.5 rounded-lg text-xs text-white/55 hover:text-white cursor-pointer"
+                    className="h-10 sm:h-8 px-3 sm:px-2.5 rounded-lg text-xs text-white/55 hover:text-white cursor-pointer"
                   >
                     Remove
                   </button>
@@ -1070,14 +1070,14 @@ export function BotAuthSettingsTab({ user, servers }: BotAuthSettingsTabProps) {
                     <button
                       type="button"
                       onClick={() => bannerInputRef.current?.click()}
-                      className="h-8 px-3 rounded-lg bg-white/[0.08] hover:bg-white/[0.14] border border-white/12 text-xs font-medium text-white cursor-pointer"
+                      className="h-10 sm:h-8 px-3.5 sm:px-3 rounded-lg bg-white/[0.08] hover:bg-white/[0.14] border border-white/12 text-xs font-medium text-white cursor-pointer"
                     >
                       Upload Banner
                     </button>
                     <button
                       type="button"
                       onClick={() => setImageSearchTarget('banner')}
-                      className="h-8 px-3 rounded-lg bg-white/[0.05] hover:bg-white/[0.12] border border-white/10 text-xs font-medium text-white/85 inline-flex items-center gap-1.5 cursor-pointer"
+                      className="h-10 sm:h-8 px-3.5 sm:px-3 rounded-lg bg-white/[0.05] hover:bg-white/[0.12] border border-white/10 text-xs font-medium text-white/85 inline-flex items-center gap-1.5 cursor-pointer"
                     >
                       <Globe className="w-3.5 h-3.5 text-white/65" />
                       <span>Search Web</span>
@@ -1093,13 +1093,13 @@ export function BotAuthSettingsTab({ user, servers }: BotAuthSettingsTabProps) {
                             bannerCrop: { ...DEFAULT_CROP },
                           }))
                         }
-                        className="h-8 px-2.5 rounded-lg text-xs text-white/55 hover:text-white cursor-pointer"
+                        className="h-10 sm:h-8 px-3 sm:px-2.5 rounded-lg text-xs text-white/55 hover:text-white cursor-pointer"
                       >
                         Remove
                       </button>
                     )}
                   </div>
-                  <div className="flex items-center gap-2 flex-wrap">
+                  <div className="flex items-center gap-2.5 sm:gap-2 flex-wrap">
                     {AVATAR_COLORS.map((c) => {
                       const active = !draftForm.bannerUrl && draftForm.bannerColor === c;
                       return (
@@ -1115,7 +1115,7 @@ export function BotAuthSettingsTab({ user, servers }: BotAuthSettingsTabProps) {
                               bannerColor: c,
                             }))
                           }
-                          className={`w-6 h-6 rounded-md cursor-pointer ${
+                          className={`w-8 h-8 sm:w-6 sm:h-6 rounded-md cursor-pointer ${
                             active ? 'ring-2 ring-white ring-offset-2 ring-offset-[#111]' : ''
                           }`}
                           style={{ backgroundColor: c }}
@@ -1128,11 +1128,11 @@ export function BotAuthSettingsTab({ user, servers }: BotAuthSettingsTabProps) {
             </div>
           </div>
 
-          <div className="pt-4 border-t border-white/10 flex items-center justify-end gap-2.5">
+          <div className="pt-4 border-t border-white/10 flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2.5">
             <button
               type="button"
               onClick={() => setMode('list')}
-              className="h-9 px-3.5 rounded-lg text-xs font-medium text-white/70 hover:text-white cursor-pointer"
+              className="h-10 sm:h-9 px-3.5 rounded-lg text-xs font-medium text-white/70 hover:text-white cursor-pointer"
             >
               Cancel
             </button>
@@ -1140,7 +1140,7 @@ export function BotAuthSettingsTab({ user, servers }: BotAuthSettingsTabProps) {
               type="button"
               disabled={submitting}
               onClick={() => void handleCreateSubmit()}
-              className="h-9 px-5 rounded-lg bg-white text-black hover:bg-neutral-200 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-55"
+              className="h-11 sm:h-9 w-full sm:w-auto px-5 rounded-lg bg-white text-black hover:bg-neutral-200 text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-55"
             >
               {submitting ? (
                 <>
@@ -1165,11 +1165,11 @@ export function BotAuthSettingsTab({ user, servers }: BotAuthSettingsTabProps) {
               </h2>
               <p className="text-xs text-white/50">@{editingBot.username}</p>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 onClick={() => openReactionRoles(editingBot)}
-                className="h-8 px-3 rounded-lg bg-white/[0.07] hover:bg-white/[0.13] border border-white/12 text-xs font-medium text-white inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                className="h-10 sm:h-8 px-3.5 sm:px-3 rounded-lg bg-white/[0.07] hover:bg-white/[0.13] border border-white/12 text-xs font-medium text-white inline-flex items-center gap-1.5 cursor-pointer transition-colors"
               >
                 <SmilePlus className="w-3.5 h-3.5 text-white/75" />
                 <span>Reaction Roles</span>
@@ -1177,7 +1177,7 @@ export function BotAuthSettingsTab({ user, servers }: BotAuthSettingsTabProps) {
               <button
                 type="button"
                 onClick={() => openEditBotCode(editingBot)}
-                className="h-8 px-3 rounded-lg bg-white/[0.07] hover:bg-white/[0.13] border border-white/12 text-xs font-medium text-white inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                className="h-10 sm:h-8 px-3.5 sm:px-3 rounded-lg bg-white/[0.07] hover:bg-white/[0.13] border border-white/12 text-xs font-medium text-white inline-flex items-center gap-1.5 cursor-pointer transition-colors"
               >
                 <Code2 className="w-3.5 h-3.5 text-white/75" />
                 <span>Edit Code</span>
@@ -1219,14 +1219,14 @@ export function BotAuthSettingsTab({ user, servers }: BotAuthSettingsTabProps) {
                   <button
                     type="button"
                     onClick={() => avatarInputRef.current?.click()}
-                    className="h-8 px-3 rounded-lg bg-white/[0.08] hover:bg-white/[0.14] border border-white/12 text-xs font-medium text-white cursor-pointer"
+                    className="h-10 sm:h-8 px-3.5 sm:px-3 rounded-lg bg-white/[0.08] hover:bg-white/[0.14] border border-white/12 text-xs font-medium text-white cursor-pointer"
                   >
                     Upload
                   </button>
                   <button
                     type="button"
                     onClick={() => setImageSearchTarget('avatar')}
-                    className="h-8 px-3 rounded-lg bg-white/[0.05] hover:bg-white/[0.12] border border-white/10 text-xs font-medium text-white/85 inline-flex items-center gap-1.5 cursor-pointer"
+                    className="h-10 sm:h-8 px-3.5 sm:px-3 rounded-lg bg-white/[0.05] hover:bg-white/[0.12] border border-white/10 text-xs font-medium text-white/85 inline-flex items-center gap-1.5 cursor-pointer"
                   >
                     <Globe className="w-3.5 h-3.5 text-white/65" />
                     <span>Search Web</span>
@@ -1242,7 +1242,7 @@ export function BotAuthSettingsTab({ user, servers }: BotAuthSettingsTabProps) {
                           avatarCrop: { ...DEFAULT_CROP },
                         }))
                       }
-                      className="h-8 px-2.5 rounded-lg text-xs text-white/55 hover:text-white cursor-pointer"
+                      className="h-10 sm:h-8 px-3 sm:px-2.5 rounded-lg text-xs text-white/55 hover:text-white cursor-pointer"
                     >
                       Remove
                     </button>
@@ -1265,14 +1265,14 @@ export function BotAuthSettingsTab({ user, servers }: BotAuthSettingsTabProps) {
                 <button
                   type="button"
                   onClick={() => bannerInputRef.current?.click()}
-                  className="h-8 px-3 rounded-lg bg-white/[0.08] hover:bg-white/[0.14] border border-white/12 text-xs font-medium text-white cursor-pointer"
+                  className="h-10 sm:h-8 px-3.5 sm:px-3 rounded-lg bg-white/[0.08] hover:bg-white/[0.14] border border-white/12 text-xs font-medium text-white cursor-pointer"
                 >
                   Upload
                 </button>
                 <button
                   type="button"
                   onClick={() => setImageSearchTarget('banner')}
-                  className="h-8 px-3 rounded-lg bg-white/[0.05] hover:bg-white/[0.12] border border-white/10 text-xs font-medium text-white/85 inline-flex items-center gap-1.5 cursor-pointer"
+                  className="h-10 sm:h-8 px-3.5 sm:px-3 rounded-lg bg-white/[0.05] hover:bg-white/[0.12] border border-white/10 text-xs font-medium text-white/85 inline-flex items-center gap-1.5 cursor-pointer"
                 >
                   <Globe className="w-3.5 h-3.5 text-white/65" />
                   <span>Search Web</span>
@@ -1288,13 +1288,13 @@ export function BotAuthSettingsTab({ user, servers }: BotAuthSettingsTabProps) {
                         bannerCrop: { ...DEFAULT_CROP },
                       }))
                     }
-                    className="h-8 px-2.5 rounded-lg text-xs text-white/55 hover:text-white cursor-pointer"
+                    className="h-10 sm:h-8 px-3 sm:px-2.5 rounded-lg text-xs text-white/55 hover:text-white cursor-pointer"
                   >
                     Remove
                   </button>
                 )}
               </div>
-              <div className="flex items-center gap-2 flex-wrap">
+              <div className="flex items-center gap-2.5 sm:gap-2 flex-wrap">
                 {AVATAR_COLORS.map((c) => {
                   const active = !draftForm.bannerUrl && draftForm.bannerColor === c;
                   return (
@@ -1310,7 +1310,7 @@ export function BotAuthSettingsTab({ user, servers }: BotAuthSettingsTabProps) {
                           bannerColor: c,
                         }))
                       }
-                      className={`w-6 h-6 rounded-md cursor-pointer ${
+                      className={`w-8 h-8 sm:w-6 sm:h-6 rounded-md cursor-pointer ${
                         active ? 'ring-2 ring-white ring-offset-2 ring-offset-[#111]' : ''
                       }`}
                       style={{ backgroundColor: c }}
@@ -1374,11 +1374,11 @@ export function BotAuthSettingsTab({ user, servers }: BotAuthSettingsTabProps) {
             </div>
           </div>
 
-          <div className="pt-4 border-t border-white/10 flex items-center justify-end gap-2.5">
+          <div className="pt-4 border-t border-white/10 flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2.5">
             <button
               type="button"
               onClick={() => setMode('list')}
-              className="h-9 px-3.5 rounded-lg text-xs font-medium text-white/70 hover:text-white cursor-pointer"
+              className="h-10 sm:h-9 px-3.5 rounded-lg text-xs font-medium text-white/70 hover:text-white cursor-pointer"
             >
               Cancel
             </button>
@@ -1386,7 +1386,7 @@ export function BotAuthSettingsTab({ user, servers }: BotAuthSettingsTabProps) {
               type="button"
               disabled={submitting}
               onClick={() => void handleSaveBotEdits()}
-              className="h-9 px-5 rounded-lg bg-white text-black hover:bg-neutral-200 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-55"
+              className="h-11 sm:h-9 w-full sm:w-auto px-5 rounded-lg bg-white text-black hover:bg-neutral-200 text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-55"
             >
               {submitting ? (
                 <>
@@ -1420,14 +1420,14 @@ export function BotAuthSettingsTab({ user, servers }: BotAuthSettingsTabProps) {
               <button
                 type="button"
                 onClick={() => openEditBotProfile(editingBot)}
-                className="h-8 px-3 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-xs font-medium text-white/85 cursor-pointer"
+                className="h-10 sm:h-8 px-3.5 sm:px-3 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-xs font-medium text-white/85 cursor-pointer"
               >
                 Profile
               </button>
               <button
                 type="button"
                 onClick={() => openReactionRoles(editingBot)}
-                className="h-8 px-3 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-xs font-medium text-white/85 inline-flex items-center gap-1.5 cursor-pointer"
+                className="h-10 sm:h-8 px-3.5 sm:px-3 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-xs font-medium text-white/85 inline-flex items-center gap-1.5 cursor-pointer"
               >
                 <SmilePlus className="w-3.5 h-3.5 text-white/70" />
                 <span>Reaction Roles</span>
@@ -1436,7 +1436,7 @@ export function BotAuthSettingsTab({ user, servers }: BotAuthSettingsTabProps) {
                 type="button"
                 disabled={savingScript}
                 onClick={() => void handleSaveBotScript(!scriptEnabled)}
-                className={`h-8 px-3 rounded-lg border text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+                className={`h-10 sm:h-8 px-3.5 sm:px-3 rounded-lg border text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
                   scriptEnabled
                     ? 'bg-white/[0.1] border-white/25 text-white'
                     : 'bg-white/[0.03] border-white/10 text-white/55 hover:text-white'
@@ -1449,7 +1449,7 @@ export function BotAuthSettingsTab({ user, servers }: BotAuthSettingsTabProps) {
                 type="button"
                 disabled={savingScript || loadingScript}
                 onClick={() => void handleSaveBotScript()}
-                className="h-8 px-4 rounded-lg bg-white text-black hover:bg-neutral-200 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-55"
+                className="h-10 sm:h-8 px-4 rounded-lg bg-white text-black hover:bg-neutral-200 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-55"
               >
                 {savingScript ? (
                   <>
@@ -1467,7 +1467,7 @@ export function BotAuthSettingsTab({ user, servers }: BotAuthSettingsTabProps) {
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
               <label htmlFor="bot-template-select" className="text-xs text-white/55">
                 Template:
               </label>
@@ -1482,7 +1482,7 @@ export function BotAuthSettingsTab({ user, servers }: BotAuthSettingsTabProps) {
                   setErrorMsg('');
                   e.target.value = '';
                 }}
-                className="h-8 px-2.5 rounded-lg discord-glass-input text-xs text-white focus:outline-none cursor-pointer"
+                className="flex-1 sm:flex-initial h-10 sm:h-8 px-2.5 rounded-lg discord-glass-input text-[16px] sm:text-xs text-white focus:outline-none cursor-pointer"
               >
                 <option value="" disabled className="bg-[#111]">
                   Choose a starter...
@@ -1568,7 +1568,7 @@ export function BotAuthSettingsTab({ user, servers }: BotAuthSettingsTabProps) {
                 value={testServerId}
                 onChange={(e) => setTestServerId(e.target.value)}
                 aria-label="Target server for bot test"
-                className="h-9 px-2.5 rounded-lg discord-glass-input text-xs text-white focus:outline-none sm:w-44"
+                className="h-10 sm:h-9 px-2.5 rounded-lg discord-glass-input text-[16px] sm:text-xs text-white focus:outline-none sm:w-44"
               >
                 {servers.map((srv) => (
                   <option key={srv.id} value={srv.id} className="bg-[#111]">
@@ -1587,13 +1587,13 @@ export function BotAuthSettingsTab({ user, servers }: BotAuthSettingsTabProps) {
                   }
                 }}
                 placeholder="Test command or reaction (e.g. /ping or +👍)"
-                className="flex-1 min-w-0 h-9 px-3 rounded-lg discord-glass-input font-mono text-xs text-white focus:outline-none"
+                className="flex-1 min-w-0 h-10 sm:h-9 px-3 rounded-lg discord-glass-input font-mono text-[16px] sm:text-xs text-white focus:outline-none"
               />
               <button
                 type="button"
                 disabled={runningTest || Boolean(compiledPreview.compileError)}
                 onClick={() => void handleRunBotTest()}
-                className="h-9 px-4 rounded-lg bg-white text-black hover:bg-neutral-200 text-xs font-semibold inline-flex items-center justify-center gap-1.5 shrink-0 cursor-pointer disabled:opacity-50"
+                className="h-10 sm:h-9 px-4 rounded-lg bg-white text-black hover:bg-neutral-200 text-xs font-semibold inline-flex items-center justify-center gap-1.5 shrink-0 cursor-pointer disabled:opacity-50"
               >
                 {runningTest ? (
                   <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -1666,14 +1666,14 @@ export function BotAuthSettingsTab({ user, servers }: BotAuthSettingsTabProps) {
               <button
                 type="button"
                 onClick={() => openEditBotProfile(editingBot)}
-                className="h-8 px-3 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-xs font-medium text-white/85 cursor-pointer"
+                className="h-10 sm:h-8 px-3.5 sm:px-3 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-xs font-medium text-white/85 cursor-pointer"
               >
                 Profile
               </button>
               <button
                 type="button"
                 onClick={() => openEditBotCode(editingBot)}
-                className="h-8 px-3 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-xs font-medium text-white/85 cursor-pointer"
+                className="h-10 sm:h-8 px-3.5 sm:px-3 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-xs font-medium text-white/85 cursor-pointer"
               >
                 Script
               </button>
@@ -1681,7 +1681,7 @@ export function BotAuthSettingsTab({ user, servers }: BotAuthSettingsTabProps) {
                 type="button"
                 disabled={rrSaving || rrLoading}
                 onClick={() => void handleSaveReactionRoles(!rrEnabled)}
-                className={`h-8 px-3 rounded-lg border text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+                className={`h-10 sm:h-8 px-3.5 sm:px-3 rounded-lg border text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
                   rrEnabled
                     ? 'bg-white/[0.1] border-white/25 text-white'
                     : 'bg-white/[0.03] border-white/10 text-white/55 hover:text-white'
@@ -1694,7 +1694,7 @@ export function BotAuthSettingsTab({ user, servers }: BotAuthSettingsTabProps) {
                 type="button"
                 disabled={rrSaving || rrLoading}
                 onClick={() => void handleSaveReactionRoles()}
-                className="h-8 px-4 rounded-lg bg-white text-black hover:bg-neutral-200 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-55"
+                className="h-10 sm:h-8 px-4 rounded-lg bg-white text-black hover:bg-neutral-200 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-55"
               >
                 {rrSaving ? (
                   <>
@@ -1740,7 +1740,7 @@ export function BotAuthSettingsTab({ user, servers }: BotAuthSettingsTabProps) {
                         ) || null;
                       setRrChannelId(firstCh?.id || '');
                     }}
-                    className="w-full h-9 px-2.5 rounded-lg discord-glass-input text-xs text-white focus:outline-none cursor-pointer"
+                    className="w-full h-11 sm:h-9 px-2.5 rounded-lg discord-glass-input text-[16px] sm:text-xs text-white focus:outline-none cursor-pointer"
                   >
                     {servers.length === 0 ? (
                       <option value="" className="bg-[#111]">
@@ -1764,7 +1764,7 @@ export function BotAuthSettingsTab({ user, servers }: BotAuthSettingsTabProps) {
                     <button
                       type="button"
                       onClick={() => setRrMode('panels')}
-                      className={`h-9 px-2.5 rounded-lg border text-xs font-medium cursor-pointer transition-colors ${
+                      className={`h-11 sm:h-9 px-2.5 rounded-lg border text-xs font-medium cursor-pointer transition-colors ${
                         rrMode === 'panels'
                           ? 'bg-white/[0.12] border-white/40 text-white'
                           : 'bg-white/[0.02] border-white/10 text-white/65 hover:text-white'
@@ -1775,7 +1775,7 @@ export function BotAuthSettingsTab({ user, servers }: BotAuthSettingsTabProps) {
                     <button
                       type="button"
                       onClick={() => setRrMode('all')}
-                      className={`h-9 px-2.5 rounded-lg border text-xs font-medium cursor-pointer transition-colors ${
+                      className={`h-11 sm:h-9 px-2.5 rounded-lg border text-xs font-medium cursor-pointer transition-colors ${
                         rrMode === 'all'
                           ? 'bg-white/[0.12] border-white/40 text-white'
                           : 'bg-white/[0.02] border-white/10 text-white/65 hover:text-white'
@@ -1825,13 +1825,13 @@ export function BotAuthSettingsTab({ user, servers }: BotAuthSettingsTabProps) {
                     return (
                       <div
                         key={rule.id}
-                        className="py-2.5 flex items-center gap-2.5"
+                        className="py-3 sm:py-2.5 flex items-center gap-2.5"
                       >
                         <button
                           type="button"
                           onClick={() => setRrEmojiPickerRuleId(rule.id)}
                           aria-label="Pick reaction emoji"
-                          className="h-9 w-12 rounded-lg bg-white/[0.06] hover:bg-white/[0.13] border border-white/12 flex items-center justify-center shrink-0 cursor-pointer transition-colors"
+                          className="h-11 w-12 sm:h-9 sm:w-12 rounded-lg bg-white/[0.06] hover:bg-white/[0.13] border border-white/12 flex items-center justify-center shrink-0 cursor-pointer transition-colors"
                         >
                           {parsedCustom ? (
                             <CustomEmojiImg
@@ -1866,7 +1866,7 @@ export function BotAuthSettingsTab({ user, servers }: BotAuthSettingsTabProps) {
                                 );
                               }}
                               placeholder="New role name (e.g. Gamer)"
-                              className="flex-1 min-w-0 h-9 px-3 rounded-lg discord-glass-input text-[16px] sm:text-xs text-white placeholder:text-white/35 focus:outline-none focus:border-white/45"
+                              className="flex-1 min-w-0 h-11 sm:h-9 px-3 rounded-lg discord-glass-input text-[16px] sm:text-xs text-white placeholder:text-white/35 focus:outline-none focus:border-white/45"
                             />
                             {(selectedRrServer?.roles.length || 0) > 0 && (
                               <button
@@ -1886,7 +1886,7 @@ export function BotAuthSettingsTab({ user, servers }: BotAuthSettingsTabProps) {
                                   );
                                 }}
                                 aria-label="Choose existing role"
-                                className="h-9 px-2.5 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-[11px] text-white/70 hover:text-white shrink-0 cursor-pointer"
+                                className="h-11 sm:h-9 px-3 sm:px-2.5 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-xs sm:text-[11px] text-white/70 hover:text-white shrink-0 cursor-pointer"
                               >
                                 List
                               </button>
@@ -1927,7 +1927,7 @@ export function BotAuthSettingsTab({ user, servers }: BotAuthSettingsTabProps) {
                               );
                             }}
                             aria-label="Target role"
-                            className="flex-1 min-w-0 h-9 px-2.5 rounded-lg discord-glass-input text-xs text-white focus:outline-none cursor-pointer"
+                            className="flex-1 min-w-0 h-11 sm:h-9 px-2.5 rounded-lg discord-glass-input text-[16px] sm:text-xs text-white focus:outline-none cursor-pointer"
                           >
                             <option value="" className="bg-[#111]">
                               Choose role...
@@ -1952,9 +1952,9 @@ export function BotAuthSettingsTab({ user, servers }: BotAuthSettingsTabProps) {
                             });
                           }}
                           aria-label="Remove rule"
-                          className="w-8 h-8 rounded-lg text-white/45 hover:text-rose-300 hover:bg-rose-500/15 flex items-center justify-center shrink-0 cursor-pointer transition-colors"
+                          className="w-10 h-10 sm:w-8 sm:h-8 rounded-lg text-white/45 hover:text-rose-300 hover:bg-rose-500/15 flex items-center justify-center shrink-0 cursor-pointer transition-colors"
                         >
-                          <Trash2 className="w-3.5 h-3.5" />
+                          <Trash2 className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
                         </button>
                       </div>
                     );
@@ -1966,7 +1966,7 @@ export function BotAuthSettingsTab({ user, servers }: BotAuthSettingsTabProps) {
                   onClick={() =>
                     setRrRules((prev) => [...prev, makeNewReactionRoleRule(prev)])
                   }
-                  className="h-8 px-3 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-xs font-medium text-white/90 inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                  className="h-10 sm:h-8 px-3.5 sm:px-3 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-xs font-medium text-white/90 inline-flex items-center gap-1.5 cursor-pointer transition-colors"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   <span>Add rule</span>
@@ -1989,7 +1989,7 @@ export function BotAuthSettingsTab({ user, servers }: BotAuthSettingsTabProps) {
                     value={selectedRrChannel?.id || ''}
                     onChange={(e) => setRrChannelId(e.target.value)}
                     aria-label="Target channel for reaction panel"
-                    className="h-9 px-2.5 rounded-lg discord-glass-input text-xs text-white focus:outline-none cursor-pointer"
+                    className="h-11 sm:h-9 px-2.5 rounded-lg discord-glass-input text-[16px] sm:text-xs text-white focus:outline-none cursor-pointer"
                   >
                     {selectedRrChannels.length === 0 ? (
                       <option value="" className="bg-[#111]">
@@ -2010,11 +2010,11 @@ export function BotAuthSettingsTab({ user, servers }: BotAuthSettingsTabProps) {
                     value={rrPanelTitle}
                     onChange={(e) => setRrPanelTitle(e.target.value)}
                     placeholder="Panel message header"
-                    className="h-9 px-3 rounded-lg discord-glass-input text-[16px] sm:text-xs text-white placeholder:text-white/35 focus:outline-none focus:border-white/45"
+                    className="h-11 sm:h-9 px-3 rounded-lg discord-glass-input text-[16px] sm:text-xs text-white placeholder:text-white/35 focus:outline-none focus:border-white/45"
                   />
                 </div>
 
-                <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-2">
                   <span className="text-[11px] text-white/45">
                     Custom reaction scripts also run alongside these rules.
                   </span>
@@ -2022,7 +2022,7 @@ export function BotAuthSettingsTab({ user, servers }: BotAuthSettingsTabProps) {
                     type="button"
                     disabled={rrPosting || !selectedRrServer || !selectedRrChannel}
                     onClick={() => void handlePostReactionPanel()}
-                    className="h-9 px-4 rounded-lg bg-white text-black hover:bg-neutral-200 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                    className="h-11 sm:h-9 w-full sm:w-auto px-4 rounded-lg bg-white text-black hover:bg-neutral-200 text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
                   >
                     {rrPosting ? (
                       <>

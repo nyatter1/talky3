@@ -523,7 +523,7 @@ export const ChatMessageRow = memo(function ChatMessageRow({
         if (sel && sel.length > 0) return;
         onTapMessage(msg.id);
       }}
-      className={`context-menu-target perf-row group relative rounded-md px-2.5 sm:px-4 mx-0 transition-colors ${
+      className={`context-menu-target perf-row group relative rounded-md px-3 sm:px-4 mx-0 transition-colors ${
         isHighlighted
           ? 'bg-white/[0.14] py-1.5 ring-1 ring-white/45'
           : isEditing
@@ -541,7 +541,7 @@ export const ChatMessageRow = memo(function ChatMessageRow({
       {!isEditing && (canReact || canReply || canEdit || canDelete || canPin || canTipAuthor || msg.content) && (
         <div
           data-reaction-picker="true"
-          className={`transition-opacity absolute -top-4 right-2 sm:right-3 z-20 flex items-center gap-0.5 rounded-lg discord-glass-popover p-0.5 ${
+          className={`transition-opacity absolute -top-4 right-2 sm:right-3 z-20 max-w-[calc(100vw-1.5rem)] flex flex-wrap items-center gap-0.5 rounded-lg discord-glass-popover p-0.5 ${
             pickerOpen || isTapped || tipMenuOpen
               ? 'opacity-100 pointer-events-auto'
               : 'opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto focus-within:opacity-100 focus-within:pointer-events-auto'
@@ -723,9 +723,9 @@ export const ChatMessageRow = memo(function ChatMessageRow({
         </button>
       )}
 
-      <div className="flex items-start gap-3.5">
+      <div className="flex items-start gap-3 sm:gap-3.5">
         {isGrouped ? (
-          <div className="w-10 shrink-0 flex items-center justify-center pt-0.5">
+          <div className="w-9 sm:w-10 shrink-0 flex items-center justify-center pt-0.5">
             <span className="opacity-0 group-hover:opacity-100 text-[10px] text-white/40 tabular-nums select-none">
               {formatShortTime(msg.createdAt)}
             </span>
@@ -749,8 +749,8 @@ export const ChatMessageRow = memo(function ChatMessageRow({
               avatarUrl={authorProfile?.avatarUrl ?? null}
               avatarColor={authorProfile?.avatarColor ?? '#262626'}
               avatarCrop={authorProfile?.avatarCrop ?? DEFAULT_CROP}
-              sizeClass="w-10 h-10"
-              logoClass="w-7 h-7"
+              sizeClass="w-9 h-9 sm:w-10 sm:h-10"
+              logoClass="w-6 h-6 sm:w-7 sm:h-7"
               decorationAsset={authorDecoAsset}
               decorationAnimate={isHovered}
             />

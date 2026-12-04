@@ -370,7 +370,7 @@ export function StaffApplicationTab({ user }: StaffApplicationTabProps) {
                   <button
                     type="button"
                     onClick={() => setExpandedMyAppId(isExpanded ? null : app.id)}
-                    className="w-full px-3.5 py-2.5 flex items-center justify-between gap-3 text-left hover:bg-white/[0.04] cursor-pointer"
+                    className="w-full min-h-[52px] px-3.5 py-2.5 flex items-center justify-between gap-3 text-left hover:bg-white/[0.04] cursor-pointer"
                   >
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
@@ -449,7 +449,7 @@ export function StaffApplicationTab({ user }: StaffApplicationTabProps) {
           <button
             type="button"
             onClick={() => setActiveSection('ALL')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors cursor-pointer ${
+            className={`min-h-[40px] sm:min-h-0 px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors cursor-pointer ${
               activeSection === 'ALL'
                 ? 'bg-white/[0.15] border-white/35 text-white'
                 : 'bg-black/30 border-white/10 text-white/60 hover:text-white'
@@ -467,7 +467,7 @@ export function StaffApplicationTab({ user }: StaffApplicationTabProps) {
                 key={sec}
                 type="button"
                 onClick={() => setActiveSection(sec)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors cursor-pointer tabular-nums ${
+                className={`min-h-[40px] sm:min-h-0 px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors cursor-pointer tabular-nums ${
                   isSelected
                     ? 'bg-white/[0.15] border-white/35 text-white'
                     : isDone
@@ -566,12 +566,12 @@ export function StaffApplicationTab({ user }: StaffApplicationTabProps) {
             </p>
           </div>
 
-          <div className="flex items-center gap-2.5 ml-auto">
+          <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto sm:ml-auto">
             {answeredCount > 0 && (
               <button
                 type="button"
                 onClick={clearDraft}
-                className="h-10 px-3 rounded-lg text-xs font-medium text-white/65 hover:text-white hover:bg-white/[0.06] cursor-pointer"
+                className="h-11 sm:h-10 px-3.5 rounded-lg text-xs font-medium text-white/65 hover:text-white hover:bg-white/[0.06] cursor-pointer"
               >
                 Clear Draft
               </button>
@@ -579,7 +579,7 @@ export function StaffApplicationTab({ user }: StaffApplicationTabProps) {
             <button
               type="submit"
               disabled={submitting}
-              className="mac-glass-button h-10 px-4 rounded-lg text-xs font-semibold text-white inline-flex items-center gap-2 cursor-pointer disabled:opacity-50"
+              className="mac-glass-button h-11 sm:h-10 flex-1 sm:flex-initial justify-center px-4 rounded-lg text-xs font-semibold text-white inline-flex items-center gap-2 cursor-pointer disabled:opacity-50"
             >
               <Send className="w-3.5 h-3.5" />
               <span>{submitting ? 'Submitting...' : 'Submit Application'}</span>

@@ -22,6 +22,7 @@ import {
   Pin,
   PinOff,
   Play,
+  Plus,
   Quote,
   RotateCcw,
   SendHorizontal,
@@ -522,6 +523,7 @@ export function ChannelChatView({
   const [composerGifOpen, setComposerGifOpen] = useState(false);
   const [chatImageSearchOpen, setChatImageSearchOpen] = useState(false);
   const [formattingBarOpen, setFormattingBarOpen] = useState(false);
+  const [mobileToolsOpen, setMobileToolsOpen] = useState(false);
   const [voiceRecording, setVoiceRecording] = useState(false);
   const [voiceRecordMs, setVoiceRecordMs] = useState(0);
   const [voiceSending, setVoiceSending] = useState(false);
@@ -835,6 +837,7 @@ export function ChannelChatView({
     setComposerEmojiOpen(false);
     setComposerGifOpen(false);
     setChatImageSearchOpen(false);
+    setMobileToolsOpen(false);
     setPollModalOpen(false);
     discardVoiceNoteRef.current = true;
     if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
@@ -2974,13 +2977,13 @@ export function ChannelChatView({
       </div>
 
       {/* Bottom Message Composer */}
-      <div className="shrink-0 relative px-3 sm:px-4 pt-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] md:pb-1">
+      <div className="shrink-0 relative px-2.5 sm:px-4 pt-1 pb-[max(0.45rem,env(safe-area-inset-bottom))] md:pb-1">
         {isScrolledUp && visibleMessages.length > 0 && (
           <div className="absolute left-1/2 -translate-x-1/2 bottom-full mb-2.5 z-30">
             <button
               type="button"
               onClick={() => scrollToBottom('smooth')}
-              className="px-3.5 py-1.5 rounded-full discord-glass-popover hover:bg-white/[0.14] text-xs font-semibold text-white inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+              className="min-h-[38px] px-4 py-1.5 rounded-full discord-glass-popover hover:bg-white/[0.14] text-xs font-semibold text-white inline-flex items-center gap-1.5 transition-colors cursor-pointer"
             >
               <span>Jump to latest messages</span>
               <ArrowDown className="w-3.5 h-3.5 text-white/80" />
@@ -3250,7 +3253,7 @@ export function ChannelChatView({
               }}
             />
 
-            <div className="rounded-lg discord-glass-input focus-within:border-white/25 transition-colors overflow-hidden">
+            <div className="rounded-xl sm:rounded-lg discord-glass-input focus-within:border-white/25 transition-colors overflow-hidden">
               {replyingTo && (
                 <div className="px-3.5 py-2 bg-white/[0.05] border-b border-white/[0.08] flex items-center justify-between gap-3">
                   <div className="flex items-center gap-2 min-w-0 text-xs">
@@ -3270,7 +3273,7 @@ export function ChannelChatView({
                     type="button"
                     onClick={() => setReplyingTo(null)}
                     aria-label="Cancel reply"
-                    className="w-8 h-8 md:w-auto md:h-auto flex items-center justify-center text-white/50 hover:text-white cursor-pointer shrink-0"
+                    className="w-9 h-9 md:w-6 md:h-6 rounded-lg flex items-center justify-center text-white/50 hover:text-white hover:bg-white/[0.08] cursor-pointer shrink-0"
                   >
                     <X className="w-4 h-4 md:w-3.5 md:h-3.5" />
                   </button>
@@ -3325,9 +3328,9 @@ export function ChannelChatView({
                           type="button"
                           onClick={() => removePendingAttachment(att.id)}
                           aria-label={`Remove ${att.file.name}`}
-                          className="absolute top-1 right-1 w-5 h-5 rounded-full bg-black/80 hover:bg-rose-500 text-white flex items-center justify-center transition-colors cursor-pointer"
+                          className="absolute top-1 right-1 w-7 h-7 sm:w-5 sm:h-5 rounded-full bg-black/80 hover:bg-rose-500 text-white flex items-center justify-center transition-colors cursor-pointer"
                         >
-                          <X className="w-3 h-3" />
+                          <X className="w-3.5 h-3.5 sm:w-3 sm:h-3" />
                         </button>
                       )}
 
@@ -3363,14 +3366,111 @@ export function ChannelChatView({
                 </div>
               )}
 
+              {/* Mobile Quick Tools Tray (declutters composer bar on <640px screens) */}
+              {mobileToolsOpen && !voiceRecording && (
+                <div className="sm:hidden px-2.5 py-2 bg-white/[0.03] border-b border-white/[0.08] flex flex-wrap items-center gap-1.5">
+                  {canUploadMedia && (
+                    <>
+                      <button
+                        type="button"
+                        disabled={sending || voiceSending}
+                        onClick={() => {
+                          setMobileToolsOpen(false);
+                          setComposerEmojiOpen(false);
+                          setComposerGifOpen(false);
+                          setChatImageSearchOpen(true);
+                        }}
+                        className="h-9 px-3 rounded-lg bg-white/[0.07] hover:bg-white/[0.14] border border-white/10 text-xs font-medium text-white/85 inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-40"
+                      >
+                        <Globe className="w-3.5 h-3.5" />
+                        <span>Images</span>
+                      </button>
+                      <button
+                        type="button"
+                        disabled={sending || voiceSending}
+                        onClick={() => {
+                          setMobileToolsOpen(false);
+                          void startVoiceNoteRecording();
+                        }}
+                        className="h-9 px-3 rounded-lg bg-white/[0.07] hover:bg-white/[0.14] border border-white/10 text-xs font-medium text-white/85 inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-40"
+                      >
+                        <Mic className="w-3.5 h-3.5" />
+                        <span>Voice</span>
+                      </button>
+                      <button
+                        type="button"
+                        data-composer-gif="true"
+                        disabled={sending || voiceSending}
+                        onClick={() => {
+                          setMobileToolsOpen(false);
+                          setComposerEmojiOpen(false);
+                          setReactionPickerMsgId(null);
+                          setComposerGifOpen((v) => !v);
+                        }}
+                        className={`h-9 px-3 rounded-lg border text-xs font-bold inline-flex items-center gap-1 cursor-pointer disabled:opacity-40 ${
+                          composerGifOpen
+                            ? 'bg-white text-black border-white'
+                            : 'bg-white/[0.07] border-white/10 text-white/85'
+                        }`}
+                      >
+                        <span>GIF</span>
+                      </button>
+                    </>
+                  )}
+                  {canStartPoll && (
+                    <button
+                      type="button"
+                      disabled={sending || voiceSending}
+                      onClick={() => {
+                        setMobileToolsOpen(false);
+                        setComposerEmojiOpen(false);
+                        setComposerGifOpen(false);
+                        setPollModalOpen(true);
+                      }}
+                      className="h-9 px-3 rounded-lg bg-white/[0.07] hover:bg-white/[0.14] border border-white/10 text-xs font-medium text-white/85 inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-40"
+                    >
+                      <BarChart2 className="w-3.5 h-3.5" />
+                      <span>Poll</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    disabled={sending || voiceSending}
+                    onClick={() => {
+                      setMobileToolsOpen(false);
+                      setComposerEmojiOpen(false);
+                      setComposerGifOpen(false);
+                      setDuelModalOpen(true);
+                    }}
+                    className="h-9 px-3 rounded-lg bg-white/[0.07] hover:bg-white/[0.14] border border-white/10 text-xs font-medium text-amber-200 inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-40"
+                  >
+                    <Swords className="w-3.5 h-3.5" />
+                    <span>1v1 Game</span>
+                  </button>
+                  <button
+                    type="button"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => setFormattingBarOpen((v) => !v)}
+                    className={`h-9 px-3 rounded-lg border text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer ${
+                      formattingBarOpen
+                        ? 'bg-white text-black border-white font-semibold'
+                        : 'bg-white/[0.07] border-white/10 text-white/85'
+                    }`}
+                  >
+                    <Type className="w-3.5 h-3.5" />
+                    <span>Format</span>
+                  </button>
+                </div>
+              )}
+
               {formattingBarOpen && !voiceRecording && (
-                <div className="px-2.5 py-1.5 bg-white/[0.03] border-b border-white/[0.08] flex items-center gap-1 overflow-x-auto no-scrollbar">
+                <div className="px-2.5 py-1.5 bg-white/[0.03] border-b border-white/[0.08] flex flex-wrap items-center gap-1">
                   <Tooltip content="Bold (**text**) · Ctrl+B" side="top">
                     <button
                       type="button"
                       onMouseDown={(e) => e.preventDefault()}
                       onClick={() => wrapComposerSelection('**')}
-                      className="h-7 px-2 rounded-md text-white/70 hover:text-white hover:bg-white/[0.1] flex items-center justify-center transition-colors cursor-pointer shrink-0"
+                      className="h-9 sm:h-7 px-2.5 sm:px-2 rounded-md text-white/70 hover:text-white hover:bg-white/[0.1] flex items-center justify-center transition-colors cursor-pointer shrink-0"
                     >
                       <Bold className="w-3.5 h-3.5" />
                     </button>
@@ -3380,7 +3480,7 @@ export function ChannelChatView({
                       type="button"
                       onMouseDown={(e) => e.preventDefault()}
                       onClick={() => wrapComposerSelection('*')}
-                      className="h-7 px-2 rounded-md text-white/70 hover:text-white hover:bg-white/[0.1] flex items-center justify-center transition-colors cursor-pointer shrink-0"
+                      className="h-9 sm:h-7 px-2.5 sm:px-2 rounded-md text-white/70 hover:text-white hover:bg-white/[0.1] flex items-center justify-center transition-colors cursor-pointer shrink-0"
                     >
                       <Italic className="w-3.5 h-3.5" />
                     </button>
@@ -3390,7 +3490,7 @@ export function ChannelChatView({
                       type="button"
                       onMouseDown={(e) => e.preventDefault()}
                       onClick={() => wrapComposerSelection('__')}
-                      className="h-7 px-2 rounded-md text-white/70 hover:text-white hover:bg-white/[0.1] flex items-center justify-center transition-colors cursor-pointer shrink-0"
+                      className="h-9 sm:h-7 px-2.5 sm:px-2 rounded-md text-white/70 hover:text-white hover:bg-white/[0.1] flex items-center justify-center transition-colors cursor-pointer shrink-0"
                     >
                       <Underline className="w-3.5 h-3.5" />
                     </button>
@@ -3400,7 +3500,7 @@ export function ChannelChatView({
                       type="button"
                       onMouseDown={(e) => e.preventDefault()}
                       onClick={() => wrapComposerSelection('~~')}
-                      className="h-7 px-2 rounded-md text-white/70 hover:text-white hover:bg-white/[0.1] flex items-center justify-center transition-colors cursor-pointer shrink-0"
+                      className="h-9 sm:h-7 px-2.5 sm:px-2 rounded-md text-white/70 hover:text-white hover:bg-white/[0.1] flex items-center justify-center transition-colors cursor-pointer shrink-0"
                     >
                       <Strikethrough className="w-3.5 h-3.5" />
                     </button>
@@ -3410,7 +3510,7 @@ export function ChannelChatView({
                       type="button"
                       onMouseDown={(e) => e.preventDefault()}
                       onClick={() => wrapComposerSelection('`')}
-                      className="h-7 px-2 rounded-md text-white/70 hover:text-white hover:bg-white/[0.1] flex items-center justify-center transition-colors cursor-pointer shrink-0"
+                      className="h-9 sm:h-7 px-2.5 sm:px-2 rounded-md text-white/70 hover:text-white hover:bg-white/[0.1] flex items-center justify-center transition-colors cursor-pointer shrink-0"
                     >
                       <Code className="w-3.5 h-3.5" />
                     </button>
@@ -3420,7 +3520,7 @@ export function ChannelChatView({
                       type="button"
                       onMouseDown={(e) => e.preventDefault()}
                       onClick={() => wrapComposerSelection('```\n', '\n```')}
-                      className="h-7 px-2 rounded-md text-[10px] font-mono font-bold text-white/70 hover:text-white hover:bg-white/[0.1] flex items-center justify-center transition-colors cursor-pointer shrink-0"
+                      className="h-9 sm:h-7 px-2.5 sm:px-2 rounded-md text-[10px] font-mono font-bold text-white/70 hover:text-white hover:bg-white/[0.1] flex items-center justify-center transition-colors cursor-pointer shrink-0"
                     >
                       {'{ }'}
                     </button>
@@ -3430,7 +3530,7 @@ export function ChannelChatView({
                       type="button"
                       onMouseDown={(e) => e.preventDefault()}
                       onClick={() => wrapComposerSelection('||')}
-                      className="h-7 px-2 rounded-md text-white/70 hover:text-white hover:bg-white/[0.1] flex items-center justify-center transition-colors cursor-pointer shrink-0"
+                      className="h-9 sm:h-7 px-2.5 sm:px-2 rounded-md text-white/70 hover:text-white hover:bg-white/[0.1] flex items-center justify-center transition-colors cursor-pointer shrink-0"
                     >
                       <EyeOff className="w-3.5 h-3.5" />
                     </button>
@@ -3440,7 +3540,7 @@ export function ChannelChatView({
                       type="button"
                       onMouseDown={(e) => e.preventDefault()}
                       onClick={() => insertLinePrefixInComposer('> ')}
-                      className="h-7 px-2 rounded-md text-white/70 hover:text-white hover:bg-white/[0.1] flex items-center justify-center transition-colors cursor-pointer shrink-0"
+                      className="h-9 sm:h-7 px-2.5 sm:px-2 rounded-md text-white/70 hover:text-white hover:bg-white/[0.1] flex items-center justify-center transition-colors cursor-pointer shrink-0"
                     >
                       <Quote className="w-3.5 h-3.5" />
                     </button>
@@ -3473,21 +3573,21 @@ export function ChannelChatView({
                   <button
                     type="button"
                     onClick={cancelVoiceNoteRecording}
-                    className="px-2.5 py-1.5 rounded-lg text-xs font-medium text-white/70 hover:text-white hover:bg-white/[0.1] transition-colors shrink-0 cursor-pointer"
+                    className="h-9 sm:h-auto px-3 py-1.5 rounded-lg text-xs font-medium text-white/70 hover:text-white hover:bg-white/[0.1] transition-colors shrink-0 cursor-pointer"
                   >
                     Cancel
                   </button>
                   <button
                     type="button"
                     onClick={stopAndSendVoiceNote}
-                    className="px-3 py-1.5 rounded-lg bg-white text-black hover:bg-neutral-200 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors shrink-0 cursor-pointer"
+                    className="h-9 sm:h-auto px-3.5 py-1.5 rounded-lg bg-white text-black hover:bg-neutral-200 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors shrink-0 cursor-pointer"
                   >
                     <Square className="w-3 h-3 fill-current" />
                     <span>Send</span>
                   </button>
                 </div>
               ) : (
-                <div className="px-2 sm:px-3 py-1.5 flex items-end gap-0.5 sm:gap-1">
+                <div className="px-2 sm:px-3 py-1.5 flex items-end gap-1 sm:gap-1">
                   {canUploadMedia && (
                     <>
                       <Tooltip content="Upload images, video, or audio" side="top">
@@ -3496,7 +3596,7 @@ export function ChannelChatView({
                           disabled={sending || voiceSending}
                           onClick={() => fileInputRef.current?.click()}
                           aria-label="Upload images, videos, or audio"
-                          className="w-8 h-9 md:w-8 md:h-8 rounded-lg flex items-center justify-center text-white/65 hover:text-white hover:bg-white/[0.1] disabled:opacity-35 transition-colors shrink-0 cursor-pointer"
+                          className="w-9 h-10 md:w-8 md:h-8 rounded-lg flex items-center justify-center text-white/65 hover:text-white hover:bg-white/[0.1] disabled:opacity-35 transition-colors shrink-0 cursor-pointer"
                         >
                           <ImagePlus className="w-[18px] h-[18px]" />
                         </button>
@@ -3511,13 +3611,30 @@ export function ChannelChatView({
                             setChatImageSearchOpen(true);
                           }}
                           aria-label="Search Google Images"
-                          className="w-8 h-9 md:w-8 md:h-8 rounded-lg flex items-center justify-center text-white/65 hover:text-white hover:bg-white/[0.1] disabled:opacity-35 transition-colors shrink-0 cursor-pointer"
+                          className="hidden sm:flex w-8 h-8 rounded-lg items-center justify-center text-white/65 hover:text-white hover:bg-white/[0.1] disabled:opacity-35 transition-colors shrink-0 cursor-pointer"
                         >
                           <Globe className="w-[17px] h-[17px]" />
                         </button>
                       </Tooltip>
                     </>
                   )}
+                  <button
+                    type="button"
+                    onClick={() => setMobileToolsOpen((v) => !v)}
+                    aria-label="More message tools"
+                    aria-expanded={mobileToolsOpen}
+                    className={`sm:hidden w-9 h-10 rounded-lg flex items-center justify-center transition-all shrink-0 cursor-pointer ${
+                      mobileToolsOpen
+                        ? 'text-white bg-white/[0.16]'
+                        : 'text-white/65 hover:text-white hover:bg-white/[0.1]'
+                    }`}
+                  >
+                    <Plus
+                      className={`w-[18px] h-[18px] transition-transform duration-150 ${
+                        mobileToolsOpen ? 'rotate-45' : ''
+                      }`}
+                    />
+                  </button>
                   {canStartPoll && (
                     <Tooltip content="Create Poll (/poll)" side="top">
                       <button
@@ -3569,7 +3686,7 @@ export function ChannelChatView({
                     {composerText.length === 0 && (
                       <span
                         aria-hidden="true"
-                        className="pointer-events-none absolute inset-0 py-2 md:py-1.5 px-1 text-[16px] md:text-[14.5px] leading-[1.35] text-white/40 truncate select-none"
+                        className="pointer-events-none absolute inset-0 py-2.5 md:py-1.5 px-1 text-[16px] md:text-[14.5px] leading-[1.35] text-white/40 truncate select-none"
                       >
                         {voiceSending
                           ? 'Sending voice note...'
@@ -3644,7 +3761,7 @@ export function ChannelChatView({
                       onClick={syncComposerCursorFromDom}
                       onKeyUp={syncComposerCursorFromDom}
                       onKeyDown={handleComposerKeyDown}
-                      className="w-full min-h-[36px] md:min-h-[32px] py-2 md:py-1.5 px-1 text-[16px] md:text-[14.5px] leading-[1.35] text-white focus:outline-none max-h-[160px] overflow-y-auto no-scrollbar whitespace-pre-wrap break-words select-text"
+                      className="w-full min-h-[40px] md:min-h-[32px] py-2.5 md:py-1.5 px-1 text-[16px] md:text-[14.5px] leading-[1.35] text-white focus:outline-none max-h-[160px] overflow-y-auto no-scrollbar whitespace-pre-wrap break-words select-text"
                     />
                   </div>
                   {canUploadMedia && (
@@ -3655,7 +3772,7 @@ export function ChannelChatView({
                           disabled={sending || voiceSending}
                           onClick={() => void startVoiceNoteRecording()}
                           aria-label="Record voice note"
-                          className="w-8 h-9 md:w-8 md:h-8 rounded-lg flex items-center justify-center text-white/65 hover:text-white hover:bg-white/[0.1] disabled:opacity-35 transition-colors shrink-0 cursor-pointer"
+                          className="hidden sm:flex w-8 h-8 rounded-lg items-center justify-center text-white/65 hover:text-white hover:bg-white/[0.1] disabled:opacity-35 transition-colors shrink-0 cursor-pointer"
                         >
                           <Mic className="w-[18px] h-[18px]" />
                         </button>
@@ -3671,7 +3788,7 @@ export function ChannelChatView({
                             setComposerGifOpen((v) => !v);
                           }}
                           aria-label="Open GIPHY GIF picker"
-                          className={`h-9 md:h-8 px-1.5 rounded-lg flex items-center justify-center text-[11px] font-extrabold tracking-tight transition-colors shrink-0 cursor-pointer disabled:opacity-35 ${
+                          className={`hidden sm:flex h-8 px-1.5 rounded-lg items-center justify-center text-[11px] font-extrabold tracking-tight transition-colors shrink-0 cursor-pointer disabled:opacity-35 ${
                             composerGifOpen
                               ? 'text-white bg-white/[0.15]'
                               : 'text-white/65 hover:text-white hover:bg-white/[0.1]'
@@ -3688,11 +3805,12 @@ export function ChannelChatView({
                       data-composer-emoji="true"
                       onClick={() => {
                         setComposerGifOpen(false);
+                        setMobileToolsOpen(false);
                         setComposerEmojiOpen((v) => !v);
                         setReactionPickerMsgId(null);
                       }}
                       aria-label="Open emoji board"
-                      className={`w-8 h-9 md:w-8 md:h-8 rounded-lg flex items-center justify-center transition-colors shrink-0 cursor-pointer ${
+                      className={`w-9 h-10 md:w-8 md:h-8 rounded-lg flex items-center justify-center transition-colors shrink-0 cursor-pointer ${
                         composerEmojiOpen
                           ? 'text-white bg-white/[0.15]'
                           : 'text-white/65 hover:text-white hover:bg-white/[0.1]'
@@ -3731,9 +3849,9 @@ export function ChannelChatView({
                           ? { color: server.theme.accentColor }
                           : undefined
                       }
-                      className="w-8 h-9 md:w-8 md:h-8 rounded-lg flex items-center justify-center text-white/80 hover:text-white hover:bg-white/[0.1] disabled:opacity-30 disabled:hover:bg-transparent transition-colors shrink-0 cursor-pointer"
+                      className="w-10 h-10 md:w-8 md:h-8 rounded-lg flex items-center justify-center text-white/80 hover:text-white hover:bg-white/[0.1] disabled:opacity-30 disabled:hover:bg-transparent transition-colors shrink-0 cursor-pointer"
                     >
-                      <SendHorizontal className="w-4 h-4" />
+                      <SendHorizontal className="w-[18px] h-[18px] md:w-4 md:h-4" />
                     </button>
                   </Tooltip>
                 </div>

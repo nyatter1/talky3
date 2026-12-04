@@ -329,7 +329,7 @@ const MemberRow = memo(function MemberRow({
         if (consumeLongPressClick()) return;
         onSelect(member.id);
       }}
-      className={`context-menu-target perf-row relative w-full px-2 py-1.5 rounded-md flex items-center gap-2.5 text-left transition-colors duration-100 cursor-pointer ${
+      className={`context-menu-target perf-row relative w-full px-2.5 py-2 md:px-2 md:py-1.5 rounded-lg md:rounded-md flex items-center gap-2.5 text-left transition-colors duration-100 cursor-pointer ${
         isSelected
           ? 'bg-white/[0.14] opacity-100'
           : isOfflineGroup
@@ -3523,7 +3523,7 @@ export function AppShellPage({
             {/* Clean DM Search Header */}
             <div
               ref={dmPickerRef}
-              className="h-12 shrink-0 px-2.5 border-b border-white/[0.065] flex items-center relative"
+              className="h-14 md:h-12 shrink-0 px-2.5 border-b border-white/[0.065] flex items-center relative"
             >
               <button
                 type="button"
@@ -3531,14 +3531,14 @@ export function AppShellPage({
                   setDmPickerOpen(true);
                   requestAnimationFrame(() => dmSearchInputRef.current?.focus());
                 }}
-                className="w-full h-8 px-2.5 rounded-lg bg-white/[0.05] hover:bg-white/[0.08] border border-white/[0.08] text-xs text-white/50 hover:text-white/80 flex items-center justify-between gap-2 transition-colors cursor-pointer"
+                className="w-full h-10 md:h-8 px-3 md:px-2.5 rounded-xl md:rounded-lg bg-white/[0.05] hover:bg-white/[0.08] border border-white/[0.08] text-xs text-white/55 hover:text-white/80 flex items-center justify-between gap-2 transition-colors cursor-pointer"
               >
                 <span className="truncate">Find or start a conversation</span>
                 <Search className="w-3.5 h-3.5 shrink-0" />
               </button>
 
               {dmPickerOpen && (
-                <div className="absolute left-2 right-2 top-[52px] z-50 discord-glass-popover rounded-xl p-2 space-y-2 shadow-2xl">
+                <div className="absolute left-2 right-2 top-[58px] md:top-[52px] z-50 discord-glass-popover rounded-xl p-2 space-y-2 shadow-2xl">
                   <div className="flex items-center gap-1.5 rounded-lg bg-black/50 border border-white/15 px-2.5 h-8">
                     <Search className="w-3.5 h-3.5 text-white/45 shrink-0" />
                     <input
@@ -3614,14 +3614,14 @@ export function AppShellPage({
             </div>
 
             {/* Friends & Direct Messages Sidebar List */}
-            <div className="flex-1 overflow-y-auto px-2 py-2.5 space-y-3">
+            <div className="flex-1 overflow-y-auto px-2 py-2.5 space-y-2.5 md:space-y-3">
               <button
                 type="button"
                 onClick={() => {
                   setDmView('friends');
                   setMobilePanel('chat');
                 }}
-                className={`w-full px-2.5 py-2 rounded-lg text-[14px] font-medium flex items-center justify-between gap-2 transition-colors cursor-pointer ${
+                className={`w-full px-3 py-2.5 md:px-2.5 md:py-2 rounded-xl md:rounded-lg text-[14px] font-medium flex items-center justify-between gap-2 transition-colors cursor-pointer ${
                   dmView === 'friends'
                     ? 'bg-white/[0.14] text-white font-semibold'
                     : 'text-white/70 hover:text-white hover:bg-white/[0.07]'
@@ -3645,7 +3645,7 @@ export function AppShellPage({
                   setHubSection('menu');
                   setMobilePanel('chat');
                 }}
-                className={`w-full px-2.5 py-2 rounded-lg text-[14px] font-medium flex items-center justify-between gap-2 transition-colors cursor-pointer ${
+                className={`w-full px-3 py-2.5 md:px-2.5 md:py-2 rounded-xl md:rounded-lg text-[14px] font-medium flex items-center justify-between gap-2 transition-colors cursor-pointer ${
                   dmView === 'hub'
                     ? 'bg-white/[0.14] text-white font-semibold'
                     : 'text-white/70 hover:text-white hover:bg-white/[0.07]'
@@ -3665,7 +3665,7 @@ export function AppShellPage({
               <button
                 type="button"
                 onClick={() => setRecap2026Open(true)}
-                className="w-full px-2.5 py-2 rounded-lg border border-white/15 bg-white/[0.06] hover:bg-white/[0.12] text-[13px] font-semibold text-white flex items-center justify-between gap-2 transition-colors cursor-pointer"
+                className="w-full px-3 py-2.5 md:px-2.5 md:py-2 rounded-xl md:rounded-lg border border-white/15 bg-white/[0.06] hover:bg-white/[0.12] text-[13px] font-semibold text-white flex items-center justify-between gap-2 transition-colors cursor-pointer"
               >
                 <span className="flex items-center gap-2.5 min-w-0">
                   <Award className="w-4 h-4 shrink-0" />
@@ -3752,7 +3752,7 @@ export function AppShellPage({
                               if (consumeLongPressClick()) return;
                               handleOpenDm(peer);
                             }}
-                            className="context-menu-target relative z-10 flex-1 min-w-0 px-2 py-1.5 flex items-center gap-2.5 text-left cursor-pointer"
+                            className="context-menu-target relative z-10 flex-1 min-w-0 px-2.5 py-2.5 md:px-2 md:py-1.5 flex items-center gap-2.5 text-left cursor-pointer"
                           >
                             <div className="relative shrink-0 overflow-visible">
                               <AvatarMedia
@@ -3773,7 +3773,7 @@ export function AppShellPage({
                             <div className="min-w-0 flex-1">
                               <div className="flex items-center gap-1.5 min-w-0">
                                 <span
-                                  className={`text-[13px] truncate min-w-0 ${
+                                  className={`text-[13.5px] md:text-[13px] truncate min-w-0 ${
                                     isUnread ? 'font-bold text-white' : 'font-medium'
                                   } ${
                                     peerNameplate
@@ -3806,7 +3806,7 @@ export function AppShellPage({
                             }}
                             title="Close DM"
                             aria-label={`Close DM with ${peer.displayName || peer.username}`}
-                            className="relative z-10 w-6 h-6 rounded flex items-center justify-center text-white/40 hover:text-white opacity-70 md:opacity-0 md:group-hover:opacity-100 transition-opacity shrink-0 cursor-pointer"
+                            className="relative z-10 w-8 h-8 md:w-6 md:h-6 rounded-md flex items-center justify-center text-white/40 hover:text-white opacity-70 md:opacity-0 md:group-hover:opacity-100 transition-opacity shrink-0 cursor-pointer"
                           >
                             <X className="w-3.5 h-3.5" />
                           </button>
@@ -4395,7 +4395,7 @@ export function AppShellPage({
       {mobilePanel === 'browse' && (
         <nav
           aria-label="Mobile Navigation"
-          className="md:hidden shrink-0 discord-glass-dock px-2 pt-1.5 pb-[max(0.4rem,env(safe-area-inset-bottom))] grid grid-cols-4 gap-1 z-30"
+          className="md:hidden shrink-0 discord-glass-dock px-2 pt-1.5 pb-[max(0.4rem,env(safe-area-inset-bottom))] grid grid-cols-5 gap-1 z-30"
         >
           <button
             type="button"
@@ -4403,7 +4403,7 @@ export function AppShellPage({
               setActiveSpace('server');
               if (activeChannel) setMobilePanel('chat');
             }}
-            className={`h-11 rounded-xl flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold transition-colors cursor-pointer ${
+            className={`h-12 rounded-xl flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold transition-colors cursor-pointer ${
               activeSpace === 'server'
                 ? 'text-white bg-white/[0.14]'
                 : 'text-white/55 hover:text-white'
@@ -4419,7 +4419,7 @@ export function AppShellPage({
               setActiveSpace('dms');
               setSelectedMemberId(null);
             }}
-            className={`relative h-11 rounded-xl flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold transition-colors cursor-pointer ${
+            className={`relative h-12 rounded-xl flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold transition-colors cursor-pointer ${
               activeSpace === 'dms'
                 ? 'text-white bg-white/[0.14]'
                 : 'text-white/55 hover:text-white'
@@ -4428,7 +4428,7 @@ export function AppShellPage({
             <MessageCircle className="w-4 h-4" />
             <span>Messages</span>
             {totalDmNotifications > 0 && (
-              <span className="absolute top-1 right-3 min-w-[15px] h-[15px] px-1 rounded-full bg-rose-500 text-white text-[9px] font-bold flex items-center justify-center tabular-nums">
+              <span className="absolute top-1.5 right-2.5 min-w-[15px] h-[15px] px-1 rounded-full bg-rose-500 text-white text-[9px] font-bold flex items-center justify-center tabular-nums">
                 {totalDmNotifications > 9 ? '9+' : totalDmNotifications}
               </span>
             )}
@@ -4441,7 +4441,7 @@ export function AppShellPage({
               setSelectedMemberId(null);
               setMobilePanel('chat');
             }}
-            className={`h-11 rounded-xl flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold transition-colors cursor-pointer ${
+            className={`h-12 rounded-xl flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold transition-colors cursor-pointer ${
               activeSpace === 'discover'
                 ? 'text-white bg-white/[0.14]'
                 : 'text-white/55 hover:text-white'
@@ -4453,8 +4453,17 @@ export function AppShellPage({
 
           <button
             type="button"
+            onClick={() => onOpenSettings()}
+            className="h-12 rounded-xl flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold text-white/60 hover:text-white transition-colors cursor-pointer"
+          >
+            <Settings className="w-4 h-4" />
+            <span>Settings</span>
+          </button>
+
+          <button
+            type="button"
             onClick={() => setUserPopupOpen(true)}
-            className="h-11 rounded-xl flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold text-white/65 hover:text-white transition-colors cursor-pointer"
+            className="h-12 rounded-xl flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold text-white/65 hover:text-white transition-colors cursor-pointer"
           >
             <div className="relative overflow-visible">
               <AvatarMedia
@@ -4655,13 +4664,14 @@ export function AppShellPage({
                 />
               )}
 
-            <div className="relative z-10 min-h-12 shrink-0 px-2.5 sm:px-4 pt-[env(safe-area-inset-top)] discord-glass-header flex items-center justify-between gap-2 sm:gap-3">
+            <div className="relative z-10 shrink-0 pt-[env(safe-area-inset-top)] discord-glass-header">
+              <div className="h-12 px-2.5 sm:px-4 flex items-center justify-between gap-2 sm:gap-3">
               <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0 flex-1">
                 <button
                   type="button"
                   onClick={() => setMobilePanel('browse')}
                   aria-label="Open channels and servers"
-                  className="md:hidden w-10 h-10 -ml-1 rounded-lg flex items-center justify-center text-white/80 hover:text-white hover:bg-white/[0.08] shrink-0 cursor-pointer"
+                  className="md:hidden w-10 h-10 -ml-1 rounded-xl flex items-center justify-center text-white/80 hover:text-white hover:bg-white/[0.08] shrink-0 cursor-pointer"
                 >
                   <ChevronLeft className="w-5 h-5" />
                 </button>
@@ -4845,20 +4855,6 @@ export function AppShellPage({
                       }}
                       onInspectProfile={(pid) => setSelectedMemberId(pid)}
                     />
-                    <button
-                      type="button"
-                      onClick={cycleSnowMode}
-                      aria-label={`Snowfall mode: ${snowMode}. Click to switch.`}
-                      className={`md:hidden w-9 h-9 rounded-lg flex items-center justify-center transition-colors shrink-0 cursor-pointer ${
-                        snowMode === 'off'
-                          ? 'text-white/45 hover:text-white hover:bg-white/[0.08]'
-                          : snowMode === 'blizzard'
-                            ? 'text-white bg-white/[0.18]'
-                            : 'text-white/85 hover:bg-white/[0.08]'
-                      }`}
-                    >
-                      <Snowflake className="w-4 h-4" />
-                    </button>
                     <Tooltip
                       content={showMembers ? 'Hide Member List' : 'Show Member List'}
                       side="bottom"
@@ -4926,14 +4922,16 @@ export function AppShellPage({
                         {activeDmPeer.displayName || activeDmPeer.username}
                       </span>
                       <VerifiedBadgeInline verified={activeDmPeer.verified} size="xs" />
-                      <GuildTagInline
-                        guildTag={resolveGuildTagForUser(activeDmPeer)}
-                        compact
-                      />
-                      <RankBadgeInline
-                        rank={getUserGlobalRank(activeDmPeer, resolvedGlobalRanks)}
-                        compact
-                      />
+                      <span className="hidden sm:inline-flex items-center gap-1.5 shrink-0">
+                        <GuildTagInline
+                          guildTag={resolveGuildTagForUser(activeDmPeer)}
+                          compact
+                        />
+                        <RankBadgeInline
+                          rank={getUserGlobalRank(activeDmPeer, resolvedGlobalRanks)}
+                          compact
+                        />
+                      </span>
                     </button>
                     <span className="text-xs text-white/45 truncate hidden sm:inline">
                       @{activeDmPeer.username}
@@ -5151,6 +5149,7 @@ export function AppShellPage({
                   Direct Messages
                 </span>
               )}
+              </div>
               </div>
             </div>
 
@@ -5924,11 +5923,11 @@ export function AppShellPage({
               : 'hidden md:block md:w-[240px]'
           } shrink-0 h-full discord-glass-memberlist overflow-y-auto px-3 md:px-2 pt-[env(safe-area-inset-top)] md:pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] md:pb-4 space-y-5`}
         >
-          <div className="md:hidden h-12 -mx-3 px-3 border-b border-white/[0.08] flex items-center justify-between shrink-0 discord-glass-header">
+          <div className="md:hidden h-12 -mx-3 px-3 border-b border-white/[0.08] flex items-center justify-between shrink-0 discord-glass-header sticky top-0 z-20">
             <button
               type="button"
               onClick={() => setMobilePanel('chat')}
-              className="h-9 px-2 -ml-1 rounded-lg flex items-center gap-1.5 text-sm font-semibold text-white/85 hover:text-white cursor-pointer"
+              className="h-10 px-2.5 -ml-1 rounded-xl flex items-center gap-1.5 text-sm font-semibold text-white/85 hover:text-white hover:bg-white/[0.08] cursor-pointer"
             >
               <ChevronLeft className="w-5 h-5" />
               <span>Back</span>
@@ -6174,9 +6173,9 @@ export function AppShellPage({
                         type="button"
                         onClick={() => setUserPopupOpen(false)}
                         aria-label="Close profile popup"
-                        className="absolute top-2 right-2 w-6 h-6 rounded-full bg-black/55 hover:bg-black/80 border border-white/15 text-white/80 hover:text-white flex items-center justify-center transition-colors cursor-pointer z-20"
+                        className="absolute top-2 right-2 w-8 h-8 sm:w-6 sm:h-6 rounded-full bg-black/55 hover:bg-black/80 border border-white/15 text-white/80 hover:text-white flex items-center justify-center transition-colors cursor-pointer z-20"
                       >
-                        <X className="w-3.5 h-3.5" />
+                        <X className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
                       </button>
                     </div>
 
@@ -6272,14 +6271,14 @@ export function AppShellPage({
                         </div>
 
                         {/* Status & Online Dot Selector */}
-                        <div className="pt-2 border-t border-white/10 space-y-1.5">
+                        <div className="pt-2 border-t border-white/10 space-y-2 sm:space-y-1.5">
                           <div>
                             <button
                               type="button"
                               disabled={savingStatus}
                               aria-expanded={statusPickerOpen}
                               onClick={() => setStatusPickerOpen((v) => !v)}
-                              className="w-full h-8 px-2.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.11] border border-white/10 flex items-center justify-between gap-2 text-xs font-medium text-white/90 transition-colors cursor-pointer disabled:opacity-50"
+                              className="w-full h-10 sm:h-8 px-2.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.11] border border-white/10 flex items-center justify-between gap-2 text-xs font-medium text-white/90 transition-colors cursor-pointer disabled:opacity-50"
                             >
                               <span className="inline-flex items-center gap-2 min-w-0">
                                 <PresenceDot
@@ -6316,7 +6315,7 @@ export function AppShellPage({
                                         setStatusPickerOpen(false);
                                         void handleQuickStatusChange(opt.id);
                                       }}
-                                      className={`w-full h-7 px-2 rounded-md text-[11px] font-medium flex items-center justify-between gap-2 transition-colors cursor-pointer ${
+                                      className={`w-full h-9 sm:h-7 px-2 rounded-md text-xs sm:text-[11px] font-medium flex items-center justify-between gap-2 transition-colors cursor-pointer ${
                                         selected
                                           ? 'bg-white/[0.14] text-white'
                                           : 'text-white/75 hover:bg-white/[0.08] hover:text-white'
@@ -6341,7 +6340,7 @@ export function AppShellPage({
                           </div>
 
                           {/* Custom Status Input */}
-                          <div className="h-8 px-2 rounded-lg bg-black/40 border border-white/12 focus-within:border-white/35 flex items-center gap-1.5 transition-colors">
+                          <div className="h-10 sm:h-8 px-2 rounded-lg bg-black/40 border border-white/12 focus-within:border-white/35 flex items-center gap-1.5 transition-colors">
                             <input
                               type="text"
                               value={statusEmojiInput}
@@ -6376,9 +6375,9 @@ export function AppShellPage({
                                 onClick={() => void handleSaveCustomStatus()}
                                 title="Save custom status"
                                 aria-label="Save custom status"
-                                className="w-5 h-5 rounded bg-white text-black hover:bg-neutral-200 flex items-center justify-center shrink-0 cursor-pointer disabled:opacity-50"
+                                className="w-7 h-7 sm:w-5 sm:h-5 rounded bg-white text-black hover:bg-neutral-200 flex items-center justify-center shrink-0 cursor-pointer disabled:opacity-50"
                               >
-                                <Check className="w-3 h-3 stroke-[2.5]" />
+                                <Check className="w-3.5 h-3.5 sm:w-3 sm:h-3 stroke-[2.5]" />
                               </button>
                             )}
                             {(statusCustomInput || statusEmojiInput) && (
@@ -6388,15 +6387,15 @@ export function AppShellPage({
                                 onClick={() => void handleClearCustomStatus()}
                                 title="Clear custom status"
                                 aria-label="Clear custom status"
-                                className="w-5 h-5 rounded text-white/55 hover:text-white hover:bg-white/[0.1] flex items-center justify-center shrink-0 cursor-pointer disabled:opacity-50"
+                                className="w-7 h-7 sm:w-5 sm:h-5 rounded text-white/55 hover:text-white hover:bg-white/[0.1] flex items-center justify-center shrink-0 cursor-pointer disabled:opacity-50"
                               >
-                                <X className="w-3 h-3" />
+                                <X className="w-3.5 h-3.5 sm:w-3 sm:h-3" />
                               </button>
                             )}
                           </div>
                         </div>
 
-                        {/* View My Full Profile & Talky 2026 Recap */}
+                        {/* View My Full Profile, Settings, Switch Account & Talky 2026 Recap */}
                         <div className="pt-2 border-t border-white/10 space-y-1.5">
                           <div className="flex items-center gap-1.5">
                             <button
@@ -6405,10 +6404,10 @@ export function AppShellPage({
                                 setUserPopupOpen(false);
                                 setSelectedMemberId(user.id);
                               }}
-                              className="flex-1 h-8 px-3 rounded-lg bg-white text-black hover:bg-neutral-200 text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                              className="flex-1 h-10 sm:h-8 px-3 rounded-lg bg-white text-black hover:bg-neutral-200 text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
                             >
                               <User className="w-3.5 h-3.5" />
-                              <span>View My Full Profile</span>
+                              <span>View Full Profile</span>
                             </button>
                             <Tooltip content="Switch Account" side="top">
                               <button
@@ -6418,9 +6417,42 @@ export function AppShellPage({
                                   setAccountSwitcherOpen(true);
                                 }}
                                 aria-label="Switch Account"
-                                className="w-8 h-8 rounded-lg bg-white/[0.06] hover:bg-white/[0.14] border border-white/10 text-white/80 hover:text-white inline-flex items-center justify-center transition-colors cursor-pointer shrink-0"
+                                className="w-10 h-10 sm:w-8 sm:h-8 rounded-lg bg-white/[0.06] hover:bg-white/[0.14] border border-white/10 text-white/80 hover:text-white inline-flex items-center justify-center transition-colors cursor-pointer shrink-0"
                               >
-                                <ArrowLeftRight className="w-3.5 h-3.5" />
+                                <ArrowLeftRight className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
+                              </button>
+                            </Tooltip>
+                          </div>
+
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setUserPopupOpen(false);
+                                onOpenSettings();
+                              }}
+                              className="flex-1 h-10 sm:h-8 px-3 rounded-lg bg-white/[0.08] hover:bg-white/[0.15] border border-white/15 text-xs font-semibold text-white inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                            >
+                              <Settings className="w-3.5 h-3.5" />
+                              <span>Settings</span>
+                            </button>
+                            <Tooltip
+                              content={`Snowfall: ${snowMode === 'blizzard' ? 'Blizzard' : snowMode === 'gentle' ? 'Gentle' : 'Off'}`}
+                              side="top"
+                            >
+                              <button
+                                type="button"
+                                onClick={cycleSnowMode}
+                                aria-label={`Snowfall mode: ${snowMode}. Click to switch.`}
+                                className={`w-10 h-10 sm:w-8 sm:h-8 rounded-lg border inline-flex items-center justify-center transition-colors cursor-pointer shrink-0 ${
+                                  snowMode === 'off'
+                                    ? 'bg-white/[0.06] border-white/10 text-white/50 hover:text-white'
+                                    : snowMode === 'blizzard'
+                                      ? 'bg-white/[0.2] border-white/30 text-white'
+                                      : 'bg-white/[0.1] border-white/15 text-white/85'
+                                }`}
+                              >
+                                <Snowflake className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
                               </button>
                             </Tooltip>
                           </div>
@@ -6431,7 +6463,7 @@ export function AppShellPage({
                               setUserPopupOpen(false);
                               setRecap2026Open(true);
                             }}
-                            className="w-full h-8 px-3 rounded-lg bg-white/[0.08] hover:bg-white/[0.15] border border-white/15 text-xs font-semibold text-white inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                            className="w-full h-10 sm:h-8 px-3 rounded-lg bg-white/[0.08] hover:bg-white/[0.15] border border-white/15 text-xs font-semibold text-white inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
                           >
                             <Award className="w-3.5 h-3.5" />
                             <span>Your Talky 2026</span>

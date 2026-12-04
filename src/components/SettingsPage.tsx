@@ -1430,30 +1430,65 @@ export function SettingsPage({
       <aside
         className={`${
           mobileShowNav ? 'flex flex-1 min-h-0' : 'hidden md:flex'
-        } md:flex-none md:w-[244px] lg:w-[272px] shrink-0 h-full discord-glass-sidebar flex-col md:flex-row md:justify-end overflow-y-auto`}
+        } md:flex-none md:w-[244px] lg:w-[272px] shrink-0 h-full discord-glass-sidebar flex-col md:flex-row md:justify-end overflow-y-auto overflow-x-hidden`}
       >
         {/* Mobile Top Bar for Settings Menu */}
-        <div className="md:hidden h-12 shrink-0 px-4 pt-[env(safe-area-inset-top)] flex items-center justify-between discord-glass-header sticky top-0 z-10">
+        <div className="md:hidden min-h-13 shrink-0 px-4 pt-[env(safe-area-inset-top)] flex items-center justify-between discord-glass-header sticky top-0 z-10">
           <span
-            className="text-sm font-bold text-white"
+            className="text-base font-bold text-white"
             style={{ fontFamily: 'var(--font-display)' }}
           >
-            User Settings
+            Settings
           </span>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close Settings"
-            className="w-9 h-9 -mr-1 rounded-full flex items-center justify-center text-white/75 hover:text-white hover:bg-white/[0.08] cursor-pointer"
+            className="w-10 h-10 -mr-1.5 rounded-full flex items-center justify-center text-white/75 hover:text-white hover:bg-white/[0.08] cursor-pointer"
           >
-            <X className="w-4 h-4" />
+            <X className="w-5 h-5" />
           </button>
         </div>
 
-        <div className="w-full md:max-w-[218px] py-4 md:py-10 px-3 flex flex-col">
+        <div className="w-full md:max-w-[218px] py-5 md:py-10 px-4 md:px-3 flex flex-col">
+          {/* Mobile Account Summary Card */}
+          <button
+            type="button"
+            onClick={() => selectTab('my-account')}
+            className="md:hidden mb-4 rounded-2xl border border-white/[0.09] bg-white/[0.03] p-3.5 flex items-center justify-between gap-3 text-left hover:bg-white/[0.06] transition-colors cursor-pointer"
+          >
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="relative shrink-0">
+                <AvatarMedia
+                  avatarUrl={draft.avatarUrl}
+                  avatarColor={draft.avatarColor}
+                  avatarCrop={draft.avatarCrop}
+                  sizeClass="w-11 h-11"
+                  logoClass="w-6 h-6"
+                  decorationAsset={getAvatarDecorationById(draft.avatarDecorationId)?.items?.[0]?.asset ?? null}
+                />
+                <PresenceDot
+                  status={previewEffectiveStatus}
+                  size="sm"
+                  ringColor="#0d0f14"
+                  className="absolute -bottom-0.5 -right-0.5 z-20"
+                />
+              </div>
+              <div className="min-w-0">
+                <p className="text-sm font-semibold text-white truncate">
+                  {draft.displayName || draft.username}
+                </p>
+                <p className="text-xs text-white/50 truncate">
+                  @{draft.username} · My Account
+                </p>
+              </div>
+            </div>
+            <ChevronRight className="w-4 h-4 text-white/35 shrink-0" />
+          </button>
+
           {/* Quick Settings Search */}
-          <div className="relative mb-4">
-            <Search className="w-3.5 h-3.5 text-white/40 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <div className="relative mb-5 md:mb-4">
+            <Search className="w-4 h-4 md:w-3.5 md:h-3.5 text-white/40 absolute left-3 md:left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
               value={sidebarQuery}
@@ -1469,21 +1504,21 @@ export function SettingsPage({
               }}
               placeholder="Search settings"
               aria-label="Search settings"
-              className="w-full h-8 pl-8 pr-7 rounded-md discord-glass-input text-xs text-white placeholder:text-white/40 focus:outline-none focus:border-white/40 transition-colors"
+              className="w-full h-11 md:h-8 pl-9 md:pl-8 pr-8 md:pr-7 rounded-xl md:rounded-md discord-glass-input text-[16px] md:text-xs text-white placeholder:text-white/40 focus:outline-none focus:border-white/40 transition-colors"
             />
             {sidebarQuery && (
               <button
                 type="button"
                 onClick={() => setSidebarQuery('')}
                 aria-label="Clear search"
-                className="absolute right-1.5 top-1/2 -translate-y-1/2 w-5 h-5 rounded flex items-center justify-center text-white/45 hover:text-white cursor-pointer"
+                className="absolute right-2 md:right-1.5 top-1/2 -translate-y-1/2 w-7 h-7 md:w-5 md:h-5 rounded flex items-center justify-center text-white/45 hover:text-white cursor-pointer"
               >
-                <X className="w-3 h-3" />
+                <X className="w-4 h-4 md:w-3 md:h-3" />
               </button>
             )}
           </div>
 
-          <div className="space-y-0.5">
+          <div className="space-y-4 md:space-y-0.5">
             {filteredNavSections.length === 0 ? (
               <p className="px-2.5 py-4 text-xs text-white/45">
                 No matching settings found.
@@ -1494,13 +1529,14 @@ export function SettingsPage({
                   key={section.title}
                   className={
                     sectionIdx > 0
-                      ? 'border-t border-white/[0.08] pt-3 mt-3 space-y-0.5'
-                      : 'space-y-0.5'
+                      ? 'md:border-t md:border-white/[0.08] md:pt-3 md:mt-3 space-y-1.5 md:space-y-0.5'
+                      : 'space-y-1.5 md:space-y-0.5'
                   }
                 >
-                  <p className="px-2.5 pb-1.5 text-[11px] font-bold uppercase tracking-wider text-white/45">
+                  <p className="px-1 md:px-2.5 pb-1 md:pb-1.5 text-[11px] font-bold uppercase tracking-wider text-white/45">
                     {section.title}
                   </p>
+                  <div className="rounded-2xl md:rounded-none border border-white/[0.08] md:border-0 bg-white/[0.025] md:bg-transparent divide-y divide-white/[0.06] md:divide-y-0 overflow-hidden md:overflow-visible md:space-y-0.5">
                   {section.items.map((item) => {
                     const isActive = activeTab === item.id;
                     const badgeClasses =
@@ -1519,18 +1555,18 @@ export function SettingsPage({
                         key={item.id}
                         type="button"
                         onClick={() => selectTab(item.id)}
-                        className={`w-full text-left px-2.5 py-2 md:py-1.5 rounded-[6px] text-[14px] flex items-center justify-between gap-2 transition-colors cursor-pointer ${
+                        className={`w-full text-left min-h-[48px] md:min-h-0 px-3.5 py-2.5 md:px-2.5 md:py-1.5 rounded-none md:rounded-[6px] text-[15px] md:text-[14px] flex items-center justify-between gap-2 transition-colors cursor-pointer ${
                           isActive
-                            ? 'font-semibold text-white bg-white/[0.13] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
-                            : 'font-medium text-white/60 hover:text-white/95 hover:bg-white/[0.06]'
+                            ? 'font-semibold text-white bg-white/[0.11] md:bg-white/[0.13] md:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
+                            : 'font-medium text-white/75 md:text-white/60 hover:text-white/95 hover:bg-white/[0.06]'
                         }`}
                       >
-                        <span className="inline-flex items-center gap-2 min-w-0">
+                        <span className="inline-flex items-center gap-2.5 md:gap-2 min-w-0">
                           {item.icon === 'lightbulb' && (
-                            <Lightbulb className="w-3.5 h-3.5 text-amber-300/85 shrink-0" />
+                            <Lightbulb className="w-4 h-4 md:w-3.5 md:h-3.5 text-amber-300/85 shrink-0" />
                           )}
                           {item.icon === 'bug' && (
-                            <Bug className="w-3.5 h-3.5 text-rose-300/85 shrink-0" />
+                            <Bug className="w-4 h-4 md:w-3.5 md:h-3.5 text-rose-300/85 shrink-0" />
                           )}
                           <span className="truncate">{item.label}</span>
                         </span>
@@ -1547,20 +1583,21 @@ export function SettingsPage({
                       </button>
                     );
                   })}
+                  </div>
                 </div>
               ))
             )}
           </div>
 
           {onRemoveAccount && (
-            <div className="border-t border-white/[0.08] pt-3 mt-4 pb-8 md:pb-2">
+            <div className="md:border-t md:border-white/[0.08] pt-4 md:pt-3 mt-4 pb-10 md:pb-2">
               <button
                 type="button"
                 onClick={() => setLogoutConfirmOpen(true)}
-                className="w-full text-left px-2.5 py-2 md:py-1.5 rounded-[6px] text-[14px] font-medium text-rose-300/90 hover:text-rose-200 hover:bg-rose-500/12 flex items-center justify-between gap-2 transition-colors cursor-pointer"
+                className="w-full text-left min-h-[48px] md:min-h-0 px-3.5 py-2.5 md:px-2.5 md:py-1.5 rounded-2xl md:rounded-[6px] border border-rose-400/20 md:border-0 bg-rose-500/[0.07] md:bg-transparent text-[15px] md:text-[14px] font-medium text-rose-300/95 hover:text-rose-200 hover:bg-rose-500/12 flex items-center justify-between gap-2 transition-colors cursor-pointer"
               >
                 <span>Log Out</span>
-                <LogOut className="w-3.5 h-3.5 shrink-0" />
+                <LogOut className="w-4 h-4 md:w-3.5 md:h-3.5 shrink-0" />
               </button>
             </div>
           )}
@@ -1572,14 +1609,14 @@ export function SettingsPage({
         ref={mainScrollRef}
         className={`${
           mobileShowNav ? 'hidden md:block' : 'flex-1 min-h-0 flex flex-col md:block'
-        } md:flex-1 h-full overflow-y-auto discord-glass-chat relative scroll-smooth`}
+        } md:flex-1 h-full overflow-y-auto overflow-x-hidden discord-glass-chat relative scroll-smooth`}
       >
         {/* Mobile Active Section Header */}
-        <div className="md:hidden sticky top-0 z-20 min-h-12 px-3 pt-[env(safe-area-inset-top)] discord-glass-header flex items-center justify-between gap-2 shrink-0">
+        <div className="md:hidden sticky top-0 z-20 min-h-13 px-3 pt-[env(safe-area-inset-top)] discord-glass-header flex items-center justify-between gap-2 shrink-0">
           <button
             type="button"
             onClick={() => setMobileShowNav(true)}
-            className="h-9 px-2 -ml-1 rounded-lg flex items-center gap-1 text-sm font-semibold text-white/85 hover:text-white cursor-pointer"
+            className="h-10 px-2 -ml-1 rounded-xl flex items-center gap-1 text-sm font-semibold text-white/85 hover:text-white cursor-pointer"
           >
             <ChevronLeft className="w-5 h-5" />
             <span>Settings</span>
@@ -1591,13 +1628,13 @@ export function SettingsPage({
             type="button"
             onClick={onClose}
             aria-label="Close Settings"
-            className="w-9 h-9 -mr-1 rounded-full flex items-center justify-center text-white/75 hover:text-white hover:bg-white/[0.08] cursor-pointer"
+            className="w-10 h-10 -mr-1 rounded-full flex items-center justify-center text-white/75 hover:text-white hover:bg-white/[0.08] cursor-pointer"
           >
-            <X className="w-4 h-4" />
+            <X className="w-5 h-5" />
           </button>
         </div>
 
-        <div className="max-w-[960px] mx-auto flex items-start justify-between px-4 sm:px-10 py-6 md:py-10 pb-32 gap-8">
+        <div className="max-w-[960px] mx-auto flex items-start justify-between px-4 sm:px-10 py-6 md:py-10 pb-36 gap-8">
           <div className="flex-1 min-w-0 max-w-[820px]">
             <AnimatePresence mode="wait" initial={false}>
               <motion.div
@@ -1646,19 +1683,19 @@ export function SettingsPage({
 
             {activeTab === 'profiles' && (
               <>
-                <div className="mb-6 space-y-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2.5">
+                <div className="mb-7 space-y-5">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
                     <h1
                       className="text-[20px] font-bold tracking-tight text-white"
                       style={{ fontFamily: 'var(--font-display)' }}
                     >
                       Profiles
                     </h1>
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <button
                         type="button"
                         onClick={() => setMobileProfilePreviewOpen((v) => !v)}
-                        className="lg:hidden h-8 px-3 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-xs font-medium text-white inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                        className="lg:hidden h-10 sm:h-8 px-3.5 sm:px-3 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-xs font-medium text-white inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                       >
                         {mobileProfilePreviewOpen ? (
                           <EyeOff className="w-3.5 h-3.5" />
@@ -1670,7 +1707,7 @@ export function SettingsPage({
                       <button
                         type="button"
                         onClick={() => selectTab('name-styles')}
-                        className="h-8 px-3 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-xs font-medium text-white inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                        className="h-10 sm:h-8 px-3.5 sm:px-3 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-xs font-medium text-white inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                       >
                         <Palette className="w-3.5 h-3.5" />
                         <span>Name Styles</span>
@@ -1703,8 +1740,8 @@ export function SettingsPage({
                     </div>
                   )}
 
-                  {/* Minimal Underline Sub-Tabs */}
-                  <div className="flex items-center gap-5 border-b border-white/10 overflow-x-auto no-scrollbar">
+                  {/* Sub-Tabs: 2-Column Touch Grid on Mobile, Underline Tabs on Desktop */}
+                  <div className="grid grid-cols-2 sm:grid-cols-3 md:flex md:items-center gap-2 md:gap-5 md:border-b md:border-white/10">
                     {(
                       [
                         { id: 'identity', label: 'Profile' },
@@ -1721,10 +1758,10 @@ export function SettingsPage({
                           key={tab.id}
                           type="button"
                           onClick={() => setProfileSectionTab(tab.id)}
-                          className={`pb-2.5 -mb-px border-b-2 text-xs sm:text-sm font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                          className={`min-h-[44px] md:min-h-0 px-3 py-2.5 md:px-0 md:py-0 md:pb-2.5 md:-mb-px rounded-xl md:rounded-none border md:border-0 md:border-b-2 text-xs sm:text-sm font-medium text-center md:text-left transition-colors cursor-pointer ${
                             active
-                              ? 'border-white text-white'
-                              : 'border-transparent text-white/50 hover:text-white/90'
+                              ? 'bg-white/[0.12] border-white/50 text-white md:bg-transparent md:border-white'
+                              : 'bg-white/[0.03] border-white/[0.08] text-white/65 hover:text-white md:bg-transparent md:border-transparent md:text-white/50 md:hover:text-white/90'
                           }`}
                         >
                           {tab.label}
@@ -1788,8 +1825,8 @@ export function SettingsPage({
                     )}
 
                     {profileSectionTab === 'identity' && (
-                      <div className="space-y-5">
-                        <div className="rounded-xl border border-white/10 bg-white/[0.03] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
+                      <div className="space-y-6">
+                        <div className="rounded-xl border border-white/10 bg-white/[0.03] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                           <div className="min-w-0">
                             <p className="text-xs font-semibold text-white">
                               Profile Layout:{' '}
@@ -1805,7 +1842,7 @@ export function SettingsPage({
                           <button
                             type="button"
                             onClick={() => setProfileSectionTab('layout')}
-                            className="h-7 px-3 rounded-lg bg-white/[0.08] hover:bg-white/[0.16] border border-white/15 text-xs font-medium text-white cursor-pointer transition-colors"
+                            className="h-10 sm:h-7 px-3.5 sm:px-3 rounded-lg bg-white/[0.08] hover:bg-white/[0.16] border border-white/15 text-xs font-medium text-white cursor-pointer transition-colors w-full sm:w-auto"
                           >
                             Change / Customize Layout →
                           </button>
@@ -1827,7 +1864,7 @@ export function SettingsPage({
                                 setDraft({ ...draft, displayName: e.target.value })
                               }
                               placeholder={draft.username || 'Display Name'}
-                              className="w-full h-10 px-3 rounded-lg discord-glass-input text-[16px] sm:text-sm text-white placeholder:text-white/35 focus:outline-none focus:border-white/45 transition-colors"
+                              className="w-full h-11 sm:h-10 px-3 rounded-lg discord-glass-input text-[16px] sm:text-sm text-white placeholder:text-white/35 focus:outline-none focus:border-white/45 transition-colors"
                             />
                           </div>
 
@@ -1847,7 +1884,7 @@ export function SettingsPage({
                                 setDraft({ ...draft, username: e.target.value })
                               }
                               placeholder="username"
-                              className="w-full h-10 px-3 rounded-lg discord-glass-input text-[16px] sm:text-sm text-white placeholder:text-white/35 focus:outline-none focus:border-white/45 transition-colors"
+                              className="w-full h-11 sm:h-10 px-3 rounded-lg discord-glass-input text-[16px] sm:text-sm text-white placeholder:text-white/35 focus:outline-none focus:border-white/45 transition-colors"
                             />
                           </div>
                         </div>
@@ -1868,7 +1905,7 @@ export function SettingsPage({
                               setDraft({ ...draft, pronouns: e.target.value })
                             }
                             placeholder="they/them"
-                            className="w-full h-10 px-3 rounded-lg discord-glass-input text-[16px] sm:text-sm text-white placeholder:text-white/35 focus:outline-none focus:border-white/45 transition-colors"
+                            className="w-full h-11 sm:h-10 px-3 rounded-lg discord-glass-input text-[16px] sm:text-sm text-white placeholder:text-white/35 focus:outline-none focus:border-white/45 transition-colors"
                           />
                         </div>
 
@@ -1923,7 +1960,7 @@ export function SettingsPage({
                               No servers with an active guild tag yet.
                             </p>
                           ) : (
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                               <button
                                 type="button"
                                 onClick={() =>
@@ -1932,7 +1969,7 @@ export function SettingsPage({
                                     equippedGuildTagServerId: null,
                                   }))
                                 }
-                                className={`px-3 py-2.5 rounded-lg border text-left text-xs font-medium flex items-center justify-between gap-2 transition-colors cursor-pointer ${
+                                className={`min-h-[46px] px-3.5 py-2.5 rounded-xl border text-left text-xs font-medium flex items-center justify-between gap-2 transition-colors cursor-pointer ${
                                   !draft.equippedGuildTagServerId
                                     ? 'bg-white/[0.12] border-white/45 text-white'
                                     : 'bg-white/[0.02] border-white/10 text-white/60 hover:text-white hover:bg-white/[0.05]'
@@ -1956,7 +1993,7 @@ export function SettingsPage({
                                         equippedGuildTagServerId: srv.id,
                                       }))
                                     }
-                                    className={`px-3 py-2.5 rounded-lg border text-left flex items-center justify-between gap-2 transition-colors cursor-pointer ${
+                                    className={`min-h-[46px] px-3.5 py-2.5 rounded-xl border text-left flex items-center justify-between gap-2 transition-colors cursor-pointer ${
                                       selected
                                         ? 'bg-white/[0.12] border-white/45 text-white'
                                         : 'bg-white/[0.02] border-white/10 text-white/80 hover:text-white hover:bg-white/[0.05]'
@@ -1989,20 +2026,20 @@ export function SettingsPage({
                     )}
 
                     {profileSectionTab === 'appearance' && (
-                      <div className="space-y-6">
+                      <div className="space-y-7">
                         {/* Clean Media Rows */}
-                        <section className="space-y-2.5">
+                        <section className="space-y-3">
                           <h2 className="text-xs font-medium text-white/60">Media</h2>
 
                           <div className="rounded-xl border border-white/10 bg-white/[0.02] divide-y divide-white/[0.07]">
                             {/* Avatar Row */}
-                            <div className="p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                            <div className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3.5">
                               <div className="flex items-center gap-3">
                                 <AvatarMedia
                                   avatarUrl={draft.avatarUrl}
                                   avatarColor={draft.avatarColor}
                                   avatarCrop={draft.avatarCrop}
-                                  sizeClass="w-10 h-10 shrink-0"
+                                  sizeClass="w-11 h-11 sm:w-10 sm:h-10 shrink-0"
                                   logoClass="w-5 h-5"
                                 />
                                 <div>
@@ -2014,14 +2051,14 @@ export function SettingsPage({
                                 <button
                                   type="button"
                                   onClick={() => avatarInputRef.current?.click()}
-                                  className="h-8 px-3 rounded-lg bg-white/[0.08] hover:bg-white/[0.14] border border-white/10 text-xs font-medium text-white cursor-pointer whitespace-nowrap"
+                                  className="h-10 sm:h-8 px-3.5 sm:px-3 rounded-lg bg-white/[0.08] hover:bg-white/[0.14] border border-white/10 text-xs font-medium text-white cursor-pointer whitespace-nowrap"
                                 >
                                   Upload
                                 </button>
                                 <button
                                   type="button"
                                   onClick={() => setProfileImageSearchKind('avatar')}
-                                  className="h-8 px-3 rounded-lg bg-white/[0.04] hover:bg-white/[0.1] border border-white/10 text-xs font-medium text-white/85 inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                                  className="h-10 sm:h-8 px-3.5 sm:px-3 rounded-lg bg-white/[0.04] hover:bg-white/[0.1] border border-white/10 text-xs font-medium text-white/85 inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
                                 >
                                   <Globe className="w-3.5 h-3.5 text-white/65" />
                                   <span>Search</span>
@@ -2030,7 +2067,7 @@ export function SettingsPage({
                                   <button
                                     type="button"
                                     onClick={() => handleRemoveMediaImmediate('avatar')}
-                                    className="h-8 px-2.5 rounded-lg text-xs text-white/55 hover:text-white cursor-pointer"
+                                    className="h-10 sm:h-8 px-3 sm:px-2.5 rounded-lg text-xs text-white/55 hover:text-white cursor-pointer"
                                   >
                                     Remove
                                   </button>
@@ -2039,8 +2076,8 @@ export function SettingsPage({
                             </div>
 
                             {/* Banner Row */}
-                            <div className="p-3.5 space-y-3">
-                              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                            <div className="p-4 space-y-3.5">
+                              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3.5">
                                 <div className="flex items-center gap-3">
                                   <div
                                     className="w-14 h-10 rounded-md border border-white/12 overflow-hidden shrink-0"
@@ -2062,14 +2099,14 @@ export function SettingsPage({
                                   <button
                                     type="button"
                                     onClick={() => bannerInputRef.current?.click()}
-                                    className="h-8 px-3 rounded-lg bg-white/[0.08] hover:bg-white/[0.14] border border-white/10 text-xs font-medium text-white cursor-pointer whitespace-nowrap"
+                                    className="h-10 sm:h-8 px-3.5 sm:px-3 rounded-lg bg-white/[0.08] hover:bg-white/[0.14] border border-white/10 text-xs font-medium text-white cursor-pointer whitespace-nowrap"
                                   >
                                     Upload
                                   </button>
                                   <button
                                     type="button"
                                     onClick={() => setProfileImageSearchKind('banner')}
-                                    className="h-8 px-3 rounded-lg bg-white/[0.04] hover:bg-white/[0.1] border border-white/10 text-xs font-medium text-white/85 inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                                    className="h-10 sm:h-8 px-3.5 sm:px-3 rounded-lg bg-white/[0.04] hover:bg-white/[0.1] border border-white/10 text-xs font-medium text-white/85 inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
                                   >
                                     <Globe className="w-3.5 h-3.5 text-white/65" />
                                     <span>Search</span>
@@ -2078,7 +2115,7 @@ export function SettingsPage({
                                     <button
                                       type="button"
                                       onClick={() => handleRemoveMediaImmediate('banner')}
-                                      className="h-8 px-2.5 rounded-lg text-xs text-white/55 hover:text-white cursor-pointer"
+                                      className="h-10 sm:h-8 px-3 sm:px-2.5 rounded-lg text-xs text-white/55 hover:text-white cursor-pointer"
                                     >
                                       Remove
                                     </button>
@@ -2086,7 +2123,7 @@ export function SettingsPage({
                                 </div>
                               </div>
 
-                              <div className="flex items-center gap-2 flex-wrap">
+                              <div className="flex items-center gap-2.5 sm:gap-2 flex-wrap pt-0.5">
                                 {AVATAR_COLORS.map((color) => {
                                   const active = draft.bannerColor === color && !draft.bannerUrl;
                                   return (
@@ -2102,7 +2139,7 @@ export function SettingsPage({
                                           bannerCrop: { ...DEFAULT_CROP },
                                         })
                                       }
-                                      className={`w-6 h-6 rounded-md cursor-pointer transition-transform hover:scale-105 ${
+                                      className={`w-8 h-8 sm:w-6 sm:h-6 rounded-lg sm:rounded-md cursor-pointer transition-transform hover:scale-105 ${
                                         active
                                           ? 'ring-2 ring-white ring-offset-2 ring-offset-[#111111]'
                                           : ''
@@ -2115,8 +2152,8 @@ export function SettingsPage({
                             </div>
 
                             {/* Backdrop Row */}
-                            <div className="p-3.5 space-y-3">
-                              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                            <div className="p-4 space-y-3.5">
+                              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3.5">
                                 <div className="flex items-center gap-3">
                                   <div
                                     className="w-14 h-10 rounded-md border border-white/12 bg-white/[0.04] overflow-hidden shrink-0"
@@ -2139,14 +2176,14 @@ export function SettingsPage({
                                   <button
                                     type="button"
                                     onClick={() => profileBgInputRef.current?.click()}
-                                    className="h-8 px-3 rounded-lg bg-white/[0.08] hover:bg-white/[0.14] border border-white/10 text-xs font-medium text-white cursor-pointer whitespace-nowrap"
+                                    className="h-10 sm:h-8 px-3.5 sm:px-3 rounded-lg bg-white/[0.08] hover:bg-white/[0.14] border border-white/10 text-xs font-medium text-white cursor-pointer whitespace-nowrap"
                                   >
                                     Upload
                                   </button>
                                   <button
                                     type="button"
                                     onClick={() => setProfileImageSearchKind('profile-bg')}
-                                    className="h-8 px-3 rounded-lg bg-white/[0.04] hover:bg-white/[0.1] border border-white/10 text-xs font-medium text-white/85 inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                                    className="h-10 sm:h-8 px-3.5 sm:px-3 rounded-lg bg-white/[0.04] hover:bg-white/[0.1] border border-white/10 text-xs font-medium text-white/85 inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
                                   >
                                     <Globe className="w-3.5 h-3.5 text-white/65" />
                                     <span>Search</span>
@@ -2157,7 +2194,7 @@ export function SettingsPage({
                                       onClick={() =>
                                         handleRemoveMediaImmediate('profile-bg')
                                       }
-                                      className="h-8 px-2.5 rounded-lg text-xs text-white/55 hover:text-white cursor-pointer"
+                                      className="h-10 sm:h-8 px-3 sm:px-2.5 rounded-lg text-xs text-white/55 hover:text-white cursor-pointer"
                                     >
                                       Remove
                                     </button>
@@ -2186,7 +2223,7 @@ export function SettingsPage({
                         </section>
 
                         {/* Profile Music */}
-                        <section className="border-t border-white/[0.08] pt-5 space-y-3">
+                        <section className="border-t border-white/[0.08] pt-6 space-y-3.5">
                           <div className="flex items-center justify-between gap-2">
                             <span className="text-xs font-medium text-white/60 inline-flex items-center gap-1.5">
                               <Music2 className="w-3.5 h-3.5 text-white/75" />
@@ -2203,14 +2240,14 @@ export function SettingsPage({
                                     profileMusicArtist: '',
                                   }))
                                 }
-                                className="text-xs text-white/55 hover:text-white cursor-pointer"
+                                className="h-8 px-2 text-xs text-white/55 hover:text-white cursor-pointer"
                               >
                                 Remove Track
                               </button>
                             )}
                           </div>
 
-                          <div className="rounded-xl border border-white/10 bg-white/[0.02] p-3.5 space-y-3">
+                          <div className="rounded-xl border border-white/10 bg-white/[0.02] p-4 space-y-4">
                             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                               <div className="min-w-0">
                                 <p className="text-sm font-medium text-white truncate">
@@ -2237,7 +2274,7 @@ export function SettingsPage({
                                   type="button"
                                   disabled={musicUploading}
                                   onClick={() => musicInputRef.current?.click()}
-                                  className="h-8 px-3 rounded-lg bg-white/[0.08] hover:bg-white/[0.14] border border-white/10 text-xs font-medium text-white inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                                  className="h-10 sm:h-8 px-3.5 sm:px-3 rounded-lg bg-white/[0.08] hover:bg-white/[0.14] border border-white/10 text-xs font-medium text-white inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                                 >
                                   <Upload className="w-3.5 h-3.5" />
                                   <span>
@@ -2267,11 +2304,11 @@ export function SettingsPage({
                                   }))
                                 }
                                 placeholder="https://.../track.mp3"
-                                className="w-full h-9 px-3 rounded-lg discord-glass-input border text-xs text-white placeholder:text-white/35 focus:outline-none focus:border-white/40"
+                                className="w-full h-11 sm:h-9 px-3 rounded-lg discord-glass-input border text-[16px] sm:text-xs text-white placeholder:text-white/35 focus:outline-none focus:border-white/40"
                               />
                             </div>
 
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                               <div className="space-y-1.5">
                                 <label
                                   htmlFor="profile-music-title"
@@ -2291,7 +2328,7 @@ export function SettingsPage({
                                     }))
                                   }
                                   placeholder="Song title"
-                                  className="w-full h-9 px-3 rounded-lg discord-glass-input border text-xs text-white placeholder:text-white/35 focus:outline-none focus:border-white/40"
+                                  className="w-full h-11 sm:h-9 px-3 rounded-lg discord-glass-input border text-[16px] sm:text-xs text-white placeholder:text-white/35 focus:outline-none focus:border-white/40"
                                 />
                               </div>
 
@@ -2314,7 +2351,7 @@ export function SettingsPage({
                                     }))
                                   }
                                   placeholder="Artist name"
-                                  className="w-full h-9 px-3 rounded-lg discord-glass-input border text-xs text-white placeholder:text-white/35 focus:outline-none focus:border-white/40"
+                                  className="w-full h-11 sm:h-9 px-3 rounded-lg discord-glass-input border text-[16px] sm:text-xs text-white placeholder:text-white/35 focus:outline-none focus:border-white/40"
                                 />
                               </div>
                             </div>
@@ -2346,7 +2383,7 @@ export function SettingsPage({
                                       profileMusicAutoplay: !prev.profileMusicAutoplay,
                                     }))
                                   }
-                                  className={`px-3 py-1 rounded-md text-xs font-semibold cursor-pointer ${
+                                  className={`h-10 sm:h-8 px-4 sm:px-3 rounded-lg sm:rounded-md text-xs font-semibold cursor-pointer ${
                                     draft.profileMusicAutoplay
                                       ? 'bg-white text-black'
                                       : 'bg-white/10 text-white/60 hover:text-white'
@@ -2360,7 +2397,7 @@ export function SettingsPage({
                         </section>
 
                         {/* Two-Tone Profile Theme */}
-                        <section className="border-t border-white/[0.08] pt-5 space-y-3">
+                        <section className="border-t border-white/[0.08] pt-6 space-y-3.5">
                           <div className="flex items-center justify-between gap-2">
                             <span className="text-xs font-medium text-white/60">
                               Card Theme
@@ -2369,14 +2406,14 @@ export function SettingsPage({
                               <button
                                 type="button"
                                 onClick={() => setDraft({ ...draft, profileTheme: null })}
-                                className="text-xs text-white/55 hover:text-white cursor-pointer"
+                                className="h-8 px-2 text-xs text-white/55 hover:text-white cursor-pointer"
                               >
                                 Reset
                               </button>
                             )}
                           </div>
 
-                          <div className="flex flex-wrap gap-1.5">
+                          <div className="flex flex-wrap gap-2">
                             {USER_PROFILE_THEME_PRESETS.map((preset) => {
                               const active =
                                 draft.profileTheme?.presetId === preset.id ||
@@ -2400,7 +2437,7 @@ export function SettingsPage({
                                       },
                                     })
                                   }
-                                  className={`flex items-center gap-2 px-2.5 py-1.5 rounded-lg border text-xs font-medium transition-colors cursor-pointer ${
+                                  className={`min-h-[42px] sm:min-h-0 flex items-center gap-2 px-3 sm:px-2.5 py-2 sm:py-1.5 rounded-lg border text-xs font-medium transition-colors cursor-pointer ${
                                     active
                                       ? 'border-white/60 bg-white/[0.12] text-white'
                                       : 'border-white/10 bg-white/[0.02] text-white/65 hover:border-white/30 hover:text-white'
@@ -2484,12 +2521,12 @@ export function SettingsPage({
                     )}
 
                     {profileSectionTab === 'status-badges' && (
-                      <div className="space-y-6">
-                        <section className="space-y-3">
+                      <div className="space-y-7">
+                        <section className="space-y-3.5">
                           <span className="block text-xs font-medium text-white/60">
                             Online Status
                           </span>
-                          <div className="grid grid-cols-2 gap-2">
+                          <div className="grid grid-cols-2 gap-2.5">
                             {USER_STATUS_OPTIONS.map((opt) => {
                               const selected = normalizeUserStatus(draft.status) === opt.id;
                               return (
@@ -2497,7 +2534,7 @@ export function SettingsPage({
                                   key={opt.id}
                                   type="button"
                                   onClick={() => setDraft({ ...draft, status: opt.id })}
-                                  className={`px-3 py-2.5 rounded-lg border text-left flex items-center gap-2.5 transition-colors cursor-pointer ${
+                                  className={`min-h-[46px] px-3.5 py-3 rounded-xl border text-left flex items-center gap-2.5 transition-colors cursor-pointer ${
                                     selected
                                       ? 'bg-white/[0.12] border-white/45 text-white'
                                       : 'bg-white/[0.02] border-white/10 text-white/70 hover:text-white hover:border-white/25'
@@ -2536,7 +2573,7 @@ export function SettingsPage({
                                 }
                                 aria-label="Custom status emoji"
                                 placeholder="😊"
-                                className="w-11 h-10 px-2 rounded-lg discord-glass-input text-center text-[16px] sm:text-sm text-white placeholder:text-white/30 focus:outline-none focus:border-white/45"
+                                className="w-12 h-11 sm:h-10 px-2 rounded-lg discord-glass-input text-center text-[16px] sm:text-sm text-white placeholder:text-white/30 focus:outline-none focus:border-white/45"
                               />
                               <input
                                 id="profile-custom-status"
@@ -2547,7 +2584,7 @@ export function SettingsPage({
                                   setDraft({ ...draft, customStatusText: e.target.value })
                                 }
                                 placeholder="Set a status..."
-                                className="flex-1 min-w-0 h-10 px-3 rounded-lg discord-glass-input text-[16px] sm:text-sm text-white placeholder:text-white/35 focus:outline-none focus:border-white/45 transition-colors"
+                                className="flex-1 min-w-0 h-11 sm:h-10 px-3 rounded-lg discord-glass-input text-[16px] sm:text-sm text-white placeholder:text-white/35 focus:outline-none focus:border-white/45 transition-colors"
                               />
                               {(draft.customStatusText || draft.customStatusEmoji) && (
                                 <button
@@ -2560,7 +2597,7 @@ export function SettingsPage({
                                     })
                                   }
                                   aria-label="Clear custom status"
-                                  className="h-10 px-3 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-xs text-white/75 hover:text-white cursor-pointer"
+                                  className="h-11 sm:h-10 px-3.5 sm:px-3 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-xs text-white/75 hover:text-white cursor-pointer"
                                 >
                                   Clear
                                 </button>
@@ -2569,7 +2606,7 @@ export function SettingsPage({
                           </div>
                         </section>
 
-                        <section className="border-t border-white/[0.08] pt-5 space-y-2.5">
+                        <section className="border-t border-white/[0.08] pt-6 space-y-3">
                           <div className="flex items-center justify-between gap-2">
                             <span className="text-xs font-medium text-white/60">
                               Badges
@@ -2624,7 +2661,7 @@ export function SettingsPage({
                                         };
                                       })
                                     }
-                                    className={`px-3 py-1.5 rounded-lg border text-xs font-medium inline-flex items-center gap-2 transition-colors ${
+                                    className={`min-h-[42px] sm:min-h-0 px-3.5 sm:px-3 py-2 sm:py-1.5 rounded-lg border text-xs font-medium inline-flex items-center gap-2 transition-colors ${
                                       atLimit
                                         ? 'opacity-40 cursor-not-allowed border-white/10 bg-white/[0.02] text-white/50'
                                         : isEquipped
@@ -2971,7 +3008,7 @@ export function SettingsPage({
                                 await unblockUser(user, bp.id);
                                 setUnblockingId(null);
                               }}
-                              className="h-8 px-3 rounded-lg bg-white/[0.08] hover:bg-white text-xs font-semibold text-white hover:text-black border border-white/15 transition-colors cursor-pointer disabled:opacity-50"
+                              className="h-10 sm:h-8 px-3.5 sm:px-3 rounded-lg bg-white/[0.08] hover:bg-white text-xs font-semibold text-white hover:text-black border border-white/15 transition-colors cursor-pointer disabled:opacity-50"
                             >
                               {unblockingId === bp.id ? 'Unblocking...' : 'Unblock'}
                             </button>
@@ -3002,14 +3039,14 @@ export function SettingsPage({
                   <button
                     type="button"
                     onClick={() => setAddAccountOpen(true)}
-                    className="mac-glass-button glass-sheen-layer px-4 py-2 rounded-xl text-xs font-semibold text-white inline-flex items-center gap-2 cursor-pointer"
+                    className="mac-glass-button glass-sheen-layer h-10 sm:h-9 px-4 rounded-xl text-xs font-semibold text-white inline-flex items-center gap-2 cursor-pointer"
                   >
                     <UserPlus className="w-4 h-4" />
                     <span>Add Account</span>
                   </button>
                 </div>
 
-                <div className="space-y-2.5">
+                <div className="space-y-3">
                   {savedAccounts.map((acc) => {
                     const isActive = acc.id === user.id;
                     const deco = getAvatarDecorationById(acc.avatarDecorationId);
@@ -3018,7 +3055,7 @@ export function SettingsPage({
                     return (
                       <div
                         key={acc.id}
-                        className={`mac-glass-subtle rounded-xl border p-3.5 flex items-center justify-between gap-3 transition-colors ${
+                        className={`mac-glass-subtle rounded-xl border p-4 flex flex-wrap items-center justify-between gap-3 transition-colors ${
                           isActive
                             ? 'border-white/50 bg-white/[0.11]'
                             : 'border-white/12 hover:border-white/30'
@@ -3059,7 +3096,7 @@ export function SettingsPage({
                             <button
                               type="button"
                               onClick={() => onSwitchAccount(acc.id)}
-                              className="mac-glass-button glass-sheen-layer px-3.5 py-1.5 rounded-lg text-xs font-semibold text-white cursor-pointer"
+                              className="mac-glass-button glass-sheen-layer h-10 sm:h-8 px-4 sm:px-3.5 rounded-lg text-xs font-semibold text-white cursor-pointer"
                             >
                               Switch
                             </button>
@@ -3070,7 +3107,7 @@ export function SettingsPage({
                               onClick={() => onRemoveAccount(acc.id)}
                               title={isActive ? 'Log out of this account' : 'Remove account'}
                               aria-label={`Log out ${acc.username}`}
-                              className="w-8 h-8 rounded-lg flex items-center justify-center text-white/50 hover:text-rose-300 hover:bg-rose-500/15 transition-colors cursor-pointer"
+                              className="w-10 h-10 sm:w-8 sm:h-8 rounded-lg flex items-center justify-center text-white/50 hover:text-rose-300 hover:bg-rose-500/15 transition-colors cursor-pointer"
                             >
                               <LogOut className="w-4 h-4" />
                             </button>
@@ -3092,11 +3129,11 @@ export function SettingsPage({
                   Avatar Decorations
                 </h1>
 
-                <div className="mb-6 inline-flex items-center gap-1 p-1 rounded-xl bg-black/40 border border-white/12">
+                <div className="mb-6 flex flex-wrap items-center justify-center gap-1.5 p-1.5 rounded-xl bg-black/40 border border-white/12 max-w-full">
                   <button
                     type="button"
                     onClick={() => switchVitroFilter('all')}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer tabular-nums ${
+                    className={`min-h-[40px] sm:min-h-0 px-3.5 sm:px-3 py-2 sm:py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer tabular-nums ${
                       vitroFilter === 'all'
                         ? 'bg-white/[0.15] text-white'
                         : 'text-white/55 hover:text-white'
@@ -3107,7 +3144,7 @@ export function SettingsPage({
                   <button
                     type="button"
                     onClick={() => switchVitroFilter('christmas')}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer tabular-nums ${
+                    className={`min-h-[40px] sm:min-h-0 px-3.5 sm:px-3 py-2 sm:py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer tabular-nums ${
                       vitroFilter === 'christmas'
                         ? 'bg-white/[0.16] border border-white/40 text-white'
                         : 'text-white/60 hover:text-white'
@@ -3373,7 +3410,7 @@ export function SettingsPage({
                           setPreviewEffectIndex(0);
                         }}
                         placeholder={`Search ${PROFILE_EFFECTS.length} profile effects...`}
-                        className="w-full h-9 pl-8 pr-8 rounded-lg discord-glass-input border text-xs text-white placeholder:text-white/35 focus:outline-none focus:border-white/40"
+                        className="w-full h-11 sm:h-9 pl-8 pr-8 rounded-lg discord-glass-input border text-[16px] sm:text-xs text-white placeholder:text-white/35 focus:outline-none focus:border-white/40"
                       />
                       {effectSearchQuery && (
                         <button
@@ -3396,7 +3433,7 @@ export function SettingsPage({
                         setPreviewEffectIndex(0);
                       }}
                       aria-label="Filter profile effects by category"
-                      className="h-9 px-3 rounded-lg discord-glass-input border text-xs text-white focus:outline-none focus:border-white/40 sm:w-52 cursor-pointer"
+                      className="h-11 sm:h-9 px-3 rounded-lg discord-glass-input border text-[16px] sm:text-xs text-white focus:outline-none focus:border-white/40 sm:w-52 cursor-pointer"
                     >
                       <option value="all" className="bg-[#111214] text-white">
                         All Categories ({PROFILE_EFFECTS.length})
@@ -3675,7 +3712,7 @@ export function SettingsPage({
                             setPreviewNameplateIndex(0);
                           }}
                           placeholder={`Search ${NAMEPLATES.length} nameplates...`}
-                          className="w-full h-9 pl-8 pr-8 rounded-lg discord-glass-input border text-xs text-white placeholder:text-white/35 focus:outline-none focus:border-white/40"
+                          className="w-full h-11 sm:h-9 pl-8 pr-8 rounded-lg discord-glass-input border text-[16px] sm:text-xs text-white placeholder:text-white/35 focus:outline-none focus:border-white/40"
                         />
                         {nameplateSearchQuery && (
                           <button
@@ -3698,7 +3735,7 @@ export function SettingsPage({
                           setPreviewNameplateIndex(0);
                         }}
                         aria-label="Filter nameplates by category"
-                        className="h-9 px-3 rounded-lg discord-glass-input border text-xs text-white focus:outline-none focus:border-white/40 sm:w-52 cursor-pointer"
+                        className="h-11 sm:h-9 px-3 rounded-lg discord-glass-input border text-[16px] sm:text-xs text-white focus:outline-none focus:border-white/40 sm:w-52 cursor-pointer"
                       >
                         <option value="all" className="bg-[#111214] text-white">
                           All Categories ({NAMEPLATES.length})
@@ -3825,11 +3862,11 @@ export function SettingsPage({
                   Profile Frames
                 </h1>
 
-                <div className="mb-4 inline-flex items-center gap-1 p-1 rounded-xl bg-black/40 border border-white/12">
+                <div className="mb-4 flex flex-wrap items-center justify-center gap-1.5 p-1.5 rounded-xl bg-black/40 border border-white/12 max-w-full">
                   <button
                     type="button"
                     onClick={() => switchVitroFilter('all')}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer tabular-nums ${
+                    className={`min-h-[40px] sm:min-h-0 px-3.5 sm:px-3 py-2 sm:py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer tabular-nums ${
                       vitroFilter === 'all'
                         ? 'bg-white/[0.15] text-white'
                         : 'text-white/55 hover:text-white'
@@ -3840,7 +3877,7 @@ export function SettingsPage({
                   <button
                     type="button"
                     onClick={() => switchVitroFilter('christmas')}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer tabular-nums ${
+                    className={`min-h-[40px] sm:min-h-0 px-3.5 sm:px-3 py-2 sm:py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer tabular-nums ${
                       vitroFilter === 'christmas'
                         ? 'bg-white/[0.16] border border-white/40 text-white'
                         : 'text-white/60 hover:text-white'
@@ -4017,14 +4054,14 @@ export function SettingsPage({
                 </p>
 
                 {/* Open vs Close Animations Switcher */}
-                <div className="mb-3 inline-flex items-center gap-1 p-1 rounded-xl bg-black/50 border border-white/15">
+                <div className="mb-3 flex flex-wrap items-center justify-center gap-1.5 p-1.5 rounded-xl bg-black/50 border border-white/15 max-w-full">
                   <button
                     type="button"
                     onClick={() => {
                       setAnimationTargetTab('open');
                       setAnimationReplayNonce((n) => n + 1);
                     }}
-                    className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                    className={`min-h-[40px] sm:min-h-0 px-3.5 py-2 sm:py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
                       animationTargetTab === 'open'
                         ? 'bg-white text-black shadow-sm'
                         : 'text-white/65 hover:text-white'
@@ -4038,7 +4075,7 @@ export function SettingsPage({
                       setAnimationTargetTab('close');
                       setClosePreviewVisible(true);
                     }}
-                    className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                    className={`min-h-[40px] sm:min-h-0 px-3.5 py-2 sm:py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
                       animationTargetTab === 'close'
                         ? 'bg-white text-black shadow-sm'
                         : 'text-white/65 hover:text-white'
@@ -4686,7 +4723,7 @@ export function SettingsPage({
                 transition={{ type: 'spring', stiffness: 420, damping: 28 }}
                 className="fixed bottom-[max(1rem,env(safe-area-inset-bottom))] sm:bottom-5 inset-x-0 z-40 px-3 sm:px-4 flex justify-center pointer-events-none"
               >
-                <div className="pointer-events-auto discord-glass-popover w-full max-w-[600px] rounded-xl px-4 py-2.5 flex items-center justify-between gap-3">
+                <div className="pointer-events-auto discord-glass-popover w-full max-w-[600px] rounded-xl px-4 py-3 sm:py-2.5 flex flex-wrap sm:flex-nowrap items-center justify-between gap-3">
                   <div className="min-w-0">
                     <p className="text-xs sm:text-sm font-medium text-white truncate">
                       Unsaved changes
@@ -4696,11 +4733,11 @@ export function SettingsPage({
                     )}
                   </div>
 
-                  <div className="flex items-center gap-2 shrink-0">
+                  <div className="flex items-center gap-2 shrink-0 ml-auto">
                     <button
                       type="button"
                       onClick={handleReset}
-                      className="h-8 px-3 rounded-lg text-xs font-medium text-white/70 hover:text-white cursor-pointer whitespace-nowrap"
+                      className="h-10 sm:h-8 px-3.5 sm:px-3 rounded-lg text-xs font-medium text-white/70 hover:text-white cursor-pointer whitespace-nowrap"
                     >
                       Reset
                     </button>
@@ -4708,7 +4745,7 @@ export function SettingsPage({
                       type="button"
                       onClick={handleSave}
                       disabled={saving}
-                      className="h-8 px-4 rounded-lg text-xs font-semibold text-black bg-white hover:bg-neutral-200 transition-colors cursor-pointer disabled:opacity-60 whitespace-nowrap"
+                      className="h-10 sm:h-8 px-4 rounded-lg text-xs font-semibold text-black bg-white hover:bg-neutral-200 transition-colors cursor-pointer disabled:opacity-60 whitespace-nowrap"
                     >
                       {saving ? 'Saving...' : 'Save'}
                     </button>

@@ -417,7 +417,7 @@ export function ActivityInboxPopover({
             </div>
 
             {/* Filter Tabs */}
-            <div className="px-3 py-2 border-b border-white/[0.07] flex items-center gap-1 overflow-x-auto no-scrollbar shrink-0">
+            <div className="px-3 py-2 border-b border-white/[0.07] flex flex-wrap items-center gap-1.5 sm:gap-1 shrink-0">
               {(
                 [
                   { id: 'all' as InboxFilterTab, label: 'All' },
@@ -444,7 +444,7 @@ export function ActivityInboxPopover({
                     key={item.id}
                     type="button"
                     onClick={() => setTab(item.id)}
-                    className={`h-7 px-2.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                    className={`h-8 sm:h-7 px-2.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                       active
                         ? 'bg-white text-black'
                         : 'text-white/65 hover:text-white hover:bg-white/[0.08]'

@@ -248,14 +248,14 @@ export function MyAccountSettingsTab({
             <button
               type="button"
               onClick={() => onEditProfile('identity')}
-              className="h-9 px-4 rounded-lg bg-white text-black hover:bg-neutral-200 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="h-10 sm:h-9 w-full sm:w-auto px-4 rounded-lg bg-white text-black hover:bg-neutral-200 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               Edit Profile
             </button>
           </div>
 
           <div className="divide-y divide-white/[0.07]">
-            <div className="py-3 flex items-center justify-between gap-4">
+            <div className="py-4 sm:py-3 flex items-center justify-between gap-4">
               <div className="min-w-0">
                 <p className="text-xs text-white/45">Display Name</p>
                 <p className="text-sm font-medium text-white truncate mt-0.5">
@@ -265,13 +265,13 @@ export function MyAccountSettingsTab({
               <button
                 type="button"
                 onClick={() => onEditProfile('identity')}
-                className="h-8 px-3 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] text-xs font-medium text-white/85 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                className="h-10 sm:h-8 px-3.5 sm:px-3 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] text-xs font-medium text-white/85 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
                 Edit
               </button>
             </div>
 
-            <div className="py-3 flex items-center justify-between gap-4">
+            <div className="py-4 sm:py-3 flex items-center justify-between gap-4">
               <div className="min-w-0">
                 <p className="text-xs text-white/45">Username</p>
                 <p className="text-sm font-medium text-white truncate mt-0.5">
@@ -281,13 +281,13 @@ export function MyAccountSettingsTab({
               <button
                 type="button"
                 onClick={() => onEditProfile('identity')}
-                className="h-8 px-3 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] text-xs font-medium text-white/85 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                className="h-10 sm:h-8 px-3.5 sm:px-3 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] text-xs font-medium text-white/85 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
                 Edit
               </button>
             </div>
 
-            <div className="py-3 flex items-center justify-between gap-4">
+            <div className="py-4 sm:py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
               <div className="min-w-0">
                 <p className="text-xs text-white/45">Email</p>
                 <p className="text-sm font-medium text-white truncate mt-0.5">
@@ -303,7 +303,7 @@ export function MyAccountSettingsTab({
                   <button
                     type="button"
                     onClick={() => setShowEmail((prev) => !prev)}
-                    className="h-8 px-3 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] text-xs font-medium text-white/85 inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                    className="h-10 sm:h-8 px-3.5 sm:px-3 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] text-xs font-medium text-white/85 inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                   >
                     {showEmail ? (
                       <>
@@ -321,14 +321,14 @@ export function MyAccountSettingsTab({
                 <button
                   type="button"
                   onClick={openEmailModal}
-                  className="h-8 px-3 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] text-xs font-medium text-white/85 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  className="h-10 sm:h-8 px-3.5 sm:px-3 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] text-xs font-medium text-white/85 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   Change
                 </button>
               </div>
             </div>
 
-            <div className="pt-3 flex items-center justify-between gap-4">
+            <div className="pt-4 sm:pt-3 flex items-center justify-between gap-4">
               <div className="min-w-0">
                 <p className="text-xs text-white/45">Status</p>
                 <div className="flex items-center gap-2 mt-0.5">
@@ -346,7 +346,7 @@ export function MyAccountSettingsTab({
               <button
                 type="button"
                 onClick={() => onEditProfile('status-badges')}
-                className="h-8 px-3 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] text-xs font-medium text-white/85 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                className="h-10 sm:h-8 px-3.5 sm:px-3 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] text-xs font-medium text-white/85 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
                 Change
               </button>
@@ -360,12 +360,12 @@ export function MyAccountSettingsTab({
         <h2 className="text-xs font-medium text-white/55">Password &amp; Security</h2>
 
         <div className="rounded-xl border border-white/10 bg-white/[0.02] divide-y divide-white/[0.07]">
-          <div className="px-4 py-3.5 flex items-center justify-between gap-4">
+          <div className="px-4 py-4 sm:py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 sm:gap-4">
             <div className="flex items-center gap-3 min-w-0">
               <KeyRound className="w-4 h-4 text-white/65 shrink-0" />
               <div className="min-w-0">
                 <p className="text-sm font-medium text-white">Password</p>
-                <p className="text-xs text-white/45 truncate">
+                <p className="text-xs text-white/45">
                   Verify your current password to set a new one
                 </p>
               </div>
@@ -373,7 +373,7 @@ export function MyAccountSettingsTab({
             <button
               type="button"
               onClick={openPasswordModal}
-              className="h-8 px-3.5 rounded-lg bg-white text-black hover:bg-neutral-200 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="h-10 sm:h-8 w-full sm:w-auto px-4 sm:px-3.5 rounded-lg bg-white text-black hover:bg-neutral-200 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               Change Password
             </button>
@@ -389,7 +389,7 @@ export function MyAccountSettingsTab({
           <button
             type="button"
             onClick={onOpenNameStyles}
-            className="w-full px-4 py-3 flex items-center justify-between gap-4 text-left hover:bg-white/[0.04] transition-colors cursor-pointer"
+            className="w-full min-h-[56px] px-4 py-3.5 sm:py-3 flex items-center justify-between gap-4 text-left hover:bg-white/[0.04] transition-colors cursor-pointer"
           >
             <div className="flex items-center gap-3 min-w-0">
               <Palette className="w-4 h-4 text-white/65 shrink-0" />
@@ -406,7 +406,7 @@ export function MyAccountSettingsTab({
           <button
             type="button"
             onClick={() => onEditProfile('appearance')}
-            className="w-full px-4 py-3 flex items-center justify-between gap-4 text-left hover:bg-white/[0.04] transition-colors cursor-pointer"
+            className="w-full min-h-[56px] px-4 py-3.5 sm:py-3 flex items-center justify-between gap-4 text-left hover:bg-white/[0.04] transition-colors cursor-pointer"
           >
             <div className="flex items-center gap-3 min-w-0">
               <UserCog className="w-4 h-4 text-white/65 shrink-0" />
@@ -423,7 +423,7 @@ export function MyAccountSettingsTab({
           <button
             type="button"
             onClick={onOpenDecorations}
-            className="w-full px-4 py-3 flex items-center justify-between gap-4 text-left hover:bg-white/[0.04] transition-colors cursor-pointer"
+            className="w-full min-h-[56px] px-4 py-3.5 sm:py-3 flex items-center justify-between gap-4 text-left hover:bg-white/[0.04] transition-colors cursor-pointer"
           >
             <div className="flex items-center gap-3 min-w-0">
               <Layers className="w-4 h-4 text-white/65 shrink-0" />
@@ -440,11 +440,11 @@ export function MyAccountSettingsTab({
       </section>
 
       {/* Session */}
-      <section className="border-t border-white/[0.08] pt-5 flex flex-wrap items-center gap-3">
+      <section className="border-t border-white/[0.08] pt-6 flex flex-wrap items-center gap-3">
         <button
           type="button"
           onClick={onOpenSwitchAccounts}
-          className="h-9 px-4 rounded-lg bg-white/[0.07] hover:bg-white/[0.13] border border-white/12 text-xs font-medium text-white inline-flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer tabular-nums"
+          className="h-11 sm:h-9 flex-1 sm:flex-initial px-4 rounded-lg bg-white/[0.07] hover:bg-white/[0.13] border border-white/12 text-xs font-medium text-white inline-flex items-center justify-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer tabular-nums"
         >
           <ArrowLeftRight className="w-3.5 h-3.5" />
           <span>Switch Accounts ({savedAccountsCount})</span>
@@ -453,7 +453,7 @@ export function MyAccountSettingsTab({
         <button
           type="button"
           onClick={onRequestLogout}
-          className="h-9 px-4 rounded-lg border border-rose-400/25 bg-rose-500/10 hover:bg-rose-500/20 text-xs font-medium text-rose-200 inline-flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          className="h-11 sm:h-9 flex-1 sm:flex-initial px-4 rounded-lg border border-rose-400/25 bg-rose-500/10 hover:bg-rose-500/20 text-xs font-medium text-rose-200 inline-flex items-center justify-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
         >
           <LogOut className="w-3.5 h-3.5" />
           <span>Log Out</span>
@@ -490,7 +490,7 @@ export function MyAccountSettingsTab({
                   disabled={emailSaving}
                   onClick={() => setEmailModalOpen(false)}
                   aria-label="Close modal"
-                  className="w-8 h-8 rounded-lg flex items-center justify-center text-white/55 hover:text-white hover:bg-white/[0.08] cursor-pointer"
+                  className="w-10 h-10 sm:w-8 sm:h-8 rounded-lg flex items-center justify-center text-white/55 hover:text-white hover:bg-white/[0.08] cursor-pointer"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -505,7 +505,7 @@ export function MyAccountSettingsTab({
                     value={newEmailInput}
                     onChange={(e) => setNewEmailInput(e.target.value)}
                     placeholder="you@example.com"
-                    className="w-full h-10 px-3 rounded-lg bg-black/50 border border-white/15 text-sm text-white placeholder:text-white/30 focus:outline-none focus:border-white/40"
+                    className="w-full h-11 sm:h-10 px-3 rounded-lg bg-black/50 border border-white/15 text-[16px] sm:text-sm text-white placeholder:text-white/30 focus:outline-none focus:border-white/40"
                   />
                 </label>
 
@@ -520,13 +520,13 @@ export function MyAccountSettingsTab({
                       value={emailCurrentPassword}
                       onChange={(e) => setEmailCurrentPassword(e.target.value)}
                       placeholder="Enter current password"
-                      className="w-full h-10 pl-3 pr-10 rounded-lg bg-black/50 border border-white/15 text-sm text-white placeholder:text-white/30 focus:outline-none focus:border-white/40"
+                      className="w-full h-11 sm:h-10 pl-3 pr-11 rounded-lg bg-black/50 border border-white/15 text-[16px] sm:text-sm text-white placeholder:text-white/30 focus:outline-none focus:border-white/40"
                     />
                     <button
                       type="button"
                       onClick={() => setShowEmailPw((v) => !v)}
                       aria-label={showEmailPw ? 'Hide password' : 'Show password'}
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-white/45 hover:text-white cursor-pointer"
+                      className="absolute right-1 top-1/2 -translate-y-1/2 w-9 h-9 flex items-center justify-center text-white/45 hover:text-white cursor-pointer"
                     >
                       {showEmailPw ? (
                         <EyeOff className="w-4 h-4" />
@@ -549,14 +549,14 @@ export function MyAccountSettingsTab({
                   type="button"
                   disabled={emailSaving}
                   onClick={() => setEmailModalOpen(false)}
-                  className="h-9 px-4 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] text-xs font-medium text-white/80 cursor-pointer"
+                  className="h-10 sm:h-9 px-4 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] text-xs font-medium text-white/80 cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={emailSaving}
-                  className="h-9 px-4 rounded-lg bg-white text-black hover:bg-neutral-200 disabled:opacity-50 text-xs font-semibold cursor-pointer"
+                  className="h-10 sm:h-9 px-4 rounded-lg bg-white text-black hover:bg-neutral-200 disabled:opacity-50 text-xs font-semibold cursor-pointer"
                 >
                   {emailSaving ? 'Saving...' : 'Save Email'}
                 </button>
@@ -596,7 +596,7 @@ export function MyAccountSettingsTab({
                   disabled={pwSaving}
                   onClick={() => setPasswordModalOpen(false)}
                   aria-label="Close modal"
-                  className="w-8 h-8 rounded-lg flex items-center justify-center text-white/55 hover:text-white hover:bg-white/[0.08] cursor-pointer"
+                  className="w-10 h-10 sm:w-8 sm:h-8 rounded-lg flex items-center justify-center text-white/55 hover:text-white hover:bg-white/[0.08] cursor-pointer"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -614,13 +614,13 @@ export function MyAccountSettingsTab({
                       value={pwCurrent}
                       onChange={(e) => setPwCurrent(e.target.value)}
                       placeholder="Enter current password"
-                      className="w-full h-10 pl-3 pr-10 rounded-lg bg-black/50 border border-white/15 text-sm text-white placeholder:text-white/30 focus:outline-none focus:border-white/40"
+                      className="w-full h-11 sm:h-10 pl-3 pr-11 rounded-lg bg-black/50 border border-white/15 text-[16px] sm:text-sm text-white placeholder:text-white/30 focus:outline-none focus:border-white/40"
                     />
                     <button
                       type="button"
                       onClick={() => setShowPwCurrent((v) => !v)}
                       aria-label={showPwCurrent ? 'Hide password' : 'Show password'}
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-white/45 hover:text-white cursor-pointer"
+                      className="absolute right-1 top-1/2 -translate-y-1/2 w-9 h-9 flex items-center justify-center text-white/45 hover:text-white cursor-pointer"
                     >
                       {showPwCurrent ? (
                         <EyeOff className="w-4 h-4" />
@@ -643,13 +643,13 @@ export function MyAccountSettingsTab({
                       value={pwNew}
                       onChange={(e) => setPwNew(e.target.value)}
                       placeholder="At least 4 characters"
-                      className="w-full h-10 pl-3 pr-10 rounded-lg bg-black/50 border border-white/15 text-sm text-white placeholder:text-white/30 focus:outline-none focus:border-white/40"
+                      className="w-full h-11 sm:h-10 pl-3 pr-11 rounded-lg bg-black/50 border border-white/15 text-[16px] sm:text-sm text-white placeholder:text-white/30 focus:outline-none focus:border-white/40"
                     />
                     <button
                       type="button"
                       onClick={() => setShowPwNew((v) => !v)}
                       aria-label={showPwNew ? 'Hide password' : 'Show password'}
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-white/45 hover:text-white cursor-pointer"
+                      className="absolute right-1 top-1/2 -translate-y-1/2 w-9 h-9 flex items-center justify-center text-white/45 hover:text-white cursor-pointer"
                     >
                       {showPwNew ? (
                         <EyeOff className="w-4 h-4" />
@@ -671,7 +671,7 @@ export function MyAccountSettingsTab({
                     value={pwConfirm}
                     onChange={(e) => setPwConfirm(e.target.value)}
                     placeholder="Re-enter new password"
-                    className="w-full h-10 px-3 rounded-lg bg-black/50 border border-white/15 text-sm text-white placeholder:text-white/30 focus:outline-none focus:border-white/40"
+                    className="w-full h-11 sm:h-10 px-3 rounded-lg bg-black/50 border border-white/15 text-[16px] sm:text-sm text-white placeholder:text-white/30 focus:outline-none focus:border-white/40"
                   />
                 </label>
               </div>
@@ -687,14 +687,14 @@ export function MyAccountSettingsTab({
                   type="button"
                   disabled={pwSaving}
                   onClick={() => setPasswordModalOpen(false)}
-                  className="h-9 px-4 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] text-xs font-medium text-white/80 cursor-pointer"
+                  className="h-10 sm:h-9 px-4 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] text-xs font-medium text-white/80 cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={pwSaving}
-                  className="h-9 px-4 rounded-lg bg-white text-black hover:bg-neutral-200 disabled:opacity-50 text-xs font-semibold cursor-pointer"
+                  className="h-10 sm:h-9 px-4 rounded-lg bg-white text-black hover:bg-neutral-200 disabled:opacity-50 text-xs font-semibold cursor-pointer"
                 >
                   {pwSaving ? 'Updating...' : 'Update Password'}
                 </button>

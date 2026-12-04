@@ -229,7 +229,7 @@ export function VerificationApplicationTab({ user }: { user: UserProfile }) {
               value={portfolioUrl}
               onChange={(e) => setPortfolioUrl(e.target.value)}
               placeholder="https://..."
-              className="w-full h-10 sm:h-9 px-3 rounded-lg discord-glass-input text-[16px] sm:text-sm text-white placeholder:text-white/35 focus:outline-none focus:border-white/45"
+              className="w-full h-11 sm:h-9 px-3 rounded-lg discord-glass-input text-[16px] sm:text-sm text-white placeholder:text-white/35 focus:outline-none focus:border-white/45"
             />
           </div>
 
@@ -237,7 +237,7 @@ export function VerificationApplicationTab({ user }: { user: UserProfile }) {
             <button
               type="submit"
               disabled={submitting || hasPending || reason.trim().length < 10}
-              className="mac-glass-button glass-sheen-layer px-5 py-2 rounded-xl text-xs font-semibold text-white inline-flex items-center gap-2 cursor-pointer disabled:opacity-45"
+              className="mac-glass-button glass-sheen-layer h-11 sm:h-9 w-full sm:w-auto px-5 rounded-xl text-xs font-semibold text-white inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-45"
             >
               <Send className="w-3.5 h-3.5" />
               <span>{submitting ? 'Submitting...' : 'Submit Verification Application'}</span>

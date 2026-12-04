@@ -107,7 +107,7 @@ export function AdminAccessoryApprovalsTab({
         </p>
       </div>
 
-      <div className="flex items-center gap-1 p-1 rounded-xl bg-black/40 border border-white/10 w-fit overflow-x-auto no-scrollbar">
+      <div className="grid grid-cols-2 sm:inline-flex sm:flex-wrap items-center gap-1 p-1 rounded-xl bg-black/40 border border-white/10 w-full sm:w-fit">
         {(
           [
             { id: 'pending', label: `Pending (${counts.pending})` },
@@ -120,7 +120,7 @@ export function AdminAccessoryApprovalsTab({
             key={tab.id}
             type="button"
             onClick={() => setStatusFilter(tab.id)}
-            className={`px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-colors cursor-pointer tabular-nums ${
+            className={`min-h-[38px] sm:min-h-0 px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap text-center transition-colors cursor-pointer tabular-nums ${
               statusFilter === tab.id
                 ? 'bg-white/[0.15] text-white'
                 : 'text-white/55 hover:text-white'
@@ -248,9 +248,9 @@ export function AdminAccessoryApprovalsTab({
                       disabled={busy}
                       onClick={() => handleDelete(item)}
                       aria-label={`Delete ${item.name}`}
-                      className="w-8 h-8 rounded-lg bg-white/[0.04] hover:bg-rose-500/20 border border-white/10 hover:border-rose-400/35 text-white/55 hover:text-rose-200 flex items-center justify-center cursor-pointer disabled:opacity-50"
+                      className="w-10 h-10 sm:w-8 sm:h-8 rounded-lg bg-white/[0.04] hover:bg-rose-500/20 border border-white/10 hover:border-rose-400/35 text-white/55 hover:text-rose-200 flex items-center justify-center cursor-pointer disabled:opacity-50"
                     >
-                      <Trash2 className="w-3.5 h-3.5" />
+                      <Trash2 className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
                     </button>
                   </div>
 
@@ -258,7 +258,7 @@ export function AdminAccessoryApprovalsTab({
                     <p className="text-xs text-white/70">{item.description}</p>
                   )}
 
-                  <div className="flex flex-col sm:flex-row gap-2">
+                  <div className="flex flex-col sm:flex-row gap-2.5 sm:gap-2">
                     <input
                       type="text"
                       maxLength={200}
@@ -270,7 +270,7 @@ export function AdminAccessoryApprovalsTab({
                         }))
                       }
                       placeholder="Optional review note..."
-                      className="flex-1 min-w-0 h-8 px-2.5 rounded-lg discord-glass-input border text-xs text-white placeholder:text-white/35 focus:outline-none focus:border-white/40"
+                      className="flex-1 min-w-0 h-10 sm:h-8 px-3 sm:px-2.5 rounded-lg discord-glass-input border text-[16px] sm:text-xs text-white placeholder:text-white/35 focus:outline-none focus:border-white/40"
                     />
 
                     <div className="flex items-center gap-2 shrink-0">
@@ -278,7 +278,7 @@ export function AdminAccessoryApprovalsTab({
                         type="button"
                         disabled={busy}
                         onClick={() => handleReview(item, 'approved')}
-                        className="h-8 px-3 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-xs font-semibold text-black inline-flex items-center gap-1 transition-colors cursor-pointer disabled:opacity-50"
+                        className="flex-1 sm:flex-initial justify-center h-10 sm:h-8 px-3.5 sm:px-3 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-xs font-semibold text-black inline-flex items-center gap-1 transition-colors cursor-pointer disabled:opacity-50"
                       >
                         <Check className="w-3.5 h-3.5" />
                         <span>Approve</span>
@@ -288,7 +288,7 @@ export function AdminAccessoryApprovalsTab({
                         type="button"
                         disabled={busy}
                         onClick={() => handleReview(item, 'declined')}
-                        className="h-8 px-3 rounded-lg bg-white/[0.08] hover:bg-rose-500/25 border border-white/15 hover:border-rose-400/40 text-xs font-semibold text-white inline-flex items-center gap-1 transition-colors cursor-pointer disabled:opacity-50"
+                        className="flex-1 sm:flex-initial justify-center h-10 sm:h-8 px-3.5 sm:px-3 rounded-lg bg-white/[0.08] hover:bg-rose-500/25 border border-white/15 hover:border-rose-400/40 text-xs font-semibold text-white inline-flex items-center gap-1 transition-colors cursor-pointer disabled:opacity-50"
                       >
                         <X className="w-3.5 h-3.5" />
                         <span>Decline</span>

@@ -165,7 +165,7 @@ export function ProfileGalleryEditor({
             type="button"
             disabled={uploading || remainingSlots <= 0}
             onClick={() => fileInputRef.current?.click()}
-            className="h-9 px-4 rounded-lg bg-white text-black hover:bg-neutral-200 disabled:opacity-45 disabled:cursor-not-allowed text-xs font-semibold inline-flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="h-11 sm:h-9 w-full sm:w-auto px-4 rounded-lg bg-white text-black hover:bg-neutral-200 disabled:opacity-45 disabled:cursor-not-allowed text-xs font-semibold inline-flex items-center justify-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             {uploading ? (
               <Loader2 className="w-4 h-4 animate-spin shrink-0" />
@@ -186,7 +186,7 @@ export function ProfileGalleryEditor({
           </span>
         </div>
 
-        <div className="flex items-center gap-2 pt-1">
+        <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 sm:gap-2 pt-1">
           <div className="flex-1 min-w-0 relative">
             <Link2 className="w-3.5 h-3.5 text-white/40 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
@@ -204,14 +204,14 @@ export function ProfileGalleryEditor({
                 }
               }}
               placeholder="Or paste an image URL (https://...)"
-              className="w-full h-9 pl-8 pr-3 rounded-lg discord-glass-input text-[16px] sm:text-xs text-white placeholder:text-white/35 focus:outline-none focus:border-white/45 disabled:opacity-45"
+              className="w-full h-11 sm:h-9 pl-8 pr-3 rounded-lg discord-glass-input text-[16px] sm:text-xs text-white placeholder:text-white/35 focus:outline-none focus:border-white/45 disabled:opacity-45"
             />
           </div>
           <button
             type="button"
             disabled={uploading || remainingSlots <= 0 || !urlInput.trim()}
             onClick={handleAddImageUrl}
-            className="h-9 px-3.5 rounded-lg bg-white/[0.08] hover:bg-white/[0.16] disabled:opacity-45 disabled:cursor-not-allowed text-xs font-semibold text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="h-11 sm:h-9 w-full sm:w-auto px-4 sm:px-3.5 rounded-lg bg-white/[0.08] hover:bg-white/[0.16] disabled:opacity-45 disabled:cursor-not-allowed text-xs font-semibold text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             Add URL
           </button>
@@ -250,16 +250,16 @@ export function ProfileGalleryEditor({
                 <div className="absolute top-2 left-2 px-2 py-0.5 rounded bg-black/75 border border-white/15 text-[11px] font-mono tabular-nums text-white/90">
                   #{idx + 1}
                 </div>
-                <div className="absolute top-2 right-2 flex items-center gap-1">
+                <div className="absolute top-2 right-2 flex items-center gap-1.5 sm:gap-1">
                   <button
                     type="button"
                     disabled={idx === 0}
                     onClick={() => moveItem(idx, -1)}
                     aria-label="Move image earlier"
                     title="Move earlier"
-                    className="w-7 h-7 rounded-md bg-black/75 hover:bg-black border border-white/15 text-white/80 hover:text-white flex items-center justify-center disabled:opacity-30 cursor-pointer"
+                    className="w-9 h-9 sm:w-7 sm:h-7 rounded-lg sm:rounded-md bg-black/75 hover:bg-black border border-white/15 text-white/80 hover:text-white flex items-center justify-center disabled:opacity-30 cursor-pointer"
                   >
-                    <ArrowLeft className="w-3.5 h-3.5" />
+                    <ArrowLeft className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
                   </button>
                   <button
                     type="button"
@@ -267,23 +267,23 @@ export function ProfileGalleryEditor({
                     onClick={() => moveItem(idx, 1)}
                     aria-label="Move image later"
                     title="Move later"
-                    className="w-7 h-7 rounded-md bg-black/75 hover:bg-black border border-white/15 text-white/80 hover:text-white flex items-center justify-center disabled:opacity-30 cursor-pointer"
+                    className="w-9 h-9 sm:w-7 sm:h-7 rounded-lg sm:rounded-md bg-black/75 hover:bg-black border border-white/15 text-white/80 hover:text-white flex items-center justify-center disabled:opacity-30 cursor-pointer"
                   >
-                    <ArrowRight className="w-3.5 h-3.5" />
+                    <ArrowRight className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
                   </button>
                   <button
                     type="button"
                     onClick={() => removeItem(item.id)}
                     aria-label="Remove image"
                     title="Remove image"
-                    className="w-7 h-7 rounded-md bg-black/75 hover:bg-rose-500/85 border border-white/15 text-white/80 hover:text-white flex items-center justify-center cursor-pointer transition-colors"
+                    className="w-9 h-9 sm:w-7 sm:h-7 rounded-lg sm:rounded-md bg-black/75 hover:bg-rose-500/85 border border-white/15 text-white/80 hover:text-white flex items-center justify-center cursor-pointer transition-colors"
                   >
-                    <Trash2 className="w-3.5 h-3.5" />
+                    <Trash2 className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
                   </button>
                 </div>
               </div>
 
-              <div className="p-2.5 border-t border-white/[0.08]">
+              <div className="p-3 sm:p-2.5 border-t border-white/[0.08]">
                 <input
                   type="text"
                   maxLength={80}
@@ -291,7 +291,7 @@ export function ProfileGalleryEditor({
                   onChange={(e) => updateCaption(item.id, e.target.value)}
                   placeholder="Optional caption..."
                   aria-label={`Caption for image ${idx + 1}`}
-                  className="w-full h-8 px-2.5 rounded-md discord-glass-input text-xs text-white placeholder:text-white/35 focus:outline-none focus:border-white/45"
+                  className="w-full h-10 sm:h-8 px-3 sm:px-2.5 rounded-md discord-glass-input text-[16px] sm:text-xs text-white placeholder:text-white/35 focus:outline-none focus:border-white/45"
                 />
               </div>
             </div>

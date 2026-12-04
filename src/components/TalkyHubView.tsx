@@ -65,49 +65,134 @@ export function TalkyHubView({
       : DEFAULT_STARTING_STARS;
   const myViewsCount = profileViewsMap[user.id]?.totalCount ?? 0;
 
-  return (
-    <div className="flex-1 min-h-0 flex flex-col">
-      {/* Top Bar */}
-      <div className="min-h-12 shrink-0 px-3 sm:px-4 pt-[env(safe-area-inset-top)] discord-glass-header flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2 min-w-0">
-          <button
-            type="button"
-            onClick={onOpenMobileNav}
-            aria-label="Open navigation"
-            className="md:hidden w-10 h-10 -ml-1 rounded-lg flex items-center justify-center text-white/80 hover:text-white hover:bg-white/[0.08] shrink-0 cursor-pointer"
-          >
-            <ChevronLeft className="w-5 h-5" />
-          </button>
+  const sectionTitle =
+    section === 'store'
+      ? 'Store'
+      : section === 'leaderboards'
+        ? 'Leaderboards'
+        : section === 'minigames'
+          ? 'Minigames'
+          : section === 'advent'
+            ? 'Advent Calendar'
+            : 'Talky Hub';
 
-          {section !== 'menu' ? (
+  return (
+    <div className="flex-1 min-h-0 flex flex-col overflow-x-hidden">
+      {/* Top Bar */}
+      <div className="shrink-0 pt-[env(safe-area-inset-top)] discord-glass-header">
+        <div className="min-h-12 px-3 sm:px-4 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
             <button
               type="button"
-              onClick={() => onChangeSection('menu')}
-              className="h-8 px-2.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-xs font-medium text-white/85 hover:text-white inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              onClick={onOpenMobileNav}
+              aria-label="Open navigation"
+              className="md:hidden w-10 h-10 -ml-1 rounded-xl flex items-center justify-center text-white/80 hover:text-white hover:bg-white/[0.08] shrink-0 cursor-pointer"
             >
-              <ArrowLeft className="w-3.5 h-3.5" />
-              <span>Talky Hub</span>
+              <ChevronLeft className="w-5 h-5" />
             </button>
-          ) : (
-            <div className="flex items-center gap-2 min-w-0">
-              <Compass className="w-4 h-4 text-white/85 shrink-0" />
-              <span className="text-[15px] font-semibold text-white truncate">
-                Talky Hub
-              </span>
+
+            {section !== 'menu' ? (
+              <button
+                type="button"
+                onClick={() => onChangeSection('menu')}
+                className="h-9 md:h-8 px-2.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-xs font-medium text-white/85 hover:text-white inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" />
+                <span>Talky Hub</span>
+              </button>
+            ) : (
+              <div className="flex items-center gap-2 min-w-0">
+                <Compass className="w-4 h-4 text-white/85 shrink-0" />
+                <span className="text-[15px] font-semibold text-white truncate">
+                  Talky Hub
+                </span>
+              </div>
+            )}
+          </div>
+
+          {section !== 'menu' && (
+            <span className="md:hidden text-xs font-semibold text-white/75 truncate">
+              {sectionTitle}
+            </span>
+          )}
+
+          {/* Desktop Section Switcher */}
+          {section !== 'menu' && (
+            <div className="hidden md:flex items-center gap-1 p-1 rounded-lg bg-white/[0.04] border border-white/10">
+              <button
+                type="button"
+                onClick={() => onChangeSection('store')}
+                className={`h-7 px-2.5 rounded-md text-xs font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  section === 'store'
+                    ? 'bg-white text-black font-semibold'
+                    : 'text-white/65 hover:text-white hover:bg-white/[0.06]'
+                }`}
+              >
+                <ShoppingBag className="w-3.5 h-3.5 shrink-0" />
+                <span>Store</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => onChangeSection('leaderboards')}
+                className={`h-7 px-2.5 rounded-md text-xs font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  section === 'leaderboards'
+                    ? 'bg-white text-black font-semibold'
+                    : 'text-white/65 hover:text-white hover:bg-white/[0.06]'
+                }`}
+              >
+                <Trophy className="w-3.5 h-3.5 shrink-0" />
+                <span>Leaderboards</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => onChangeSection('minigames')}
+                className={`h-7 px-2.5 rounded-md text-xs font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  section === 'minigames'
+                    ? 'bg-white text-black font-semibold'
+                    : 'text-white/65 hover:text-white hover:bg-white/[0.06]'
+                }`}
+              >
+                <Gamepad2 className="w-3.5 h-3.5 shrink-0" />
+                <span>Minigames</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => onChangeSection('advent')}
+                className={`h-7 px-2.5 rounded-md text-xs font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  section === 'advent'
+                    ? 'bg-white text-black font-semibold'
+                    : 'text-white/65 hover:text-white hover:bg-white/[0.06]'
+                }`}
+              >
+                <Gift className="w-3.5 h-3.5 shrink-0" />
+                <span>Advent Calendar</span>
+                {readyAdventCount > 0 && (
+                  <span
+                    className={`ml-0.5 text-[10px] font-bold tabular-nums ${
+                      section === 'advent' ? 'text-amber-700' : 'text-amber-300'
+                    }`}
+                  >
+                    ({readyAdventCount})
+                  </span>
+                )}
+              </button>
             </div>
           )}
         </div>
 
-        {/* Clean Section Switcher when inside a Hub destination */}
+        {/* Mobile Section Switcher (2x2 Grid, zero horizontal scroll) */}
         {section !== 'menu' && (
-          <div className="flex items-center gap-1 p-1 rounded-lg bg-white/[0.04] border border-white/10 overflow-x-auto no-scrollbar">
+          <div className="md:hidden px-3 pb-2.5 pt-1 border-t border-white/[0.06] grid grid-cols-2 gap-1.5">
             <button
               type="button"
               onClick={() => onChangeSection('store')}
-              className={`h-7 px-2.5 rounded-md text-xs font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`h-9 px-3 rounded-lg text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
                 section === 'store'
                   ? 'bg-white text-black font-semibold'
-                  : 'text-white/65 hover:text-white hover:bg-white/[0.06]'
+                  : 'bg-white/[0.04] border border-white/[0.07] text-white/70 hover:text-white'
               }`}
             >
               <ShoppingBag className="w-3.5 h-3.5 shrink-0" />
@@ -117,10 +202,10 @@ export function TalkyHubView({
             <button
               type="button"
               onClick={() => onChangeSection('leaderboards')}
-              className={`h-7 px-2.5 rounded-md text-xs font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`h-9 px-3 rounded-lg text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
                 section === 'leaderboards'
                   ? 'bg-white text-black font-semibold'
-                  : 'text-white/65 hover:text-white hover:bg-white/[0.06]'
+                  : 'bg-white/[0.04] border border-white/[0.07] text-white/70 hover:text-white'
               }`}
             >
               <Trophy className="w-3.5 h-3.5 shrink-0" />
@@ -130,10 +215,10 @@ export function TalkyHubView({
             <button
               type="button"
               onClick={() => onChangeSection('minigames')}
-              className={`h-7 px-2.5 rounded-md text-xs font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`h-9 px-3 rounded-lg text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
                 section === 'minigames'
                   ? 'bg-white text-black font-semibold'
-                  : 'text-white/65 hover:text-white hover:bg-white/[0.06]'
+                  : 'bg-white/[0.04] border border-white/[0.07] text-white/70 hover:text-white'
               }`}
             >
               <Gamepad2 className="w-3.5 h-3.5 shrink-0" />
@@ -143,17 +228,17 @@ export function TalkyHubView({
             <button
               type="button"
               onClick={() => onChangeSection('advent')}
-              className={`h-7 px-2.5 rounded-md text-xs font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`h-9 px-3 rounded-lg text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
                 section === 'advent'
                   ? 'bg-white text-black font-semibold'
-                  : 'text-white/65 hover:text-white hover:bg-white/[0.06]'
+                  : 'bg-white/[0.04] border border-white/[0.07] text-white/70 hover:text-white'
               }`}
             >
               <Gift className="w-3.5 h-3.5 shrink-0" />
-              <span>Advent Calendar</span>
+              <span className="truncate">Advent</span>
               {readyAdventCount > 0 && (
                 <span
-                  className={`ml-0.5 text-[10px] font-bold tabular-nums ${
+                  className={`text-[10px] font-bold tabular-nums shrink-0 ${
                     section === 'advent' ? 'text-amber-700' : 'text-amber-300'
                   }`}
                 >

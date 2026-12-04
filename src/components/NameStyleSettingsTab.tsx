@@ -75,7 +75,7 @@ export function NameStyleSettingsTab({
           <button
             type="button"
             onClick={() => setMobilePreviewOpen((v) => !v)}
-            className="lg:hidden h-8 px-3 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-xs font-medium text-white inline-flex items-center gap-1.5 cursor-pointer"
+            className="lg:hidden h-10 sm:h-8 px-3.5 sm:px-3 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-xs font-medium text-white inline-flex items-center gap-1.5 cursor-pointer"
           >
             {mobilePreviewOpen ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
             <span>{mobilePreviewOpen ? 'Hide Preview' : 'Preview'}</span>
@@ -85,7 +85,7 @@ export function NameStyleSettingsTab({
             <button
               type="button"
               onClick={() => onChangeNameStyle(null)}
-              className="h-8 px-3 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-xs font-medium text-white/80 hover:text-white inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="h-10 sm:h-8 px-3.5 sm:px-3 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-xs font-medium text-white/80 hover:text-white inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               <RotateCcw className="w-3.5 h-3.5" />
               <span>Reset</span>
@@ -136,9 +136,9 @@ export function NameStyleSettingsTab({
       <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_300px] gap-8 items-start">
         <div className="space-y-6">
           {/* Presets */}
-          <section className="space-y-2.5">
+          <section className="space-y-3">
             <h2 className="text-xs font-medium text-white/60">Presets</h2>
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-2">
               {USER_NAME_STYLE_PRESETS.map((preset) => {
                 const selected = isSameNameStyle(draft.nameStyle, preset.style);
                 const pres = buildUserNamePresentation(preset.style, { compact: true });
@@ -147,7 +147,7 @@ export function NameStyleSettingsTab({
                     key={preset.id}
                     type="button"
                     onClick={() => onChangeNameStyle({ ...preset.style })}
-                    className={`px-3 py-2.5 rounded-lg border text-left flex items-center justify-between gap-2 transition-colors cursor-pointer ${
+                    className={`min-h-[48px] px-3.5 py-3 sm:py-2.5 rounded-lg border text-left flex items-center justify-between gap-2 transition-colors cursor-pointer ${
                       selected
                         ? 'bg-white/[0.12] border-white/55 text-white'
                         : 'bg-white/[0.02] border-white/10 hover:border-white/30 hover:bg-white/[0.05]'
@@ -167,9 +167,9 @@ export function NameStyleSettingsTab({
           </section>
 
           {/* Font */}
-          <section className="border-t border-white/[0.08] pt-5 space-y-2.5">
+          <section className="border-t border-white/[0.08] pt-6 space-y-3">
             <h2 className="text-xs font-medium text-white/60">Font</h2>
-            <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+            <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 sm:gap-2">
               {USER_NAME_FONTS.map((fontOpt) => {
                 const selected = activeStyle.font === fontOpt.id;
                 return (
@@ -177,7 +177,7 @@ export function NameStyleSettingsTab({
                     key={fontOpt.id}
                     type="button"
                     onClick={() => updatePatch({ font: fontOpt.id })}
-                    className={`px-2.5 py-2.5 rounded-lg border flex flex-col items-center justify-center gap-1 transition-colors cursor-pointer ${
+                    className={`min-h-[56px] px-3 py-3 sm:py-2.5 rounded-lg border flex flex-col items-center justify-center gap-1 transition-colors cursor-pointer ${
                       selected
                         ? 'bg-white/[0.12] border-white/55 text-white'
                         : 'bg-white/[0.02] border-white/10 text-white/70 hover:text-white hover:border-white/30'
@@ -199,9 +199,9 @@ export function NameStyleSettingsTab({
           </section>
 
           {/* Effect */}
-          <section className="border-t border-white/[0.08] pt-5 space-y-2.5">
+          <section className="border-t border-white/[0.08] pt-6 space-y-3">
             <h2 className="text-xs font-medium text-white/60">Effect</h2>
-            <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+            <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 sm:gap-2">
               {USER_NAME_EFFECTS.map((eff) => {
                 const selected = activeStyle.effect === eff.id;
                 const samplePres = buildUserNamePresentation(
@@ -224,7 +224,7 @@ export function NameStyleSettingsTab({
                         animated: eff.id === 'gradient' ? activeStyle.animated : false,
                       })
                     }
-                    className={`px-2.5 py-2.5 rounded-lg border flex flex-col items-center justify-center gap-1 transition-colors cursor-pointer ${
+                    className={`min-h-[56px] px-3 py-3 sm:py-2.5 rounded-lg border flex flex-col items-center justify-center gap-1 transition-colors cursor-pointer ${
                       selected
                         ? 'bg-white/[0.12] border-white/55 text-white'
                         : 'bg-white/[0.02] border-white/10 text-white/70 hover:text-white hover:border-white/30'

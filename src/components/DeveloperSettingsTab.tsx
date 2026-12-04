@@ -134,7 +134,7 @@ export function DeveloperSettingsTab() {
       </div>
 
       {/* Main Toggle Card */}
-      <section className="mac-glass-subtle rounded-2xl border border-white/12 p-4 sm:p-5 flex items-center justify-between gap-4">
+      <section className="mac-glass-subtle rounded-2xl border border-white/12 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="space-y-1 min-w-0">
           <div className="flex items-center gap-2">
             <Code2 className="w-4 h-4 text-emerald-300 shrink-0" />
@@ -154,7 +154,7 @@ export function DeveloperSettingsTab() {
           aria-checked={devMode}
           aria-label="Toggle Developer Mode"
           onClick={() => setDevMode(!devMode)}
-          className={`relative w-12 h-7 rounded-full border transition-colors shrink-0 cursor-pointer ${
+          className={`relative self-end sm:self-auto w-12 h-7 rounded-full border transition-colors shrink-0 cursor-pointer ${
             devMode
               ? 'bg-emerald-500 border-emerald-300/60'
               : 'bg-white/10 border-white/20 hover:border-white/35'
@@ -242,9 +242,9 @@ export function DeveloperSettingsTab() {
           </section>
 
           {/* Copyable Example 1: Full Talky HQ Blueprint */}
-          <section className="mac-glass-subtle rounded-2xl border border-white/12 p-4 sm:p-5 space-y-2.5">
-            <div className="flex items-center justify-between gap-2">
-              <div>
+          <section className="mac-glass-subtle rounded-2xl border border-white/12 p-4 sm:p-5 space-y-2.5 min-w-0 max-w-full overflow-hidden">
+            <div className="flex flex-wrap items-start sm:items-center justify-between gap-2">
+              <div className="min-w-0">
                 <h3 className="text-xs font-bold uppercase tracking-wider text-white/80">
                   Example: Build Full Server From Scratch in Console
                 </h3>
@@ -255,7 +255,7 @@ export function DeveloperSettingsTab() {
               <button
                 type="button"
                 onClick={() => copyCode('hq', FULL_HQ_BLUEPRINT_SNIPPET)}
-                className="h-8 px-3 rounded-lg bg-white/[0.08] hover:bg-white text-white hover:text-black border border-white/15 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors shrink-0 cursor-pointer"
+                className="h-10 sm:h-8 px-3.5 sm:px-3 rounded-lg bg-white/[0.08] hover:bg-white text-white hover:text-black border border-white/15 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors shrink-0 cursor-pointer"
               >
                 {copiedId === 'hq' ? (
                   <>
@@ -270,21 +270,21 @@ export function DeveloperSettingsTab() {
                 )}
               </button>
             </div>
-            <pre className="rounded-xl bg-black/55 border border-white/10 p-3.5 text-[11px] leading-relaxed text-emerald-200/90 font-mono overflow-x-auto select-text">
+            <pre className="w-full max-w-full rounded-xl bg-black/55 border border-white/10 p-3.5 text-[11px] leading-relaxed text-emerald-200/90 font-mono overflow-x-auto select-text">
               {FULL_HQ_BLUEPRINT_SNIPPET}
             </pre>
           </section>
 
           {/* Copyable Example 2: Quick Helpers */}
-          <section className="mac-glass-subtle rounded-2xl border border-white/12 p-4 sm:p-5 space-y-2.5">
-            <div className="flex items-center justify-between gap-2">
+          <section className="mac-glass-subtle rounded-2xl border border-white/12 p-4 sm:p-5 space-y-2.5 min-w-0 max-w-full overflow-hidden">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-xs font-bold uppercase tracking-wider text-white/80">
                 Style, Onboarding, Bot &amp; Poll Console Commands
               </h3>
               <button
                 type="button"
                 onClick={() => copyCode('quick', QUICK_COMMANDS_SNIPPET)}
-                className="h-8 px-3 rounded-lg bg-white/[0.08] hover:bg-white text-white hover:text-black border border-white/15 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors shrink-0 cursor-pointer"
+                className="h-10 sm:h-8 px-3.5 sm:px-3 rounded-lg bg-white/[0.08] hover:bg-white text-white hover:text-black border border-white/15 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors shrink-0 cursor-pointer"
               >
                 {copiedId === 'quick' ? (
                   <>
@@ -299,7 +299,7 @@ export function DeveloperSettingsTab() {
                 )}
               </button>
             </div>
-            <pre className="rounded-xl bg-black/55 border border-white/10 p-3.5 text-[11px] leading-relaxed text-white/80 font-mono overflow-x-auto select-text">
+            <pre className="w-full max-w-full rounded-xl bg-black/55 border border-white/10 p-3.5 text-[11px] leading-relaxed text-white/80 font-mono overflow-x-auto select-text">
               {QUICK_COMMANDS_SNIPPET}
             </pre>
           </section>

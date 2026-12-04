@@ -268,12 +268,12 @@ export function ProfileAccessoriesTab({
         onSubmit={handleSubmit}
         className="grid grid-cols-1 lg:grid-cols-[1fr_270px] gap-6 items-start"
       >
-        <div className="rounded-xl border border-white/10 bg-white/[0.02] p-4 sm:p-5 space-y-4">
-          <div className="space-y-2">
+        <div className="rounded-xl border border-white/10 bg-white/[0.02] p-4 sm:p-5 space-y-5 sm:space-y-4">
+          <div className="space-y-2.5">
             <span className="block text-xs font-medium text-white/70">
               Accessory Slot (Accessories Only)
             </span>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               {CUSTOM_ACCESSORY_SLOTS.map((slot) => {
                 const active = kind === slot.kind;
                 return (
@@ -281,7 +281,7 @@ export function ProfileAccessoriesTab({
                     key={slot.kind}
                     type="button"
                     onClick={() => setKind(slot.kind)}
-                    className={`px-3 py-2.5 rounded-lg border text-left transition-colors cursor-pointer ${
+                    className={`min-h-[52px] px-3.5 py-2.5 rounded-lg border text-left transition-colors cursor-pointer ${
                       active
                         ? 'bg-white/[0.12] border-white/45 text-white'
                         : 'bg-black/30 border-white/10 text-white/65 hover:text-white hover:border-white/25'
@@ -297,7 +297,7 @@ export function ProfileAccessoriesTab({
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-3">
             <div className="space-y-1.5">
               <label htmlFor="acc-name" className="block text-xs font-medium text-white/70">
                 Accessory Name
@@ -310,7 +310,7 @@ export function ProfileAccessoriesTab({
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="e.g. Frost Halo"
-                className="w-full h-9 px-3 rounded-lg discord-glass-input border text-xs text-white placeholder:text-white/35 focus:outline-none focus:border-white/40"
+                className="w-full h-11 sm:h-9 px-3 rounded-lg discord-glass-input border text-[16px] sm:text-xs text-white placeholder:text-white/35 focus:outline-none focus:border-white/40"
               />
             </div>
 
@@ -325,7 +325,7 @@ export function ProfileAccessoriesTab({
                 value={category}
                 onChange={(e) => setCategory(e.target.value)}
                 placeholder="Community"
-                className="w-full h-9 px-3 rounded-lg discord-glass-input border text-xs text-white placeholder:text-white/35 focus:outline-none focus:border-white/40"
+                className="w-full h-11 sm:h-9 px-3 rounded-lg discord-glass-input border text-[16px] sm:text-xs text-white placeholder:text-white/35 focus:outline-none focus:border-white/40"
               />
             </div>
           </div>
@@ -341,12 +341,12 @@ export function ProfileAccessoriesTab({
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="Briefly describe this accessory..."
-              className="w-full h-9 px-3 rounded-lg discord-glass-input border text-xs text-white placeholder:text-white/35 focus:outline-none focus:border-white/40"
+              className="w-full h-11 sm:h-9 px-3 rounded-lg discord-glass-input border text-[16px] sm:text-xs text-white placeholder:text-white/35 focus:outline-none focus:border-white/40"
             />
           </div>
 
           <div className="space-y-2">
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <label htmlFor="acc-url" className="block text-xs font-medium text-white/70">
                 Accessory Asset (PNG, WEBP, GIF, WebM, or MP4)
               </label>
@@ -364,9 +364,9 @@ export function ProfileAccessoriesTab({
                 type="button"
                 disabled={uploading}
                 onClick={() => fileInputRef.current?.click()}
-                className="h-7 px-2.5 rounded-md bg-white/[0.08] hover:bg-white/[0.15] border border-white/12 text-[11px] font-medium text-white inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                className="h-9 sm:h-7 px-3 sm:px-2.5 rounded-lg sm:rounded-md bg-white/[0.08] hover:bg-white/[0.15] border border-white/12 text-xs sm:text-[11px] font-medium text-white inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
               >
-                <Upload className="w-3 h-3" />
+                <Upload className="w-3.5 h-3.5 sm:w-3 sm:h-3" />
                 <span>{uploading ? `Uploading ${uploadProgress}%` : 'Upload File'}</span>
               </button>
             </div>
@@ -380,22 +380,22 @@ export function ProfileAccessoriesTab({
                 setAssetType(isVideoAssetUrl(next) ? 'video' : 'image');
               }}
               placeholder="Upload a transparent PNG/GIF/WebM or paste an HTTPS URL..."
-              className="w-full h-9 px-3 rounded-lg discord-glass-input border text-xs text-white placeholder:text-white/35 focus:outline-none focus:border-white/40"
+              className="w-full h-11 sm:h-9 px-3 rounded-lg discord-glass-input border text-[16px] sm:text-xs text-white placeholder:text-white/35 focus:outline-none focus:border-white/40"
             />
           </div>
 
           {kind === 'nameplate' && (
-            <div className="space-y-1.5">
+            <div className="space-y-2">
               <span className="block text-xs font-medium text-white/70">
                 Nameplate Accent Tint
               </span>
-              <div className="flex flex-wrap gap-1.5">
+              <div className="flex flex-wrap gap-2 sm:gap-1.5">
                 {NAMEPLATE_PALETTES.map((p) => (
                   <button
                     key={p}
                     type="button"
                     onClick={() => setPalette(p)}
-                    className={`px-2.5 py-1 rounded-md border text-[11px] font-medium capitalize transition-colors cursor-pointer ${
+                    className={`min-h-[38px] sm:min-h-0 px-3 sm:px-2.5 py-1.5 sm:py-1 rounded-md border text-xs sm:text-[11px] font-medium capitalize transition-colors cursor-pointer ${
                       palette === p
                         ? 'bg-white/[0.14] border-white/45 text-white'
                         : 'bg-black/30 border-white/10 text-white/60 hover:text-white'
@@ -409,7 +409,7 @@ export function ProfileAccessoriesTab({
           )}
 
           {/* Visibility & Star Price */}
-          <div className="rounded-lg border border-white/10 bg-black/30 px-3.5 py-3 space-y-3">
+          <div className="rounded-lg border border-white/10 bg-black/30 px-3.5 py-3.5 sm:py-3 space-y-3">
             <div className="flex items-center justify-between gap-3">
               <div className="min-w-0">
                 <p className="text-xs font-semibold text-white">
@@ -424,7 +424,7 @@ export function ProfileAccessoriesTab({
               <button
                 type="button"
                 onClick={() => setIsPublicInMarketplace((v) => !v)}
-                className={`h-8 px-3 rounded-lg border text-xs font-semibold inline-flex items-center gap-1.5 shrink-0 transition-colors cursor-pointer ${
+                className={`h-10 sm:h-8 px-3.5 sm:px-3 rounded-lg border text-xs font-semibold inline-flex items-center gap-1.5 shrink-0 transition-colors cursor-pointer ${
                   isPublicInMarketplace
                     ? 'bg-white text-black border-white'
                     : 'bg-white/[0.06] text-white/75 border-white/15 hover:text-white'
@@ -445,7 +445,7 @@ export function ProfileAccessoriesTab({
             </div>
 
             {isPublicInMarketplace && (
-              <div className="pt-2.5 border-t border-white/10 flex flex-wrap items-center justify-between gap-3">
+              <div className="pt-3 border-t border-white/10 flex flex-wrap items-center justify-between gap-3">
                 <label htmlFor="acc-price" className="text-xs font-medium text-white/75">
                   Store Price (Stars)
                 </label>
@@ -469,7 +469,7 @@ export function ProfileAccessoriesTab({
                         Number.isFinite(next) ? Math.max(0, Math.min(5000, Math.floor(next))) : 0,
                       );
                     }}
-                    className="w-24 h-8 px-2.5 rounded-lg discord-glass-input border text-xs font-semibold text-white tabular-nums focus:outline-none focus:border-white/40"
+                    className="w-28 sm:w-24 h-10 sm:h-8 px-2.5 rounded-lg discord-glass-input border text-[16px] sm:text-xs font-semibold text-white tabular-nums focus:outline-none focus:border-white/40"
                   />
                 </div>
               </div>
@@ -490,7 +490,7 @@ export function ProfileAccessoriesTab({
             <button
               type="submit"
               disabled={uploading || submitting || !name.trim() || !assetUrl.trim()}
-              className="h-9 px-4 rounded-lg bg-white hover:bg-neutral-200 text-xs font-semibold text-black transition-colors cursor-pointer disabled:opacity-45"
+              className="h-11 sm:h-9 w-full sm:w-auto px-4 rounded-lg bg-white hover:bg-neutral-200 text-xs font-semibold text-black transition-colors cursor-pointer disabled:opacity-45"
             >
               {submitting ? 'Submitting...' : 'Submit for Review'}
             </button>
@@ -716,7 +716,7 @@ export function ProfileAccessoriesTab({
                       type="button"
                       disabled={busy}
                       onClick={() => handleToggleVisibility(item)}
-                      className="h-8 px-2.5 rounded-lg bg-white/[0.05] hover:bg-white/[0.11] border border-white/10 text-xs font-medium text-white/80 hover:text-white inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                      className="h-10 sm:h-8 px-3 sm:px-2.5 rounded-lg bg-white/[0.05] hover:bg-white/[0.11] border border-white/10 text-xs font-medium text-white/80 hover:text-white inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                     >
                       {item.isPublicInMarketplace ? (
                         <>
@@ -736,7 +736,7 @@ export function ProfileAccessoriesTab({
                         type="button"
                         disabled={busy}
                         onClick={() => handleEquipToggle(item)}
-                        className={`h-8 px-3 rounded-lg text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50 ${
+                        className={`h-10 sm:h-8 px-3.5 sm:px-3 rounded-lg text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50 ${
                           equipped
                             ? 'bg-white/[0.14] text-white border border-white/30'
                             : 'bg-white text-black hover:bg-neutral-200'
@@ -751,9 +751,9 @@ export function ProfileAccessoriesTab({
                       disabled={busy}
                       onClick={() => handleDelete(item)}
                       aria-label={`Delete ${item.name}`}
-                      className="w-8 h-8 rounded-lg bg-white/[0.04] hover:bg-rose-500/20 border border-white/10 hover:border-rose-400/35 text-white/55 hover:text-rose-200 flex items-center justify-center transition-colors cursor-pointer disabled:opacity-50"
+                      className="w-10 h-10 sm:w-8 sm:h-8 rounded-lg bg-white/[0.04] hover:bg-rose-500/20 border border-white/10 hover:border-rose-400/35 text-white/55 hover:text-rose-200 flex items-center justify-center transition-colors cursor-pointer disabled:opacity-50"
                     >
-                      <Trash2 className="w-3.5 h-3.5" />
+                      <Trash2 className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
                     </button>
                   </div>
                 </div>

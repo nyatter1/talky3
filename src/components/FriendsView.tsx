@@ -255,30 +255,99 @@ export function FriendsView({
   const pendingCount = incomingEntries.length;
 
   return (
-    <div className="h-full w-full flex flex-col min-w-0 overflow-hidden">
+    <div className="h-full w-full flex flex-col min-w-0 overflow-hidden overflow-x-hidden">
       {/* Classic Discord Friends Top Bar */}
-      <div className="min-h-12 shrink-0 px-2.5 sm:px-4 pt-[env(safe-area-inset-top)] discord-glass-header flex items-center gap-2 sm:gap-3 overflow-x-auto no-scrollbar">
-        {onOpenMobileNav && (
-          <button
-            type="button"
-            onClick={onOpenMobileNav}
-            aria-label="Open Direct Messages sidebar"
-            className="md:hidden w-9 h-9 -ml-1 rounded-lg flex items-center justify-center text-white/80 hover:text-white hover:bg-white/[0.08] shrink-0 cursor-pointer"
-          >
-            <ChevronLeft className="w-5 h-5" />
-          </button>
-        )}
+      <div className="shrink-0 pt-[env(safe-area-inset-top)] discord-glass-header">
+        <div className="min-h-12 px-3 sm:px-4 py-1.5 md:py-0 flex items-center gap-2 sm:gap-3">
+          {onOpenMobileNav && (
+            <button
+              type="button"
+              onClick={onOpenMobileNav}
+              aria-label="Open Direct Messages sidebar"
+              className="md:hidden w-10 h-10 -ml-1 rounded-xl flex items-center justify-center text-white/80 hover:text-white hover:bg-white/[0.08] shrink-0 cursor-pointer"
+            >
+              <ChevronLeft className="w-5 h-5" />
+            </button>
+          )}
 
-        <div className="flex items-center gap-2 shrink-0">
-          <Users className="w-4 h-4 text-white/75" />
-          <span className="text-[15px] font-semibold text-white whitespace-nowrap">
-            Friends
-          </span>
+          <div className="flex items-center gap-2 shrink-0">
+            <Users className="w-4 h-4 text-white/75" />
+            <span className="text-[15px] font-semibold text-white whitespace-nowrap">
+              Friends
+            </span>
+          </div>
+
+          <span className="hidden md:block w-px h-4 bg-white/15 shrink-0" />
+
+          <div className="hidden md:flex items-center gap-1 shrink-0">
+            {(
+              [
+                { id: 'online' as FriendsTab, label: 'Online' },
+                { id: 'all' as FriendsTab, label: 'All' },
+                { id: 'pending' as FriendsTab, label: 'Pending', count: pendingCount },
+                { id: 'blocked' as FriendsTab, label: 'Blocked' },
+              ]
+            ).map((tab) => {
+              const active = activeTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => {
+                    setActiveTab(tab.id);
+                    setRowError('');
+                  }}
+                  className={`h-7 px-2.5 rounded-md text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                    active
+                      ? 'bg-white/[0.16] text-white'
+                      : 'text-white/60 hover:text-white hover:bg-white/[0.07]'
+                  }`}
+                >
+                  <span>{tab.label}</span>
+                  {tab.count !== undefined && tab.count > 0 && (
+                    <span className="min-w-[16px] h-4 px-1 rounded-full bg-rose-500 text-white text-[10px] font-bold flex items-center justify-center tabular-nums">
+                      {tab.count}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+
+            <button
+              type="button"
+              onClick={() => {
+                setActiveTab('add');
+                setRowError('');
+                setAddFeedback(null);
+              }}
+              className={`h-7 px-2.5 ml-1 rounded-md text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                activeTab === 'add'
+                  ? 'bg-white text-black'
+                  : 'bg-white/[0.14] hover:bg-white text-white hover:text-black'
+              }`}
+            >
+              <UserPlus className="w-3.5 h-3.5" />
+              <span>Add Friend</span>
+            </button>
+          </div>
+
+          <div className="ml-auto flex items-center gap-1.5 shrink-0">
+            {headerRight}
+            {onOpenRecap2026 && (
+              <button
+                type="button"
+                onClick={onOpenRecap2026}
+                className="h-9 md:h-7 px-3 md:px-2.5 rounded-lg md:rounded-md border border-white/20 bg-white/[0.08] hover:bg-white/[0.16] text-xs font-semibold text-white inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <Award className="w-3.5 h-3.5 shrink-0" />
+                <span>Talky 2026</span>
+              </button>
+            )}
+          </div>
         </div>
 
-        <span className="w-px h-4 bg-white/15 shrink-0" />
-
-        <div className="flex items-center gap-1 shrink-0">
+        {/* Mobile Friends Tab Bar (wrapped grid, zero horizontal scroll) */}
+        <div className="md:hidden px-3 pb-2.5 pt-1 border-t border-white/[0.06] grid grid-cols-3 gap-1.5">
           {(
             [
               { id: 'online' as FriendsTab, label: 'Online' },
@@ -296,15 +365,15 @@ export function FriendsView({
                   setActiveTab(tab.id);
                   setRowError('');
                 }}
-                className={`h-7 px-2.5 rounded-md text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                className={`h-9 px-2.5 rounded-lg text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
                   active
-                    ? 'bg-white/[0.16] text-white'
-                    : 'text-white/60 hover:text-white hover:bg-white/[0.07]'
+                    ? 'bg-white/[0.18] text-white border border-white/20'
+                    : 'bg-white/[0.04] text-white/65 hover:text-white border border-white/[0.06]'
                 }`}
               >
-                <span>{tab.label}</span>
+                <span className="truncate">{tab.label}</span>
                 {tab.count !== undefined && tab.count > 0 && (
-                  <span className="min-w-[16px] h-4 px-1 rounded-full bg-rose-500 text-white text-[10px] font-bold flex items-center justify-center tabular-nums">
+                  <span className="min-w-[16px] h-4 px-1 rounded-full bg-rose-500 text-white text-[10px] font-bold flex items-center justify-center tabular-nums shrink-0">
                     {tab.count}
                   </span>
                 )}
@@ -319,29 +388,15 @@ export function FriendsView({
               setRowError('');
               setAddFeedback(null);
             }}
-            className={`h-7 px-2.5 ml-1 rounded-md text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+            className={`col-span-2 h-9 px-3 rounded-lg text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
               activeTab === 'add'
                 ? 'bg-white text-black'
-                : 'bg-white/[0.14] hover:bg-white text-white hover:text-black'
+                : 'bg-white/[0.12] hover:bg-white text-white hover:text-black border border-white/15'
             }`}
           >
-            <UserPlus className="w-3.5 h-3.5" />
+            <UserPlus className="w-3.5 h-3.5 shrink-0" />
             <span>Add Friend</span>
           </button>
-        </div>
-
-        <div className="ml-auto flex items-center gap-1.5 shrink-0">
-          {headerRight}
-          {onOpenRecap2026 && (
-            <button
-              type="button"
-              onClick={onOpenRecap2026}
-              className="h-7 px-2.5 rounded-md border border-white/20 bg-white/[0.08] hover:bg-white/[0.16] text-xs font-semibold text-white inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              <Award className="w-3.5 h-3.5 shrink-0" />
-              <span>Talky 2026</span>
-            </button>
-          )}
         </div>
       </div>
 
@@ -363,7 +418,7 @@ export function FriendsView({
 
         {(activeTab === 'online' || activeTab === 'all') && (
           <div className="space-y-4 max-w-[820px]">
-            <div className="flex items-center gap-2 rounded-lg discord-glass-input border px-3 h-9">
+            <div className="flex items-center gap-2 rounded-xl discord-glass-input border px-3 h-11 sm:h-9">
               <Search className="w-4 h-4 text-white/45 shrink-0" />
               <input
                 type="text"
@@ -377,7 +432,7 @@ export function FriendsView({
                   type="button"
                   onClick={() => setFilterQuery('')}
                   aria-label="Clear search"
-                  className="text-white/45 hover:text-white cursor-pointer"
+                  className="w-8 h-8 flex items-center justify-center text-white/45 hover:text-white cursor-pointer"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -439,7 +494,7 @@ export function FriendsView({
                       onMouseLeave={() =>
                         setHoveredRowId((curr) => (curr === profile.id ? null : curr))
                       }
-                      className="relative py-2.5 px-2.5 -mx-2.5 rounded-xl hover:bg-white/[0.05] flex items-center justify-between gap-3 transition-colors group"
+                      className="relative py-3 sm:py-2.5 px-2.5 -mx-2.5 rounded-xl hover:bg-white/[0.05] flex items-center justify-between gap-3 transition-colors group"
                     >
                       <NameplateBackdrop
                         nameplate={nameplate}
@@ -456,7 +511,7 @@ export function FriendsView({
                             avatarUrl={profile.avatarUrl}
                             avatarColor={profile.avatarColor}
                             avatarCrop={profile.avatarCrop}
-                            sizeClass="w-9 h-9"
+                            sizeClass="w-10 h-10 sm:w-9 sm:h-9"
                             logoClass="w-6 h-6"
                             decorationAsset={decoAsset}
                           />
@@ -491,13 +546,13 @@ export function FriendsView({
                         </div>
                       </button>
 
-                      <div className="relative z-10 flex items-center gap-1.5 shrink-0">
+                      <div className="relative z-10 flex items-center gap-2 sm:gap-1.5 shrink-0">
                         <button
                           type="button"
                           onClick={() => onOpenDm(profile)}
                           title={dmPerm.allowed ? 'Message' : dmPerm.reason}
                           aria-label={`Message ${profile.displayName || profile.username}`}
-                          className="w-9 h-9 rounded-full bg-white/[0.07] hover:bg-white/[0.16] border border-white/10 text-white/80 hover:text-white flex items-center justify-center transition-colors cursor-pointer"
+                          className="w-10 h-10 sm:w-9 sm:h-9 rounded-full bg-white/[0.07] hover:bg-white/[0.16] border border-white/10 text-white/80 hover:text-white flex items-center justify-center transition-colors cursor-pointer"
                         >
                           {dmPerm.allowed ? (
                             <MessageSquare className="w-4 h-4" />
@@ -515,7 +570,7 @@ export function FriendsView({
                           }
                           title="Remove Friend"
                           aria-label={`Remove ${profile.displayName || profile.username}`}
-                          className="w-9 h-9 rounded-full bg-white/[0.07] hover:bg-rose-500/20 border border-white/10 hover:border-rose-400/35 text-white/65 hover:text-rose-200 flex items-center justify-center transition-colors cursor-pointer disabled:opacity-50"
+                          className="w-10 h-10 sm:w-9 sm:h-9 rounded-full bg-white/[0.07] hover:bg-rose-500/20 border border-white/10 hover:border-rose-400/35 text-white/65 hover:text-rose-200 flex items-center justify-center transition-colors cursor-pointer disabled:opacity-50"
                         >
                           <UserMinus className="w-4 h-4" />
                         </button>
@@ -547,7 +602,7 @@ export function FriendsView({
                     return (
                       <div
                         key={req.fromId}
-                        className="py-2.5 flex items-center justify-between gap-3"
+                        className="py-3 sm:py-2.5 flex items-center justify-between gap-3"
                       >
                         <button
                           type="button"
@@ -559,7 +614,7 @@ export function FriendsView({
                               avatarUrl={profile.avatarUrl}
                               avatarColor={profile.avatarColor}
                               avatarCrop={profile.avatarCrop}
-                              sizeClass="w-9 h-9"
+                              sizeClass="w-10 h-10 sm:w-9 sm:h-9"
                               logoClass="w-6 h-6"
                             />
                             <PresenceDot
@@ -579,7 +634,7 @@ export function FriendsView({
                           </div>
                         </button>
 
-                        <div className="flex items-center gap-1.5 shrink-0">
+                        <div className="flex items-center gap-2 sm:gap-1.5 shrink-0">
                           <button
                             type="button"
                             disabled={busyId === profile.id}
@@ -590,7 +645,7 @@ export function FriendsView({
                             }
                             title="Accept"
                             aria-label={`Accept friend request from ${profile.username}`}
-                            className="w-9 h-9 rounded-full bg-white text-black hover:bg-neutral-200 flex items-center justify-center transition-colors cursor-pointer disabled:opacity-50"
+                            className="w-10 h-10 sm:w-9 sm:h-9 rounded-full bg-white text-black hover:bg-neutral-200 flex items-center justify-center transition-colors cursor-pointer disabled:opacity-50"
                           >
                             <Check className="w-4 h-4 stroke-[2.5]" />
                           </button>
@@ -604,7 +659,7 @@ export function FriendsView({
                             }
                             title="Ignore"
                             aria-label={`Ignore friend request from ${profile.username}`}
-                            className="w-9 h-9 rounded-full bg-white/[0.08] hover:bg-rose-500/20 border border-white/12 text-white/75 hover:text-rose-200 flex items-center justify-center transition-colors cursor-pointer disabled:opacity-50"
+                            className="w-10 h-10 sm:w-9 sm:h-9 rounded-full bg-white/[0.08] hover:bg-rose-500/20 border border-white/12 text-white/75 hover:text-rose-200 flex items-center justify-center transition-colors cursor-pointer disabled:opacity-50"
                           >
                             <X className="w-4 h-4" />
                           </button>
@@ -663,7 +718,7 @@ export function FriendsView({
                         }
                         title="Cancel Request"
                         aria-label={`Cancel friend request to ${profile.username}`}
-                        className="h-8 px-3 rounded-lg bg-white/[0.08] hover:bg-white/[0.15] border border-white/12 text-xs font-semibold text-white/80 hover:text-white cursor-pointer disabled:opacity-50"
+                        className="h-9 sm:h-8 px-3.5 sm:px-3 rounded-lg bg-white/[0.08] hover:bg-white/[0.15] border border-white/12 text-xs font-semibold text-white/80 hover:text-white cursor-pointer disabled:opacity-50 shrink-0"
                       >
                         Cancel
                       </button>
@@ -721,7 +776,7 @@ export function FriendsView({
                       onClick={() =>
                         runRowAction(profile.id, () => unblockUser(user, profile.id))
                       }
-                      className="h-8 px-3 rounded-lg bg-white/[0.08] hover:bg-white text-xs font-semibold text-white hover:text-black border border-white/15 transition-colors cursor-pointer disabled:opacity-50"
+                      className="h-9 sm:h-8 px-3.5 sm:px-3 rounded-lg bg-white/[0.08] hover:bg-white text-xs font-semibold text-white hover:text-black border border-white/15 transition-colors cursor-pointer disabled:opacity-50 shrink-0"
                     >
                       {busyId === profile.id ? 'Unblocking...' : 'Unblock'}
                     </button>
@@ -747,7 +802,7 @@ export function FriendsView({
                 </p>
               </div>
 
-              <form onSubmit={handleSubmitAddForm} className="flex flex-col sm:flex-row gap-2">
+              <form onSubmit={handleSubmitAddForm} className="flex flex-col sm:flex-row gap-2.5 sm:gap-2">
                 <input
                   type="text"
                   value={addUsername}
@@ -756,12 +811,12 @@ export function FriendsView({
                     if (addFeedback) setAddFeedback(null);
                   }}
                   placeholder="Enter a username (e.g. alice)"
-                  className="flex-1 h-10 px-3.5 rounded-xl discord-glass-input border text-[16px] sm:text-sm text-white placeholder:text-white/35 focus:outline-none focus:border-white/50"
+                  className="flex-1 h-11 sm:h-10 px-3.5 rounded-xl discord-glass-input border text-[16px] sm:text-sm text-white placeholder:text-white/35 focus:outline-none focus:border-white/50"
                 />
                 <button
                   type="submit"
                   disabled={!addUsername.trim() || Boolean(busyId)}
-                  className="h-10 px-4 rounded-xl bg-white hover:bg-neutral-200 disabled:opacity-45 text-xs font-semibold text-black whitespace-nowrap shrink-0 cursor-pointer disabled:cursor-not-allowed transition-colors"
+                  className="h-11 sm:h-10 px-4 rounded-xl bg-white hover:bg-neutral-200 disabled:opacity-45 text-xs font-semibold text-black whitespace-nowrap shrink-0 cursor-pointer disabled:cursor-not-allowed transition-colors"
                 >
                   Send Friend Request
                 </button>
@@ -872,7 +927,7 @@ export function FriendsView({
                             onClick={() => onOpenDm(target)}
                             title={dmPerm.allowed ? 'Message' : dmPerm.reason}
                             aria-label={`Message ${target.username}`}
-                            className="h-8 px-2.5 rounded-lg bg-white/[0.07] hover:bg-white/[0.14] border border-white/12 text-xs font-semibold text-white/85 inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                            className="h-9 sm:h-8 px-2.5 rounded-lg bg-white/[0.07] hover:bg-white/[0.14] border border-white/12 text-xs font-semibold text-white/85 inline-flex items-center gap-1.5 transition-colors cursor-pointer"
                           >
                             {dmPerm.allowed ? (
                               <MessageSquare className="w-3.5 h-3.5" />
@@ -883,7 +938,7 @@ export function FriendsView({
                           </button>
 
                           {ctx.areFriends ? (
-                            <span className="h-8 px-2.5 rounded-lg bg-white/[0.05] border border-white/10 text-xs font-semibold text-white/60 inline-flex items-center gap-1.5">
+                            <span className="h-9 sm:h-8 px-2.5 rounded-lg bg-white/[0.05] border border-white/10 text-xs font-semibold text-white/60 inline-flex items-center gap-1.5">
                               <UserCheck className="w-3.5 h-3.5" />
                               <span className="hidden sm:inline">Friends</span>
                             </span>
@@ -896,7 +951,7 @@ export function FriendsView({
                                   acceptFriendRequest(user, target.id),
                                 )
                               }
-                              className="h-8 px-3 rounded-lg bg-white text-black hover:bg-neutral-200 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                              className="h-9 sm:h-8 px-3 rounded-lg bg-white text-black hover:bg-neutral-200 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                             >
                               <Check className="w-3.5 h-3.5" />
                               <span>Accept</span>
@@ -911,7 +966,7 @@ export function FriendsView({
                                 )
                               }
                               title="Cancel friend request"
-                              className="h-8 px-2.5 rounded-lg bg-white/[0.08] hover:bg-white/[0.15] border border-white/12 text-xs font-semibold text-white/75 inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                              className="h-9 sm:h-8 px-2.5 rounded-lg bg-white/[0.08] hover:bg-white/[0.15] border border-white/12 text-xs font-semibold text-white/75 inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                             >
                               <Clock className="w-3.5 h-3.5" />
                               <span>Pending</span>
@@ -926,7 +981,7 @@ export function FriendsView({
                                   : friendPerm.reason
                               }
                               onClick={() => void handleSendRequestByTarget(target)}
-                              className={`h-8 px-2.5 rounded-lg border text-xs font-semibold inline-flex items-center gap-1.5 transition-colors ${
+                              className={`h-9 sm:h-8 px-3 sm:px-2.5 rounded-lg border text-xs font-semibold inline-flex items-center gap-1.5 transition-colors ${
                                 friendPerm.allowed
                                   ? 'bg-white text-black hover:bg-neutral-200 border-white cursor-pointer'
                                   : 'bg-white/[0.04] border-white/10 text-white/35 cursor-not-allowed'

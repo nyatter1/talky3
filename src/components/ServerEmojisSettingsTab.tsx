@@ -271,7 +271,7 @@ export function ServerEmojisSettingsTab({
               type="button"
               disabled={uploading || remainingSlots === 0}
               onClick={() => fileInputRef.current?.click()}
-              className="mac-glass-button glass-sheen-layer px-4 py-2 rounded-lg text-xs font-semibold text-white flex items-center justify-center gap-2 shrink-0 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+              className="mac-glass-button glass-sheen-layer h-11 sm:h-9 w-full sm:w-auto px-4 rounded-lg text-xs font-semibold text-white flex items-center justify-center gap-2 shrink-0 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
             >
               <Upload className="w-3.5 h-3.5" />
               <span>{uploading ? 'Uploading...' : 'Upload Emoji'}</span>
@@ -326,7 +326,7 @@ export function ServerEmojisSettingsTab({
                 </div>
 
                 <div className="flex-1 min-w-0 max-w-[230px]">
-                  <div className="flex items-center rounded-lg discord-glass-input px-2.5 h-9 focus-within:border-white/40">
+                  <div className="flex items-center rounded-lg discord-glass-input px-2.5 h-11 sm:h-9 focus-within:border-white/40">
                     <span className="text-xs font-mono text-white/40 select-none">:</span>
                     <input
                       type="text"
@@ -357,14 +357,14 @@ export function ServerEmojisSettingsTab({
                   </div>
                 </div>
 
-                <div className="w-9 flex justify-end shrink-0">
+                <div className="w-10 sm:w-9 flex justify-end shrink-0">
                   {isOwner && (
                     <button
                       type="button"
                       onClick={() => handleDelete(emoji)}
                       title={`Delete :${emoji.name}:`}
                       aria-label={`Delete ${emoji.name}`}
-                      className="w-8 h-8 rounded-lg flex items-center justify-center text-white/45 hover:text-rose-300 hover:bg-rose-500/15 transition-colors cursor-pointer"
+                      className="w-10 h-10 sm:w-8 sm:h-8 rounded-lg flex items-center justify-center text-white/45 hover:text-rose-300 hover:bg-rose-500/15 transition-colors cursor-pointer"
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>

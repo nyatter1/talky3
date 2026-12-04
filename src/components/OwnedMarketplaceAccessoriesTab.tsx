@@ -129,7 +129,7 @@ export function OwnedMarketplaceAccessoriesTab({
           <button
             type="button"
             onClick={onOpenMarketplace}
-            className="h-8 px-3 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/12 text-xs font-medium text-white inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+            className="h-10 sm:h-8 px-3.5 sm:px-3 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/12 text-xs font-medium text-white inline-flex items-center gap-1.5 transition-colors cursor-pointer"
           >
             <ShoppingBag className="w-3.5 h-3.5 text-white/75" />
             <span>Browse Store</span>
@@ -138,11 +138,11 @@ export function OwnedMarketplaceAccessoriesTab({
       </div>
 
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="flex items-center gap-1 p-1 rounded-xl bg-black/40 border border-white/10 overflow-x-auto no-scrollbar">
+        <div className="grid grid-cols-2 sm:inline-flex sm:flex-wrap items-center gap-1.5 p-1.5 rounded-xl bg-black/40 border border-white/10">
           <button
             type="button"
             onClick={() => setSlotFilter('all')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
+            className={`min-h-[40px] sm:min-h-0 px-3 py-2 sm:py-1.5 rounded-lg text-xs font-medium text-center transition-colors cursor-pointer ${
               slotFilter === 'all'
                 ? 'bg-white/[0.15] text-white'
                 : 'text-white/55 hover:text-white'
@@ -155,7 +155,7 @@ export function OwnedMarketplaceAccessoriesTab({
               key={slot.kind}
               type="button"
               onClick={() => setSlotFilter(slot.kind)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
+              className={`min-h-[40px] sm:min-h-0 px-3 py-2 sm:py-1.5 rounded-lg text-xs font-medium text-center transition-colors cursor-pointer ${
                 slotFilter === slot.kind
                   ? 'bg-white/[0.15] text-white'
                   : 'text-white/55 hover:text-white'
@@ -173,7 +173,7 @@ export function OwnedMarketplaceAccessoriesTab({
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Filter owned..."
-            className="w-full h-9 pl-8 pr-8 rounded-lg discord-glass-input border text-xs text-white placeholder:text-white/35 focus:outline-none focus:border-white/40"
+            className="w-full h-11 sm:h-9 pl-8 pr-8 rounded-lg discord-glass-input border text-[16px] sm:text-xs text-white placeholder:text-white/35 focus:outline-none focus:border-white/40"
           />
           {searchQuery && (
             <button
@@ -329,7 +329,7 @@ export function OwnedMarketplaceAccessoriesTab({
                     type="button"
                     disabled={busy}
                     onClick={() => handleEquipToggle(item)}
-                    className={`h-8 px-3 rounded-lg text-xs font-semibold shrink-0 transition-colors cursor-pointer disabled:opacity-50 ${
+                    className={`h-10 sm:h-8 px-3.5 sm:px-3 rounded-lg text-xs font-semibold shrink-0 transition-colors cursor-pointer disabled:opacity-50 ${
                       equipped
                         ? 'bg-white/[0.12] hover:bg-white/[0.2] text-white border border-white/25'
                         : 'bg-white hover:bg-neutral-200 text-black'
