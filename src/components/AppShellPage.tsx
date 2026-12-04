@@ -255,12 +255,6 @@ import {
   showPwaOrDesktopNotification,
 } from '../lib/notifications';
 import { subscribeToStarTipInbox, type StarTipInboxEntry } from '../lib/starTips';
-import { ActivityInboxPopover } from './ActivityInboxPopover';
-import {
-  getNotificationPermissionState,
-  showPwaOrDesktopNotification,
-} from '../lib/notifications';
-import { subscribeToStarTipInbox, type StarTipInboxEntry } from '../lib/starTips';
 
 interface AppShellPageProps {
   user: UserProfile;
@@ -832,10 +826,6 @@ export function AppShellPage({
 
   useEffect(() => {
     return subscribeToUserSocialState(user.id, setSocialState);
-  }, [user.id]);
-
-  useEffect(() => {
-    return subscribeToStarTipInbox(user.id, setReceivedStarTips);
   }, [user.id]);
 
   useEffect(() => {
@@ -2042,46 +2032,6 @@ export function AppShellPage({
             next[key] = now;
             changed = true;
           }
-        }
-      }
-      if (!changed) return prev;
-      saveChannelLastSeenMap(user.id, next);
-      return next;
-    });
-  }
-
-  function markInboxOpened() {
-    const now = Date.now();
-    setInboxSeenAt(now);
-    try {
-      window.localStorage.setItem(`talky_inbox_seen_${user.id}`, String(now));
-    } catch {
-      // Ignore storage errors
-    }
-  }
-
-  function markAllInboxRead() {
-    const now = Date.now();
-    markInboxOpened();
-    setLastSeenMap((prev) => {
-      const next = { ...prev };
-      let changed = false;
-      for (const srv of servers) {
-        for (const it of srv.items || []) {
-          if (it.type === 'channel' && canUserViewChannel(user, srv, it)) {
-            const key = `${srv.id}/${it.id}`;
-            if ((next[key] ?? 0) < now) {
-              next[key] = now;
-              changed = true;
-            }
-          }
-        }
-      }
-      for (const thread of visibleDmThreads) {
-        const key = `${DM_SERVER_ID}/${thread.dmId}`;
-        if ((next[key] ?? 0) < now) {
-          next[key] = now;
-          changed = true;
         }
       }
       if (!changed) return prev;
@@ -5126,46 +5076,6 @@ export function AppShellPage({
                         <Search className="w-3.5 h-3.5 shrink-0" />
                       </button>
                     </Tooltip>
-
-                    <ActivityInboxPopover
-                      user={user}
-                      servers={servers}
-                      channelHeads={channelHeads}
-                      lastSeenMap={lastSeenMap}
-                      sessionStartTs={sessionStartRef.current}
-                      visibleDmThreads={visibleDmThreads}
-                      incomingRequests={socialState.incomingRequests}
-                      receivedStarTips={receivedStarTips}
-                      inboxSeenAt={inboxSeenAt}
-                      allUsersMap={allUsersMap}
-                      notifPermission={notifPermission}
-                      onNotifPermissionChange={setNotifPermission}
-                      onMarkAllRead={markAllInboxRead}
-                      onInboxOpened={markInboxOpened}
-                      onJumpToChannelMessage={(srvId, chId, msgId) => {
-                        pendingJumpChannelIdRef.current = chId;
-                        setActiveSpace('server');
-                        onSelectServer(srvId);
-                        setActiveChannelId(chId);
-                        setMobilePanel('chat');
-                        setJumpTarget({ messageId: msgId, nonce: Date.now() });
-                        markChannelSeen(srvId, chId, Date.now());
-                      }}
-                      onOpenDm={(peerId, dmId) => {
-                        const peer = allUsersMap.get(peerId);
-                        if (peer) {
-                          handleOpenDm(peer);
-                          markChannelSeen(DM_SERVER_ID, dmId, Date.now());
-                        }
-                      }}
-                      onOpenFriendsPending={() => {
-                        setActiveSpace('dms');
-                        setDmView('friends');
-                        setOpenFriendsPendingNonce((n) => n + 1);
-                        setMobilePanel('chat');
-                      }}
-                      onInspectProfile={(pid) => setSelectedMemberId(pid)}
-                    />
 
                     <ActivityInboxPopover
                       user={user}

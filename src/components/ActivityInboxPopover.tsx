@@ -25,7 +25,6 @@ import {
 } from '../lib/notifications';
 import type { ServerProfile } from '../lib/servers';
 import type { ServerChannelItem } from '../lib/serverStyles';
-import type { ServerChannelItem } from '../lib/serverStyles';
 import { DM_SERVER_ID, type DmThreadMeta, type FriendRequestRecord } from '../lib/social';
 import type { StarTipInboxEntry } from '../lib/starTips';
 import type { UserProfile } from '../lib/storage';
