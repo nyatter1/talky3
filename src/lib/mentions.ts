@@ -281,6 +281,9 @@ export function parseMessageSegmentsWithMap(
   byChannelName?: Map<string, ServerChannelItem>,
 ): MessageSegment[] {
   if (!content) return [];
+  if (!content.includes('@') && !content.includes('#') && !content.includes('http')) {
+    return [{ type: 'text', value: content }];
+  }
 
   const segments: MessageSegment[] = [];
   INLINE_TOKEN_REGEX.lastIndex = 0;
@@ -366,9 +369,20 @@ export type MarkdownInlineToken =
 
 const MARKDOWN_INLINE_REGEX =
   /(`[^`\n]+`|\|\|[^|\n]+\|\||\*\*\*[^*\n]+\*\*\*|\*\*[^*\n]+\*\*|__[^_\n]+__|~~[^~\n]+~~|\*[^*\n]+\*|(?:(?<=^)|(?<=[\s(\["']))_[^_\n]+_(?=$|[\s).,!?\]:"']))/g;
+const MARKDOWN_TRIGGER_RE = /[`*|~_]/;
+const MARKDOWN_INLINE_CACHE = new Map<string, MarkdownInlineToken[]>();
+const MAX_MARKDOWN_CACHE = 600;
 
 export function parseMarkdownInline(text: string): MarkdownInlineToken[] {
   if (!text) return [];
+  if (!MARKDOWN_TRIGGER_RE.test(text)) {
+    return [{ type: 'text', value: text }];
+  }
+  const cacheable = text.length <= 280;
+  if (cacheable) {
+    const cached = MARKDOWN_INLINE_CACHE.get(text);
+    if (cached) return cached;
+  }
   const tokens: MarkdownInlineToken[] = [];
   MARKDOWN_INLINE_REGEX.lastIndex = 0;
   let lastIndex = 0;
@@ -408,6 +422,14 @@ export function parseMarkdownInline(text: string): MarkdownInlineToken[] {
 
   if (lastIndex < text.length) {
     tokens.push({ type: 'text', value: text.slice(lastIndex) });
+  }
+
+  if (cacheable) {
+    if (MARKDOWN_INLINE_CACHE.size >= MAX_MARKDOWN_CACHE) {
+      const oldest = MARKDOWN_INLINE_CACHE.keys().next().value;
+      if (oldest !== undefined) MARKDOWN_INLINE_CACHE.delete(oldest);
+    }
+    MARKDOWN_INLINE_CACHE.set(text, tokens);
   }
 
   return tokens;

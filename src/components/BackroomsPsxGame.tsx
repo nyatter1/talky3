@@ -428,6 +428,12 @@ export function BackroomsPsxGame({
   const mutedRef = useRef(muted);
   mutedRef.current = muted;
 
+  const [isTouchDevice] = useState(() =>
+    typeof window !== 'undefined' &&
+    ((typeof window.matchMedia === 'function' &&
+      window.matchMedia('(pointer: coarse)').matches) ||
+      (typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0)),
+  );
   const [sessionKeys, setSessionKeys] = useState(0);
   const [sessionShards, setSessionShards] = useState(0);
   const [hasFlashlight, setHasFlashlight] = useState(false);
@@ -436,18 +442,33 @@ export function BackroomsPsxGame({
   const [psxFilterOn, setPsxFilterOn] = useState(true);
   const [pointerLocked, setPointerLocked] = useState(false);
   const [hudExpanded, setHudExpanded] = useState(true);
-  const [touchPadOpen, setTouchPadOpen] = useState(false);
+  const [touchPadOpen, setTouchPadOpen] = useState(() =>
+    typeof window !== 'undefined' &&
+    ((typeof window.matchMedia === 'function' &&
+      window.matchMedia('(pointer: coarse)').matches) ||
+      (typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0)),
+  );
+  const [touchSprintOn, setTouchSprintOn] = useState(false);
+  const [gamepadConnected, setGamepadConnected] = useState(false);
   const [pickupBanner, setPickupBanner] = useState<string | null>(null);
   const [webglError, setWebglError] = useState<string | null>(null);
 
   const psxFilterRef = useRef(true);
   const toggleFlashlightRef = useRef<() => void>(() => {});
   const grabFlashlightRef = useRef<() => void>(() => {});
+  const joystickKnobRef = useRef<HTMLDivElement | null>(null);
+  const joystickPointerIdRef = useRef<number | null>(null);
   const touchInputRef = useRef({
     forward: 0,
     strafe: 0,
     turn: 0,
+    sprint: false,
+    joystickSprint: false,
   });
+
+  useEffect(() => {
+    touchInputRef.current.sprint = touchSprintOn;
+  }, [touchSprintOn]);
 
   useEffect(() => {
     psxFilterRef.current = psxFilterOn;
@@ -465,6 +486,38 @@ export function BackroomsPsxGame({
       psxFilterRef.current = next;
       return next;
     });
+  }, []);
+
+  const resetTouchJoystick = useCallback(() => {
+    joystickPointerIdRef.current = null;
+    touchInputRef.current.forward = 0;
+    touchInputRef.current.strafe = 0;
+    touchInputRef.current.joystickSprint = false;
+    if (joystickKnobRef.current) {
+      joystickKnobRef.current.style.transform = 'translate3d(0px, 0px, 0px)';
+    }
+  }, []);
+
+  const updateTouchJoystick = useCallback((el: HTMLDivElement, clientX: number, clientY: number) => {
+    const rect = el.getBoundingClientRect();
+    const cx = rect.left + rect.width * 0.5;
+    const cy = rect.top + rect.height * 0.5;
+    const maxRadius = Math.max(24, rect.width * 0.38);
+    const dx = clientX - cx;
+    const dy = clientY - cy;
+    const dist = Math.hypot(dx, dy);
+    const clamped = Math.min(dist, maxRadius);
+    const angle = dist > 0.001 ? Math.atan2(dy, dx) : 0;
+    const knobX = Math.cos(angle) * clamped;
+    const knobY = Math.sin(angle) * clamped;
+    const normX = clamped / maxRadius;
+    const mag = normX < 0.14 ? 0 : (normX - 0.14) / 0.86;
+    touchInputRef.current.strafe = mag > 0 ? Math.cos(angle) * mag : 0;
+    touchInputRef.current.forward = mag > 0 ? -Math.sin(angle) * mag : 0;
+    touchInputRef.current.joystickSprint = normX > 0.84;
+    if (joystickKnobRef.current) {
+      joystickKnobRef.current.style.transform = `translate3d(${knobX.toFixed(1)}px, ${knobY.toFixed(1)}px, 0px)`;
+    }
   }, []);
 
   useEffect(() => {
@@ -500,13 +553,23 @@ export function BackroomsPsxGame({
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.05;
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    const maxNativeDpr = isTouchDevice ? 1.25 : 1.5;
+    const syncRendererPixelRatio = (psxActive: boolean) => {
+      const targetDpr = psxActive
+        ? 1
+        : Math.min(window.devicePixelRatio || 1, maxNativeDpr);
+      if (renderer.getPixelRatio() !== targetDpr) {
+        renderer.setPixelRatio(targetDpr);
+      }
+    };
+    syncRendererPixelRatio(psxFilterRef.current);
     renderer.shadowMap.enabled = !isSoftwareGl;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
     renderer.domElement.style.display = 'block';
     renderer.domElement.style.width = '100%';
     renderer.domElement.style.height = '100%';
     renderer.domElement.style.cursor = 'crosshair';
+    renderer.domElement.style.touchAction = 'none';
     renderer.domElement.tabIndex = 0;
 
     container.appendChild(renderer.domElement);
@@ -694,14 +757,14 @@ export function BackroomsPsxGame({
     ceilingMat.map = ceilingTexInit;
 
     // Build Floor & Ceiling Planes
-    const floorGeo = new THREE.PlaneGeometry(worldSpan, worldSpan, 24, 24);
+    const floorGeo = new THREE.PlaneGeometry(worldSpan, worldSpan, 16, 16);
     floorGeo.rotateX(-Math.PI / 2);
     const floorMesh = new THREE.Mesh(floorGeo, floorMat);
     floorMesh.position.set(worldSpan / 2, 0, worldSpan / 2);
     floorMesh.receiveShadow = true;
     scene.add(floorMesh);
 
-    const ceilGeo = new THREE.PlaneGeometry(worldSpan, worldSpan, 20, 20);
+    const ceilGeo = new THREE.PlaneGeometry(worldSpan, worldSpan, 14, 14);
     ceilGeo.rotateX(Math.PI / 2);
     const ceilMesh = new THREE.Mesh(ceilGeo, ceilingMat);
     ceilMesh.position.set(worldSpan / 2, WALL_HEIGHT, worldSpan / 2);
@@ -798,7 +861,8 @@ export function BackroomsPsxGame({
     flashlightSpot.position.set(0.2, -0.16, -0.24);
     flashlightSpot.target = beamTarget;
     flashlightSpot.castShadow = !isSoftwareGl;
-    flashlightSpot.shadow.mapSize.set(512, 512);
+    const shadowSize = isTouchDevice ? 256 : 512;
+    flashlightSpot.shadow.mapSize.set(shadowSize, shadowSize);
     flashlightSpot.shadow.camera.near = 0.25;
     flashlightSpot.shadow.camera.far = 28;
     flashlightSpot.shadow.bias = -0.0015;
@@ -1254,38 +1318,83 @@ export function BackroomsPsxGame({
       keysDown.delete(e.code);
     };
 
-    const onCanvasMouseDown = (e: MouseEvent) => {
+    // Pointer Lock + Multi-Touch Drag Look + Xbox Gamepad Tracking
+    let activeLookPointerId: number | null = null;
+    let lookLastX = 0;
+    let lookLastY = 0;
+
+    const onCanvasPointerDown = (e: PointerEvent) => {
       ensureAudio();
-      renderer.domElement.focus();
-      playerState.draggingLook = true;
-      playerState.lastPointerX = e.clientX;
-      playerState.lastPointerY = e.clientY;
-      if (!document.pointerLockElement) {
-        try {
-          const promise = renderer.domElement.requestPointerLock?.() as
-            | Promise<void>
-            | undefined;
-          if (promise && typeof promise.catch === 'function') {
-            promise.catch(() => {});
+      if (e.pointerType === 'mouse') {
+        renderer.domElement.focus();
+        playerState.draggingLook = true;
+        playerState.lastPointerX = e.clientX;
+        playerState.lastPointerY = e.clientY;
+        if (!document.pointerLockElement) {
+          try {
+            const promise = renderer.domElement.requestPointerLock?.() as
+              | Promise<void>
+              | undefined;
+            if (promise && typeof promise.catch === 'function') {
+              promise.catch(() => {});
+            }
+          } catch {
+            // Drag look still works cleanly in restricted iframes
           }
+        }
+        return;
+      }
+
+      if (activeLookPointerId === null) {
+        activeLookPointerId = e.pointerId;
+        lookLastX = e.clientX;
+        lookLastY = e.clientY;
+        try {
+          renderer.domElement.setPointerCapture(e.pointerId);
         } catch {
-          // Drag look still works cleanly in restricted iframes
+          // Safe fallback if pointer capture is unavailable
         }
       }
     };
 
-    const onMouseUp = () => {
-      playerState.draggingLook = false;
+    const onWindowPointerUp = (e: PointerEvent) => {
+      if (e.pointerType === 'mouse') {
+        playerState.draggingLook = false;
+      }
+      if (activeLookPointerId === e.pointerId) {
+        activeLookPointerId = null;
+        try {
+          if (renderer.domElement.hasPointerCapture(e.pointerId)) {
+            renderer.domElement.releasePointerCapture(e.pointerId);
+          }
+        } catch {
+          // Ignore release failure
+        }
+      }
     };
 
-    const onMouseMove = (e: MouseEvent) => {
+    const onWindowPointerMove = (e: PointerEvent) => {
       if (document.pointerLockElement === renderer.domElement) {
         playerState.yaw -= e.movementX * 0.0024;
         playerState.pitch = Math.max(
           -1.25,
           Math.min(1.25, playerState.pitch - e.movementY * 0.0024),
         );
-      } else if (playerState.draggingLook) {
+        return;
+      }
+      if (e.pointerType !== 'mouse' && activeLookPointerId === e.pointerId) {
+        const dx = e.clientX - lookLastX;
+        const dy = e.clientY - lookLastY;
+        lookLastX = e.clientX;
+        lookLastY = e.clientY;
+        playerState.yaw -= dx * 0.0055;
+        playerState.pitch = Math.max(
+          -1.25,
+          Math.min(1.25, playerState.pitch - dy * 0.0046),
+        );
+        return;
+      }
+      if (e.pointerType === 'mouse' && playerState.draggingLook) {
         const dx = e.clientX - playerState.lastPointerX;
         const dy = e.clientY - playerState.lastPointerY;
         playerState.lastPointerX = e.clientX;
@@ -1302,12 +1411,44 @@ export function BackroomsPsxGame({
       setPointerLocked(document.pointerLockElement === renderer.domElement);
     };
 
+    const checkConnectedGamepad = (): Gamepad | null => {
+      const pads = navigator.getGamepads?.();
+      if (!pads) return null;
+      for (let i = 0; i < pads.length; i += 1) {
+        const pad = pads[i];
+        if (pad && pad.connected) return pad;
+      }
+      return null;
+    };
+
+    let lastGamepadConnected = Boolean(checkConnectedGamepad());
+    if (lastGamepadConnected) {
+      setGamepadConnected(true);
+    }
+
+    const onGamepadConnected = () => {
+      if (!lastGamepadConnected) {
+        lastGamepadConnected = true;
+        setGamepadConnected(true);
+      }
+    };
+    const onGamepadDisconnected = () => {
+      const stillConnected = Boolean(checkConnectedGamepad());
+      if (stillConnected !== lastGamepadConnected) {
+        lastGamepadConnected = stillConnected;
+        setGamepadConnected(stillConnected);
+      }
+    };
+
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
-    window.addEventListener('mouseup', onMouseUp);
-    window.addEventListener('mousemove', onMouseMove);
+    window.addEventListener('pointerup', onWindowPointerUp);
+    window.addEventListener('pointercancel', onWindowPointerUp);
+    window.addEventListener('pointermove', onWindowPointerMove);
+    window.addEventListener('gamepadconnected', onGamepadConnected);
+    window.addEventListener('gamepaddisconnected', onGamepadDisconnected);
     document.addEventListener('pointerlockchange', onPointerLockChange);
-    renderer.domElement.addEventListener('mousedown', onCanvasMouseDown);
+    renderer.domElement.addEventListener('pointerdown', onCanvasPointerDown);
 
     // ResizeObserver updates both Canvas size and PSX RenderTarget aspect ratio
     const resize = () => {
@@ -1357,6 +1498,15 @@ export function BackroomsPsxGame({
     const _fwd = new THREE.Vector3();
     const _right = new THREE.Vector3();
     const _move = new THREE.Vector3();
+    const prevGpButtons = new Uint8Array(20);
+    let lastResizePsx = psxFilterRef.current;
+
+    const applyDeadzone = (v: number, dz: number): number => {
+      const av = Math.abs(v);
+      if (av <= dz) return 0;
+      const scaled = (av - dz) / (1 - dz);
+      return Math.sign(v) * scaled;
+    };
 
     let rafId = 0;
     let pacingTimer = 0;
@@ -1388,7 +1538,79 @@ export function BackroomsPsxGame({
         );
       }
 
-      // Yaw Turn via Q/E/Arrows or Touch D-Pad
+      // Poll Xbox / Standard Gamepad API
+      let gpMoveFwd = 0;
+      let gpMoveStrafe = 0;
+      let gpLookYaw = 0;
+      let gpLookPitch = 0;
+      let gpSprint = false;
+      const gp = checkConnectedGamepad();
+      if (Boolean(gp) !== lastGamepadConnected) {
+        lastGamepadConnected = Boolean(gp);
+        setGamepadConnected(lastGamepadConnected);
+      }
+      if (gp) {
+        const lx = applyDeadzone(gp.axes[0] ?? 0, 0.16);
+        const ly = applyDeadzone(gp.axes[1] ?? 0, 0.16);
+        const rx = applyDeadzone(gp.axes[2] ?? 0, 0.14);
+        const ry = applyDeadzone(gp.axes[3] ?? 0, 0.14);
+
+        const dpadUp = Boolean(gp.buttons[12]?.pressed);
+        const dpadDown = Boolean(gp.buttons[13]?.pressed);
+        const dpadLeft = Boolean(gp.buttons[14]?.pressed);
+        const dpadRight = Boolean(gp.buttons[15]?.pressed);
+
+        gpMoveStrafe = lx + (dpadRight ? 1 : 0) - (dpadLeft ? 1 : 0);
+        gpMoveFwd = -ly + (dpadUp ? 1 : 0) - (dpadDown ? 1 : 0);
+        // Smooth response curve on right stick look
+        gpLookYaw = Math.sign(rx) * Math.pow(Math.abs(rx), 1.35);
+        gpLookPitch = Math.sign(ry) * Math.pow(Math.abs(ry), 1.35);
+
+        gpSprint =
+          Boolean(gp.buttons[10]?.pressed) ||
+          Boolean(gp.buttons[4]?.pressed) ||
+          (gp.buttons[6]?.value ?? 0) > 0.35;
+
+        const btnLen = Math.min(prevGpButtons.length, gp.buttons.length);
+        let anyNewPress = false;
+        for (let i = 0; i < btnLen; i += 1) {
+          const pressed = Boolean(gp.buttons[i]?.pressed);
+          const rising = pressed && prevGpButtons[i] === 0;
+          prevGpButtons[i] = pressed ? 1 : 0;
+          if (!rising) continue;
+          anyNewPress = true;
+          // A (0), X (2), or RB (5): grab flashlight when near or toggle beam
+          if (i === 0 || i === 2 || i === 5) {
+            toggleFlashlightRef.current();
+          } else if (i === 3 || i === 8) {
+            // Y (3) or View/Back (8): toggle PSX CRT filter
+            setPsxFilterOn((prev) => {
+              const next = !prev;
+              psxFilterRef.current = next;
+              return next;
+            });
+          } else if (i === 9) {
+            // Menu/Start (9): toggle HUD controls dock
+            setHudExpanded((prev) => !prev);
+          }
+        }
+        if (anyNewPress || Math.abs(lx) > 0.25 || Math.abs(ly) > 0.25) {
+          ensureAudio();
+        }
+      }
+
+      // Apply Right-Stick Xbox Look
+      if (gpLookYaw !== 0) {
+        playerState.yaw -= gpLookYaw * 2.45 * dt;
+      }
+      if (gpLookPitch !== 0) {
+        playerState.pitch = Math.max(
+          -1.25,
+          Math.min(1.25, playerState.pitch - gpLookPitch * 1.75 * dt),
+        );
+      }
+
+      // Yaw Turn via Q/E/Arrows or Touch Buttons
       const turnInput =
         (keysDown.has('KeyQ') || keysDown.has('ArrowLeft') ? 1 : 0) -
         (keysDown.has('KeyE') && playerState.hasFlashlight
@@ -1398,15 +1620,17 @@ export function BackroomsPsxGame({
         touchInputRef.current.turn;
       playerState.yaw += turnInput * 2.15 * dt;
 
-      // Forward / Strafe Input
+      // Forward / Strafe Input (Keyboard + Touch Joystick + Xbox Left Stick)
       const moveFwd =
         (keysDown.has('KeyW') || keysDown.has('ArrowUp') ? 1 : 0) -
         (keysDown.has('KeyS') || keysDown.has('ArrowDown') ? 1 : 0) +
-        touchInputRef.current.forward;
+        touchInputRef.current.forward +
+        gpMoveFwd;
       const moveStrafe =
         (keysDown.has('KeyD') ? 1 : 0) -
         (keysDown.has('KeyA') ? 1 : 0) +
-        touchInputRef.current.strafe;
+        touchInputRef.current.strafe +
+        gpMoveStrafe;
 
       _fwd.set(-Math.sin(playerState.yaw), 0, -Math.cos(playerState.yaw));
       _right.set(Math.cos(playerState.yaw), 0, -Math.sin(playerState.yaw));
@@ -1414,13 +1638,20 @@ export function BackroomsPsxGame({
       _move.addScaledVector(_fwd, moveFwd);
       _move.addScaledVector(_right, moveStrafe);
 
-      const isMoving = _move.lengthSq() > 0.001;
+      const moveLenSq = _move.lengthSq();
+      const isMoving = moveLenSq > 0.001;
       const isSprinting =
-        keysDown.has('ShiftLeft') || keysDown.has('ShiftRight');
+        keysDown.has('ShiftLeft') ||
+        keysDown.has('ShiftRight') ||
+        touchInputRef.current.sprint ||
+        touchInputRef.current.joystickSprint ||
+        gpSprint;
       const speed = isSprinting ? 4.8 : 3.25;
 
       if (isMoving) {
-        _move.normalize().multiplyScalar(speed * dt);
+        // Respect analog magnitude (0..1) while preventing diagonal faster-than-1 speed
+        const mag = Math.min(1, Math.sqrt(moveLenSq));
+        _move.normalize().multiplyScalar(speed * mag * dt);
         const nextX = playerState.pos.x + _move.x;
         const nextZ = playerState.pos.z + _move.z;
         if (canOccupy(nextX, playerState.pos.z)) {
@@ -1520,9 +1751,14 @@ export function BackroomsPsxGame({
         }
       }
 
-      // Sync PSX Vertex Snap uniform
+      // Sync PSX Vertex Snap uniform + adaptive pixelRatio
       const psxActive = psxFilterRef.current;
       psxUniforms.uPsxEnabled.value = psxActive ? 1.0 : 0.0;
+      if (psxActive !== lastResizePsx) {
+        lastResizePsx = psxActive;
+        syncRendererPixelRatio(psxActive);
+        resize();
+      }
 
       if (psxActive) {
         renderer.setRenderTarget(rtPsx);
@@ -1547,10 +1783,13 @@ export function BackroomsPsxGame({
 
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
-      window.removeEventListener('mouseup', onMouseUp);
-      window.removeEventListener('mousemove', onMouseMove);
+      window.removeEventListener('pointerup', onWindowPointerUp);
+      window.removeEventListener('pointercancel', onWindowPointerUp);
+      window.removeEventListener('pointermove', onWindowPointerMove);
+      window.removeEventListener('gamepadconnected', onGamepadConnected);
+      window.removeEventListener('gamepaddisconnected', onGamepadDisconnected);
       document.removeEventListener('pointerlockchange', onPointerLockChange);
-      renderer.domElement.removeEventListener('mousedown', onCanvasMouseDown);
+      renderer.domElement.removeEventListener('pointerdown', onCanvasPointerDown);
       renderer.domElement.removeEventListener(
         'webglcontextlost',
         onContextLost,
@@ -1655,8 +1894,16 @@ export function BackroomsPsxGame({
         </div>
       </div>
 
-      {/* Top-Right Compact Mode / Look Hint */}
-      <div className="absolute top-3 right-3 flex items-center gap-2">
+      {/* Top-Right Compact Mode / Input Status */}
+      <div className="absolute top-3 right-3 flex items-center gap-1.5 sm:gap-2">
+        {gamepadConnected && (
+          <span
+            title="Xbox Controller Connected: L Move · R Look · A/X Light · LT/LB Sprint · Y PSX"
+            className="px-2 py-1 rounded-lg border border-emerald-400/45 bg-emerald-500/20 text-[11px] font-semibold text-emerald-200 select-none"
+          >
+            Xbox Pad
+          </span>
+        )}
         <button
           type="button"
           onClick={togglePsxFilter}
@@ -1678,6 +1925,7 @@ export function BackroomsPsxGame({
               ? 'bg-sky-400/20 border-sky-300/45 text-sky-200'
               : 'bg-[#09090b]/85 border-white/15 text-white/75 hover:text-white'
           }`}
+          title="Toggle on-screen touch controls"
         >
           Pad
         </button>
@@ -1691,7 +1939,11 @@ export function BackroomsPsxGame({
             onClick={() => grabFlashlightRef.current()}
             className="pointer-events-auto px-4 py-2 rounded-lg bg-[#09090b]/90 border border-amber-300/60 text-xs font-semibold text-amber-200 hover:bg-amber-400/20 transition-colors cursor-pointer shadow-lg"
           >
-            Press E or Click to Grab Flashlight
+            {gamepadConnected
+              ? 'Press A / E or Tap to Grab Flashlight'
+              : isTouchDevice
+                ? 'Tap to Grab Flashlight'
+                : 'Press E or Click to Grab Flashlight'}
           </button>
         </div>
       )}
@@ -1703,106 +1955,142 @@ export function BackroomsPsxGame({
         </div>
       )}
 
-      {/* Optional On-Screen Touch / Mouse Move Pad */}
+      {/* Multi-Touch Virtual Joystick (Left) + Action Controls (Right) */}
       {touchPadOpen && (
-        <div className="absolute bottom-14 left-3 grid grid-cols-3 gap-1 bg-[#09090b]/85 border border-white/15 p-1.5 rounded-xl text-[11px] font-bold text-white">
-          <button
-            type="button"
-            onPointerDown={() => {
-              touchInputRef.current.turn = 1;
+        <>
+          <div
+            role="application"
+            aria-label="Virtual movement joystick"
+            onPointerDown={(e) => {
+              e.stopPropagation();
+              joystickPointerIdRef.current = e.pointerId;
+              try {
+                e.currentTarget.setPointerCapture(e.pointerId);
+              } catch {
+                // Ignore if unsupported
+              }
+              updateTouchJoystick(e.currentTarget, e.clientX, e.clientY);
             }}
-            onPointerUp={() => {
-              touchInputRef.current.turn = 0;
+            onPointerMove={(e) => {
+              if (joystickPointerIdRef.current !== e.pointerId) return;
+              e.stopPropagation();
+              updateTouchJoystick(e.currentTarget, e.clientX, e.clientY);
             }}
-            onPointerLeave={() => {
-              touchInputRef.current.turn = 0;
+            onPointerUp={(e) => {
+              if (joystickPointerIdRef.current !== e.pointerId) return;
+              e.stopPropagation();
+              resetTouchJoystick();
             }}
-            className="w-9 h-9 rounded-md bg-white/10 active:bg-white/25 cursor-pointer"
+            onPointerCancel={(e) => {
+              if (joystickPointerIdRef.current !== e.pointerId) return;
+              resetTouchJoystick();
+            }}
+            style={{ touchAction: 'none' }}
+            className="absolute bottom-14 left-3 w-28 h-28 rounded-full bg-[#09090b]/70 border border-white/20 flex items-center justify-center select-none"
           >
-            ↺
-          </button>
-          <button
-            type="button"
-            onPointerDown={() => {
-              touchInputRef.current.forward = 1;
-            }}
-            onPointerUp={() => {
-              touchInputRef.current.forward = 0;
-            }}
-            onPointerLeave={() => {
-              touchInputRef.current.forward = 0;
-            }}
-            className="w-9 h-9 rounded-md bg-white/10 active:bg-white/25 cursor-pointer"
+            <div className="w-16 h-16 rounded-full border border-white/10 pointer-events-none flex items-center justify-center">
+              <div
+                ref={joystickKnobRef}
+                className="w-11 h-11 rounded-full bg-white/25 border border-white/45 shadow-md will-change-transform pointer-events-none"
+              />
+            </div>
+          </div>
+
+          <div
+            style={{ touchAction: 'none' }}
+            className="absolute bottom-14 right-3 flex flex-col items-end gap-2 select-none"
           >
-            W
-          </button>
-          <button
-            type="button"
-            onPointerDown={() => {
-              touchInputRef.current.turn = -1;
-            }}
-            onPointerUp={() => {
-              touchInputRef.current.turn = 0;
-            }}
-            onPointerLeave={() => {
-              touchInputRef.current.turn = 0;
-            }}
-            className="w-9 h-9 rounded-md bg-white/10 active:bg-white/25 cursor-pointer"
-          >
-            ↻
-          </button>
-          <button
-            type="button"
-            onPointerDown={() => {
-              touchInputRef.current.strafe = -1;
-            }}
-            onPointerUp={() => {
-              touchInputRef.current.strafe = 0;
-            }}
-            onPointerLeave={() => {
-              touchInputRef.current.strafe = 0;
-            }}
-            className="w-9 h-9 rounded-md bg-white/10 active:bg-white/25 cursor-pointer"
-          >
-            A
-          </button>
-          <button
-            type="button"
-            onPointerDown={() => {
-              touchInputRef.current.forward = -1;
-            }}
-            onPointerUp={() => {
-              touchInputRef.current.forward = 0;
-            }}
-            onPointerLeave={() => {
-              touchInputRef.current.forward = 0;
-            }}
-            className="w-9 h-9 rounded-md bg-white/10 active:bg-white/25 cursor-pointer"
-          >
-            S
-          </button>
-          <button
-            type="button"
-            onPointerDown={() => {
-              touchInputRef.current.strafe = 1;
-            }}
-            onPointerUp={() => {
-              touchInputRef.current.strafe = 0;
-            }}
-            onPointerLeave={() => {
-              touchInputRef.current.strafe = 0;
-            }}
-            className="w-9 h-9 rounded-md bg-white/10 active:bg-white/25 cursor-pointer"
-          >
-            D
-          </button>
-        </div>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onPointerDown={(e) => {
+                  e.stopPropagation();
+                  touchInputRef.current.turn = 1;
+                }}
+                onPointerUp={() => {
+                  touchInputRef.current.turn = 0;
+                }}
+                onPointerCancel={() => {
+                  touchInputRef.current.turn = 0;
+                }}
+                onPointerLeave={() => {
+                  touchInputRef.current.turn = 0;
+                }}
+                className="w-10 h-10 rounded-xl bg-[#09090b]/80 border border-white/20 text-sm font-bold text-white active:bg-white/25 cursor-pointer"
+                aria-label="Turn left"
+              >
+                ↺
+              </button>
+              <button
+                type="button"
+                onPointerDown={(e) => {
+                  e.stopPropagation();
+                  touchInputRef.current.turn = -1;
+                }}
+                onPointerUp={() => {
+                  touchInputRef.current.turn = 0;
+                }}
+                onPointerCancel={() => {
+                  touchInputRef.current.turn = 0;
+                }}
+                onPointerLeave={() => {
+                  touchInputRef.current.turn = 0;
+                }}
+                className="w-10 h-10 rounded-xl bg-[#09090b]/80 border border-white/20 text-sm font-bold text-white active:bg-white/25 cursor-pointer"
+                aria-label="Turn right"
+              >
+                ↻
+              </button>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setTouchSprintOn((v) => !v);
+                }}
+                className={`h-11 px-3.5 rounded-xl border text-xs font-bold transition-colors cursor-pointer ${
+                  touchSprintOn
+                    ? 'bg-sky-400/25 border-sky-300/60 text-sky-100'
+                    : 'bg-[#09090b]/80 border-white/20 text-white/85 active:bg-white/20'
+                }`}
+              >
+                {touchSprintOn ? 'Sprint: ON' : 'Sprint'}
+              </button>
+
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  toggleFlashlightRef.current();
+                }}
+                disabled={!hasFlashlight && !nearFlashlight}
+                className={`h-11 px-3.5 rounded-xl border text-xs font-bold transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
+                  !hasFlashlight && nearFlashlight
+                    ? 'bg-amber-400/25 border-amber-300/70 text-amber-100'
+                    : flashlightOn
+                      ? 'bg-amber-300 text-black border-amber-200'
+                      : 'bg-[#09090b]/80 border-white/20 text-white active:bg-white/20'
+                }`}
+              >
+                {!hasFlashlight
+                  ? nearFlashlight
+                    ? 'Grab Light'
+                    : 'No Light'
+                  : flashlightOn
+                    ? 'Light: ON'
+                    : 'Light: OFF'}
+              </button>
+            </div>
+          </div>
+        </>
       )}
 
       {/* Collapsible Bottom Control Dock */}
-      <div className="absolute bottom-3 left-1/2 -translate-x-1/2 flex items-center gap-2">
+      <div className="absolute bottom-3 left-1/2 -translate-x-1/2 flex items-center gap-2 max-w-[calc(100%-1.5rem)]">
         {hudExpanded ? (
-          <div className="bg-[#09090b]/85 border border-white/15 rounded-xl px-3 py-1.5 flex flex-wrap items-center gap-2.5 text-[11px] text-white/85 whitespace-nowrap">
+          <div className="bg-[#09090b]/85 border border-white/15 rounded-xl px-3 py-1.5 flex flex-wrap items-center justify-center gap-2.5 text-[11px] text-white/85 whitespace-nowrap">
             <button
               type="button"
               onClick={() => toggleFlashlightRef.current()}
@@ -1819,9 +2107,13 @@ export function BackroomsPsxGame({
             </button>
 
             <span className="hidden sm:inline text-white/65">
-              {pointerLocked
-                ? 'WASD Move · Mouse Look · ESC Release'
-                : 'Click / Drag Look · WASD Move · Shift Sprint'}
+              {gamepadConnected
+                ? 'L Move · R Look · A/X Light · LB/LT Sprint · Y PSX'
+                : pointerLocked
+                  ? 'WASD Move · Mouse Look · ESC Release'
+                  : touchPadOpen && isTouchDevice
+                    ? 'Stick Move · Drag Screen Look'
+                    : 'Click / Drag Look · WASD Move · Shift Sprint'}
             </span>
 
             <button

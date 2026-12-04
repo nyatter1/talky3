@@ -77,8 +77,36 @@ export default defineConfig(() => {
           maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
           runtimeCaching: [
             {
+              urlPattern: /^\/api\/(?:proxy-image|minecraft\/icon).*/i,
+              handler: 'CacheFirst',
+              options: {
+                cacheName: 'proxied-media-cache',
+                expiration: {
+                  maxEntries: 250,
+                  maxAgeSeconds: 60 * 60 * 24 * 14,
+                },
+                cacheableResponse: {
+                  statuses: [200],
+                },
+              },
+            },
+            {
               urlPattern: /^\/api\/.*/i,
               handler: 'NetworkOnly',
+            },
+            {
+              urlPattern: /^\/games\/.*/i,
+              handler: 'CacheFirst',
+              options: {
+                cacheName: 'minigames-assets-cache',
+                expiration: {
+                  maxEntries: 140,
+                  maxAgeSeconds: 60 * 60 * 24 * 30,
+                },
+                cacheableResponse: {
+                  statuses: [200],
+                },
+              },
             },
             {
               urlPattern: /\/assets\/.*\.(js|css)$/i,
@@ -88,6 +116,34 @@ export default defineConfig(() => {
                 expiration: {
                   maxEntries: 64,
                   maxAgeSeconds: 60 * 60 * 24 * 30,
+                },
+              },
+            },
+            {
+              urlPattern: /^https:\/\/res\.cloudinary\.com\/.*/i,
+              handler: 'CacheFirst',
+              options: {
+                cacheName: 'cloudinary-media-cache',
+                expiration: {
+                  maxEntries: 320,
+                  maxAgeSeconds: 60 * 60 * 24 * 30,
+                },
+                cacheableResponse: {
+                  statuses: [0, 200],
+                },
+              },
+            },
+            {
+              urlPattern: /^https:\/\/cdn\.discordapp\.com\/.*/i,
+              handler: 'CacheFirst',
+              options: {
+                cacheName: 'discord-collectibles-cache',
+                expiration: {
+                  maxEntries: 240,
+                  maxAgeSeconds: 60 * 60 * 24 * 30,
+                },
+                cacheableResponse: {
+                  statuses: [0, 200],
                 },
               },
             },

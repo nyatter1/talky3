@@ -515,7 +515,21 @@ async function startServer() {
   });
 
   app.get('/api/health', (_req, res) => {
-    res.json({ ok: true });
+    const firebaseConfigured = Boolean(
+      (process.env.VITE_FIREBASE_API_KEY || process.env.FIREBASE_API_KEY || '').trim() &&
+        (
+          process.env.VITE_FIREBASE_DATABASE_URL ||
+          process.env.FIREBASE_DATABASE_URL ||
+          process.env.VITE_FIREBASE_PROJECT_ID ||
+          process.env.FIREBASE_PROJECT_ID ||
+          ''
+        ).trim(),
+    );
+    res.json({
+      ok: true,
+      firebaseConfigured,
+      cloudinaryConfigured: true,
+    });
   });
 
   app.get('/api/time', (_req, res) => {
@@ -569,14 +583,14 @@ async function startServer() {
     try {
       const { buffer, contentType } = await fetchProxyImageBuffer(rawUrl);
       res.setHeader('Content-Type', contentType);
-      res.setHeader('Cache-Control', 'public, max-age=3600');
+      res.setHeader('Cache-Control', 'public, max-age=86400');
       res.send(buffer);
     } catch (err) {
       if (fallbackUrl && fallbackUrl !== rawUrl) {
         try {
           const { buffer, contentType } = await fetchProxyImageBuffer(fallbackUrl);
           res.setHeader('Content-Type', contentType);
-          res.setHeader('Cache-Control', 'public, max-age=3600');
+          res.setHeader('Cache-Control', 'public, max-age=86400');
           res.send(buffer);
           return;
         } catch {
@@ -1117,9 +1131,28 @@ async function startServer() {
         middlewareMode: true,
         ws: { server: httpServer },
       },
-      appType: 'spa',
+      appType: 'custom',
     });
     app.use(vite.middlewares);
+    app.get('*', async (req, res, next) => {
+      if (req.originalUrl.startsWith('/api/')) {
+        next();
+        return;
+      }
+      try {
+        const indexPath = path.resolve(__dirname, 'index.html');
+        const rawTemplate = fs.readFileSync(indexPath, 'utf-8');
+        const transformed = await vite.transformIndexHtml(req.originalUrl, rawTemplate);
+        const envScript = buildRuntimeClientEnvScript();
+        const html = envScript
+          ? transformed.replace('</head>', `${envScript}</head>`)
+          : transformed;
+        res.status(200).set({ 'Content-Type': 'text/html' }).end(html);
+      } catch (err) {
+        vite.ssrFixStacktrace(err as Error);
+        next(err);
+      }
+    });
   } else {
     const distDir = path.resolve(__dirname, 'dist');
     const distIndexPath = path.join(distDir, 'index.html');
@@ -1163,7 +1196,6 @@ async function startServer() {
 
   httpServer.listen(PORT, '0.0.0.0', () => {
     console.log(`Talky v3 server listening on http://0.0.0.0:${PORT}`);
-    void loadMinecraftDataset().catch(() => {});
   });
 }
 

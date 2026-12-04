@@ -815,8 +815,15 @@ export function emojiToTwemojiCodePoint(emoji: string): string {
   return toCodePoint(cleaned);
 }
 
+const TWEMOJI_CANDIDATES_CACHE = new Map<string, string[]>();
+const PLAIN_EMOJI_SPLIT_CACHE = new Map<string, TextOrEmojiPart[]>();
+const MAX_EMOJI_CACHE = 600;
+const NON_ASCII_RE = /[^\x00-\x7F]/;
+
 export function getTwemojiUrlCandidates(emoji: string): string[] {
   if (!emoji) return [];
+  const cached = TWEMOJI_CANDIDATES_CACHE.get(emoji);
+  if (cached) return cached;
   const primaryCp = emojiToTwemojiCodePoint(emoji);
   const strippedCp = toCodePoint(emoji.replace(UFE0Fg, ''));
   const rawCp = toCodePoint(emoji);
@@ -835,6 +842,11 @@ export function getTwemojiUrlCandidates(emoji: string): string[] {
   for (const cp of codepoints) {
     urls.push(`https://cdnjs.cloudflare.com/ajax/libs/twemoji/14.0.2/svg/${cp}.svg`);
   }
+  if (TWEMOJI_CANDIDATES_CACHE.size >= MAX_EMOJI_CACHE) {
+    const oldest = TWEMOJI_CANDIDATES_CACHE.keys().next().value;
+    if (oldest !== undefined) TWEMOJI_CANDIDATES_CACHE.delete(oldest);
+  }
+  TWEMOJI_CANDIDATES_CACHE.set(emoji, urls);
   return urls;
 }
 
@@ -859,6 +871,14 @@ export type TextOrEmojiPart =
 
 function splitPlainTextByUnicodeEmojis(text: string): TextOrEmojiPart[] {
   if (!text) return [];
+  if (!NON_ASCII_RE.test(text)) {
+    return [{ type: 'text', value: text }];
+  }
+  const cacheable = text.length <= 240;
+  if (cacheable) {
+    const cached = PLAIN_EMOJI_SPLIT_CACHE.get(text);
+    if (cached) return cached;
+  }
   const parts: TextOrEmojiPart[] = [];
   EMOJI_TOKEN_REGEX.lastIndex = 0;
   let lastIndex = 0;
@@ -873,6 +893,13 @@ function splitPlainTextByUnicodeEmojis(text: string): TextOrEmojiPart[] {
   if (lastIndex < text.length) {
     parts.push({ type: 'text', value: text.slice(lastIndex) });
   }
+  if (cacheable) {
+    if (PLAIN_EMOJI_SPLIT_CACHE.size >= MAX_EMOJI_CACHE) {
+      const oldest = PLAIN_EMOJI_SPLIT_CACHE.keys().next().value;
+      if (oldest !== undefined) PLAIN_EMOJI_SPLIT_CACHE.delete(oldest);
+    }
+    PLAIN_EMOJI_SPLIT_CACHE.set(text, parts);
+  }
   return parts;
 }
 
@@ -881,6 +908,9 @@ export function splitTextByEmojis(
   customEmojis?: ServerCustomEmoji[],
 ): TextOrEmojiPart[] {
   if (!text) return [];
+  if (!text.includes('<:')) {
+    return splitPlainTextByUnicodeEmojis(text);
+  }
   const customMap = new Map<string, ServerCustomEmoji>();
   if (customEmojis) {
     for (const ce of customEmojis) {

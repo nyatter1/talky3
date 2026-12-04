@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { memo, useEffect, useState } from 'react';
+import { optimizeCloudinaryUrlForDisplay } from '../lib/cloudinary';
 import {
   getNameplateGradient,
   getNameplateStaticUrl,
@@ -14,7 +15,7 @@ interface NameplateBackdropProps {
   className?: string;
 }
 
-export function NameplateBackdrop({
+export const NameplateBackdrop = memo(function NameplateBackdrop({
   nameplate,
   animate = false,
   roundedClass = 'rounded-md',
@@ -25,7 +26,10 @@ export function NameplateBackdrop({
   const rawAsset = item?.asset ?? '';
   const isCustomDirect = isDirectAssetUrl(rawAsset);
   const isDirectVideo = isCustomDirect && isVideoAssetUrl(rawAsset);
-  const videoUrl = rawAsset ? getNameplateVideoUrl(rawAsset) : '';
+  const rawVideoUrl = rawAsset ? getNameplateVideoUrl(rawAsset) : '';
+  const videoUrl = isDirectVideo
+    ? optimizeCloudinaryUrlForDisplay(rawVideoUrl, 'video')
+    : rawVideoUrl;
 
   useEffect(() => {
     setVideoFailed(false);
@@ -33,7 +37,10 @@ export function NameplateBackdrop({
 
   if (!nameplate || !rawAsset) return null;
 
-  const staticUrl = getNameplateStaticUrl(rawAsset);
+  const rawStaticUrl = getNameplateStaticUrl(rawAsset);
+  const staticUrl = isCustomDirect
+    ? optimizeCloudinaryUrlForDisplay(rawStaticUrl, 'accessory')
+    : rawStaticUrl;
   const bgGradient = getNameplateGradient(item?.palette);
   const showDirectVideo = isDirectVideo && !videoFailed;
   const showBuiltInVideo = !isCustomDirect && animate && !videoFailed;
@@ -49,6 +56,7 @@ export function NameplateBackdrop({
           src={staticUrl}
           alt=""
           loading="lazy"
+          decoding="async"
           referrerPolicy="no-referrer"
           draggable={false}
           className={`pointer-events-none select-none absolute right-0 top-0 h-full object-cover ${
@@ -71,6 +79,7 @@ export function NameplateBackdrop({
           loop
           muted
           playsInline
+          preload="metadata"
           disablePictureInPicture
           onError={() => setVideoFailed(true)}
           className={`pointer-events-none select-none absolute right-0 top-0 h-full object-cover ${
@@ -93,4 +102,4 @@ export function NameplateBackdrop({
       />
     </div>
   );
-}
+});

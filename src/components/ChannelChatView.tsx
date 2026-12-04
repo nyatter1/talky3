@@ -579,10 +579,18 @@ export function ChannelChatView({
   const editTextareaRef = useRef<HTMLTextAreaElement>(null);
   const messageRefs = useRef<Record<string, HTMLDivElement | null>>({});
   const shouldStickBottomRef = useRef(true);
+  const isScrolledUpRef = useRef(false);
+  const pendingStickRafRef = useRef<number | null>(null);
   const isProgrammaticScrollRef = useRef(false);
   const lastScrollTopRef = useRef(0);
   const lastScrollHeightRef = useRef(0);
   const lastClientHeightRef = useRef(0);
+  const setScrolledUpSafe = useCallback((next: boolean) => {
+    if (isScrolledUpRef.current !== next) {
+      isScrolledUpRef.current = next;
+      setIsScrolledUp(next);
+    }
+  }, []);
   const pendingAttachmentsRef = useRef<PendingAttachment[]>([]);
   pendingAttachmentsRef.current = pendingAttachments;
 
@@ -695,7 +703,7 @@ export function ChannelChatView({
     if (cooldownMsLeft <= 0 && spamMuteMsLeft <= 0 && modTimeoutMsLeft <= 0) return;
     const id = window.setInterval(() => {
       setNowTick(Date.now());
-    }, 450);
+    }, 1000);
     return () => window.clearInterval(id);
   }, [cooldownMsLeft > 0, spamMuteMsLeft > 0, modTimeoutMsLeft > 0]);
 
@@ -809,29 +817,41 @@ export function ChannelChatView({
     }, 4000);
   }
 
-  const scrollToBottom = useCallback((behavior: ScrollBehavior = 'auto') => {
-    const el = scrollContainerRef.current;
-    if (!el) return;
-    shouldStickBottomRef.current = true;
-    isProgrammaticScrollRef.current = true;
-    setIsScrolledUp(false);
-    if (behavior === 'smooth') {
-      el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
-    } else {
-      el.scrollTop = el.scrollHeight;
-    }
-    lastScrollTopRef.current = el.scrollTop;
-    lastScrollHeightRef.current = el.scrollHeight;
-    lastClientHeightRef.current = el.clientHeight;
-    requestAnimationFrame(() => {
-      isProgrammaticScrollRef.current = false;
-      if (scrollContainerRef.current) {
-        lastScrollTopRef.current = scrollContainerRef.current.scrollTop;
-        lastScrollHeightRef.current = scrollContainerRef.current.scrollHeight;
-        lastClientHeightRef.current = scrollContainerRef.current.clientHeight;
+  const scrollToBottom = useCallback(
+    (behavior: ScrollBehavior = 'auto') => {
+      const el = scrollContainerRef.current;
+      if (!el) return;
+      shouldStickBottomRef.current = true;
+      setScrolledUpSafe(false);
+      const scrollHeight = el.scrollHeight;
+      const clientHeight = el.clientHeight;
+      const delta = scrollHeight - el.scrollTop - clientHeight;
+      if (behavior === 'smooth') {
+        isProgrammaticScrollRef.current = true;
+        el.scrollTo({ top: scrollHeight, behavior: 'smooth' });
+      } else if (delta > 1) {
+        isProgrammaticScrollRef.current = true;
+        el.scrollTop = scrollHeight;
       }
-    });
-  }, []);
+      lastScrollTopRef.current = el.scrollTop;
+      lastScrollHeightRef.current = scrollHeight;
+      lastClientHeightRef.current = clientHeight;
+      if (pendingStickRafRef.current !== null) {
+        cancelAnimationFrame(pendingStickRafRef.current);
+      }
+      pendingStickRafRef.current = requestAnimationFrame(() => {
+        pendingStickRafRef.current = null;
+        isProgrammaticScrollRef.current = false;
+        const curr = scrollContainerRef.current;
+        if (curr) {
+          lastScrollTopRef.current = curr.scrollTop;
+          lastScrollHeightRef.current = curr.scrollHeight;
+          lastClientHeightRef.current = curr.clientHeight;
+        }
+      });
+    },
+    [setScrolledUpSafe],
+  );
 
   useEffect(() => {
     const srvId = server.id;
@@ -865,7 +885,7 @@ export function ChannelChatView({
     setTappedMsgId(null);
     setSendError('');
     setCommandNotice('');
-    setIsScrolledUp(false);
+    setScrolledUpSafe(false);
     setDismissedMentionAt(null);
     setDismissedChannelAt(null);
     setPendingAttachments((prev) => {
@@ -989,20 +1009,13 @@ export function ChannelChatView({
   useLayoutEffect(() => {
     if (!shouldStickBottomRef.current) return;
     scrollToBottom('auto');
-    let raf2 = 0;
-    const raf1 = requestAnimationFrame(() => {
+    const raf = requestAnimationFrame(() => {
       if (shouldStickBottomRef.current) {
         scrollToBottom('auto');
       }
-      raf2 = requestAnimationFrame(() => {
-        if (shouldStickBottomRef.current) {
-          scrollToBottom('auto');
-        }
-      });
     });
     return () => {
-      cancelAnimationFrame(raf1);
-      if (raf2) cancelAnimationFrame(raf2);
+      cancelAnimationFrame(raf);
     };
   }, [visibleMessages.length, lastMessageId, server.id, channel.id, scrollToBottom]);
 
@@ -1010,14 +1023,22 @@ export function ChannelChatView({
     const contentEl = streamContentRef.current;
     const scrollEl = scrollContainerRef.current;
     if (!contentEl || !scrollEl || typeof ResizeObserver === 'undefined') return;
+    let resizeRaf: number | null = null;
     const ro = new ResizeObserver(() => {
-      if (shouldStickBottomRef.current) {
-        scrollToBottom('auto');
-      }
+      if (!shouldStickBottomRef.current || resizeRaf !== null) return;
+      resizeRaf = requestAnimationFrame(() => {
+        resizeRaf = null;
+        if (shouldStickBottomRef.current) {
+          scrollToBottom('auto');
+        }
+      });
     });
     ro.observe(contentEl);
     ro.observe(scrollEl);
-    return () => ro.disconnect();
+    return () => {
+      if (resizeRaf !== null) cancelAnimationFrame(resizeRaf);
+      ro.disconnect();
+    };
   }, [scrollToBottom]);
 
   const handledJumpNonceRef = useRef<number | null>(null);
@@ -1812,7 +1833,7 @@ export function ChannelChatView({
     }
 
     shouldStickBottomRef.current = distanceFromBottom < 80;
-    setIsScrolledUp(distanceFromBottom > 140);
+    setScrolledUpSafe(distanceFromBottom > 140);
   }
 
   const startReplying = useCallback((msg: ChannelMessage, authorDisplay: string) => {
@@ -2360,31 +2381,35 @@ export function ChannelChatView({
     setNowTick(Date.now());
   }
 
-  async function handleRetryOutgoing(pending: PendingOutgoingMessage) {
-    setSendError('');
-    setPendingOutgoing((prev) =>
-      prev.map((item) =>
-        item.msg.id === pending.msg.id
-          ? { ...item, status: 'sending', error: undefined }
-          : item,
-      ),
-    );
-    await dispatchOutgoingMessage({
-      targetServerId: pending.serverId,
-      targetChannelId: pending.channelId,
-      messageId: pending.msg.id,
-      content: pending.msg.content,
-      replyTo: pending.replyTo ?? null,
-      attachments: pending.msg.attachments ?? [],
-      mentions: pending.msg.mentions,
-      rawForAutoMod: pending.msg.content || 'media',
-      targetDmContext: isDm ? dmContext : undefined,
-    });
-  }
+  const handleRetryOutgoing = useCallback(
+    async (pending: PendingOutgoingMessage) => {
+      setSendError('');
+      setPendingOutgoing((prev) =>
+        prev.map((item) =>
+          item.msg.id === pending.msg.id
+            ? { ...item, status: 'sending', error: undefined }
+            : item,
+        ),
+      );
+      await dispatchOutgoingMessage({
+        targetServerId: pending.serverId,
+        targetChannelId: pending.channelId,
+        messageId: pending.msg.id,
+        content: pending.msg.content,
+        replyTo: pending.replyTo ?? null,
+        attachments: pending.msg.attachments ?? [],
+        mentions: pending.msg.mentions,
+        rawForAutoMod: pending.msg.content || 'media',
+        targetDmContext: isDm ? dmContext : undefined,
+      });
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [isDm, dmContext, user, server],
+  );
 
-  function handleDismissFailedOutgoing(messageId: string) {
+  const handleDismissFailedOutgoing = useCallback((messageId: string) => {
     setPendingOutgoing((prev) => prev.filter((item) => item.msg.id !== messageId));
-  }
+  }, []);
 
   async function handleSend() {
     isComposingRef.current = false;
@@ -2769,6 +2794,169 @@ export function ChannelChatView({
     return 'Several people are typing...';
   }, [typingUsers]);
 
+  const renderedMessageList = useMemo(
+    () =>
+      visibleMessages.map((msg, index) => {
+        const prev = index > 0 ? visibleMessages[index - 1] : null;
+        const pendingEntry = pendingStatusMap.get(msg.id);
+        const isGrouped =
+          Boolean(prev) &&
+          !msg.replyTo &&
+          !msg.pinned &&
+          prev!.authorId === msg.authorId &&
+          msg.createdAt - prev!.createdAt < 5 * 60 * 1000 &&
+          msg.createdAt - prev!.createdAt >= 0;
+
+        const isEditingThis = editingId === msg.id;
+        const authorProf = memberMap.get(msg.authorId);
+        const authorGuildTag =
+          authorProf && resolveGuildTag ? resolveGuildTag(authorProf) : null;
+        const dmReceiptStatus: 'sending' | 'sent' | 'delivered' | 'read' | null =
+          isDm && !dmContext?.isGroup && msg.authorId === user.id
+            ? pendingEntry?.status === 'sending'
+              ? 'sending'
+              : pendingEntry?.status === 'failed'
+                ? null
+                : msg.createdAt <= dmPeerReceipt.lastReadAt
+                  ? 'read'
+                  : msg.createdAt <= dmPeerReceipt.lastDeliveredAt
+                    ? 'delivered'
+                    : 'sent'
+            : null;
+
+        return (
+          <div
+            key={msg.id}
+            className={
+              pendingEntry?.status === 'sending'
+                ? 'opacity-70 transition-opacity'
+                : undefined
+            }
+          >
+            <ChatMessageRow
+              msg={msg}
+              isGrouped={isGrouped}
+              authorProfile={authorProf}
+              authorGuildTag={authorGuildTag}
+              currentUser={user}
+              server={server}
+              channel={isDm ? null : channel}
+              channelId={channel.id}
+              globalBadges={globalBadges}
+              globalRanks={resolvedRanks}
+              membersByUsername={membersByUsername}
+              channelsByName={channelsByName}
+              dmReceiptStatus={dmReceiptStatus}
+              showDmReceiptLabel={isDm && msg.id === latestOwnDmMsgId}
+              canReact={canReact && !pendingEntry}
+              canReply={canReply && !pendingEntry}
+              canEditOwn={canEditOwn && !pendingEntry}
+              canDeleteOwn={canDeleteOwn && !pendingEntry}
+              canModerate={canModerate && !pendingEntry}
+              canPin={canPin && !pendingEntry}
+              isEditing={isEditingThis}
+              editingText={isEditingThis ? editingText : ''}
+              savingEdit={isEditingThis ? savingEdit : false}
+              isTapped={tappedMsgId === msg.id}
+              pickerOpen={reactionPickerMsgId === msg.id}
+              isHighlighted={highlightedMsgId === msg.id}
+              editTextareaRef={editTextareaRef}
+              registerMessageRef={registerMessageRef}
+              onTapMessage={handleTapMessage}
+              onSelectAuthor={onSelectAuthor}
+              onSelectChannel={onSelectChannel}
+              onJumpToMessage={jumpToMessage}
+              onToggleReaction={handleToggleReaction}
+              onOpenReactionBoard={openReactionBoardForMessage}
+              onStartReply={startReplying}
+              onStartEdit={startEditing}
+              onChangeEditText={setEditingText}
+              onCancelEdit={cancelEditing}
+              onCommitEdit={commitEdit}
+              onDelete={handleDelete}
+              onTogglePin={handleTogglePin}
+              onSendStarTip={!pendingEntry ? handleSendStarTip : undefined}
+              onOpenContextMenu={
+                onOpenContextMenu && !pendingEntry
+                  ? handleOpenMessageContextMenu
+                  : undefined
+              }
+              onOpenUserContextMenu={onOpenUserContextMenu}
+            />
+            {pendingEntry?.status === 'failed' && (
+              <div className="pl-[52px] sm:pl-[56px] pr-3 pb-1 flex flex-wrap items-center gap-2 text-[11px] text-rose-300">
+                <span>{pendingEntry.error || 'Failed to send.'}</span>
+                <button
+                  type="button"
+                  onClick={() => void handleRetryOutgoing(pendingEntry)}
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/35 text-rose-100 font-semibold cursor-pointer"
+                >
+                  <RotateCcw className="w-3 h-3" />
+                  <span>Retry</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleDismissFailedOutgoing(pendingEntry.msg.id)}
+                  className="text-white/50 hover:text-white cursor-pointer"
+                >
+                  Dismiss
+                </button>
+              </div>
+            )}
+          </div>
+        );
+      }),
+    [
+      visibleMessages,
+      pendingStatusMap,
+      editingId,
+      editingText,
+      savingEdit,
+      memberMap,
+      resolveGuildTag,
+      isDm,
+      dmContext?.isGroup,
+      user,
+      dmPeerReceipt.lastReadAt,
+      dmPeerReceipt.lastDeliveredAt,
+      latestOwnDmMsgId,
+      server,
+      channel,
+      globalBadges,
+      resolvedRanks,
+      membersByUsername,
+      channelsByName,
+      canReact,
+      canReply,
+      canEditOwn,
+      canDeleteOwn,
+      canModerate,
+      canPin,
+      tappedMsgId,
+      reactionPickerMsgId,
+      highlightedMsgId,
+      registerMessageRef,
+      handleTapMessage,
+      onSelectAuthor,
+      onSelectChannel,
+      jumpToMessage,
+      handleToggleReaction,
+      openReactionBoardForMessage,
+      startReplying,
+      startEditing,
+      cancelEditing,
+      commitEdit,
+      handleDelete,
+      handleTogglePin,
+      handleSendStarTip,
+      onOpenContextMenu,
+      handleOpenMessageContextMenu,
+      onOpenUserContextMenu,
+      handleRetryOutgoing,
+      handleDismissFailedOutgoing,
+    ],
+  );
+
   const showSlashCommandsMenu =
     canSpeak &&
     (isDeveloper || canStartPoll || canSlash || botSlashCommands.length > 0) &&
@@ -2938,118 +3126,7 @@ export function ChannelChatView({
           )}
 
           {/* Memoized Messages */}
-          <div className="space-y-0.5">
-            {visibleMessages.map((msg, index) => {
-              const prev = index > 0 ? visibleMessages[index - 1] : null;
-              const pendingEntry = pendingStatusMap.get(msg.id);
-              const isGrouped =
-                Boolean(prev) &&
-                !msg.replyTo &&
-                !msg.pinned &&
-                prev!.authorId === msg.authorId &&
-                msg.createdAt - prev!.createdAt < 5 * 60 * 1000 &&
-                msg.createdAt - prev!.createdAt >= 0;
-
-              const isEditingThis = editingId === msg.id;
-              const authorProf = memberMap.get(msg.authorId);
-              const authorGuildTag =
-                authorProf && resolveGuildTag ? resolveGuildTag(authorProf) : null;
-              const dmReceiptStatus: 'sending' | 'sent' | 'delivered' | 'read' | null =
-                isDm && !dmContext?.isGroup && msg.authorId === user.id
-                  ? pendingEntry?.status === 'sending'
-                    ? 'sending'
-                    : pendingEntry?.status === 'failed'
-                      ? null
-                      : msg.createdAt <= dmPeerReceipt.lastReadAt
-                        ? 'read'
-                        : msg.createdAt <= dmPeerReceipt.lastDeliveredAt
-                          ? 'delivered'
-                          : 'sent'
-                  : null;
-
-              return (
-                <div
-                  key={msg.id}
-                  className={
-                    pendingEntry?.status === 'sending'
-                      ? 'opacity-70 transition-opacity'
-                      : undefined
-                  }
-                >
-                  <ChatMessageRow
-                    msg={msg}
-                    isGrouped={isGrouped}
-                    authorProfile={authorProf}
-                    authorGuildTag={authorGuildTag}
-                    currentUser={user}
-                    server={server}
-                    channel={isDm ? null : channel}
-                    channelId={channel.id}
-                    globalBadges={globalBadges}
-                    globalRanks={resolvedRanks}
-                    membersByUsername={membersByUsername}
-                    channelsByName={channelsByName}
-                    dmReceiptStatus={dmReceiptStatus}
-                    showDmReceiptLabel={isDm && msg.id === latestOwnDmMsgId}
-                    canReact={canReact && !pendingEntry}
-                    canReply={canReply && !pendingEntry}
-                    canEditOwn={canEditOwn && !pendingEntry}
-                    canDeleteOwn={canDeleteOwn && !pendingEntry}
-                    canModerate={canModerate && !pendingEntry}
-                    canPin={canPin && !pendingEntry}
-                    isEditing={isEditingThis}
-                    editingText={isEditingThis ? editingText : ''}
-                    savingEdit={isEditingThis ? savingEdit : false}
-                    isTapped={tappedMsgId === msg.id}
-                    pickerOpen={reactionPickerMsgId === msg.id}
-                    isHighlighted={highlightedMsgId === msg.id}
-                    editTextareaRef={editTextareaRef}
-                    registerMessageRef={registerMessageRef}
-                    onTapMessage={handleTapMessage}
-                    onSelectAuthor={onSelectAuthor}
-                    onSelectChannel={onSelectChannel}
-                    onJumpToMessage={jumpToMessage}
-                    onToggleReaction={handleToggleReaction}
-                    onOpenReactionBoard={openReactionBoardForMessage}
-                    onStartReply={startReplying}
-                    onStartEdit={startEditing}
-                    onChangeEditText={setEditingText}
-                    onCancelEdit={cancelEditing}
-                    onCommitEdit={commitEdit}
-                    onDelete={handleDelete}
-                    onTogglePin={handleTogglePin}
-                    onSendStarTip={!pendingEntry ? handleSendStarTip : undefined}
-                    onOpenContextMenu={
-                      onOpenContextMenu && !pendingEntry
-                        ? handleOpenMessageContextMenu
-                        : undefined
-                    }
-                    onOpenUserContextMenu={onOpenUserContextMenu}
-                  />
-                  {pendingEntry?.status === 'failed' && (
-                    <div className="pl-[52px] sm:pl-[56px] pr-3 pb-1 flex flex-wrap items-center gap-2 text-[11px] text-rose-300">
-                      <span>{pendingEntry.error || 'Failed to send.'}</span>
-                      <button
-                        type="button"
-                        onClick={() => void handleRetryOutgoing(pendingEntry)}
-                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/35 text-rose-100 font-semibold cursor-pointer"
-                      >
-                        <RotateCcw className="w-3 h-3" />
-                        <span>Retry</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleDismissFailedOutgoing(pendingEntry.msg.id)}
-                        className="text-white/50 hover:text-white cursor-pointer"
-                      >
-                        Dismiss
-                      </button>
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
+          <div className="space-y-0.5">{renderedMessageList}</div>
           <div ref={bottomAnchorRef} />
         </div>
       </div>
@@ -3953,12 +4030,18 @@ export function ChannelChatView({
                     typingText ? 'opacity-100' : 'opacity-0 pointer-events-none'
                   }`}
                 >
-                  <span className="inline-flex items-center gap-0.5 shrink-0" aria-hidden="true">
-                    <span className="w-1 h-1 rounded-full bg-white/80 animate-bounce [animation-delay:0ms]" />
-                    <span className="w-1 h-1 rounded-full bg-white/80 animate-bounce [animation-delay:120ms]" />
-                    <span className="w-1 h-1 rounded-full bg-white/80 animate-bounce [animation-delay:240ms]" />
-                  </span>
-                  <span className="truncate">{typingText || '\u00A0'}</span>
+                  {typingText ? (
+                    <>
+                      <span className="inline-flex items-center gap-0.5 shrink-0" aria-hidden="true">
+                        <span className="w-1 h-1 rounded-full bg-white/80 animate-bounce [animation-delay:0ms]" />
+                        <span className="w-1 h-1 rounded-full bg-white/80 animate-bounce [animation-delay:120ms]" />
+                        <span className="w-1 h-1 rounded-full bg-white/80 animate-bounce [animation-delay:240ms]" />
+                      </span>
+                      <span className="truncate">{typingText}</span>
+                    </>
+                  ) : (
+                    <span>{'\u00A0'}</span>
+                  )}
                 </span>
               </div>
 

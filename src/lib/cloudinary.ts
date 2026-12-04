@@ -48,6 +48,55 @@ interface MediaRegistryRecord {
 
 const sessionDeleteTokens = new Map<string, string>();
 
+export type CloudinaryDisplayPreset =
+  | 'avatar-sm'
+  | 'avatar-lg'
+  | 'banner'
+  | 'profile-bg'
+  | 'server-bg'
+  | 'emoji'
+  | 'gallery'
+  | 'chat-image'
+  | 'video'
+  | 'accessory';
+
+const DISPLAY_TRANSFORMS: Record<CloudinaryDisplayPreset, string> = {
+  'avatar-sm': 'f_auto,q_auto:eco,w_96,h_96,c_limit',
+  'avatar-lg': 'f_auto,q_auto:eco,w_200,h_200,c_limit',
+  banner: 'f_auto,q_auto:eco,w_600,h_220,c_limit',
+  'profile-bg': 'f_auto,q_auto:eco,w_480,h_540,c_limit',
+  'server-bg': 'f_auto,q_auto:eco,w_1280,h_800,c_limit',
+  emoji: 'f_auto,q_auto:eco,w_72,h_72,c_limit',
+  gallery: 'f_auto,q_auto:eco,w_720,c_limit',
+  'chat-image': 'f_auto,q_auto:eco,w_1080,c_limit',
+  video: 'q_auto:eco,vc_auto,w_720,c_limit',
+  accessory: 'f_auto,q_auto:eco,w_480,c_limit',
+};
+
+export function optimizeCloudinaryUrlForDisplay(
+  url: string,
+  preset: CloudinaryDisplayPreset,
+): string {
+  if (!url || !url.includes('res.cloudinary.com/')) return url;
+  const marker = preset === 'video' ? '/video/upload/' : '/image/upload/';
+  const idx = url.indexOf(marker);
+  if (idx === -1) return url;
+  const prefix = url.slice(0, idx + marker.length);
+  const rest = url.slice(idx + marker.length);
+  const firstSlash = rest.indexOf('/');
+  const firstSeg = firstSlash === -1 ? '' : rest.slice(0, firstSlash);
+  const desired = DISPLAY_TRANSFORMS[preset];
+  const looksLikeTransform =
+    firstSeg.length > 0 &&
+    !/^v\d+$/.test(firstSeg) &&
+    (firstSeg.includes('_') || firstSeg.includes(','));
+  if (looksLikeTransform) {
+    const tail = rest.slice(firstSlash + 1);
+    return `${prefix}${desired}/${tail}`;
+  }
+  return `${prefix}${desired}/${rest}`;
+}
+
 function optimizeCloudinaryUrl(
   secureUrl: string,
   kind: MediaKind,
@@ -62,23 +111,23 @@ function optimizeCloudinaryUrl(
   const isServerBg = kind === 'server-bg';
   const transform = isGif
     ? isEmoji
-      ? 'f_auto,q_auto:eco,fl_lossy,w_96,h_96,c_limit'
+      ? 'f_auto,q_auto:eco,fl_lossy,w_72,h_72,c_limit'
       : isSquare
-        ? 'f_auto,q_auto:eco,fl_lossy,w_256,c_limit'
+        ? 'f_auto,q_auto:eco,fl_lossy,w_192,c_limit'
         : isProfileBg
-          ? 'f_auto,q_auto:eco,fl_lossy,w_540,c_limit'
+          ? 'f_auto,q_auto:eco,fl_lossy,w_480,c_limit'
           : isServerBg
-            ? 'f_auto,q_auto:good,w_1280,c_limit'
-            : 'f_auto,q_auto:eco,fl_lossy,w_680,c_limit'
+            ? 'f_auto,q_auto:eco,fl_lossy,w_1080,c_limit'
+            : 'f_auto,q_auto:eco,fl_lossy,w_600,c_limit'
     : isEmoji
-      ? 'f_auto,q_auto:good,w_96,h_96,c_limit'
+      ? 'f_auto,q_auto:eco,w_72,h_72,c_limit'
       : isSquare
-        ? 'f_auto,q_auto:good,w_256,h_256,c_limit'
+        ? 'f_auto,q_auto:eco,w_200,h_200,c_limit'
         : isProfileBg
-          ? 'f_auto,q_auto:good,w_540,h_600,c_limit'
+          ? 'f_auto,q_auto:eco,w_480,h_540,c_limit'
           : isServerBg
-            ? 'f_auto,q_auto:good,w_1440,h_900,c_limit'
-            : 'f_auto,q_auto:good,w_680,h_240,c_limit';
+            ? 'f_auto,q_auto:eco,w_1280,h_800,c_limit'
+            : 'f_auto,q_auto:eco,w_600,h_220,c_limit';
 
   return secureUrl.replace(marker, `${marker}${transform}/`);
 }
@@ -481,13 +530,13 @@ function optimizeChatDeliveryUrl(
   if (kind === 'video') {
     const marker = '/video/upload/';
     if (!secureUrl.includes(marker)) return secureUrl;
-    return secureUrl.replace(marker, `${marker}q_auto,vc_auto/`);
+    return secureUrl.replace(marker, `${marker}q_auto:eco,vc_auto,w_720,c_limit/`);
   }
   const marker = '/image/upload/';
   if (!secureUrl.includes(marker)) return secureUrl;
   const transform = isGif
-    ? 'f_auto,q_auto:good,w_900,c_limit'
-    : 'f_auto,q_auto:good,w_1600,c_limit';
+    ? 'f_auto,q_auto:eco,fl_lossy,w_640,c_limit'
+    : 'f_auto,q_auto:eco,w_1200,c_limit';
   return secureUrl.replace(marker, `${marker}${transform}/`);
 }
 
@@ -743,7 +792,7 @@ export async function uploadCustomAccessoryMediaToCloudinary(
   if (isVideo) {
     const marker = '/video/upload/';
     const optimized = data.secure_url.includes(marker)
-      ? data.secure_url.replace(marker, `${marker}q_auto,vc_auto/`)
+      ? data.secure_url.replace(marker, `${marker}q_auto:eco,vc_auto,w_480,c_limit/`)
       : data.secure_url;
     return { url: optimized, assetType: 'video' };
   }
@@ -755,8 +804,8 @@ export async function uploadCustomAccessoryMediaToCloudinary(
     ? data.secure_url.replace(
         marker,
         isGif
-          ? `${marker}f_auto,q_auto:good,w_720,c_limit/`
-          : `${marker}f_auto,q_auto:good,w_900,c_limit/`,
+          ? `${marker}f_auto,q_auto:eco,fl_lossy,w_480,c_limit/`
+          : `${marker}f_auto,q_auto:eco,w_640,c_limit/`,
       )
     : data.secure_url;
   return { url: optimized, assetType: 'image' };

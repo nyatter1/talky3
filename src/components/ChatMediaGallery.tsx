@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   ChevronLeft,
@@ -13,6 +13,7 @@ import {
   X,
   ZoomIn,
 } from 'lucide-react';
+import { optimizeCloudinaryUrlForDisplay } from '../lib/cloudinary';
 import { type MessageAttachment } from '../lib/messages';
 
 function formatFileSize(bytes: number): string {
@@ -100,7 +101,7 @@ function VoiceAndAudioPlayerCard({ aud }: { aud: MessageAttachment }) {
       <audio
         ref={audioRef}
         src={aud.url}
-        preload="metadata"
+        preload="none"
         onPlay={() => setPlaying(true)}
         onPause={() => setPlaying(false)}
         onEnded={() => {
@@ -225,7 +226,9 @@ interface ChatMediaGalleryProps {
   attachments: MessageAttachment[];
 }
 
-export function ChatMediaGallery({ attachments }: ChatMediaGalleryProps) {
+export const ChatMediaGallery = memo(function ChatMediaGallery({
+  attachments,
+}: ChatMediaGalleryProps) {
   const [lightboxIdx, setLightboxIdx] = useState<number | null>(null);
 
   const images = attachments.filter((a) => a.kind === 'image');
@@ -275,10 +278,14 @@ export function ChatMediaGallery({ attachments }: ChatMediaGalleryProps) {
               }`}
             >
               <img
-                src={img.url}
+                src={optimizeCloudinaryUrlForDisplay(
+                  img.url,
+                  images.length === 1 ? 'chat-image' : 'gallery',
+                )}
                 alt={img.fileName}
                 referrerPolicy="no-referrer"
                 loading="lazy"
+                decoding="async"
                 className={
                   images.length === 1
                     ? 'max-w-full max-h-[340px] w-auto h-auto object-contain block'
@@ -300,7 +307,7 @@ export function ChatMediaGallery({ attachments }: ChatMediaGalleryProps) {
           className="rounded-xl overflow-hidden border border-white/15 bg-black/60 max-w-[480px]"
         >
           <video
-            src={vid.url}
+            src={optimizeCloudinaryUrlForDisplay(vid.url, 'video')}
             controls
             playsInline
             preload="metadata"
@@ -424,4 +431,4 @@ export function ChatMediaGallery({ attachments }: ChatMediaGalleryProps) {
         )}
     </div>
   );
-}
+});

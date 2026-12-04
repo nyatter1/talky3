@@ -10,8 +10,57 @@ interface Flake {
   phase: number;
   swayAmp: number;
   swaySpeed: number;
-  opacity: number;
+  opacityIdx: number;
+  sizeIdx: number;
   crystal: boolean;
+}
+
+const OPACITY_STEPS = 5;
+const CIRCLE_RADII = [1.2, 1.8, 2.5, 3.2];
+const CRYSTAL_RADII = [3.6, 4.8, 6.0];
+
+function buildCircleSprite(r: number, opacity: number, dpr: number): HTMLCanvasElement {
+  const pad = 2;
+  const logical = Math.ceil((r + pad) * 2);
+  const c = document.createElement('canvas');
+  c.width = Math.max(2, Math.ceil(logical * dpr));
+  c.height = Math.max(2, Math.ceil(logical * dpr));
+  const cctx = c.getContext('2d');
+  if (cctx) {
+    cctx.scale(dpr, dpr);
+    cctx.fillStyle = `rgba(255, 255, 255, ${opacity})`;
+    cctx.beginPath();
+    cctx.arc(logical / 2, logical / 2, r, 0, Math.PI * 2);
+    cctx.fill();
+  }
+  return c;
+}
+
+function buildCrystalSprite(r: number, opacity: number, dpr: number): HTMLCanvasElement {
+  const pad = 2;
+  const logical = Math.ceil((r + pad) * 2);
+  const c = document.createElement('canvas');
+  c.width = Math.max(2, Math.ceil(logical * dpr));
+  c.height = Math.max(2, Math.ceil(logical * dpr));
+  const cctx = c.getContext('2d');
+  if (cctx) {
+    const cx = logical / 2;
+    const cy = logical / 2;
+    const dx = r * 0.5;
+    const dy = r * 0.8660254;
+    cctx.scale(dpr, dpr);
+    cctx.strokeStyle = `rgba(255, 255, 255, ${opacity})`;
+    cctx.lineWidth = 0.85;
+    cctx.beginPath();
+    cctx.moveTo(cx - r, cy);
+    cctx.lineTo(cx + r, cy);
+    cctx.moveTo(cx - dx, cy - dy);
+    cctx.lineTo(cx + dx, cy + dy);
+    cctx.moveTo(cx - dx, cy + dy);
+    cctx.lineTo(cx + dx, cy - dy);
+    cctx.stroke();
+  }
+  return c;
 }
 
 export function SnowfallOverlay() {
@@ -43,16 +92,36 @@ export function SnowfallOverlay() {
     let height = window.innerHeight;
     let dpr = Math.min(window.devicePixelRatio || 1, 1.25);
 
+    const circleSprites: HTMLCanvasElement[][] = [];
+    const crystalSprites: HTMLCanvasElement[][] = [];
+
+    function rebuildSprites() {
+      circleSprites.length = 0;
+      crystalSprites.length = 0;
+      for (let oi = 0; oi < OPACITY_STEPS; oi++) {
+        const op = 0.3 + (oi / (OPACITY_STEPS - 1)) * 0.52;
+        circleSprites.push(CIRCLE_RADII.map((r) => buildCircleSprite(r, op, dpr)));
+        crystalSprites.push(
+          CRYSTAL_RADII.map((r) => buildCrystalSprite(r, op * 0.88, dpr)),
+        );
+      }
+    }
+
     function resize() {
       if (!canvas || !ctx) return;
       width = window.innerWidth;
       height = window.innerHeight;
-      dpr = Math.min(window.devicePixelRatio || 1, 1.25);
+      const nextDpr = Math.min(window.devicePixelRatio || 1, 1.25);
+      const dprChanged = nextDpr !== dpr;
+      dpr = nextDpr;
       canvas.width = Math.floor(width * dpr);
       canvas.height = Math.floor(height * dpr);
       canvas.style.width = `${width}px`;
       canvas.style.height = `${height}px`;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      if (dprChanged || circleSprites.length === 0) {
+        rebuildSprites();
+      }
     }
 
     resize();
@@ -73,6 +142,13 @@ export function SnowfallOverlay() {
       const radius = isBlizzard
         ? 1.1 + Math.random() * 2.7
         : 1.0 + Math.random() * 2.2;
+      const useCrystal = crystal && radius > 2.05;
+      const sizeIdx = useCrystal
+        ? Math.min(CRYSTAL_RADII.length - 1, Math.floor(Math.random() * CRYSTAL_RADII.length))
+        : Math.min(
+            CIRCLE_RADII.length - 1,
+            Math.max(0, Math.round(((radius - 1.0) / 2.8) * (CIRCLE_RADII.length - 1))),
+          );
       return {
         x: Math.random() * width,
         y: randomY ? Math.random() * height : -10 - Math.random() * 40,
@@ -82,34 +158,17 @@ export function SnowfallOverlay() {
         phase: Math.random() * Math.PI * 2,
         swayAmp: isBlizzard ? 1.15 : 0.52,
         swaySpeed: 0.008 + Math.random() * 0.012,
-        opacity: 0.28 + Math.random() * 0.54,
-        crystal,
+        opacityIdx: Math.floor(Math.random() * OPACITY_STEPS),
+        sizeIdx,
+        crystal: useCrystal,
       };
     }
 
     const flakes: Flake[] = Array.from({ length: baseCount }, () => createFlake(true));
 
-    const COS60 = 0.5;
-    const SIN60 = 0.8660254;
     let rafId = 0;
     let lastTime = performance.now();
     let paused = document.hidden;
-
-    function drawCrystal(x: number, y: number, r: number, opacity: number) {
-      if (!ctx) return;
-      ctx.strokeStyle = `rgba(255, 255, 255, ${opacity})`;
-      ctx.lineWidth = 0.85;
-      ctx.beginPath();
-      ctx.moveTo(x - r, y);
-      ctx.lineTo(x + r, y);
-      const dx = r * COS60;
-      const dy = r * SIN60;
-      ctx.moveTo(x - dx, y - dy);
-      ctx.lineTo(x + dx, y + dy);
-      ctx.moveTo(x - dx, y + dy);
-      ctx.lineTo(x + dx, y - dy);
-      ctx.stroke();
-    }
 
     function frame(now: number) {
       if (!ctx || paused) return;
@@ -134,13 +193,13 @@ export function SnowfallOverlay() {
         if (f.x > width + 14) f.x = -12;
         if (f.x < -14) f.x = width + 12;
 
-        if (f.crystal && f.radius > 2.05) {
-          drawCrystal(f.x, f.y, f.radius * 1.65, f.opacity * 0.88);
-        } else {
-          ctx.beginPath();
-          ctx.arc(f.x, f.y, f.radius, 0, Math.PI * 2);
-          ctx.fillStyle = `rgba(255, 255, 255, ${f.opacity})`;
-          ctx.fill();
+        const sprite = f.crystal
+          ? crystalSprites[f.opacityIdx]?.[f.sizeIdx]
+          : circleSprites[f.opacityIdx]?.[f.sizeIdx];
+        if (sprite) {
+          const w = sprite.width / dpr;
+          const h = sprite.height / dpr;
+          ctx.drawImage(sprite, f.x - w * 0.5, f.y - h * 0.5, w, h);
         }
       }
 

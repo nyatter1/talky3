@@ -1,4 +1,4 @@
-import { memo, useMemo, useState } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Check,
   CheckCheck,
@@ -103,7 +103,7 @@ function formatShortTime(ts: number): string {
   });
 }
 
-function RichFormattedText({
+const RichFormattedText = memo(function RichFormattedText({
   text,
   emojiSize,
   customEmojis,
@@ -230,9 +230,9 @@ function RichFormattedText({
       })}
     </>
   );
-}
+});
 
-function FencedCodeBlock({
+const FencedCodeBlock = memo(function FencedCodeBlock({
   language,
   code,
 }: {
@@ -280,7 +280,7 @@ function FencedCodeBlock({
       </pre>
     </div>
   );
-}
+});
 
 export interface ChatMessageRowProps {
   msg: ChannelMessage;
@@ -502,10 +502,26 @@ export const ChatMessageRow = memo(function ChatMessageRow({
     }
   }
 
+  const rowRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    registerMessageRef(msg.id, rowRef.current);
+    return () => {
+      registerMessageRef(msg.id, null);
+    };
+  }, [msg.id, registerMessageRef]);
+
+  const boosterCount = useMemo(
+    () =>
+      userHasBoostedServer(server, msg.authorId)
+        ? getUserServerBoostCount(server, msg.authorId)
+        : 0,
+    [server, msg.authorId],
+  );
+
   return (
     <div
       data-msg-id={msg.id}
-      ref={(el) => registerMessageRef(msg.id, el)}
+      ref={rowRef}
       {...(onOpenContextMenu && !isEditing
         ? bindContextMenu((coords) => onOpenContextMenu(msg, coords))
         : {})}
@@ -529,7 +545,9 @@ export const ChatMessageRow = memo(function ChatMessageRow({
         if (sel && sel.length > 0) return;
         onTapMessage(msg.id);
       }}
-      className={`context-menu-target perf-row group relative rounded-md px-3 sm:px-4 mx-0 transition-colors ${
+      className={`context-menu-target ${
+        isEditing || isHighlighted || pickerOpen || tipMenuOpen ? '' : 'perf-row '
+      }group relative rounded-md px-3 sm:px-4 mx-0 transition-colors ${
         isHighlighted
           ? 'bg-white/[0.14] py-1.5 ring-1 ring-white/45'
           : isEditing
@@ -792,14 +810,7 @@ export const ChatMessageRow = memo(function ChatMessageRow({
               )}
               <GuildTagInline guildTag={authorGuildTag} compact />
               <RankBadgeInline rank={authorRank} compact />
-              <ServerBoosterBadgeInline
-                boosts={
-                  userHasBoostedServer(server, msg.authorId)
-                    ? getUserServerBoostCount(server, msg.authorId)
-                    : 0
-                }
-                compact
-              />
+              <ServerBoosterBadgeInline boosts={boosterCount} compact />
               <UserBadgesInline badges={authorBadges} size="sm" />
               {isAuthorOwner && (
                 <Tooltip content="Server Owner" side="top">

@@ -1,3 +1,5 @@
+import { memo } from 'react';
+import { optimizeCloudinaryUrlForDisplay } from '../lib/cloudinary';
 import { type MediaCrop } from '../lib/storage';
 import { getAvatarDecorationUrl } from '../lib/vitroCatalog';
 
@@ -11,7 +13,9 @@ interface AvatarMediaProps {
   decorationAnimate?: boolean;
 }
 
-export function AvatarMedia({
+const LARGE_AVATAR_HINT_RE = /(?:w-1[6-9]|w-2\d|w-3\d|w-\[(?:9\d|1\d\d))/;
+
+export const AvatarMedia = memo(function AvatarMedia({
   avatarUrl,
   avatarColor,
   avatarCrop,
@@ -20,16 +24,23 @@ export function AvatarMedia({
   decorationAsset = null,
   decorationAnimate = true,
 }: AvatarMediaProps) {
+  const avatarPreset = LARGE_AVATAR_HINT_RE.test(sizeClass) ? 'avatar-lg' : 'avatar-sm';
+  const optimizedAvatarUrl = avatarUrl
+    ? optimizeCloudinaryUrlForDisplay(avatarUrl, avatarPreset)
+    : null;
+
   return (
     <div className={`${sizeClass} relative shrink-0 select-none`}>
       <div
         className="w-full h-full rounded-full flex items-center justify-center overflow-hidden relative"
-        style={{ backgroundColor: avatarUrl ? '#0c0c0c' : avatarColor }}
+        style={{ backgroundColor: optimizedAvatarUrl ? '#0c0c0c' : avatarColor }}
       >
-        {avatarUrl ? (
+        {optimizedAvatarUrl ? (
           <img
-            src={avatarUrl}
+            src={optimizedAvatarUrl}
             alt="Avatar"
+            loading="lazy"
+            decoding="async"
             referrerPolicy="no-referrer"
             draggable={false}
             className="w-full h-full object-cover pointer-events-none"
@@ -43,6 +54,8 @@ export function AvatarMedia({
             src="/logo.png?v=5"
             alt=""
             aria-hidden="true"
+            loading="lazy"
+            decoding="async"
             referrerPolicy="no-referrer"
             draggable={false}
             className={`${logoClass} object-contain pointer-events-none`}
@@ -51,7 +64,8 @@ export function AvatarMedia({
       </div>
 
       {decorationAsset && (() => {
-        const resolvedUrl = getAvatarDecorationUrl(decorationAsset, decorationAnimate);
+        const rawResolvedUrl = getAvatarDecorationUrl(decorationAsset, decorationAnimate);
+        const resolvedUrl = optimizeCloudinaryUrlForDisplay(rawResolvedUrl, avatarPreset);
         const lower = resolvedUrl.split('?')[0].toLowerCase();
         const isVideo =
           lower.endsWith('.webm') ||
@@ -60,11 +74,12 @@ export function AvatarMedia({
         if (isVideo) {
           return (
             <video
-              src={resolvedUrl}
+              src={optimizeCloudinaryUrlForDisplay(rawResolvedUrl, 'video')}
               autoPlay
               loop
               muted
               playsInline
+              preload="metadata"
               disablePictureInPicture
               aria-hidden="true"
               className="pointer-events-none absolute inset-0 w-full h-full object-contain z-20"
@@ -80,6 +95,8 @@ export function AvatarMedia({
             src={resolvedUrl}
             alt=""
             aria-hidden="true"
+            loading="lazy"
+            decoding="async"
             referrerPolicy="no-referrer"
             draggable={false}
             className="pointer-events-none absolute inset-0 w-full h-full object-contain z-20"
@@ -92,7 +109,7 @@ export function AvatarMedia({
       })()}
     </div>
   );
-}
+});
 
 interface BannerMediaProps {
   bannerUrl: string | null;
@@ -101,21 +118,27 @@ interface BannerMediaProps {
   heightClass?: string;
 }
 
-export function BannerMedia({
+export const BannerMedia = memo(function BannerMedia({
   bannerUrl,
   bannerColor,
   bannerCrop,
   heightClass = 'h-[108px]',
 }: BannerMediaProps) {
+  const optimizedBannerUrl = bannerUrl
+    ? optimizeCloudinaryUrlForDisplay(bannerUrl, 'banner')
+    : null;
+
   return (
     <div
       className={`w-full ${heightClass} relative overflow-hidden select-none`}
       style={{ backgroundColor: bannerColor }}
     >
-      {bannerUrl && (
+      {optimizedBannerUrl && (
         <img
-          src={bannerUrl}
+          src={optimizedBannerUrl}
           alt="Profile banner"
+          loading="lazy"
+          decoding="async"
           referrerPolicy="no-referrer"
           draggable={false}
           className="w-full h-full object-cover pointer-events-none"
@@ -127,4 +150,4 @@ export function BannerMedia({
       )}
     </div>
   );
-}
+});

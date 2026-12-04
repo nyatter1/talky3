@@ -224,7 +224,7 @@ export function subscribeToChannelMessages(
 
   const messagesQuery = dbQuery(
     dbRef(`messages/${serverId}/${channelId}`),
-    dbLimitToLast(200),
+    dbLimitToLast(80),
   );
 
   return dbOnValue(messagesQuery, (snap) => {

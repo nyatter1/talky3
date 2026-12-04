@@ -207,6 +207,7 @@ import {
   GlobalServerDirectory,
   type DirectoryFilter,
 } from './GlobalServerDirectory';
+import { optimizeCloudinaryUrlForDisplay } from '../lib/cloudinary';
 import { dbLimitToLast, dbOnValue, dbQuery, dbRef } from '../lib/rtdb';
 import {
   compareMessageChronology,
@@ -754,6 +755,8 @@ export function AppShellPage({
   userRef.current = user;
   const onSelectServerRef = useRef(onSelectServer);
   onSelectServerRef.current = onSelectServer;
+  const onUserUpdatedRef = useRef(onUserUpdated);
+  onUserUpdatedRef.current = onUserUpdated;
 
   const [lastSeenMap, setLastSeenMap] = useState<Record<string, number>>(() =>
     loadChannelLastSeenMap(user.id),
@@ -1281,19 +1284,65 @@ export function AppShellPage({
     );
     const keys: string[] = [];
     for (const srv of prioritized) {
+      const perServerLimit = srv.id === server.id ? 16 : 3;
+      let addedForServer = 0;
       for (const item of srv.items || []) {
-        if (item.type === 'channel' && canUserViewChannel(user, srv, item)) {
+        if (item.type === 'channel' && canUserViewChannel(userRef.current, srv, item)) {
           keys.push(`${srv.id}/${item.id}`);
-          if (keys.length >= 60) return keys.join('|');
+          addedForServer += 1;
+          if (keys.length >= 24) return keys.join('|');
+          if (addedForServer >= perServerLimit) break;
         }
       }
     }
     return keys.join('|');
-  }, [servers, server.id, user]);
+  }, [servers, server.id, user.id, user.email]);
 
   useEffect(() => {
     if (!user?.id) return;
     const unsubs: (() => void)[] = [];
+    let pendingHeadPatch: Record<string, ChannelMessage[]> = {};
+    let headFlushRaf: number | null = null;
+
+    const flushChannelHeads = () => {
+      headFlushRaf = null;
+      const patch = pendingHeadPatch;
+      pendingHeadPatch = {};
+      const patchKeys = Object.keys(patch);
+      if (patchKeys.length === 0) return;
+      setChannelHeads((prev) => {
+        let next: Record<string, ChannelMessage[]> | null = null;
+        for (let i = 0; i < patchKeys.length; i++) {
+          const k = patchKeys[i];
+          const list = patch[k];
+          const old = prev[k];
+          if (
+            list.length === 0 &&
+            (!old || old.length === 0)
+          ) {
+            if (!old) continue;
+          }
+          if (
+            old &&
+            old.length === list.length &&
+            old[old.length - 1]?.id === list[list.length - 1]?.id &&
+            old[old.length - 1]?.content === list[list.length - 1]?.content
+          ) {
+            continue;
+          }
+          if (!next) next = { ...prev };
+          next[k] = list;
+        }
+        return next ?? prev;
+      });
+    };
+
+    const scheduleHeadPatch = (key: string, list: ChannelMessage[]) => {
+      pendingHeadPatch[key] = list;
+      if (headFlushRaf === null) {
+        headFlushRaf = requestAnimationFrame(flushChannelHeads);
+      }
+    };
 
     const prioritized = [...serversRef.current].sort((a, b) =>
       a.id === activeChannelRef.current.serverId
@@ -1304,22 +1353,25 @@ export function AppShellPage({
     );
     const targets: { srv: ServerProfile; ch: ServerChannelItem }[] = [];
     for (const srv of prioritized) {
+      const perServerLimit = srv.id === activeChannelRef.current.serverId ? 16 : 3;
+      let addedForServer = 0;
       for (const item of srv.items || []) {
         if (item.type === 'channel' && canUserViewChannel(userRef.current, srv, item)) {
           targets.push({ srv, ch: item });
-          if (targets.length >= 60) break;
+          addedForServer += 1;
+          if (targets.length >= 24 || addedForServer >= perServerLimit) break;
         }
       }
-      if (targets.length >= 60) break;
+      if (targets.length >= 24) break;
     }
 
     for (const { srv, ch } of targets) {
       const key = `${srv.id}/${ch.id}`;
-      const q = dbQuery(dbRef(`messages/${srv.id}/${ch.id}`), dbLimitToLast(15));
+      const q = dbQuery(dbRef(`messages/${srv.id}/${ch.id}`), dbLimitToLast(4));
       const unsub = dbOnValue(q, (snap) => {
         if (!snap.exists()) {
           initializedChannelKeysRef.current.add(key);
-          setChannelHeads((prev) => (prev[key] ? { ...prev, [key]: [] } : prev));
+          scheduleHeadPatch(key, []);
           return;
         }
         const raw = snap.val() as Record<string, Partial<ChannelMessage>>;
@@ -1350,18 +1402,7 @@ export function AppShellPage({
           });
         }
         list.sort(compareMessageChronology);
-        setChannelHeads((prev) => {
-          const old = prev[key];
-          if (
-            old &&
-            old.length === list.length &&
-            old[old.length - 1]?.id === list[list.length - 1]?.id &&
-            old[old.length - 1]?.content === list[list.length - 1]?.content
-          ) {
-            return prev;
-          }
-          return { ...prev, [key]: list };
-        });
+        scheduleHeadPatch(key, list);
 
         const liveUser = userRef.current;
         const liveSrv = serversRef.current.find((s) => s.id === srv.id) ?? srv;
@@ -1450,6 +1491,9 @@ export function AppShellPage({
     }
 
     return () => {
+      if (headFlushRaf !== null) {
+        cancelAnimationFrame(headFlushRaf);
+      }
       for (const unsub of unsubs) unsub();
     };
   }, [watchTargetsKey, user.id]);
@@ -2546,6 +2590,38 @@ export function AppShellPage({
       items,
     });
   }
+
+  const openUserContextMenuRef = useRef(openUserContextMenu);
+  openUserContextMenuRef.current = openUserContextMenu;
+
+  const handleSelectMember = useCallback((mid: string) => {
+    setSelectedMemberId((curr) => (curr === mid ? null : mid));
+  }, []);
+
+  const handleOpenMemberContextMenu = useCallback(
+    (member: UserProfile, coords: { x: number; y: number }) => {
+      openUserContextMenuRef.current(member, coords);
+    },
+    [],
+  );
+
+  const handleOpenUserContextMenuById = useCallback(
+    (uid: string, coords: { x: number; y: number }) => {
+      const target = memberLookupRef.current.get(uid);
+      if (target) openUserContextMenuRef.current(target, coords);
+    },
+    [],
+  );
+
+  const handleSelectServerChannel = useCallback((cid: string) => {
+    setViewingLobby(false);
+    setActiveChannelId(cid);
+    setMobilePanel('chat');
+  }, []);
+
+  const handleUserUpdatedStable = useCallback((updated: UserProfile) => {
+    onUserUpdatedRef.current?.(updated);
+  }, []);
 
   function openChannelContextMenu(
     item: ServerChannelItem,
@@ -5057,8 +5133,10 @@ export function AppShellPage({
                 className="pointer-events-none absolute inset-0 overflow-hidden z-0"
               >
                 <img
-                  src={theme.backgroundUrl}
+                  src={optimizeCloudinaryUrlForDisplay(theme.backgroundUrl, 'server-bg')}
                   alt=""
+                  loading="lazy"
+                  decoding="async"
                   referrerPolicy="no-referrer"
                   draggable={false}
                   className="w-full h-full object-cover"
@@ -6114,19 +6192,10 @@ export function AppShellPage({
                     jumpTarget={jumpTarget}
                     pendingInsertText={pendingInsertText}
                     onMessagesChange={setChannelMessages}
-                    onSelectAuthor={(authorId) =>
-                      setSelectedMemberId((curr) => (curr === authorId ? null : authorId))
-                    }
-                    onSelectChannel={(cid) => {
-                      setViewingLobby(false);
-                      setActiveChannelId(cid);
-                      setMobilePanel('chat');
-                    }}
+                    onSelectAuthor={handleSelectMember}
+                    onSelectChannel={handleSelectServerChannel}
                     onOpenContextMenu={setActiveContextMenu}
-                    onOpenUserContextMenu={(uid, coords) => {
-                      const target = allUsersMap.get(uid);
-                      if (target) openUserContextMenu(target, coords);
-                    }}
+                    onOpenUserContextMenu={handleOpenUserContextMenuById}
                   />
                 ) : (
                   <ChannelChatView
@@ -6140,21 +6209,12 @@ export function AppShellPage({
                     resolveGuildTag={resolveGuildTagForUser}
                     jumpTarget={jumpTarget}
                     pendingInsertText={pendingInsertText}
-                    onUserUpdated={(updated) => onUserUpdated?.(updated)}
+                    onUserUpdated={handleUserUpdatedStable}
                     onMessagesChange={setChannelMessages}
-                    onSelectAuthor={(authorId) =>
-                      setSelectedMemberId((curr) => (curr === authorId ? null : authorId))
-                    }
-                    onSelectChannel={(cid) => {
-                      setViewingLobby(false);
-                      setActiveChannelId(cid);
-                      setMobilePanel('chat');
-                    }}
+                    onSelectAuthor={handleSelectMember}
+                    onSelectChannel={handleSelectServerChannel}
                     onOpenContextMenu={setActiveContextMenu}
-                    onOpenUserContextMenu={(uid, coords) => {
-                      const target = allUsersMap.get(uid);
-                      if (target) openUserContextMenu(target, coords);
-                    }}
+                    onOpenUserContextMenu={handleOpenUserContextMenuById}
                   />
                 )
               ) : activeSpace === 'server' && !hasServers ? (
@@ -6314,10 +6374,8 @@ export function AppShellPage({
                               guildTag={resolveGuildTagForUser(member)}
                               globalBadges={globalBadges}
                               globalRanks={resolvedGlobalRanks}
-                              onSelect={(mid) =>
-                                setSelectedMemberId((curr) => (curr === mid ? null : mid))
-                              }
-                              onOpenContextMenu={openUserContextMenu}
+                              onSelect={handleSelectMember}
+                              onOpenContextMenu={handleOpenMemberContextMenu}
                             />
                           );
                         })}
@@ -6788,10 +6846,8 @@ export function AppShellPage({
                       guildTag={resolveGuildTagForUser(entry.member)}
                       globalBadges={globalBadges}
                       globalRanks={resolvedGlobalRanks}
-                      onSelect={(mid) =>
-                        setSelectedMemberId((curr) => (curr === mid ? null : mid))
-                      }
-                      onOpenContextMenu={openUserContextMenu}
+                      onSelect={handleSelectMember}
+                      onOpenContextMenu={handleOpenMemberContextMenu}
                     />
                   );
                 })}
@@ -6830,10 +6886,8 @@ export function AppShellPage({
                     guildTag={resolveGuildTagForUser(entry.member)}
                     globalBadges={globalBadges}
                     globalRanks={resolvedGlobalRanks}
-                    onSelect={(mid) =>
-                      setSelectedMemberId((curr) => (curr === mid ? null : mid))
-                    }
-                    onOpenContextMenu={openUserContextMenu}
+                    onSelect={handleSelectMember}
+                    onOpenContextMenu={handleOpenMemberContextMenu}
                   />
                 );
               })}
@@ -6867,10 +6921,8 @@ export function AppShellPage({
                     guildTag={resolveGuildTagForUser(entry.member)}
                     globalBadges={globalBadges}
                     globalRanks={resolvedGlobalRanks}
-                    onSelect={(mid) =>
-                      setSelectedMemberId((curr) => (curr === mid ? null : mid))
-                    }
-                    onOpenContextMenu={openUserContextMenu}
+                    onSelect={handleSelectMember}
+                    onOpenContextMenu={handleOpenMemberContextMenu}
                   />
                 );
               })}
@@ -7044,8 +7096,10 @@ export function AppShellPage({
                       {user.profileBgUrl && (
                         <div className="pointer-events-none absolute inset-0 z-0 overflow-hidden bg-transparent">
                           <img
-                            src={user.profileBgUrl}
+                            src={optimizeCloudinaryUrlForDisplay(user.profileBgUrl, 'profile-bg')}
                             alt="Profile backdrop"
+                            loading="lazy"
+                            decoding="async"
                             referrerPolicy="no-referrer"
                             draggable={false}
                             className="w-full h-full object-cover pointer-events-none transition-opacity duration-150"

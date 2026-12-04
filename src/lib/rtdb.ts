@@ -21,6 +21,48 @@ import { isFirebaseConfigured, rtdb } from './firebase';
 
 const LOCAL_RTDB_STORAGE_KEY = 'talky_v3_local_rtdb_v1';
 
+interface SharedFirebaseChannel {
+  path: string;
+  latestSnap: DataSnapshot | null;
+  callbacks: Set<(snap: DataSnapshot) => void>;
+  onErrorCallbacks: Set<(err: Error) => void>;
+  unsub: (() => void) | null;
+  teardownTimer: number | null;
+}
+
+const sharedFirebaseChannels = new Map<string, SharedFirebaseChannel>();
+
+function extractFirebaseRefPath(target: RtdbRef | RtdbQuery): string | null {
+  if (!target || typeof target !== 'object') return null;
+  if ('__localRef' in target || '__localQuery' in target) return null;
+  // Query objects have `_queryParams` or lack direct single-path semantics; DatabaseReference exposes `key` & `parent` & `root`
+  const maybeAny = target as unknown as {
+    _queryParams?: unknown;
+    _path?: { pieces_?: string[] };
+    toString?: () => string;
+  };
+  if (maybeAny._queryParams !== undefined) return null;
+  if (Array.isArray(maybeAny._path?.pieces_)) {
+    return maybeAny._path.pieces_.join('/');
+  }
+  if (typeof maybeAny.toString === 'function') {
+    try {
+      const str = maybeAny.toString();
+      const idx = str.indexOf('.firebaseio.com/');
+      if (idx !== -1) {
+        return decodeURIComponent(str.slice(idx + '.firebaseio.com/'.length).replace(/\/+$/, ''));
+      }
+      const rtdbIdx = str.indexOf('.firebasedatabase.app/');
+      if (rtdbIdx !== -1) {
+        return decodeURIComponent(str.slice(rtdbIdx + '.firebasedatabase.app/'.length).replace(/\/+$/, ''));
+      }
+    } catch {
+      return null;
+    }
+  }
+  return null;
+}
+
 type JsonTree = Record<string, unknown>;
 
 export interface LocalDataSnapshot {
@@ -59,14 +101,28 @@ interface ListenerEntry {
 let memoryTree: JsonTree | null = null;
 const listeners = new Set<ListenerEntry>();
 let pushCounter = 0;
+let pendingSaveTimer: number | null = null;
+let pendingIdleHandle: number | null = null;
+let dirtyTree = false;
 
 function cloneValue<T>(value: T): T {
-  if (value === undefined || value === null) return value;
-  try {
-    return structuredClone(value);
-  } catch {
-    return JSON.parse(JSON.stringify(value)) as T;
+  if (value === null || typeof value !== 'object') return value;
+  if (Array.isArray(value)) {
+    const len = value.length;
+    const out = new Array(len);
+    for (let i = 0; i < len; i++) {
+      out[i] = cloneValue(value[i]);
+    }
+    return out as unknown as T;
   }
+  const obj = value as Record<string, unknown>;
+  const out: Record<string, unknown> = {};
+  const keys = Object.keys(obj);
+  for (let i = 0; i < keys.length; i++) {
+    const k = keys[i];
+    out[k] = cloneValue(obj[k]);
+  }
+  return out as T;
 }
 
 function loadLocalTree(): JsonTree {
@@ -87,13 +143,49 @@ function loadLocalTree(): JsonTree {
   return memoryTree;
 }
 
-function saveLocalTree(tree: JsonTree): void {
-  memoryTree = tree;
+function flushLocalTreeSync(): void {
+  if (pendingSaveTimer !== null) {
+    clearTimeout(pendingSaveTimer);
+    pendingSaveTimer = null;
+  }
+  if (pendingIdleHandle !== null && typeof window !== 'undefined' && 'cancelIdleCallback' in window) {
+    (window as Window & { cancelIdleCallback: (id: number) => void }).cancelIdleCallback(pendingIdleHandle);
+    pendingIdleHandle = null;
+  }
+  if (!dirtyTree || memoryTree === null) return;
+  dirtyTree = false;
   try {
-    localStorage.setItem(LOCAL_RTDB_STORAGE_KEY, JSON.stringify(tree));
+    localStorage.setItem(LOCAL_RTDB_STORAGE_KEY, JSON.stringify(memoryTree));
   } catch {
     // Keep in-memory fallback if storage quota is exceeded
   }
+}
+
+function saveLocalTree(tree: JsonTree): void {
+  memoryTree = tree;
+  dirtyTree = true;
+  if (typeof window === 'undefined') {
+    flushLocalTreeSync();
+    return;
+  }
+  if (pendingSaveTimer !== null || pendingIdleHandle !== null) return;
+  pendingSaveTimer = window.setTimeout(() => {
+    pendingSaveTimer = null;
+    const w = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+    };
+    if (typeof w.requestIdleCallback === 'function') {
+      pendingIdleHandle = w.requestIdleCallback(
+        () => {
+          pendingIdleHandle = null;
+          flushLocalTreeSync();
+        },
+        { timeout: 300 },
+      );
+    } else {
+      flushLocalTreeSync();
+    }
+  }, 150);
 }
 
 function splitPath(path = ''): string[] {
@@ -234,15 +326,16 @@ function makeSnapshot(target: LocalRef | LocalQuery): LocalDataSnapshot {
   }
 
   const tree = loadLocalTree();
-  let val = cloneValue(getAtSegments(tree, refTarget.segments));
+  const rawVal = getAtSegments(tree, refTarget.segments);
+  let val: unknown;
 
   if (
     '__localQuery' in target &&
-    val &&
-    typeof val === 'object' &&
-    !Array.isArray(val)
+    rawVal &&
+    typeof rawVal === 'object' &&
+    !Array.isArray(rawVal)
   ) {
-    let entries = Object.entries(val as Record<string, unknown>);
+    let entries = Object.entries(rawVal as Record<string, unknown>);
     if (target.orderByField) {
       const field = target.orderByField;
       entries.sort(([, a], [, b]) => {
@@ -257,7 +350,13 @@ function makeSnapshot(target: LocalRef | LocalQuery): LocalDataSnapshot {
     if (typeof target.limitLast === 'number' && target.limitLast >= 0) {
       entries = entries.slice(-target.limitLast);
     }
-    val = Object.fromEntries(entries);
+    const clonedOut: Record<string, unknown> = {};
+    for (let i = 0; i < entries.length; i++) {
+      clonedOut[entries[i][0]] = cloneValue(entries[i][1]);
+    }
+    val = clonedOut;
+  } else {
+    val = cloneValue(rawVal);
   }
 
   const existsVal =
@@ -281,8 +380,16 @@ function notifyListeners(mutatedPaths: string[][]): void {
 }
 
 if (typeof window !== 'undefined') {
+  window.addEventListener('pagehide', flushLocalTreeSync);
+  window.addEventListener('beforeunload', flushLocalTreeSync);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') {
+      flushLocalTreeSync();
+    }
+  });
   window.addEventListener('storage', (event) => {
     if (event.key === LOCAL_RTDB_STORAGE_KEY && !isFirebaseConfigured) {
+      dirtyTree = false;
       memoryTree = null;
       loadLocalTree();
       for (const entry of Array.from(listeners)) {
@@ -307,6 +414,13 @@ export function dbRef(path = ''): RtdbRef {
 
 export async function dbGet(target: RtdbRef | RtdbQuery): Promise<LocalDataSnapshot | DataSnapshot> {
   if (isFirebaseConfigured) {
+    const path = extractFirebaseRefPath(target);
+    if (path !== null && !path.startsWith('auth/') && path !== 'auth') {
+      const channel = sharedFirebaseChannels.get(path);
+      if (channel?.latestSnap) {
+        return channel.latestSnap;
+      }
+    }
     return fbGet(target as Query);
   }
   return makeSnapshot(target as LocalRef | LocalQuery);
@@ -455,6 +569,78 @@ export function dbOnValue(
   onError?: (error: Error) => void,
 ): () => void {
   if (isFirebaseConfigured) {
+    const path = extractFirebaseRefPath(target);
+    if (path !== null && !path.startsWith('.info/')) {
+      let channel = sharedFirebaseChannels.get(path);
+      if (!channel) {
+        channel = {
+          path,
+          latestSnap: null,
+          callbacks: new Set(),
+          onErrorCallbacks: new Set(),
+          unsub: null,
+          teardownTimer: null,
+        };
+        sharedFirebaseChannels.set(path, channel);
+      }
+      if (channel.teardownTimer !== null) {
+        window.clearTimeout(channel.teardownTimer);
+        channel.teardownTimer = null;
+      }
+      const typedCb = callback as (snap: DataSnapshot) => void;
+      channel.callbacks.add(typedCb);
+      if (onError) {
+        channel.onErrorCallbacks.add(onError);
+      }
+
+      if (channel.latestSnap) {
+        const cached = channel.latestSnap;
+        queueMicrotask(() => {
+          if (channel && channel.callbacks.has(typedCb)) {
+            typedCb(cached);
+          }
+        });
+      }
+
+      if (!channel.unsub) {
+        const activeChannel = channel;
+        activeChannel.unsub = fbOnValue(
+          target as Query,
+          (snap) => {
+            activeChannel.latestSnap = snap;
+            for (const cb of Array.from(activeChannel.callbacks)) {
+              cb(snap);
+            }
+          },
+          (error) => {
+            console.warn('[RTDB] Listener error:', error.message);
+            for (const errCb of Array.from(activeChannel.onErrorCallbacks)) {
+              errCb(error);
+            }
+          },
+        );
+      }
+
+      return () => {
+        if (!channel) return;
+        channel.callbacks.delete(typedCb);
+        if (onError) {
+          channel.onErrorCallbacks.delete(onError);
+        }
+        if (channel.callbacks.size === 0 && channel.teardownTimer === null) {
+          const closingChannel = channel;
+          closingChannel.teardownTimer = window.setTimeout(() => {
+            closingChannel.teardownTimer = null;
+            if (closingChannel.callbacks.size === 0) {
+              closingChannel.unsub?.();
+              closingChannel.unsub = null;
+              sharedFirebaseChannels.delete(path);
+            }
+          }, 1500);
+        }
+      };
+    }
+
     return fbOnValue(
       target as Query,
       callback as (snap: DataSnapshot) => void,

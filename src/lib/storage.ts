@@ -782,24 +782,26 @@ export async function getIpAccountStatus(): Promise<{
   }
 
   try {
-    const [usersSnap, authSnap, ipSnap] = await Promise.all([
-      dbGet(dbRef('users')),
-      dbGet(dbRef('auth')),
-      dbGet(dbRef(`index/byIp/${ipHash}`)),
-    ]);
+    const ipSnap = await dbGet(dbRef(`index/byIp/${ipHash}`));
+    if (!ipSnap.exists()) {
+      return { ipHash, count: 0, limit: MAX_ACCOUNTS_PER_IP, limited: false };
+    }
+    const ipVal = ipSnap.val() as Record<string, unknown>;
+    const candidateIds = Object.entries(ipVal || {})
+      .filter(([, flag]) => Boolean(flag))
+      .map(([uid]) => uid);
 
-    const usersMap = usersSnap.exists()
-      ? (usersSnap.val() as Record<string, Partial<UserProfile> | undefined>)
-      : {};
-    const authMap = authSnap.exists()
-      ? (authSnap.val() as Record<string, Partial<AuthRecord> | undefined>)
-      : {};
-    const count = countAccountsForIpHash(
-      ipHash,
-      usersMap,
-      authMap,
-      ipSnap.exists() ? ipSnap.val() : null,
-    );
+    let count = 0;
+    if (candidateIds.length > 0) {
+      const checks = await Promise.all(
+        candidateIds.slice(0, 10).map((uid) =>
+          dbGet(dbRef(`users/${uid}/isBot`))
+            .then((s) => (s.exists() && s.val() === true ? 0 : 1))
+            .catch(() => 1),
+        ),
+      );
+      for (const n of checks) count += n;
+    }
 
     return {
       ipHash,
@@ -819,21 +821,38 @@ export function countHumanAccountsFromVal(val: unknown): number {
   ).length;
 }
 
+function countHumanAccountsFromUsernameIndex(val: unknown): number {
+  if (!val || typeof val !== 'object') return 0;
+  let total = 0;
+  for (const entry of Object.values(val as Record<string, unknown>)) {
+    if (!entry) continue;
+    if (typeof entry === 'string') {
+      if (!entry.startsWith('bot_')) total += 1;
+    } else if (typeof entry === 'object') {
+      const rec = entry as { isBot?: boolean; userId?: string };
+      if (!rec.isBot && !(typeof rec.userId === 'string' && rec.userId.startsWith('bot_'))) {
+        total += 1;
+      }
+    }
+  }
+  return total;
+}
+
 export async function getBetaAccountCount(): Promise<number> {
-  const snap = await dbGet(dbRef('users'));
+  const snap = await dbGet(dbRef('index/byUsername'));
   if (!snap.exists()) return 0;
-  return countHumanAccountsFromVal(snap.val());
+  return countHumanAccountsFromUsernameIndex(snap.val());
 }
 
 export function subscribeToBetaAccountCount(
   onChange: (count: number) => void,
 ): () => void {
-  return dbOnValue(dbRef('users'), (snap) => {
+  return dbOnValue(dbRef('index/byUsername'), (snap) => {
     if (!snap.exists()) {
       onChange(0);
       return;
     }
-    onChange(countHumanAccountsFromVal(snap.val()));
+    onChange(countHumanAccountsFromUsernameIndex(snap.val()));
   });
 }
 
@@ -1135,12 +1154,7 @@ export async function updateUserProfile(
       if (/\s/.test(cleanUsername)) {
         return { ok: false, error: 'Handle / username cannot contain spaces.' };
       }
-      const cleanHandleLower = normalizeHandle(cleanUsername);
-      const [existingSnap, usersSnap, authSnap] = await Promise.all([
-        dbGet(dbRef(`index/byUsername/${newKey}`)),
-        dbGet(dbRef('users')),
-        dbGet(dbRef('auth')),
-      ]);
+      const existingSnap = await dbGet(dbRef(`index/byUsername/${newKey}`));
       const indexedVal = existingSnap.exists() ? existingSnap.val() : null;
       const indexedOwnerId =
         indexedVal && typeof indexedVal === 'object'
@@ -1148,23 +1162,7 @@ export async function updateUserProfile(
           : indexedVal !== null
             ? String(indexedVal)
             : '';
-      const usersMap = usersSnap.exists()
-        ? (usersSnap.val() as Record<string, Partial<UserProfile> | undefined>)
-        : {};
-      const authMap = authSnap.exists()
-        ? (authSnap.val() as Record<string, Partial<AuthRecord> | undefined>)
-        : {};
-      const takenInUsers = Object.entries(usersMap).some(
-        ([uid, u]) => uid !== updated.id && u && normalizeHandle(u.username) === cleanHandleLower,
-      );
-      const takenInAuth = Object.entries(authMap).some(
-        ([uid, a]) => uid !== updated.id && a && normalizeHandle(a.username) === cleanHandleLower,
-      );
-      if (
-        (existingSnap.exists() && indexedOwnerId !== updated.id) ||
-        takenInUsers ||
-        takenInAuth
-      ) {
+      if (existingSnap.exists() && indexedOwnerId !== updated.id) {
         return { ok: false, error: 'That handle / username is already taken.' };
       }
       updates[`index/byUsername/${oldKey}`] = null;
@@ -1621,11 +1619,9 @@ export async function changeUserEmail(
     const newEmailKey = toSafeRtdbKey(cleanNewEmail);
     const oldEmailKey = cleanOldEmail ? toSafeRtdbKey(cleanOldEmail) : '';
 
-    const [authSnap, existingEmailSnap, usersSnap, allAuthSnap] = await Promise.all([
+    const [authSnap, existingEmailSnap] = await Promise.all([
       dbGet(dbRef(`auth/${user.id}`)),
       dbGet(dbRef(`index/byEmail/${newEmailKey}`)),
-      dbGet(dbRef('users')),
-      dbGet(dbRef('auth')),
     ]);
 
     if (!authSnap.exists()) {
@@ -1638,24 +1634,7 @@ export async function changeUserEmail(
       return { ok: false, error: 'Current password is incorrect.' };
     }
 
-    const usersMap = usersSnap.exists()
-      ? (usersSnap.val() as Record<string, Partial<UserProfile> | undefined>)
-      : {};
-    const authMap = allAuthSnap.exists()
-      ? (allAuthSnap.val() as Record<string, Partial<AuthRecord> | undefined>)
-      : {};
-    const emailTakenInUsers = Object.entries(usersMap).some(
-      ([uid, u]) => uid !== user.id && u && normalizeEmail(u.email) === cleanNewEmail,
-    );
-    const emailTakenInAuth = Object.entries(authMap).some(
-      ([uid, a]) => uid !== user.id && a && normalizeEmail(a.email) === cleanNewEmail,
-    );
-
-    if (
-      (existingEmailSnap.exists() && String(existingEmailSnap.val()) !== user.id) ||
-      emailTakenInUsers ||
-      emailTakenInAuth
-    ) {
+    if (existingEmailSnap.exists() && String(existingEmailSnap.val()) !== user.id) {
       return { ok: false, error: 'An account with this email already exists.' };
     }
 

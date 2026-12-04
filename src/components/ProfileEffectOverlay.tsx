@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { memo, useEffect, useState } from 'react';
+import { optimizeCloudinaryUrlForDisplay } from '../lib/cloudinary';
 import { type RawEffectLayer, type RawProfileEffectProduct } from '../lib/profileEffects';
 
 interface ProfileEffectOverlayProps {
@@ -25,7 +26,9 @@ function pickSource(layer: RawEffectLayer): string {
   return layer.src;
 }
 
-export function ProfileEffectOverlay({ effect }: ProfileEffectOverlayProps) {
+export const ProfileEffectOverlay = memo(function ProfileEffectOverlay({
+  effect,
+}: ProfileEffectOverlayProps) {
   const [activeLayers, setActiveLayers] = useState<ActiveLayer[]>([]);
 
   useEffect(() => {
@@ -38,26 +41,20 @@ export function ProfileEffectOverlay({ effect }: ProfileEffectOverlayProps) {
     let cancelled = false;
     const timeouts = new Set<number>();
 
-    // Preload all layer sources for crisp playback
-    for (const layer of layers) {
-      const pre = new Image();
-      pre.referrerPolicy = 'no-referrer';
-      pre.src = layer.src;
-    }
-
     const hasAnyLoopingLayer = layers.some((l) => l.loop);
     const maxEnd = Math.max(...layers.map((l) => (l.start || 0) + (l.duration || 3000)));
 
-    function mountLayer(layer: RawEffectLayer, instanceKey: string, bustNonce: string) {
+    function mountLayer(layer: RawEffectLayer, instanceKey: string) {
       if (cancelled) return;
       const srcBase = pickSource(layer);
-      const isLocalOrData =
-        srcBase.startsWith('blob:') ||
-        srcBase.startsWith('data:') ||
-        srcBase.includes('res.cloudinary.com');
-      const src = isLocalOrData
-        ? srcBase
-        : `${srcBase}${srcBase.includes('?') ? '&' : '?'}t=${bustNonce}`;
+      const isVideoSrc =
+        srcBase.split('?')[0].toLowerCase().endsWith('.webm') ||
+        srcBase.split('?')[0].toLowerCase().endsWith('.mp4') ||
+        srcBase.includes('/video/upload/');
+      const src = optimizeCloudinaryUrlForDisplay(
+        srcBase,
+        isVideoSrc ? 'video' : 'accessory',
+      );
       setActiveLayers((prev) => [
         ...prev.filter((item) => item.key !== instanceKey),
         {
@@ -92,8 +89,7 @@ export function ProfileEffectOverlay({ effect }: ProfileEffectOverlayProps) {
 
         const startLoop = (iteration: number) => {
           const iterKey = `${baseKey}_i${iteration}`;
-          const nonce = `${cycleNum}_${idx}_${iteration}_${Date.now()}`;
-          mountLayer(layer, iterKey, nonce);
+          mountLayer(layer, iterKey);
 
           const duration = layer.duration || 3000;
           const loopDelay = layer.loopDelay ?? 0;
@@ -161,6 +157,7 @@ export function ProfileEffectOverlay({ effect }: ProfileEffectOverlayProps) {
               loop
               muted
               playsInline
+              preload="metadata"
               disablePictureInPicture
               className="absolute inset-0 w-full h-full object-cover pointer-events-none select-none"
               style={{ zIndex: layer.zIndex }}
@@ -172,6 +169,7 @@ export function ProfileEffectOverlay({ effect }: ProfileEffectOverlayProps) {
             key={layer.key}
             src={layer.src}
             alt=""
+            decoding="async"
             referrerPolicy="no-referrer"
             draggable={false}
             className="absolute w-full h-auto pointer-events-none select-none"
@@ -185,4 +183,4 @@ export function ProfileEffectOverlay({ effect }: ProfileEffectOverlayProps) {
       })}
     </div>
   );
-}
+});

@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import { Navbar } from './components/Navbar';
 import { HeroTitle } from './components/HeroTitle';
@@ -165,6 +165,16 @@ export default function App() {
     if (!sessionId) return;
 
     let active = true;
+    const applyLiveUser = (incoming: UserProfile) => {
+      setCurrentUser((prev) => {
+        if (prev && prev.id === incoming.id && JSON.stringify(prev) === JSON.stringify(incoming)) {
+          return prev;
+        }
+        return incoming;
+      });
+      setSavedAccounts(getSavedAccounts());
+    };
+
     fetchUserById(sessionId)
       .then((fresh) => {
         if (!active) return;
@@ -178,8 +188,7 @@ export default function App() {
           }
           return;
         }
-        setCurrentUser(fresh);
-        setSavedAccounts(getSavedAccounts());
+        applyLiveUser(fresh);
       })
       .catch(() => {
         // Keep cached user if offline momentarily
@@ -188,8 +197,7 @@ export default function App() {
     const unsubUser = subscribeToUser(sessionId, (liveUser) => {
       if (!active) return;
       if (liveUser) {
-        setCurrentUser(liveUser);
-        setSavedAccounts(getSavedAccounts());
+        applyLiveUser(liveUser);
       }
     });
 
@@ -495,6 +503,44 @@ export default function App() {
     }
   }
 
+  const handleUserUpdatedStable = useCallback((updated: UserProfile) => {
+    setCurrentUser(updated);
+    setSavedAccounts(getSavedAccounts());
+  }, []);
+
+  const handleSelectServerStable = useCallback((serverId: string) => {
+    setActiveServerId(serverId);
+  }, []);
+
+  const handleServerUpdatedStable = useCallback((updated: ServerProfile) => {
+    setServers((prev) => prev.map((s) => (s.id === updated.id ? updated : s)));
+  }, []);
+
+  const handleServerCreatedStable = useCallback((created: ServerProfile) => {
+    setServers((prev) =>
+      prev.some((s) => s.id === created.id) ? prev : [...prev, created],
+    );
+    setActiveServerId(created.id);
+  }, []);
+
+  const handleOpenSettingsStable = useCallback(
+    (tab?: SettingsTab) => {
+      setSettingsInitialTab(tab ?? null);
+      navigateTo('settings', devUserRef.current);
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
+  );
+
+  const handleOpenServerSettingsStable = useCallback(
+    (tab?: ServerSettingsTab) => {
+      setServerSettingsInitialTab(tab ?? null);
+      navigateTo('server-settings', devUserRef.current, devActiveServerRef.current);
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
+  );
+
   return (
     <MotionConfig reducedMotion="user">
       <div className="relative min-h-dvh bg-[#050505] text-white overflow-x-hidden">
@@ -570,33 +616,15 @@ export default function App() {
                 globalRanks={globalRanks}
                 customAccessories={customAccessories}
                 openDmStoreNonce={openDmStoreNonce}
-                onUserUpdated={(updated) => {
-                  setCurrentUser(updated);
-                  setSavedAccounts(getSavedAccounts());
-                }}
-                onSelectServer={(serverId) => setActiveServerId(serverId)}
-                onServerUpdated={(updated) =>
-                  setServers((prev) =>
-                    prev.map((s) => (s.id === updated.id ? updated : s)),
-                  )
-                }
-                onServerCreated={(created) => {
-                  setServers((prev) =>
-                    prev.some((s) => s.id === created.id) ? prev : [...prev, created],
-                  );
-                  setActiveServerId(created.id);
-                }}
+                onUserUpdated={handleUserUpdatedStable}
+                onSelectServer={handleSelectServerStable}
+                onServerUpdated={handleServerUpdatedStable}
+                onServerCreated={handleServerCreatedStable}
                 onSwitchAccount={handleSwitchAccount}
                 onAccountAdded={handleAccountAdded}
                 onRemoveAccount={handleRemoveAccount}
-                onOpenSettings={(tab) => {
-                  setSettingsInitialTab(tab ?? null);
-                  navigateTo('settings', currentUser);
-                }}
-                onOpenServerSettings={(tab) => {
-                  setServerSettingsInitialTab(tab ?? null);
-                  navigateTo('server-settings', currentUser, activeServer);
-                }}
+                onOpenSettings={handleOpenSettingsStable}
+                onOpenServerSettings={handleOpenServerSettingsStable}
               />
             </Suspense>
 

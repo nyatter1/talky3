@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react';
+import { memo, useMemo, useState } from 'react';
+import { optimizeCloudinaryUrlForDisplay } from '../lib/cloudinary';
 import {
   getTwemojiUrlCandidates,
   splitTextByEmojis,
@@ -12,7 +13,7 @@ interface CustomEmojiImgProps {
   eager?: boolean;
 }
 
-export function CustomEmojiImg({
+export const CustomEmojiImg = memo(function CustomEmojiImg({
   name,
   url,
   className = 'w-5 h-5',
@@ -27,7 +28,7 @@ export function CustomEmojiImg({
   }
   return (
     <img
-      src={url}
+      src={optimizeCloudinaryUrlForDisplay(url, 'emoji')}
       alt={`:${name}:`}
       title={`:${name}:`}
       draggable={false}
@@ -36,7 +37,7 @@ export function CustomEmojiImg({
       className={`inline-block object-contain select-none pointer-events-none ${className}`}
     />
   );
-}
+});
 
 interface TwemojiImgProps {
   emoji: string;
@@ -45,7 +46,7 @@ interface TwemojiImgProps {
   eager?: boolean;
 }
 
-export function TwemojiImg({
+export const TwemojiImg = memo(function TwemojiImg({
   emoji,
   className = 'w-5 h-5',
   alt,
@@ -87,7 +88,7 @@ export function TwemojiImg({
       className={`inline-block object-contain select-none pointer-events-none ${className}`}
     />
   );
-}
+});
 
 interface TwemojiTextProps {
   text: string;
@@ -95,12 +96,12 @@ interface TwemojiTextProps {
   customEmojis?: ServerCustomEmoji[];
 }
 
-export function TwemojiText({
+export const TwemojiText = memo(function TwemojiText({
   text,
   emojiClassName = 'w-[1.22em] h-[1.22em] align-[-0.22em] mx-[0.04em]',
   customEmojis,
 }: TwemojiTextProps) {
-  const parts = splitTextByEmojis(text, customEmojis);
+  const parts = useMemo(() => splitTextByEmojis(text, customEmojis), [text, customEmojis]);
   if (parts.length === 0) return null;
 
   return (
@@ -121,4 +122,4 @@ export function TwemojiText({
       )}
     </>
   );
-}
+});

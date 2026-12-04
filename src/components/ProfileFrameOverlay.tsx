@@ -1,3 +1,5 @@
+import { memo } from 'react';
+import { optimizeCloudinaryUrlForDisplay } from '../lib/cloudinary';
 import {
   getProfileFrameLayerUrl,
   type RawProfileFrameProduct,
@@ -255,7 +257,7 @@ function ChristmasFrameLayer({
   );
 }
 
-export function ProfileFrameOverlay({
+export const ProfileFrameOverlay = memo(function ProfileFrameOverlay({
   frame,
   order,
   targetWidth = 340,
@@ -290,18 +292,21 @@ export function ProfileFrameOverlay({
       >
         {isVideo ? (
           <video
-            src={customUrl}
+            src={optimizeCloudinaryUrlForDisplay(customUrl, 'video')}
             autoPlay
             loop
             muted
             playsInline
+            preload="metadata"
             disablePictureInPicture
             className="w-full h-full object-fill pointer-events-none select-none"
           />
         ) : (
           <img
-            src={customUrl}
+            src={optimizeCloudinaryUrlForDisplay(customUrl, 'accessory')}
             alt=""
+            loading="lazy"
+            decoding="async"
             referrerPolicy="no-referrer"
             draggable={false}
             className="w-full h-full object-fill pointer-events-none select-none"
@@ -365,6 +370,8 @@ export function ProfileFrameOverlay({
               key={`${frame.sku_id}_${layer.id}`}
               src={src}
               alt=""
+              loading="lazy"
+              decoding="async"
               referrerPolicy="no-referrer"
               draggable={false}
               className="absolute left-0 pointer-events-none select-none"
@@ -375,4 +382,4 @@ export function ProfileFrameOverlay({
       </div>
     </div>
   );
-}
+});

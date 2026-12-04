@@ -264,6 +264,17 @@ export function normalizeUserNameStyle(raw: unknown): UserNameStyle | null {
   };
 }
 
+const EMPTY_USER_NAME_PRESENTATION: { className: string; style: CSSProperties } = {
+  className: '',
+  style: {},
+};
+
+const USER_NAME_PRESENTATION_CACHE = new Map<
+  string,
+  { className: string; style: CSSProperties }
+>();
+const MAX_NAME_PRESENTATION_CACHE = 400;
+
 export function buildUserNamePresentation(
   rawStyle: UserNameStyle | null | undefined,
   options?: { compact?: boolean },
@@ -272,12 +283,17 @@ export function buildUserNamePresentation(
   style: CSSProperties;
 } {
   if (!rawStyle) {
-    return { className: '', style: {} };
+    return EMPTY_USER_NAME_PRESENTATION;
   }
   const cfg = normalizeUserNameStyle(rawStyle);
   if (!cfg) {
-    return { className: '', style: {} };
+    return EMPTY_USER_NAME_PRESENTATION;
   }
+
+  const compact = Boolean(options?.compact);
+  const cacheKey = `${cfg.font}|${cfg.effect}|${cfg.colorStart}|${cfg.colorEnd}|${cfg.animated ? 1 : 0}|${compact ? 1 : 0}`;
+  const cached = USER_NAME_PRESENTATION_CACHE.get(cacheKey);
+  if (cached) return cached;
 
   const fontDef =
     USER_NAME_FONTS.find((f) => f.id === cfg.font) ??
@@ -294,41 +310,41 @@ export function buildUserNamePresentation(
     ...(vars as unknown as CSSProperties),
   };
 
-  const compact = Boolean(options?.compact);
-
+  let result: { className: string; style: CSSProperties };
   if (cfg.effect === 'gradient') {
-    return {
+    result = {
       className: `user-name-gradient ${cfg.animated ? 'user-name-gradient-animated animate-text-shimmer' : ''}`,
       style: baseStyle,
     };
-  }
-
-  if (cfg.effect === 'neon') {
-    return {
+  } else if (cfg.effect === 'neon') {
+    result = {
       className: compact ? 'user-name-neon-compact' : 'user-name-neon',
       style: baseStyle,
     };
-  }
-
-  if (cfg.effect === 'toon') {
-    return {
+  } else if (cfg.effect === 'toon') {
+    result = {
       className: 'user-name-toon',
       style: baseStyle,
     };
-  }
-
-  if (cfg.effect === 'pop') {
-    return {
+  } else if (cfg.effect === 'pop') {
+    result = {
       className: 'user-name-pop',
       style: baseStyle,
     };
+  } else {
+    result = {
+      className: 'user-name-solid',
+      style: {
+        ...baseStyle,
+        color: cfg.colorStart,
+      },
+    };
   }
 
-  return {
-    className: 'user-name-solid',
-    style: {
-      ...baseStyle,
-      color: cfg.colorStart,
-    },
-  };
+  if (USER_NAME_PRESENTATION_CACHE.size >= MAX_NAME_PRESENTATION_CACHE) {
+    const oldest = USER_NAME_PRESENTATION_CACHE.keys().next().value;
+    if (oldest !== undefined) USER_NAME_PRESENTATION_CACHE.delete(oldest);
+  }
+  USER_NAME_PRESENTATION_CACHE.set(cacheKey, result);
+  return result;
 }
