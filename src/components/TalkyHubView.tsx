@@ -3,6 +3,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Compass,
+  Gamepad2,
   Gift,
   ShoppingBag,
   Trophy,
@@ -16,8 +17,14 @@ import type { UserProfileViewsRecord } from '../lib/profileViews';
 import { VitroMarketplaceView } from './VitroMarketplaceView';
 import { AdventCalendarView } from './AdventCalendarView';
 import { TalkyLeaderboardsView } from './TalkyLeaderboardsView';
+import { MinigamesHubView } from './MinigamesHubView';
 
-export type TalkyHubSection = 'menu' | 'store' | 'leaderboards' | 'advent';
+export type TalkyHubSection =
+  | 'menu'
+  | 'store'
+  | 'leaderboards'
+  | 'advent'
+  | 'minigames';
 
 interface TalkyHubViewProps {
   section: TalkyHubSection;
@@ -122,6 +129,19 @@ export function TalkyHubView({
 
             <button
               type="button"
+              onClick={() => onChangeSection('minigames')}
+              className={`h-7 px-2.5 rounded-md text-xs font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                section === 'minigames'
+                  ? 'bg-white text-black font-semibold'
+                  : 'text-white/65 hover:text-white hover:bg-white/[0.06]'
+              }`}
+            >
+              <Gamepad2 className="w-3.5 h-3.5 shrink-0" />
+              <span>Minigames</span>
+            </button>
+
+            <button
+              type="button"
               onClick={() => onChangeSection('advent')}
               className={`h-7 px-2.5 rounded-md text-xs font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 section === 'advent'
@@ -161,7 +181,7 @@ export function TalkyHubView({
               </p>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {/* Store Button */}
               <button
                 type="button"
@@ -255,6 +275,36 @@ export function TalkyHubView({
                   </span>
                 </div>
               </button>
+
+              {/* Minigames Button */}
+              <button
+                type="button"
+                onClick={() => onChangeSection('minigames')}
+                className="group rounded-2xl border border-white/12 bg-white/[0.03] hover:bg-white/[0.07] hover:border-white/30 p-5 text-left flex flex-col justify-between gap-6 transition-all cursor-pointer"
+              >
+                <div className="space-y-3">
+                  <div className="w-11 h-11 rounded-xl bg-white/[0.08] border border-white/12 flex items-center justify-center">
+                    <Gamepad2 className="w-5 h-5 text-emerald-300" />
+                  </div>
+                  <div className="space-y-1">
+                    <h2 className="text-base font-bold text-white">Minigames</h2>
+                    <p className="text-xs text-white/55 leading-relaxed">
+                      Play Flappy Bird and Classic Snake to earn Stars for your balance.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="pt-3 border-t border-white/[0.08] flex items-center justify-between gap-2 text-xs">
+                  <span className="inline-flex items-center gap-1.5 text-amber-200 font-semibold">
+                    <img src="/stars.png" alt="" className="w-3.5 h-3.5 object-contain" />
+                    <span>Earn Stars</span>
+                  </span>
+                  <span className="inline-flex items-center gap-1 text-white/60 group-hover:text-white transition-colors">
+                    <span>Play</span>
+                    <ChevronRight className="w-3.5 h-3.5" />
+                  </span>
+                </div>
+              </button>
             </div>
           </div>
         ) : section === 'store' ? (
@@ -276,6 +326,14 @@ export function TalkyHubView({
               allUsers={allUsers}
               profileViewsMap={profileViewsMap}
               onInspectProfile={onInspectProfile}
+            />
+          </div>
+        ) : section === 'minigames' ? (
+          <div className="max-w-4xl mx-auto">
+            <MinigamesHubView
+              user={user}
+              onUserUpdated={onUserUpdated}
+              onOpenStore={() => onChangeSection('store')}
             />
           </div>
         ) : (
