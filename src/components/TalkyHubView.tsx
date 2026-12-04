@@ -8,6 +8,7 @@ import {
   Gift,
   ShoppingBag,
   Trophy,
+  Tv,
 } from 'lucide-react';
 import { DEFAULT_STARTING_STARS, type UserProfile } from '../lib/storage';
 import type { CustomAccessoryRecord } from '../lib/customAccessories';
@@ -20,6 +21,7 @@ import { AdventCalendarView } from './AdventCalendarView';
 import { DailyRewardsView } from './DailyRewardsView';
 import { TalkyLeaderboardsView } from './TalkyLeaderboardsView';
 import { MinigamesHubView } from './MinigamesHubView';
+import { PlayDation5View } from './PlayDation5View';
 
 export type TalkyHubSection =
   | 'menu'
@@ -27,7 +29,8 @@ export type TalkyHubSection =
   | 'store'
   | 'leaderboards'
   | 'advent'
-  | 'minigames';
+  | 'minigames'
+  | 'playdation5';
 
 interface TalkyHubViewProps {
   section: TalkyHubSection;
@@ -81,9 +84,11 @@ export function TalkyHubView({
           ? 'Leaderboards'
           : section === 'minigames'
             ? 'Minigames'
-            : section === 'advent'
-              ? 'Advent Calendar'
-              : 'Talky Hub';
+            : section === 'playdation5'
+              ? 'PlayDation 5'
+              : section === 'advent'
+                ? 'Advent Calendar'
+                : 'Talky Hub';
 
   return (
     <div className="flex-1 min-h-0 flex flex-col overflow-x-hidden">
@@ -189,6 +194,19 @@ export function TalkyHubView({
 
               <button
                 type="button"
+                onClick={() => onChangeSection('playdation5')}
+                className={`h-7 px-2.5 rounded-md text-xs font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  section === 'playdation5'
+                    ? 'bg-white text-black font-semibold'
+                    : 'text-white/65 hover:text-white hover:bg-white/[0.06]'
+                }`}
+              >
+                <Tv className="w-3.5 h-3.5 shrink-0" />
+                <span>PlayDation 5</span>
+              </button>
+
+              <button
+                type="button"
                 onClick={() => onChangeSection('advent')}
                 className={`h-7 px-2.5 rounded-md text-xs font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   section === 'advent'
@@ -264,14 +282,27 @@ export function TalkyHubView({
             <button
               type="button"
               onClick={() => onChangeSection('minigames')}
-              className={`col-span-2 h-9 px-2.5 rounded-lg text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+              className={`h-9 px-2.5 rounded-lg text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
                 section === 'minigames'
                   ? 'bg-white text-black font-semibold'
                   : 'bg-white/[0.04] border border-white/[0.07] text-white/70 hover:text-white'
               }`}
             >
               <Gamepad2 className="w-3.5 h-3.5 shrink-0" />
-              <span>Minigames</span>
+              <span className="truncate">Games</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onChangeSection('playdation5')}
+              className={`h-9 px-2.5 rounded-lg text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+                section === 'playdation5'
+                  ? 'bg-white text-black font-semibold'
+                  : 'bg-white/[0.04] border border-white/[0.07] text-white/70 hover:text-white'
+              }`}
+            >
+              <Tv className="w-3.5 h-3.5 shrink-0" />
+              <span className="truncate">PD5</span>
             </button>
 
             <button
@@ -459,7 +490,7 @@ export function TalkyHubView({
                   <div className="space-y-1">
                     <h2 className="text-base font-bold text-white">Minigames</h2>
                     <p className="text-xs text-white/55 leading-relaxed">
-                      Play Basketball Shootout, Geometry Dash, Pac-Man, Tetris, 2048, Breakout, Wordle, Hangman, Minesweeper, Flappy Bird &amp; Snake for Stars and XP.
+                      Play Basketball Shootout, Geometry Dash, Pac-Man, Tetris, 2048, Breakout, Wordle, Hangman, Minesweeper, Flappy Bird, Snake, Stop the Timer &amp; Minecraft Wordle.
                     </p>
                   </div>
                 </div>
@@ -471,6 +502,35 @@ export function TalkyHubView({
                   </span>
                   <span className="inline-flex items-center gap-1 text-white/60 group-hover:text-white transition-colors">
                     <span>Play</span>
+                    <ChevronRight className="w-3.5 h-3.5" />
+                  </span>
+                </div>
+              </button>
+
+              {/* PlayDation 5 Card */}
+              <button
+                type="button"
+                onClick={() => onChangeSection('playdation5')}
+                className="group md:col-span-2 rounded-2xl border border-[#4da6ff]/25 bg-gradient-to-r from-[#00439c]/25 via-[#091838]/60 to-amber-500/[0.08] hover:border-[#4da6ff]/50 p-5 text-left flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-all cursor-pointer"
+              >
+                <div className="flex items-start gap-3.5 min-w-0">
+                  <div className="w-11 h-11 rounded-xl bg-[#0070d1]/20 border border-[#4da6ff]/35 flex items-center justify-center shrink-0">
+                    <Tv className="w-5 h-5 text-sky-300" />
+                  </div>
+                  <div className="space-y-1 min-w-0">
+                    <h2 className="text-base font-bold text-white">PlayDation 5</h2>
+                    <p className="text-xs text-white/60 leading-relaxed">
+                      Power on the PlayDation 5 console, sign in with your Talky profile, and boot into the system.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between sm:justify-end gap-4 shrink-0 text-xs">
+                  <span className="font-medium text-sky-200 truncate max-w-[160px]">
+                    {user.displayName || user.username}
+                  </span>
+                  <span className="inline-flex items-center gap-1 text-white/75 group-hover:text-white transition-colors">
+                    <span>Power On</span>
                     <ChevronRight className="w-3.5 h-3.5" />
                   </span>
                 </div>
@@ -513,6 +573,10 @@ export function TalkyHubView({
               onUserUpdated={onUserUpdated}
               onOpenStore={() => onChangeSection('store')}
             />
+          </div>
+        ) : section === 'playdation5' ? (
+          <div className="max-w-5xl mx-auto">
+            <PlayDation5View user={user} />
           </div>
         ) : (
           <div className="max-w-6xl mx-auto">
