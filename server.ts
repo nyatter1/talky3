@@ -809,6 +809,12 @@ async function startServer() {
         const mirrors = [
           {
             items:
+              'https://cdn.jsdelivr.net/gh/PrismarineJS/minecraft-data@master/data/pc/1.21.4/items.json',
+            recipes:
+              'https://cdn.jsdelivr.net/gh/PrismarineJS/minecraft-data@master/data/pc/1.21.4/recipes.json',
+          },
+          {
+            items:
               'https://raw.githubusercontent.com/PrismarineJS/minecraft-data/master/data/pc/1.21.4/items.json',
             recipes:
               'https://raw.githubusercontent.com/PrismarineJS/minecraft-data/master/data/pc/1.21.4/recipes.json',
@@ -818,6 +824,12 @@ async function startServer() {
               'https://unpkg.com/minecraft-data/minecraft-data/data/pc/1.21.4/items.json',
             recipes:
               'https://unpkg.com/minecraft-data/minecraft-data/data/pc/1.21.4/recipes.json',
+          },
+          {
+            items:
+              'https://raw.githubusercontent.com/PrismarineJS/minecraft-data/master/data/pc/1.20/items.json',
+            recipes:
+              'https://raw.githubusercontent.com/PrismarineJS/minecraft-data/master/data/pc/1.20/recipes.json',
           },
         ];
 
@@ -1151,6 +1163,7 @@ async function startServer() {
 
   httpServer.listen(PORT, '0.0.0.0', () => {
     console.log(`Talky v3 server listening on http://0.0.0.0:${PORT}`);
+    void loadMinecraftDataset().catch(() => {});
   });
 }
 

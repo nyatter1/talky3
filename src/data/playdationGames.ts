@@ -1,22 +1,4 @@
-import {
-  BASKETBALL_POINTS_PER_STAR,
-  BREAKOUT_POINTS_PER_STAR,
-  FLAPPY_PB_BONUS_STARS,
-  FLAPPY_STARS_PER_PIPE,
-  G2048_POINTS_PER_STAR,
-  GD_CLEAR_BONUS_STARS,
-  GD_STARS_PER_COIN,
-  HANGMAN_WIN_BASE_STARS,
-  MCWORDLE_WIN_BASE_STARS,
-  PACMAN_POINTS_PER_STAR,
-  SNAKE_PB_BONUS_STARS,
-  SNAKE_STARS_PER_APPLE,
-  STOP_TIMER_EXACT_STARS,
-  TETRIS_POINTS_PER_STAR,
-  WORDLE_WIN_BASE_STARS,
-  type MinigameId,
-  type UserMinigameStats,
-} from '../lib/minigames';
+import type { MinigameId, UserMinigameStats } from '../lib/minigames';
 
 export interface PlayDationGameSpec {
   id: MinigameId;
@@ -26,29 +8,29 @@ export interface PlayDationGameSpec {
   description: string;
   rewardSummary: string;
   iconUrls: string[];
-  backdropImage?: string;
+  iconFit: 'cover' | 'sprite';
   gradientBg: string;
   heroGlow: string;
-  accentColor: string;
+  backdropImage?: string;
 }
 
 export const PLAYDATION_GAMES: PlayDationGameSpec[] = [
   {
     id: 'geometrydash',
-    title: 'Geometry Dash · Stereo Madness',
+    title: 'Geometry Dash',
     shortTitle: 'Geometry Dash',
-    genre: 'Rhythm Platformer',
+    genre: 'Rhythm Action',
     description:
-      'Jump, fly, and survive spikes synced to Stereo Madness with 3 secret coins.',
-    rewardSummary: `+1 Star / 2% · +${GD_STARS_PER_COIN} / coin · +${GD_CLEAR_BONUS_STARS} Clear`,
+      'Stereo Madness with ship gravity portals, 3 secret coins, synced beat audio, and attempt tracking.',
+    rewardSummary: '1 Star per 2% · +45 Clear Bonus · +5 per Coin',
     iconUrls: [
+      'https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/c2/54/50/c25450dd-65ad-c273-fec0-1ef0469968cb/AppIcon-1x_U007emarketing-0-11-0-85-220-0.png/512x512bb.jpg',
       '/games/geometrydash/sprites/square_b_01_001.png',
-      'https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/svg/1f7e6.svg',
     ],
+    iconFit: 'cover',
+    gradientBg: 'from-[#003a9b] via-[#071f54] to-[#020817]',
+    heroGlow: 'rgba(34, 211, 238, 0.38)',
     backdropImage: '/games/geometrydash/game_bg_01_001.png',
-    gradientBg: 'from-[#0d2275] via-[#13194f] to-[#040716]',
-    heroGlow: 'rgba(0, 224, 255, 0.22)',
-    accentColor: '#38bdf8',
   },
   {
     id: 'flappybird',
@@ -56,95 +38,94 @@ export const PLAYDATION_GAMES: PlayDationGameSpec[] = [
     shortTitle: 'Flappy Bird',
     genre: 'Arcade Flyer',
     description:
-      'Tap to weave between classic green pipes and revive right at your crash spot for 100 Stars.',
-    rewardSummary: `+${FLAPPY_STARS_PER_PIPE} Stars / pipe · +${FLAPPY_PB_BONUS_STARS} PB`,
+      'Glide through tight green pipes and spend 100 Stars after a crash for a 3-2-1 countdown revive right at your crash spot.',
+    rewardSummary: '4 Stars per Pipe · 100 Star Revive',
     iconUrls: [
       '/games/flappybird/sprites/yellowbird-midflap.png',
-      'https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/svg/1f426.svg',
+      '/games/flappybird/sprites/redbird-midflap.png',
     ],
+    iconFit: 'sprite',
+    gradientBg: 'from-[#0c6978] via-[#093c4a] to-[#04131c]',
+    heroGlow: 'rgba(250, 204, 21, 0.34)',
     backdropImage: '/games/flappybird/sprites/background-day.png',
-    gradientBg: 'from-[#104e68] via-[#0c2d48] to-[#040914]',
-    heroGlow: 'rgba(56, 189, 248, 0.24)',
-    accentColor: '#facc15',
   },
   {
     id: 'mcwordle',
-    title: 'Minecraft Wordle',
-    shortTitle: 'Minecraft Wordle',
+    title: 'Minecraft Crafting Wordle',
+    shortTitle: 'MC Wordle',
     genre: 'Crafting Puzzle',
     description:
-      'Search every Minecraft item online and arrange the 3×3 crafting recipe in 5 tries.',
-    rewardSummary: `+${MCWORDLE_WIN_BASE_STARS}+ Stars per craft`,
+      'Search every Minecraft item fetched live from online and deduce the mystery 3×3 crafting recipe in 5 tries.',
+    rewardSummary: '+18 to +30 Stars per Win · +12 Streak Bonus',
     iconUrls: [
-      'https://minecraft.wiki/images/Invicon_Crafting_Table.png',
-      'https://cdn.jsdelivr.net/gh/InventivetalentDev/minecraft-assets@1.21.4/assets/minecraft/textures/block/crafting_table_front.png',
-      '/api/minecraft/icon?name=crafting_table',
+      'https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/fb/a7/be/fba7bef5-248f-e255-da11-dd06a30e3828/AppIcon-0-0-1x_U007emarketing-0-10-0-85-220.png/512x512bb.jpg',
+      '/api/minecraft/icon?name=Crafting%20Table&id=crafting_table',
     ],
-    gradientBg: 'from-[#164227] via-[#0c2319] to-[#040907]',
-    heroGlow: 'rgba(52, 211, 153, 0.22)',
-    accentColor: '#34d399',
+    iconFit: 'cover',
+    gradientBg: 'from-[#14532d] via-[#0c2d1c] to-[#04100b]',
+    heroGlow: 'rgba(52, 211, 153, 0.36)',
   },
   {
     id: 'stoptimer',
     title: 'Stop the Timer',
-    shortTitle: 'Stop the Timer',
-    genre: 'Precision Timing',
+    shortTitle: 'Stop Timer',
+    genre: 'Precision Reflex',
     description:
-      'Lock in your reflexes and stop the clock on the exact millisecond target—or go Blind.',
-    rewardSummary: `Up to +${STOP_TIMER_EXACT_STARS} Stars on exact hits`,
+      'Lock your eye on the millisecond stopwatch and hit Stop right on the exact target mark before time slips away.',
+    rewardSummary: 'Up to +25 Stars per Bullseye Stop',
     iconUrls: [
-      'https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/svg/23f1.svg',
+      'https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/18/12/2b/18122bc9-c493-31be-1041-776efb0a9877/AppIcon-0-0-1x_U007ephone-0-1-85-220.png/512x512bb.jpg',
     ],
-    gradientBg: 'from-[#4d2f0b] via-[#241608] to-[#07060a]',
-    heroGlow: 'rgba(251, 191, 36, 0.22)',
-    accentColor: '#fbbf24',
+    iconFit: 'cover',
+    gradientBg: 'from-[#1e40af] via-[#172554] to-[#060b1c]',
+    heroGlow: 'rgba(56, 189, 248, 0.36)',
   },
   {
     id: 'basketball',
-    title: 'Basketball Shootout',
+    title: 'Hoops Arcade',
     shortTitle: 'Basketball',
-    genre: 'Arcade Sports',
+    genre: 'Sports Arcade',
     description:
-      'Aim arcs, sink clean swishes, and stack hot streaks before the shot clock runs dry.',
-    rewardSummary: `+1 Star / ${BASKETBALL_POINTS_PER_STAR} pts`,
+      'Aim your parabolic arc and chain nothing-but-net streaks for escalating swish multipliers.',
+    rewardSummary: '3 Stars per Basket · Swish Multiplier',
     iconUrls: [
-      'https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/svg/1f3c0.svg',
+      'https://is1-ssl.mzstatic.com/image/thumb/Purple126/v4/73/39/1a/73391a64-fbb8-73b8-bc80-e0a43ae21e43/AppIcon-0-0-1x_U007emarketing-0-0-0-7-0-0-sRGB-0-0-0-GLES2_U002c0-512MB-85-220-0-0.png/512x512bb.jpg',
+      'https://is1-ssl.mzstatic.com/image/thumb/Purple111/v4/9d/fc/65/9dfc6539-949e-169c-1d24-a47179c0bcfd/mzl.byscbhsk.png/512x512bb.jpg',
     ],
-    gradientBg: 'from-[#5c260a] via-[#2b1208] to-[#08060a]',
-    heroGlow: 'rgba(251, 146, 60, 0.24)',
-    accentColor: '#fb923c',
+    iconFit: 'cover',
+    gradientBg: 'from-[#9a3412] via-[#451709] to-[#0f0604]',
+    heroGlow: 'rgba(251, 146, 60, 0.38)',
   },
   {
     id: 'pacman',
-    title: 'Pac-Man',
-    shortTitle: 'Pac-Man',
-    genre: 'Retro Arcade',
+    title: 'PAC-MAN',
+    shortTitle: 'PAC-MAN',
+    genre: 'Arcade Classic',
     description:
-      'Clear the 28×31 neon maze, gobble power pellets, and outsmart all four classic ghosts.',
-    rewardSummary: `+1 Star / ${PACMAN_POINTS_PER_STAR} pts`,
+      'Outrun Blinky, Pinky, Inky, and Clyde across the neon maze, grab power pellets, and clear every dot.',
+    rewardSummary: 'Up to 35 Stars per Run · +20 New Best',
     iconUrls: [
-      'https://upload.wikimedia.org/wikipedia/commons/4/49/Pacman.svg',
-      'https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/svg/1f47e.svg',
+      'https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/f0/93/4d/f0934dc4-e550-3eed-49d4-d55da3279311/AppIcon-0-0-1x_U007emarketing-0-8-0-85-220.png/512x512bb.jpg',
+      'https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/e4/1a/ed/e41aed8d-58d4-601d-d590-1783e39aa372/AppIcon-0-0-1x_U007emarketing-0-8-0-85-220.png/512x512bb.jpg',
     ],
-    gradientBg: 'from-[#14206b] via-[#0c1342] to-[#030512]',
-    heroGlow: 'rgba(250, 204, 21, 0.22)',
-    accentColor: '#fde047',
+    iconFit: 'cover',
+    gradientBg: 'from-[#854d0e] via-[#2b1a03] to-[#080603]',
+    heroGlow: 'rgba(250, 204, 21, 0.38)',
   },
   {
     id: 'tetris',
     title: 'Tetris',
     shortTitle: 'Tetris',
-    genre: 'Classic Puzzle',
+    genre: 'Block Puzzle',
     description:
-      'Stack 7-bag SRS tetrominoes, chain line clears, and chase high-speed level multipliers.',
-    rewardSummary: `+1 Star / ${TETRIS_POINTS_PER_STAR} pts`,
+      'Rotate tetrominoes with hold queue, ghost landing preview, hard drops, and 4-line Tetris combos.',
+    rewardSummary: 'Up to 30 Stars per Run · +15 New Best',
     iconUrls: [
-      'https://upload.wikimedia.org/wikipedia/commons/7/7c/Tetris_logo.png',
-      'https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/svg/1f9e9.svg',
+      'https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/3d/ad/a1/3dada1f6-6c5c-af32-2597-75283d331056/AppIcon-0-0-1x_U007emarketing-0-8-0-85-220.png/512x512bb.jpg',
     ],
-    gradientBg: 'from-[#0d3c59] via-[#0b1f3a] to-[#040712]',
-    heroGlow: 'rgba(34, 211, 238, 0.22)',
-    accentColor: '#22d3ee',
+    iconFit: 'cover',
+    gradientBg: 'from-[#581c87] via-[#280c42] to-[#090412]',
+    heroGlow: 'rgba(192, 132, 252, 0.36)',
   },
   {
     id: 'g2048',
@@ -152,93 +133,93 @@ export const PLAYDATION_GAMES: PlayDationGameSpec[] = [
     shortTitle: '2048',
     genre: 'Number Strategy',
     description:
-      'Slide numbered tiles on a 4×4 board to merge powers of two toward the golden 2048 tile.',
-    rewardSummary: `+1 Star / ${G2048_POINTS_PER_STAR} pts`,
+      'Slide matching numbered tiles across the 4×4 board to forge the elusive 2048 tile and climb higher.',
+    rewardSummary: 'Up to 30 Stars per Run · +15 New Best',
     iconUrls: [
-      'https://upload.wikimedia.org/wikipedia/commons/1/18/2048_logo.svg',
+      'https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/7b/dd/0a/7bdd0a5b-27f3-6893-66dd-d4cc8a3adf83/AppIcon-0-0-1x_U007emarketing-0-8-0-85-220.png/512x512bb.jpg',
     ],
-    gradientBg: 'from-[#52380c] via-[#271b09] to-[#070609]',
-    heroGlow: 'rgba(245, 158, 11, 0.24)',
-    accentColor: '#f59e0b',
+    iconFit: 'cover',
+    gradientBg: 'from-[#a16207] via-[#3f2604] to-[#0e0902]',
+    heroGlow: 'rgba(251, 191, 36, 0.35)',
   },
   {
     id: 'breakout',
-    title: 'Breakout',
+    title: 'Brick Breaker: Breakout',
     shortTitle: 'Breakout',
-    genre: 'Brick Smasher',
+    genre: 'Arcade Brick Breaker',
     description:
-      'Ricochet the plasma ball across rainbow brick waves with angled paddle physics.',
-    rewardSummary: `+1 Star / ${BREAKOUT_POINTS_PER_STAR} pts`,
+      'Deflect the high-speed ball off your paddle, slice through multi-layer brick walls, and chain combos.',
+    rewardSummary: 'Up to 25 Stars per Run · +15 New Best',
     iconUrls: [
-      'https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/svg/1f9f1.svg',
+      'https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/b3/47/6b/b3476bb8-fa1c-53c5-33a9-a0da12d77e0c/AppIcon-0-0-1x_U007emarketing-0-6-0-85-220.png/512x512bb.jpg',
     ],
-    gradientBg: 'from-[#4a1a35] via-[#210f29] to-[#06050d]',
-    heroGlow: 'rgba(244, 114, 182, 0.22)',
-    accentColor: '#f472b6',
+    iconFit: 'cover',
+    gradientBg: 'from-[#9f1239] via-[#3f091a] to-[#0f0308]',
+    heroGlow: 'rgba(244, 63, 94, 0.36)',
   },
   {
     id: 'wordle',
     title: 'Wordle',
     shortTitle: 'Wordle',
-    genre: 'Word Deduction',
+    genre: 'Daily Word',
     description:
-      'Crack the secret 5-letter word in six guesses using color-coded letter feedback.',
-    rewardSummary: `+${WORDLE_WIN_BASE_STARS}+ Stars per solve`,
+      'Crack the secret 5-letter English word within six guesses using classic green and amber letter hints.',
+    rewardSummary: '+12 to +22 Stars per Win · Streak Bonus',
     iconUrls: [
-      'https://upload.wikimedia.org/wikipedia/commons/e/ec/Wordle_196_example.svg',
-      'https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/svg/1f7e9.svg',
+      'https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/ad/b5/0f/adb50f7b-4911-6a0f-c71f-f5a7b5e4447d/AppIcon-0-0-1x_U007emarketing-0-8-0-85-220.png/512x512bb.jpg',
+      'https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/21/b6/fc/21b6fc25-d848-c53a-7813-7ec28af7ec1c/Release-0-0-1x_U007epad-0-1-0-0-85-220.png/512x512bb.jpg',
     ],
-    gradientBg: 'from-[#11422e] via-[#0c241d] to-[#040908]',
-    heroGlow: 'rgba(16, 185, 129, 0.22)',
-    accentColor: '#10b981',
+    iconFit: 'cover',
+    gradientBg: 'from-[#166534] via-[#092a17] to-[#030e08]',
+    heroGlow: 'rgba(74, 222, 128, 0.36)',
   },
   {
     id: 'hangman',
     title: 'Hangman',
     shortTitle: 'Hangman',
-    genre: 'Word Challenge',
+    genre: 'Word Guessing',
     description:
-      'Uncover hidden phrases across five categories before your final life runs out.',
-    rewardSummary: `+${HANGMAN_WIN_BASE_STARS}+ Stars per solve`,
+      'Uncover hidden phrases letter by letter while guarding your remaining attempts before the final stroke.',
+    rewardSummary: '+8 to +16 Stars per Win · Streak Bonus',
     iconUrls: [
-      'https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/svg/1f524.svg',
+      'https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/49/3e/c3/493ec35f-f965-e572-98e1-2d30a9a63921/AppIcon-0-0-1x_U007emarketing-0-8-0-85-220.png/512x512bb.jpg',
+      'https://is1-ssl.mzstatic.com/image/thumb/Purple126/v4/c0/37/06/c0370653-7aa6-5e9f-615b-ed25e7bfaeb0/AppIcon-0-0-1x_U007emarketing-0-0-0-7-0-0-sRGB-0-0-0-GLES2_U002c0-512MB-85-220-0-0.png/512x512bb.jpg',
     ],
-    gradientBg: 'from-[#321b5c] via-[#1a1036] to-[#060510]',
-    heroGlow: 'rgba(167, 139, 250, 0.22)',
-    accentColor: '#a78bfa',
+    iconFit: 'cover',
+    gradientBg: 'from-[#0e7490] via-[#082f40] to-[#030e16]',
+    heroGlow: 'rgba(34, 211, 238, 0.34)',
   },
   {
     id: 'minesweeper',
     title: 'Minesweeper',
     shortTitle: 'Minesweeper',
-    genre: 'Logic Tactics',
+    genre: 'Logic Grid',
     description:
-      'Sweep safe squares, flag hidden mines, and clear Beginner to Expert boards fast.',
-    rewardSummary: '+25 to +120+ Stars per clear',
+      'Sweep the retro minefield by reading adjacency numbers, placing flags cleanly, and beating your best time.',
+    rewardSummary: '+15 Stars per Clear · Speed Bonus',
     iconUrls: [
-      'https://upload.wikimedia.org/wikipedia/commons/8/83/Minesweeper_flag.svg',
-      'https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/svg/1f4a3.svg',
+      'https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/a5/13/17/a5131759-8d67-103c-203e-8d6d47ce85df/AppIcon-0-0-1x_U007epad-0-1-85-220.png/512x512bb.jpg',
     ],
-    gradientBg: 'from-[#4d1423] via-[#240d16] to-[#080508]',
-    heroGlow: 'rgba(251, 113, 133, 0.22)',
-    accentColor: '#fb7185',
+    iconFit: 'cover',
+    gradientBg: 'from-[#334155] via-[#131b29] to-[#05080f]',
+    heroGlow: 'rgba(148, 163, 184, 0.34)',
   },
   {
     id: 'snake',
-    title: 'Classic Snake',
+    title: 'Snake',
     shortTitle: 'Snake',
-    genre: 'Retro Arcade',
+    genre: 'Arcade Classic',
     description:
-      'Guide the pixel serpent across the meadow, crunch crisp apples, and avoid your tail.',
-    rewardSummary: `+${SNAKE_STARS_PER_APPLE} Stars / apple · +${SNAKE_PB_BONUS_STARS} PB`,
+      'Guide your growing serpent around the board, snap up crisp apples, and avoid every wall and tail turn.',
+    rewardSummary: 'Up to 25 Stars per Run · +15 New Best',
     iconUrls: [
+      'https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/1d/33/32/1d3332d0-2d00-a964-672c-04c76f8e34cc/AppIcon-0-0-1x_U007emarketing-0-8-0-85-220.png/512x512bb.jpg',
+      'https://is1-ssl.mzstatic.com/image/thumb/Purple112/v4/eb/2f/96/eb2f969d-ff97-4938-e69d-6926143d117d/AppIcon-0-0-1x_U007ephone-0-85-220.png/512x512bb.jpg',
       '/games/snake/graphics/apple.png',
-      '/games/snake/graphics/head_right.png',
-      'https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/svg/1f40d.svg',
     ],
-    gradientBg: 'from-[#16451e] via-[#0c2413] to-[#040a06]',
-    heroGlow: 'rgba(74, 222, 128, 0.22)',
-    accentColor: '#4ade80',
+    iconFit: 'cover',
+    gradientBg: 'from-[#15803d] via-[#0a361a] to-[#031008]',
+    heroGlow: 'rgba(34, 197, 94, 0.36)',
   },
 ];
 
@@ -248,34 +229,57 @@ export function getPlayDationGameStatLabel(
 ): string {
   switch (gameId) {
     case 'geometrydash':
-      return `Best ${stats.gdBestPercent}% · ${stats.gdBestCoins}/3 coins`;
-    case 'flappybird':
-      return `Best ${stats.flappyBestScore} pipes`;
-    case 'mcwordle':
-      return `Best streak ${stats.mcWordleBestStreak} · ${stats.mcWordleWins} crafts`;
-    case 'stoptimer':
-      return `Best ${stats.stopTimerBestScore} · ${stats.stopTimerExactHits} exact`;
+      return stats.gdBestPercent > 0
+        ? `Best ${stats.gdBestPercent}%${stats.gdClears > 0 ? ` · ${stats.gdClears} clear${stats.gdClears === 1 ? '' : 's'}` : ''}`
+        : 'Ready to play';
     case 'basketball':
-      return `Best ${stats.basketballBestScore} pts`;
+      return stats.basketballBestScore > 0
+        ? `Best ${stats.basketballBestScore} pts`
+        : 'Ready to play';
     case 'pacman':
-      return `Best ${stats.pacmanBestScore.toLocaleString()} pts`;
+      return stats.pacmanBestScore > 0
+        ? `High Score ${stats.pacmanBestScore.toLocaleString()}`
+        : 'Ready to play';
     case 'tetris':
-      return `Best ${stats.tetrisBestScore.toLocaleString()} pts`;
+      return stats.tetrisBestScore > 0
+        ? `High Score ${stats.tetrisBestScore.toLocaleString()}`
+        : 'Ready to play';
     case 'g2048':
-      return `Best ${stats.g2048BestScore.toLocaleString()} pts`;
+      return stats.g2048BestScore > 0
+        ? `Best ${stats.g2048BestScore.toLocaleString()}`
+        : 'Ready to play';
     case 'breakout':
-      return `Best ${stats.breakoutBestScore.toLocaleString()} pts`;
+      return stats.breakoutBestScore > 0
+        ? `High Score ${stats.breakoutBestScore.toLocaleString()}`
+        : 'Ready to play';
     case 'wordle':
-      return `Best streak ${stats.wordleBestStreak} · ${stats.wordleWins} solves`;
+      return stats.wordleWins > 0
+        ? `${stats.wordleWins} win${stats.wordleWins === 1 ? '' : 's'} · ${stats.wordleBestStreak} streak`
+        : 'Ready to play';
     case 'hangman':
-      return `Best streak ${stats.hangmanBestStreak} · ${stats.hangmanWins} wins`;
+      return stats.hangmanWins > 0
+        ? `${stats.hangmanWins} win${stats.hangmanWins === 1 ? '' : 's'} · ${stats.hangmanBestStreak} streak`
+        : 'Ready to play';
     case 'minesweeper':
-      return stats.minesweeperBestTimeSec > 0
-        ? `${stats.minesweeperWins} clears · Best ${stats.minesweeperBestTimeSec}s`
-        : `${stats.minesweeperWins} clears`;
+      return stats.minesweeperWins > 0
+        ? `${stats.minesweeperWins} win${stats.minesweeperWins === 1 ? '' : 's'}${stats.minesweeperBestTimeSec ? ` · ${stats.minesweeperBestTimeSec}s best` : ''}`
+        : 'Ready to play';
+    case 'flappybird':
+      return stats.flappyBestScore > 0
+        ? `Best ${stats.flappyBestScore} pipe${stats.flappyBestScore === 1 ? '' : 's'}`
+        : 'Ready to play';
+    case 'stoptimer':
+      return stats.stopTimerBestScore > 0
+        ? `Best ${stats.stopTimerBestScore} pts · ${stats.stopTimerExactHits} exact`
+        : 'Ready to play';
+    case 'mcwordle':
+      return stats.mcWordleWins > 0
+        ? `${stats.mcWordleWins} crafted · ${stats.mcWordleBestStreak} streak`
+        : 'Ready to play';
     case 'snake':
-      return `Best ${stats.snakeBestScore} apples`;
     default:
-      return '';
+      return stats.snakeBestScore > 0
+        ? `Best ${stats.snakeBestScore}`
+        : 'Ready to play';
   }
 }

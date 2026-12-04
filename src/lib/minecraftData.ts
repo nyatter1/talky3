@@ -77,6 +77,12 @@ const REPETITIVE_WOOD_PREFIXES = [
 const ONLINE_DATASET_MIRRORS = [
   {
     items:
+      'https://cdn.jsdelivr.net/gh/PrismarineJS/minecraft-data@master/data/pc/1.21.4/items.json',
+    recipes:
+      'https://cdn.jsdelivr.net/gh/PrismarineJS/minecraft-data@master/data/pc/1.21.4/recipes.json',
+  },
+  {
+    items:
       'https://raw.githubusercontent.com/PrismarineJS/minecraft-data/master/data/pc/1.21.4/items.json',
     recipes:
       'https://raw.githubusercontent.com/PrismarineJS/minecraft-data/master/data/pc/1.21.4/recipes.json',
@@ -86,6 +92,12 @@ const ONLINE_DATASET_MIRRORS = [
       'https://unpkg.com/minecraft-data/minecraft-data/data/pc/1.21.4/items.json',
     recipes:
       'https://unpkg.com/minecraft-data/minecraft-data/data/pc/1.21.4/recipes.json',
+  },
+  {
+    items:
+      'https://cdn.jsdelivr.net/gh/PrismarineJS/minecraft-data@master/data/pc/1.20/items.json',
+    recipes:
+      'https://cdn.jsdelivr.net/gh/PrismarineJS/minecraft-data@master/data/pc/1.20/recipes.json',
   },
 ];
 
@@ -228,10 +240,10 @@ async function loadBrowserMinecraftDataset(): Promise<BrowserMcDataset> {
     for (const mirror of ONLINE_DATASET_MIRRORS) {
       try {
         const [itemsJson, recipesJson] = await Promise.all([
-          fetchJsonWithTimeout<McItemRaw[]>(mirror.items, 14_000),
+          fetchJsonWithTimeout<McItemRaw[]>(mirror.items, 22_000),
           fetchJsonWithTimeout<Record<string, McRecipeRaw[]>>(
             mirror.recipes,
-            14_000,
+            25_000,
           ),
         ]);
         if (Array.isArray(itemsJson) && recipesJson && typeof recipesJson === 'object') {
@@ -245,9 +257,11 @@ async function loadBrowserMinecraftDataset(): Promise<BrowserMcDataset> {
     }
 
     if (!rawItems || !rawRecipes) {
-      throw lastError instanceof Error
-        ? lastError
-        : new Error('Could not load online Minecraft crafting data.');
+      const msg =
+        lastError instanceof Error && lastError.message
+          ? `Could not load online Minecraft crafting data (${lastError.message}).`
+          : 'Could not load online Minecraft crafting data.';
+      throw new Error(msg);
     }
 
     const items: McItem[] = [];
@@ -326,23 +340,21 @@ export async function fetchMinecraftPuzzle(
   excludeId?: number,
   includeCatalogMeta = true,
 ): Promise<McPuzzlePayload> {
-  if (backendApiAvailable !== false) {
-    try {
-      const params = new URLSearchParams();
-      if (excludeId) params.set('excludeId', String(excludeId));
-      if (!includeCatalogMeta) params.set('meta', '0');
+  try {
+    const params = new URLSearchParams();
+    if (excludeId) params.set('excludeId', String(excludeId));
+    if (!includeCatalogMeta) params.set('meta', '0');
 
-      const data = await fetchJsonWithTimeout<McPuzzlePayload>(
-        `/api/minecraft/puzzle?${params.toString()}`,
-        8_000,
-      );
-      if (data && data.target && Array.isArray(data.targetVariants)) {
-        backendApiAvailable = true;
-        return data;
-      }
-    } catch {
-      backendApiAvailable = false;
+    const data = await fetchJsonWithTimeout<McPuzzlePayload>(
+      `/api/minecraft/puzzle?${params.toString()}`,
+      18_000,
+    );
+    if (data && data.target && Array.isArray(data.targetVariants)) {
+      backendApiAvailable = true;
+      return data;
     }
+  } catch {
+    backendApiAvailable = false;
   }
 
   const data = await loadBrowserMinecraftDataset();

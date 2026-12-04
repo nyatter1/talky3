@@ -260,25 +260,39 @@ function GameCoverTile({
   }, [game.id]);
 
   const activeUrl = game.iconUrls[candidateIdx];
+  const useFullBleedCover = Boolean(activeUrl) && game.iconFit === 'cover';
 
   return (
     <div
       className={`${sizeClass} relative overflow-hidden bg-gradient-to-br ${game.gradientBg} flex items-center justify-center`}
     >
-      {game.backdropImage && (
+      {!useFullBleedCover && game.backdropImage && (
         <img
           src={game.backdropImage}
           alt=""
           aria-hidden="true"
           referrerPolicy="no-referrer"
           draggable={false}
-          className="absolute inset-0 w-full h-full object-cover opacity-55 [image-rendering:pixelated]"
+          className="absolute inset-0 w-full h-full object-cover opacity-80 [image-rendering:pixelated]"
         />
       )}
-      <div
-        aria-hidden="true"
-        className="absolute inset-0 bg-gradient-to-t from-black/65 via-transparent to-white/10"
-      />
+
+      {!useFullBleedCover && game.id === 'flappybird' && (
+        <img
+          src="/games/flappybird/sprites/pipe-green.png"
+          alt=""
+          aria-hidden="true"
+          draggable={false}
+          className="absolute right-2 -bottom-4 w-6 sm:w-7 h-16 object-cover object-top [image-rendering:pixelated] opacity-90"
+        />
+      )}
+
+      {!useFullBleedCover && (
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-white/10"
+        />
+      )}
 
       {activeUrl ? (
         <img
@@ -287,14 +301,11 @@ function GameCoverTile({
           referrerPolicy="no-referrer"
           draggable={false}
           onError={() => setCandidateIdx((i) => i + 1)}
-          className={`relative z-10 object-contain drop-shadow-[0_6px_14px_rgba(0,0,0,0.65)] ${imgClass} ${
-            game.id === 'geometrydash' ||
-            game.id === 'flappybird' ||
-            game.id === 'snake' ||
-            game.id === 'mcwordle'
-              ? '[image-rendering:pixelated]'
-              : ''
-          }`}
+          className={
+            useFullBleedCover
+              ? 'relative z-10 w-full h-full object-cover'
+              : `relative z-10 object-contain drop-shadow-[0_6px_14px_rgba(0,0,0,0.65)] ${imgClass} [image-rendering:pixelated]`
+          }
         />
       ) : (
         <div className="relative z-10 flex items-center justify-center">
@@ -776,6 +787,14 @@ export function PlayDation5View({
     (idx?: number) => {
       if (typeof idx === 'number') {
         setSelectedIdx(idx);
+      }
+      setExpandedFullscreen(true);
+      try {
+        if (stageRef.current && !document.fullscreenElement) {
+          void stageRef.current.requestFullscreen?.().catch(() => {});
+        }
+      } catch {
+        // Fixed full-viewport overlay still renders true full screen
       }
       setActiveSymbolIdx(0);
       playPs5Chime('launchGame');
@@ -1510,9 +1529,9 @@ export function PlayDation5View({
 
         {/* PHASE 6: ACTIVE PLAYABLE GAME INSIDE PLAYDATION 5 */}
         {phase === 'PLAYING_GAME' && (
-          <div className="relative z-10 w-full h-full flex flex-col bg-black/85 backdrop-blur-md">
+          <div className="relative z-10 w-full h-full flex flex-col bg-transparent">
             {/* Slim PS5 Quick-Action Header */}
-            <div className="shrink-0 h-12 px-3 sm:px-5 border-b border-white/10 bg-black/60 flex items-center justify-between gap-2">
+            <div className="shrink-0 h-12 px-3 sm:px-5 border-b border-white/10 bg-black/45 backdrop-blur-md flex items-center justify-between gap-2">
               <div className="flex items-center gap-2.5 min-w-0">
                 <button
                   type="button"
@@ -1555,11 +1574,8 @@ export function PlayDation5View({
 
                 <button
                   type="button"
-                  onClick={() =>
-                    expandedFullscreen
-                      ? handleExitFullscreenOrConsole()
-                      : void toggleFullscreen()
-                  }
+                  onClick={() => void toggleFullscreen()}
+                  title={expandedFullscreen ? 'Exit Full Screen' : 'Full Screen'}
                   className="h-8 px-2.5 rounded-full bg-white/[0.06] hover:bg-white/[0.14] border border-white/10 text-xs font-medium text-white/80 hover:text-white inline-flex items-center gap-1 transition-colors cursor-pointer"
                 >
                   {expandedFullscreen ? (
@@ -1590,9 +1606,9 @@ export function PlayDation5View({
               </div>
             )}
 
-            {/* Game Stage */}
-            <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-6">
-              <div className="max-w-4xl mx-auto">
+            {/* Game Stage centered over live PlayDation 5 background */}
+            <div className="flex-1 min-h-0 overflow-y-auto p-3 sm:p-6 flex flex-col">
+              <div className="my-auto w-full max-w-4xl mx-auto rounded-3xl bg-black/35 backdrop-blur-sm border border-white/10 p-4 sm:p-6 shadow-[0_24px_80px_rgba(0,0,0,0.45)]">
                 {selectedGame.id === 'geometrydash' ? (
                   <GeometryDashGame
                     bestPercent={stats.gdBestPercent}
