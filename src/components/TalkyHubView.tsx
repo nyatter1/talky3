@@ -1,3 +1,4 @@
+import { useCallback, useEffect, useState } from 'react';
 import {
   ArrowLeft,
   CalendarCheck,
@@ -8,7 +9,6 @@ import {
   Gift,
   ShoppingBag,
   Trophy,
-  Tv,
 } from 'lucide-react';
 import { DEFAULT_STARTING_STARS, type UserProfile } from '../lib/storage';
 import type { CustomAccessoryRecord } from '../lib/customAccessories';
@@ -20,8 +20,7 @@ import { VitroMarketplaceView } from './VitroMarketplaceView';
 import { AdventCalendarView } from './AdventCalendarView';
 import { DailyRewardsView } from './DailyRewardsView';
 import { TalkyLeaderboardsView } from './TalkyLeaderboardsView';
-import { MinigamesHubView } from './MinigamesHubView';
-import { PlayDation5View } from './PlayDation5View';
+import { PlayDationEmblem, PlayDation5View } from './PlayDation5View';
 
 export type TalkyHubSection =
   | 'menu'
@@ -29,7 +28,6 @@ export type TalkyHubSection =
   | 'store'
   | 'leaderboards'
   | 'advent'
-  | 'minigames'
   | 'playdation5';
 
 interface TalkyHubViewProps {
@@ -69,11 +67,146 @@ export function TalkyHubView({
   onInspectProfile,
   onOpenMobileNav,
 }: TalkyHubViewProps) {
+  const [cycleIndex, setCycleIndex] = useState(0);
+  const [pd5LaunchNonce, setPd5LaunchNonce] = useState(0);
+  const [pd5InitialFullscreen, setPd5InitialFullscreen] = useState(false);
+
   const userStars =
     typeof user.stars === 'number' && Number.isFinite(user.stars)
       ? Math.max(0, Math.floor(user.stars))
       : DEFAULT_STARTING_STARS;
   const myViewsCount = profileViewsMap[user.id]?.totalCount ?? 0;
+
+  const destinations = [
+    {
+      id: 'daily' as const,
+      title: 'Daily Rewards',
+      kicker: dailyReady ? 'Ready to claim' : '7-day check-in streak',
+      description:
+        'Check in daily to build your streak and collect escalating Stars and XP.',
+      meta: dailyStreak > 0 ? `${dailyStreak}-day streak` : 'Start Day 1',
+      cta: dailyReady ? 'Claim Daily Reward' : 'View Daily Rewards',
+      accentBg:
+        'from-amber-500/[0.14] via-white/[0.03] to-emerald-500/[0.08] border-amber-400/35',
+      icon: CalendarCheck,
+      iconColor: 'text-amber-300',
+    },
+    {
+      id: 'store' as const,
+      title: 'Vitro Store',
+      kicker: 'Profile Cosmetics',
+      description:
+        'Browse Vitro profile accessories, animated effects, nameplates, and frames using your Stars.',
+      meta: `${userStars.toLocaleString()} Stars available`,
+      cta: 'Open Store',
+      accentBg:
+        'from-white/[0.08] via-white/[0.03] to-sky-500/[0.08] border-white/25',
+      icon: ShoppingBag,
+      iconColor: 'text-white',
+    },
+    {
+      id: 'leaderboards' as const,
+      title: 'Leaderboards',
+      kicker: 'Community & Arcade Ranks',
+      description:
+        'See most profile views, who viewed your profile, top Star holders, and game high scores.',
+      meta: `${myViewsCount.toLocaleString()} profile view${myViewsCount === 1 ? '' : 's'}`,
+      cta: 'View Leaderboards',
+      accentBg:
+        'from-sky-500/[0.14] via-white/[0.03] to-indigo-500/[0.08] border-sky-400/30',
+      icon: Trophy,
+      iconColor: 'text-sky-300',
+    },
+    {
+      id: 'advent' as const,
+      title: 'Advent Calendar',
+      kicker: 'Holiday Countdown',
+      description:
+        'Open daily December doors to unwrap bonus Stars throughout the holiday countdown.',
+      meta:
+        readyAdventCount > 0
+          ? `${readyAdventCount} door${readyAdventCount === 1 ? '' : 's'} ready`
+          : 'Dec 1 – 25, 2026',
+      cta: 'Open Calendar',
+      accentBg:
+        'from-rose-500/[0.12] via-white/[0.03] to-amber-500/[0.08] border-amber-400/30',
+      icon: Gift,
+      iconColor: 'text-amber-300',
+    },
+    {
+      id: 'playdation5' as const,
+      title: 'PlayDation 5',
+      kicker: 'Console & All 13 Games',
+      description:
+        'Click the PlayDation 5 logo to boot full screen, sign in with your profile, and play all 13 games.',
+      meta: '13 Games Ready',
+      cta: 'Boot PlayDation 5',
+      accentBg:
+        'from-[#00439c]/35 via-[#071430]/90 to-[#02050f] border-[#4da6ff]/45',
+      icon: Gamepad2,
+      iconColor: 'text-sky-300',
+    },
+  ];
+
+  const activeDest = destinations[cycleIndex] ?? destinations[0];
+
+  const launchPlayDation = useCallback(
+    (fullscreen: boolean) => {
+      if (fullscreen && typeof document !== 'undefined') {
+        try {
+          if (!document.fullscreenElement) {
+            void document.documentElement.requestFullscreen?.().catch(() => {});
+          }
+        } catch {
+          // Overlay fullscreen inside PlayDation5View still engages cleanly
+        }
+      }
+      setPd5InitialFullscreen(fullscreen);
+      setPd5LaunchNonce((n) => n + 1);
+      onChangeSection('playdation5');
+    },
+    [onChangeSection],
+  );
+
+  const openDestination = useCallback(
+    (destId: (typeof destinations)[number]['id']) => {
+      if (destId === 'playdation5') {
+        launchPlayDation(true);
+      } else {
+        onChangeSection(destId);
+      }
+    },
+    [launchPlayDation, onChangeSection],
+  );
+
+  // Keyboard arrow cycling on Talky Hub main menu
+  useEffect(() => {
+    if (section !== 'menu') return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      if (e.code === 'ArrowRight') {
+        e.preventDefault();
+        setCycleIndex((i) => (i + 1) % destinations.length);
+      } else if (e.code === 'ArrowLeft') {
+        e.preventDefault();
+        setCycleIndex((i) => (i - 1 + destinations.length) % destinations.length);
+      } else if (e.code === 'Enter') {
+        if (target && target.tagName === 'BUTTON') return;
+        e.preventDefault();
+        openDestination(activeDest.id);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [activeDest.id, destinations.length, openDestination, section]);
 
   const sectionTitle =
     section === 'daily'
@@ -82,13 +215,11 @@ export function TalkyHubView({
         ? 'Store'
         : section === 'leaderboards'
           ? 'Leaderboards'
-          : section === 'minigames'
-            ? 'Minigames'
-            : section === 'playdation5'
-              ? 'PlayDation 5'
-              : section === 'advent'
-                ? 'Advent Calendar'
-                : 'Talky Hub';
+          : section === 'playdation5'
+            ? 'PlayDation 5'
+            : section === 'advent'
+              ? 'Advent Calendar'
+              : 'Talky Hub';
 
   return (
     <div className="flex-1 min-h-0 flex flex-col overflow-x-hidden">
@@ -124,10 +255,19 @@ export function TalkyHubView({
             )}
           </div>
 
-          {section !== 'menu' && (
+          {section !== 'menu' ? (
             <span className="md:hidden text-xs font-semibold text-white/75 truncate">
               {sectionTitle}
             </span>
+          ) : (
+            <button
+              type="button"
+              onClick={() => launchPlayDation(true)}
+              className="h-8 px-3 rounded-lg bg-[#0070d1]/25 hover:bg-[#0070d1]/40 border border-[#4da6ff]/40 text-xs font-semibold text-white inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <Gamepad2 className="w-3.5 h-3.5 text-sky-300" />
+              <span>PlayDation 5</span>
+            </button>
           )}
 
           {/* Desktop Section Switcher */}
@@ -181,32 +321,6 @@ export function TalkyHubView({
 
               <button
                 type="button"
-                onClick={() => onChangeSection('minigames')}
-                className={`h-7 px-2.5 rounded-md text-xs font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                  section === 'minigames'
-                    ? 'bg-white text-black font-semibold'
-                    : 'text-white/65 hover:text-white hover:bg-white/[0.06]'
-                }`}
-              >
-                <Gamepad2 className="w-3.5 h-3.5 shrink-0" />
-                <span>Minigames</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => onChangeSection('playdation5')}
-                className={`h-7 px-2.5 rounded-md text-xs font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                  section === 'playdation5'
-                    ? 'bg-white text-black font-semibold'
-                    : 'text-white/65 hover:text-white hover:bg-white/[0.06]'
-                }`}
-              >
-                <Tv className="w-3.5 h-3.5 shrink-0" />
-                <span>PlayDation 5</span>
-              </button>
-
-              <button
-                type="button"
                 onClick={() => onChangeSection('advent')}
                 className={`h-7 px-2.5 rounded-md text-xs font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   section === 'advent'
@@ -215,7 +329,7 @@ export function TalkyHubView({
                 }`}
               >
                 <Gift className="w-3.5 h-3.5 shrink-0" />
-                <span>Advent Calendar</span>
+                <span>Advent</span>
                 {readyAdventCount > 0 && (
                   <span
                     className={`ml-0.5 text-[10px] font-bold tabular-nums ${
@@ -226,50 +340,56 @@ export function TalkyHubView({
                   </span>
                 )}
               </button>
+
+              <button
+                type="button"
+                onClick={() => launchPlayDation(false)}
+                className={`h-7 px-2.5 rounded-md text-xs font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  section === 'playdation5'
+                    ? 'bg-white text-black font-semibold'
+                    : 'text-white/65 hover:text-white hover:bg-white/[0.06]'
+                }`}
+              >
+                <Gamepad2 className="w-3.5 h-3.5 shrink-0" />
+                <span>PlayDation 5</span>
+              </button>
             </div>
           )}
         </div>
 
-        {/* Mobile Section Switcher (wrapped grid, zero horizontal scroll) */}
+        {/* Mobile Section Switcher */}
         {section !== 'menu' && (
-          <div className="md:hidden px-3 pb-2.5 pt-1 border-t border-white/[0.06] grid grid-cols-3 gap-1.5">
+          <div className="md:hidden px-3 pb-2.5 pt-1 border-t border-white/[0.06] grid grid-cols-5 gap-1">
             <button
               type="button"
               onClick={() => onChangeSection('daily')}
-              className={`h-9 px-2.5 rounded-lg text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+              className={`h-9 px-1.5 rounded-lg text-[11px] font-medium inline-flex items-center justify-center gap-1 transition-colors cursor-pointer ${
                 section === 'daily'
                   ? 'bg-white text-black font-semibold'
                   : 'bg-white/[0.04] border border-white/[0.07] text-white/70 hover:text-white'
               }`}
             >
               <CalendarCheck className="w-3.5 h-3.5 shrink-0" />
-              <span>Daily</span>
-              {dailyReady && (
-                <span
-                  className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-                    section === 'daily' ? 'bg-amber-600' : 'bg-amber-400'
-                  }`}
-                />
-              )}
+              <span className="truncate">Daily</span>
             </button>
 
             <button
               type="button"
               onClick={() => onChangeSection('store')}
-              className={`h-9 px-2.5 rounded-lg text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+              className={`h-9 px-1.5 rounded-lg text-[11px] font-medium inline-flex items-center justify-center gap-1 transition-colors cursor-pointer ${
                 section === 'store'
                   ? 'bg-white text-black font-semibold'
                   : 'bg-white/[0.04] border border-white/[0.07] text-white/70 hover:text-white'
               }`}
             >
               <ShoppingBag className="w-3.5 h-3.5 shrink-0" />
-              <span>Store</span>
+              <span className="truncate">Store</span>
             </button>
 
             <button
               type="button"
               onClick={() => onChangeSection('leaderboards')}
-              className={`h-9 px-2.5 rounded-lg text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+              className={`h-9 px-1.5 rounded-lg text-[11px] font-medium inline-flex items-center justify-center gap-1 transition-colors cursor-pointer ${
                 section === 'leaderboards'
                   ? 'bg-white text-black font-semibold'
                   : 'bg-white/[0.04] border border-white/[0.07] text-white/70 hover:text-white'
@@ -281,34 +401,8 @@ export function TalkyHubView({
 
             <button
               type="button"
-              onClick={() => onChangeSection('minigames')}
-              className={`h-9 px-2.5 rounded-lg text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
-                section === 'minigames'
-                  ? 'bg-white text-black font-semibold'
-                  : 'bg-white/[0.04] border border-white/[0.07] text-white/70 hover:text-white'
-              }`}
-            >
-              <Gamepad2 className="w-3.5 h-3.5 shrink-0" />
-              <span className="truncate">Games</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => onChangeSection('playdation5')}
-              className={`h-9 px-2.5 rounded-lg text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
-                section === 'playdation5'
-                  ? 'bg-white text-black font-semibold'
-                  : 'bg-white/[0.04] border border-white/[0.07] text-white/70 hover:text-white'
-              }`}
-            >
-              <Tv className="w-3.5 h-3.5 shrink-0" />
-              <span className="truncate">PD5</span>
-            </button>
-
-            <button
-              type="button"
               onClick={() => onChangeSection('advent')}
-              className={`h-9 px-2.5 rounded-lg text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+              className={`h-9 px-1.5 rounded-lg text-[11px] font-medium inline-flex items-center justify-center gap-1 transition-colors cursor-pointer ${
                 section === 'advent'
                   ? 'bg-white text-black font-semibold'
                   : 'bg-white/[0.04] border border-white/[0.07] text-white/70 hover:text-white'
@@ -316,15 +410,19 @@ export function TalkyHubView({
             >
               <Gift className="w-3.5 h-3.5 shrink-0" />
               <span className="truncate">Advent</span>
-              {readyAdventCount > 0 && (
-                <span
-                  className={`text-[10px] font-bold tabular-nums shrink-0 ${
-                    section === 'advent' ? 'text-amber-700' : 'text-amber-300'
-                  }`}
-                >
-                  ({readyAdventCount})
-                </span>
-              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => launchPlayDation(false)}
+              className={`h-9 px-1.5 rounded-lg text-[11px] font-medium inline-flex items-center justify-center gap-1 transition-colors cursor-pointer ${
+                section === 'playdation5'
+                  ? 'bg-white text-black font-semibold'
+                  : 'bg-white/[0.04] border border-white/[0.07] text-white/70 hover:text-white'
+              }`}
+            >
+              <Gamepad2 className="w-3.5 h-3.5 shrink-0" />
+              <span className="truncate">PD5</span>
             </button>
           </div>
         )}
@@ -333,208 +431,160 @@ export function TalkyHubView({
       {/* Main Content */}
       <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-6">
         {section === 'menu' ? (
-          <div className="max-w-4xl mx-auto py-4 sm:py-8 space-y-8">
-            <div className="space-y-2">
-              <h1
-                className="text-2xl sm:text-3xl font-bold tracking-tight text-white text-balance"
-                style={{ fontFamily: 'var(--font-display)' }}
-              >
-                Talky Hub
-              </h1>
-              <p className="text-sm text-white/55">
-                What do you want to view? Pick a destination below.
-              </p>
+          <div className="max-w-4xl mx-auto py-4 sm:py-8 space-y-6">
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+              <div className="space-y-1.5">
+                <h1
+                  className="text-2xl sm:text-3xl font-bold tracking-tight text-white text-balance"
+                  style={{ fontFamily: 'var(--font-display)' }}
+                >
+                  Talky Hub
+                </h1>
+                <p className="text-sm text-white/55">
+                  Cycle through what you want to do, or boot straight into PlayDation 5.
+                </p>
+              </div>
+              <span className="text-xs font-medium text-white/45 tabular-nums shrink-0">
+                {cycleIndex + 1} / {destinations.length} · Use ← → keys
+              </span>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {/* Daily Rewards Button */}
+            {/* Interactive Destination Cycler */}
+            <div className="relative flex items-center gap-2 sm:gap-4">
               <button
                 type="button"
-                onClick={() => onChangeSection('daily')}
-                className="group md:col-span-2 rounded-2xl border border-amber-400/25 bg-gradient-to-r from-amber-500/[0.08] via-white/[0.03] to-emerald-500/[0.06] hover:border-amber-400/45 p-5 text-left flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-all cursor-pointer"
+                aria-label="Previous destination"
+                onClick={() =>
+                  setCycleIndex(
+                    (i) => (i - 1 + destinations.length) % destinations.length,
+                  )
+                }
+                className="w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-white/[0.06] hover:bg-white/[0.14] border border-white/12 flex items-center justify-center text-white/80 hover:text-white shrink-0 transition-colors cursor-pointer"
               >
-                <div className="flex items-start gap-3.5 min-w-0">
-                  <div className="w-11 h-11 rounded-xl bg-amber-500/15 border border-amber-400/30 flex items-center justify-center shrink-0">
-                    <CalendarCheck className="w-5 h-5 text-amber-300" />
-                  </div>
-                  <div className="space-y-1 min-w-0">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <h2 className="text-base font-bold text-white">Daily Rewards</h2>
-                      {dailyReady && (
-                        <span className="text-[11px] font-bold text-emerald-300">
-                          Ready to claim
-                        </span>
-                      )}
+                <ChevronLeft className="w-5 h-5" />
+              </button>
+
+              {activeDest.id === 'playdation5' ? (
+                /* PlayDation 5 Spotlight Logo Card -> Click to Boot Full Screen */
+                <button
+                  type="button"
+                  onClick={() => launchPlayDation(true)}
+                  className="group relative flex-1 min-h-[290px] sm:min-h-[340px] rounded-3xl border border-[#4da6ff]/45 bg-gradient-to-br from-[#07183c] via-[#03091a] to-black hover:border-white/80 p-6 sm:p-10 text-center flex flex-col items-center justify-center gap-5 overflow-hidden shadow-[0_20px_60px_rgba(0,40,120,0.4)] transition-all duration-300 cursor-pointer"
+                >
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute -top-24 right-0 w-72 h-72 rounded-full bg-amber-300/10 blur-3xl group-hover:bg-amber-300/18 transition-colors"
+                  />
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute -bottom-24 left-0 w-72 h-72 rounded-full bg-[#0070d1]/25 blur-3xl"
+                  />
+
+                  <div className="relative flex flex-col items-center gap-3">
+                    <PlayDationEmblem className="w-24 h-18 sm:w-32 sm:h-24 text-white drop-shadow-[0_0_28px_rgba(255,255,255,0.4)] group-hover:scale-105 transition-transform duration-300" />
+                    <div className="text-2xl sm:text-4xl font-light tracking-[0.22em] text-white uppercase">
+                      PlayDation 5
                     </div>
-                    <p className="text-xs text-white/60 leading-relaxed">
-                      Check in daily to build your 7-day streak and collect escalating Stars &amp; XP.
+                    <div className="h-[1px] w-44 bg-gradient-to-r from-transparent via-amber-200/75 to-transparent" />
+                  </div>
+
+                  <p className="text-xs sm:text-sm text-white/70 max-w-md leading-relaxed">
+                    Click to power on full screen and play all 13 games inside the PlayStation layout.
+                  </p>
+
+                  <span className="h-10 px-6 rounded-full bg-white text-black text-xs sm:text-sm font-semibold inline-flex items-center gap-2 group-hover:scale-105 transition-transform shadow-lg">
+                    <span>Click Logo to Boot Full Screen</span>
+                    <ChevronRight className="w-4 h-4" />
+                  </span>
+                </button>
+              ) : (
+                /* Standard Talky Hub Spotlight Card */
+                <button
+                  type="button"
+                  onClick={() => openDestination(activeDest.id)}
+                  className={`group flex-1 min-h-[290px] sm:min-h-[340px] rounded-3xl border bg-gradient-to-br ${activeDest.accentBg} hover:border-white/45 p-6 sm:p-10 text-left flex flex-col justify-between gap-6 transition-all duration-300 cursor-pointer`}
+                >
+                  <div className="flex items-start justify-between gap-4">
+                    <div className="w-13 h-13 rounded-2xl bg-white/[0.08] border border-white/15 flex items-center justify-center shrink-0">
+                      <activeDest.icon
+                        className={`w-6 h-6 ${activeDest.iconColor}`}
+                      />
+                    </div>
+                    <span className="text-xs font-medium text-white/65 tabular-nums">
+                      {activeDest.meta}
+                    </span>
+                  </div>
+
+                  <div className="space-y-2 max-w-lg">
+                    <div className="text-xs font-medium text-white/55">
+                      {activeDest.kicker}
+                    </div>
+                    <h2
+                      className="text-2xl sm:text-3xl font-bold tracking-tight text-white"
+                      style={{ fontFamily: 'var(--font-display)' }}
+                    >
+                      {activeDest.title}
+                    </h2>
+                    <p className="text-xs sm:text-sm text-white/65 leading-relaxed">
+                      {activeDest.description}
                     </p>
                   </div>
-                </div>
 
-                <div className="flex items-center justify-between sm:justify-end gap-4 shrink-0 text-xs">
-                  <span className="font-semibold text-amber-200 tabular-nums">
-                    {dailyStreak > 0 ? `${dailyStreak}-day streak` : 'Start Day 1'}
-                  </span>
-                  <span className="inline-flex items-center gap-1 text-white/75 group-hover:text-white transition-colors">
-                    <span>{dailyReady ? 'Claim' : 'View'}</span>
-                    <ChevronRight className="w-3.5 h-3.5" />
-                  </span>
-                </div>
-              </button>
+                  <div className="pt-4 border-t border-white/10 flex items-center justify-between gap-2">
+                    <span className="h-9 px-5 rounded-full bg-white text-black text-xs font-semibold inline-flex items-center gap-1.5 group-hover:bg-white/90 transition-colors">
+                      <span>{activeDest.cta}</span>
+                      <ChevronRight className="w-3.5 h-3.5" />
+                    </span>
+                    <span className="text-xs text-white/50 hidden sm:inline">
+                      Keep cycling for PlayDation 5
+                    </span>
+                  </div>
+                </button>
+              )}
 
-              {/* Store Button */}
               <button
                 type="button"
-                onClick={() => onChangeSection('store')}
-                className="group rounded-2xl border border-white/12 bg-white/[0.03] hover:bg-white/[0.07] hover:border-white/30 p-5 text-left flex flex-col justify-between gap-6 transition-all cursor-pointer"
+                aria-label="Next destination"
+                onClick={() =>
+                  setCycleIndex((i) => (i + 1) % destinations.length)
+                }
+                className="w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-white/[0.06] hover:bg-white/[0.14] border border-white/12 flex items-center justify-center text-white/80 hover:text-white shrink-0 transition-colors cursor-pointer"
               >
-                <div className="space-y-3">
-                  <div className="w-11 h-11 rounded-xl bg-white/[0.08] border border-white/12 flex items-center justify-center">
-                    <ShoppingBag className="w-5 h-5 text-white" />
-                  </div>
-                  <div className="space-y-1">
-                    <h2 className="text-base font-bold text-white">Store</h2>
-                    <p className="text-xs text-white/55 leading-relaxed">
-                      Browse Vitro profile accessories, effects, and frames with your Stars.
-                    </p>
-                  </div>
-                </div>
-
-                <div className="pt-3 border-t border-white/[0.08] flex items-center justify-between gap-2 text-xs">
-                  <span className="inline-flex items-center gap-1.5 text-amber-200 font-semibold tabular-nums">
-                    <img src="/stars.png" alt="" className="w-3.5 h-3.5 object-contain" />
-                    <span>{userStars.toLocaleString()} Stars</span>
-                  </span>
-                  <span className="inline-flex items-center gap-1 text-white/60 group-hover:text-white transition-colors">
-                    <span>Open</span>
-                    <ChevronRight className="w-3.5 h-3.5" />
-                  </span>
-                </div>
+                <ChevronRight className="w-5 h-5" />
               </button>
+            </div>
 
-              {/* Leaderboards Button */}
-              <button
-                type="button"
-                onClick={() => onChangeSection('leaderboards')}
-                className="group rounded-2xl border border-white/12 bg-white/[0.03] hover:bg-white/[0.07] hover:border-white/30 p-5 text-left flex flex-col justify-between gap-6 transition-all cursor-pointer"
-              >
-                <div className="space-y-3">
-                  <div className="w-11 h-11 rounded-xl bg-white/[0.08] border border-white/12 flex items-center justify-center">
-                    <Trophy className="w-5 h-5 text-sky-300" />
-                  </div>
-                  <div className="space-y-1">
-                    <h2 className="text-base font-bold text-white">Leaderboards</h2>
-                    <p className="text-xs text-white/55 leading-relaxed">
-                      See most profile views, who viewed your profile, and top Star holders.
-                    </p>
-                  </div>
-                </div>
-
-                <div className="pt-3 border-t border-white/[0.08] flex items-center justify-between gap-2 text-xs">
-                  <span className="text-white/75 font-medium tabular-nums">
-                    {myViewsCount.toLocaleString()} profile view{myViewsCount === 1 ? '' : 's'}
-                  </span>
-                  <span className="inline-flex items-center gap-1 text-white/60 group-hover:text-white transition-colors">
-                    <span>Open</span>
-                    <ChevronRight className="w-3.5 h-3.5" />
-                  </span>
-                </div>
-              </button>
-
-              {/* Advent Calendar Button */}
-              <button
-                type="button"
-                onClick={() => onChangeSection('advent')}
-                className="group rounded-2xl border border-white/12 bg-white/[0.03] hover:bg-white/[0.07] hover:border-white/30 p-5 text-left flex flex-col justify-between gap-6 transition-all cursor-pointer"
-              >
-                <div className="space-y-3">
-                  <div className="w-11 h-11 rounded-xl bg-white/[0.08] border border-white/12 flex items-center justify-center">
-                    <Gift className="w-5 h-5 text-amber-300" />
-                  </div>
-                  <div className="space-y-1">
-                    <h2 className="text-base font-bold text-white">Advent Calendar</h2>
-                    <p className="text-xs text-white/55 leading-relaxed">
-                      Open daily December doors to unwrap Stars throughout the holiday countdown.
-                    </p>
-                  </div>
-                </div>
-
-                <div className="pt-3 border-t border-white/[0.08] flex items-center justify-between gap-2 text-xs">
-                  <span
-                    className={`font-semibold tabular-nums ${
-                      readyAdventCount > 0 ? 'text-amber-200' : 'text-white/60'
+            {/* Segmented Quick-Jump & Cycle Strip */}
+            <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+              {destinations.map((dest, idx) => {
+                const isSelected = idx === cycleIndex;
+                const Icon = dest.icon;
+                return (
+                  <button
+                    key={dest.id}
+                    type="button"
+                    onClick={() => {
+                      if (idx === cycleIndex) {
+                        openDestination(dest.id);
+                      } else {
+                        setCycleIndex(idx);
+                      }
+                    }}
+                    className={`rounded-xl border px-3 py-2.5 text-left flex items-center gap-2 transition-all cursor-pointer ${
+                      isSelected
+                        ? dest.id === 'playdation5'
+                          ? 'border-[#4da6ff]/70 bg-[#0070d1]/20 text-white'
+                          : 'border-white/50 bg-white/[0.11] text-white'
+                        : 'border-white/10 bg-white/[0.03] text-white/65 hover:text-white hover:bg-white/[0.07]'
                     }`}
                   >
-                    {readyAdventCount > 0
-                      ? `${readyAdventCount} door${readyAdventCount === 1 ? '' : 's'} ready`
-                      : 'Dec 1 – 25, 2026'}
-                  </span>
-                  <span className="inline-flex items-center gap-1 text-white/60 group-hover:text-white transition-colors">
-                    <span>Open</span>
-                    <ChevronRight className="w-3.5 h-3.5" />
-                  </span>
-                </div>
-              </button>
-
-              {/* Minigames Button */}
-              <button
-                type="button"
-                onClick={() => onChangeSection('minigames')}
-                className="group rounded-2xl border border-white/12 bg-white/[0.03] hover:bg-white/[0.07] hover:border-white/30 p-5 text-left flex flex-col justify-between gap-6 transition-all cursor-pointer"
-              >
-                <div className="space-y-3">
-                  <div className="w-11 h-11 rounded-xl bg-white/[0.08] border border-white/12 flex items-center justify-center">
-                    <Gamepad2 className="w-5 h-5 text-emerald-300" />
-                  </div>
-                  <div className="space-y-1">
-                    <h2 className="text-base font-bold text-white">Minigames</h2>
-                    <p className="text-xs text-white/55 leading-relaxed">
-                      Play Basketball Shootout, Geometry Dash, Pac-Man, Tetris, 2048, Breakout, Wordle, Hangman, Minesweeper, Flappy Bird, Snake, Stop the Timer &amp; Minecraft Wordle.
-                    </p>
-                  </div>
-                </div>
-
-                <div className="pt-3 border-t border-white/[0.08] flex items-center justify-between gap-2 text-xs">
-                  <span className="inline-flex items-center gap-1.5 text-amber-200 font-semibold">
-                    <img src="/stars.png" alt="" className="w-3.5 h-3.5 object-contain" />
-                    <span>Earn Stars &amp; XP</span>
-                  </span>
-                  <span className="inline-flex items-center gap-1 text-white/60 group-hover:text-white transition-colors">
-                    <span>Play</span>
-                    <ChevronRight className="w-3.5 h-3.5" />
-                  </span>
-                </div>
-              </button>
-
-              {/* PlayDation 5 Card */}
-              <button
-                type="button"
-                onClick={() => onChangeSection('playdation5')}
-                className="group md:col-span-2 rounded-2xl border border-[#4da6ff]/25 bg-gradient-to-r from-[#00439c]/25 via-[#091838]/60 to-amber-500/[0.08] hover:border-[#4da6ff]/50 p-5 text-left flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-all cursor-pointer"
-              >
-                <div className="flex items-start gap-3.5 min-w-0">
-                  <div className="w-11 h-11 rounded-xl bg-[#0070d1]/20 border border-[#4da6ff]/35 flex items-center justify-center shrink-0">
-                    <Tv className="w-5 h-5 text-sky-300" />
-                  </div>
-                  <div className="space-y-1 min-w-0">
-                    <h2 className="text-base font-bold text-white">PlayDation 5</h2>
-                    <p className="text-xs text-white/60 leading-relaxed">
-                      Power on the PlayDation 5 console, sign in with your Talky profile, and boot into the system.
-                    </p>
-                  </div>
-                </div>
-
-                <div className="flex items-center justify-between sm:justify-end gap-4 shrink-0 text-xs">
-                  <span className="font-medium text-sky-200 truncate max-w-[160px]">
-                    {user.displayName || user.username}
-                  </span>
-                  <span className="inline-flex items-center gap-1 text-white/75 group-hover:text-white transition-colors">
-                    <span>Power On</span>
-                    <ChevronRight className="w-3.5 h-3.5" />
-                  </span>
-                </div>
-              </button>
+                    <Icon className={`w-4 h-4 shrink-0 ${dest.iconColor}`} />
+                    <span className="text-xs font-medium truncate">
+                      {dest.title}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
           </div>
         ) : section === 'daily' ? (
@@ -566,17 +616,16 @@ export function TalkyHubView({
               onInspectProfile={onInspectProfile}
             />
           </div>
-        ) : section === 'minigames' ? (
-          <div className="max-w-4xl mx-auto">
-            <MinigamesHubView
+        ) : section === 'playdation5' ? (
+          <div className="max-w-5xl mx-auto">
+            <PlayDation5View
               user={user}
               onUserUpdated={onUserUpdated}
               onOpenStore={() => onChangeSection('store')}
+              initialFullscreen={pd5InitialFullscreen}
+              launchNonce={pd5LaunchNonce}
+              onExitConsole={() => onChangeSection('menu')}
             />
-          </div>
-        ) : section === 'playdation5' ? (
-          <div className="max-w-5xl mx-auto">
-            <PlayDation5View user={user} />
           </div>
         ) : (
           <div className="max-w-6xl mx-auto">
