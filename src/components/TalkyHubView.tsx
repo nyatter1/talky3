@@ -136,10 +136,10 @@ export function TalkyHubView({
     {
       id: 'playdation5' as const,
       title: 'PlayDation 5',
-      kicker: 'Console & All 13 Games',
+      kicker: 'Console & All 14 Games',
       description:
-        'Click the PlayDation 5 logo to boot full screen, sign in with your profile, and play all 13 games.',
-      meta: '13 Games Ready',
+        'Click the PlayDation 5 logo to boot full screen, sign in with your profile, and play all 14 games.',
+      meta: '14 Games Ready',
       cta: 'Boot PlayDation 5',
       accentBg:
         'from-[#00439c]/35 via-[#071430]/90 to-[#02050f] border-[#4da6ff]/45',
@@ -489,7 +489,7 @@ export function TalkyHubView({
                   </div>
 
                   <p className="text-xs sm:text-sm text-white/70 max-w-md leading-relaxed">
-                    Click to power on full screen and play all 13 games inside the PlayStation layout.
+                    Click to power on full screen and play all 14 games inside the PlayStation layout.
                   </p>
 
                   <span className="h-10 px-6 rounded-full bg-white text-black text-xs sm:text-sm font-semibold inline-flex items-center gap-2 group-hover:scale-105 transition-transform shadow-lg">

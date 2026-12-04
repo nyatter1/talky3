@@ -44,6 +44,7 @@ import { BreakoutGame } from './BreakoutGame';
 import { WordleGame } from './WordleGame';
 import { StopTimerGame } from './StopTimerGame';
 import { MinecraftWordleGame } from './MinecraftWordleGame';
+import { BackroomsPsxGame } from './BackroomsPsxGame';
 
 type Ps5Phase =
   | 'BOOT_LOGO'
@@ -918,7 +919,11 @@ export function PlayDation5View({
         onUserUpdated(res.user);
         const xpNote = res.xpEarned ? ` · +${res.xpEarned} XP` : '';
         const lvlNote = res.leveledUp ? ` · Level Up! Lv ${res.newLevel}` : '';
-        if (res.starsEarned > 0) {
+        if (game === 'backrooms' && res.starsEarned > 0) {
+          setBannerMsg({
+            text: `Key found in The Backrooms! +${res.starsEarned.toLocaleString()} Shards (+${res.starsEarned.toLocaleString()} Stars)${xpNote}${lvlNote}`,
+          });
+        } else if (res.starsEarned > 0) {
           setBannerMsg({
             text:
               res.newBestBonus > 0
@@ -972,7 +977,8 @@ export function PlayDation5View({
                 PlayDation 5
               </h1>
               <p className="text-xs text-white/55 truncate">
-                13 console games · {userStars.toLocaleString()} Stars
+                {PLAYDATION_GAMES.length} console games ·{' '}
+                {userStars.toLocaleString()} Stars
               </p>
             </div>
           </div>
@@ -1473,7 +1479,7 @@ export function PlayDation5View({
                   <span className="font-light">Start Game</span>
                 </span>
                 <span className="hidden sm:inline font-light text-white/50">
-                  ← → Browse 13 Games
+                  ← → Browse {PLAYDATION_GAMES.length} Games
                 </span>
               </div>
 
@@ -1607,8 +1613,14 @@ export function PlayDation5View({
             )}
 
             {/* Game Stage centered over live PlayDation 5 background */}
-            <div className="flex-1 min-h-0 overflow-y-auto p-3 sm:p-6 flex flex-col">
-              <div className="my-auto w-full max-w-4xl mx-auto rounded-3xl bg-black/35 backdrop-blur-sm border border-white/10 p-4 sm:p-6 shadow-[0_24px_80px_rgba(0,0,0,0.45)]">
+            <div className="flex-1 min-h-0 overflow-y-auto p-3 sm:p-5 flex flex-col">
+              <div
+                className={`my-auto w-full mx-auto rounded-3xl border border-white/10 shadow-[0_24px_80px_rgba(0,0,0,0.45)] ${
+                  selectedGame.id === 'backrooms'
+                    ? 'max-w-5xl bg-black/55 p-3 sm:p-4'
+                    : 'max-w-4xl bg-black/35 backdrop-blur-sm p-4 sm:p-6'
+                }`}
+              >
                 {selectedGame.id === 'geometrydash' ? (
                   <GeometryDashGame
                     bestPercent={stats.gdBestPercent}
@@ -1713,6 +1725,15 @@ export function PlayDation5View({
                     muted={muted}
                     onRunComplete={(score, runId, meta) =>
                       handleRunComplete('mcwordle', score, runId, meta)
+                    }
+                  />
+                ) : selectedGame.id === 'backrooms' ? (
+                  <BackroomsPsxGame
+                    bestKeys={stats.backroomsBestKeys}
+                    totalKeys={stats.backroomsKeysFound}
+                    muted={muted}
+                    onRunComplete={(score, runId, meta) =>
+                      handleRunComplete('backrooms', score, runId, meta)
                     }
                   />
                 ) : (

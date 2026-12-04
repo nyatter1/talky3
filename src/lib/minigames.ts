@@ -25,7 +25,8 @@ export type MinigameId =
   | 'wordle'
   | 'basketball'
   | 'stoptimer'
-  | 'mcwordle';
+  | 'mcwordle'
+  | 'backrooms';
 
 export interface UserMinigameStats {
   gdBestPercent: number;
@@ -75,6 +76,10 @@ export interface UserMinigameStats {
   mcWordleBestStreak: number;
   mcWordleRuns: number;
   mcWordleStarsEarned: number;
+  backroomsKeysFound: number;
+  backroomsBestKeys: number;
+  backroomsRuns: number;
+  backroomsStarsEarned: number;
   totalStarsEarned: number;
   lastPlayedAt: number;
 }
@@ -127,6 +132,10 @@ export const EMPTY_MINIGAME_STATS: UserMinigameStats = {
   mcWordleBestStreak: 0,
   mcWordleRuns: 0,
   mcWordleStarsEarned: 0,
+  backroomsKeysFound: 0,
+  backroomsBestKeys: 0,
+  backroomsRuns: 0,
+  backroomsStarsEarned: 0,
   totalStarsEarned: 0,
   lastPlayedAt: 0,
 };
@@ -180,6 +189,8 @@ export const STOP_TIMER_PB_BONUS_STARS = 15;
 export const MCWORDLE_WIN_BASE_STARS = 22;
 export const MCWORDLE_PB_BONUS_STARS = 18;
 
+export const BACKROOMS_STARS_PER_KEY = 100;
+
 export const MAX_STARS_PER_RUN = 1000;
 
 export const MINIGAME_DISPLAY_NAMES: Record<MinigameId, string> = {
@@ -196,6 +207,7 @@ export const MINIGAME_DISPLAY_NAMES: Record<MinigameId, string> = {
   basketball: 'Basketball Shootout',
   stoptimer: 'Stop the Timer',
   mcwordle: 'Minecraft Wordle',
+  backrooms: 'The Backrooms (PSX)',
 };
 
 export interface StarBreakdown {
@@ -229,6 +241,7 @@ export function normalizeMinigameStats(raw: unknown): UserMinigameStats {
   const basketballStarsEarned = clampNonNegativeInt(obj.basketballStarsEarned);
   const stopTimerStarsEarned = clampNonNegativeInt(obj.stopTimerStarsEarned);
   const mcWordleStarsEarned = clampNonNegativeInt(obj.mcWordleStarsEarned);
+  const backroomsStarsEarned = clampNonNegativeInt(obj.backroomsStarsEarned);
 
   const summedStars =
     gdStarsEarned +
@@ -243,7 +256,8 @@ export function normalizeMinigameStats(raw: unknown): UserMinigameStats {
     wordleStarsEarned +
     basketballStarsEarned +
     stopTimerStarsEarned +
-    mcWordleStarsEarned;
+    mcWordleStarsEarned +
+    backroomsStarsEarned;
 
   const totalStarsEarned = Math.max(
     clampNonNegativeInt(obj.totalStarsEarned),
@@ -298,6 +312,10 @@ export function normalizeMinigameStats(raw: unknown): UserMinigameStats {
     mcWordleBestStreak: clampNonNegativeInt(obj.mcWordleBestStreak),
     mcWordleRuns: clampNonNegativeInt(obj.mcWordleRuns),
     mcWordleStarsEarned,
+    backroomsKeysFound: clampNonNegativeInt(obj.backroomsKeysFound),
+    backroomsBestKeys: clampNonNegativeInt(obj.backroomsBestKeys),
+    backroomsRuns: clampNonNegativeInt(obj.backroomsRuns),
+    backroomsStarsEarned,
     totalStarsEarned,
     lastPlayedAt: clampNonNegativeInt(obj.lastPlayedAt),
   };
@@ -597,6 +615,8 @@ export interface MinigameRunMeta {
   isReviveContinuation?: boolean;
   diffMs?: number;
   blindMode?: boolean;
+  keysDelta?: number;
+  isNewSession?: boolean;
 }
 
 export interface RecordMinigameRunParams {
@@ -881,6 +901,28 @@ export async function recordMinigameRun({
             totalStarsEarned: curr.totalStarsEarned + breakdown.starsEarned,
             lastPlayedAt: now,
           };
+        } else if (game === 'backrooms') {
+          const keysDelta = Math.max(0, Math.floor(meta?.keysDelta ?? 1));
+          const starsEarned = Math.min(
+            MAX_STARS_PER_RUN,
+            keysDelta * BACKROOMS_STARS_PER_KEY,
+          );
+          const isNewBest = cleanScore > curr.backroomsBestKeys;
+          computedBreakdown = {
+            baseStars: starsEarned,
+            newBestBonus: 0,
+            starsEarned,
+            isNewBest,
+          };
+          nextStats = {
+            ...curr,
+            backroomsKeysFound: curr.backroomsKeysFound + keysDelta,
+            backroomsBestKeys: Math.max(curr.backroomsBestKeys, cleanScore),
+            backroomsRuns: curr.backroomsRuns + (meta?.isNewSession ? 1 : 0),
+            backroomsStarsEarned: curr.backroomsStarsEarned + starsEarned,
+            totalStarsEarned: curr.totalStarsEarned + starsEarned,
+            lastPlayedAt: now,
+          };
         } else {
           // Minesweeper
           const won = Boolean(meta?.won);
@@ -943,7 +985,9 @@ export async function recordMinigameRun({
                             ? nextStats.stopTimerBestScore
                             : game === 'mcwordle'
                               ? nextStats.mcWordleBestStreak
-                              : nextStats.minesweeperBestTimeSec;
+                              : game === 'backrooms'
+                                ? nextStats.backroomsBestKeys
+                                : nextStats.minesweeperBestTimeSec;
 
     const xpToAdd =
       cleanScore > 0 || Boolean(meta?.won)

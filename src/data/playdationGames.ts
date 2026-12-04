@@ -33,6 +33,24 @@ export const PLAYDATION_GAMES: PlayDationGameSpec[] = [
     backdropImage: '/games/geometrydash/game_bg_01_001.png',
   },
   {
+    id: 'backrooms',
+    title: 'The Backrooms (PSX)',
+    shortTitle: 'Backrooms PSX',
+    genre: '3D PS1 Survival Horror',
+    description:
+      'Explore dark Level 0 corridors through an authentic PS1 dithered filter. Grab your 3D flashlight and hunt randomly spawning keys.',
+    rewardSummary: '+100 Shards (Stars) per Key Found · Infinite Respawns',
+    iconUrls: [
+      'https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/58/b8/b9/58b8b9ce-1cc8-229e-0d39-03d22493840c/AppIcon-1x_U007emarketing-0-8-0-85-220-0.png/512x512bb.jpg',
+      'https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/eb/56/31/eb56317f-6a47-11a3-13f6-20b50b3b530c/AppIcon-0-0-1x_U007emarketing-0-8-0-85-220.png/512x512bb.jpg',
+    ],
+    iconFit: 'cover',
+    gradientBg: 'from-[#6b5d1e] via-[#262009] to-[#070602]',
+    heroGlow: 'rgba(234, 179, 8, 0.34)',
+    backdropImage:
+      'https://cdn.jsdelivr.net/gh/dirien/backrooms@main/public/graphics/wallpaper.webp',
+  },
+  {
     id: 'flappybird',
     title: 'Flappy Bird',
     shortTitle: 'Flappy Bird',
@@ -276,6 +294,10 @@ export function getPlayDationGameStatLabel(
       return stats.mcWordleWins > 0
         ? `${stats.mcWordleWins} crafted · ${stats.mcWordleBestStreak} streak`
         : 'Ready to play';
+    case 'backrooms':
+      return stats.backroomsKeysFound > 0
+        ? `${stats.backroomsKeysFound} key${stats.backroomsKeysFound === 1 ? '' : 's'} · Best ${stats.backroomsBestKeys}`
+        : 'Ready to explore';
     case 'snake':
     default:
       return stats.snakeBestScore > 0

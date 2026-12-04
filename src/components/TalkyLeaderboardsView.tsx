@@ -41,6 +41,7 @@ const MINIGAME_BOARD_ORDER: MinigameId[] = [
   'snake',
   'stoptimer',
   'mcwordle',
+  'backrooms',
   'wordle',
   'hangman',
   'minesweeper',
@@ -127,6 +128,12 @@ function getMinigameMetric(
         primary: stats.mcWordleBestStreak,
         unitLabel: 'streak',
         secondaryLabel: `${stats.mcWordleWins} win${stats.mcWordleWins === 1 ? '' : 's'} · ${stats.mcWordleStarsEarned} ⭐`,
+      };
+    case 'backrooms':
+      return {
+        primary: stats.backroomsKeysFound,
+        unitLabel: 'keys',
+        secondaryLabel: `Best ${stats.backroomsBestKeys} in run · ${stats.backroomsStarsEarned} ⭐`,
       };
     case 'minesweeper':
       return {
