@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowUpDown, Eye, Gamepad2, Search, Trophy, Users } from 'lucide-react';
+import { ArrowUpDown, Eye, Gamepad2, Search, Sparkles, Trophy, Users } from 'lucide-react';
 import {
   DEFAULT_CROP,
   DEFAULT_STARTING_STARS,
@@ -12,6 +12,8 @@ import {
   type MinigameId,
   type UserMinigameStats,
 } from '../lib/minigames';
+import { computeLevelProgress } from '../lib/xp';
+import { LevelBadgeInline } from './BadgeStrip';
 import { AvatarMedia } from './ProfileMedia';
 
 interface TalkyLeaderboardsViewProps {
@@ -21,10 +23,16 @@ interface TalkyLeaderboardsViewProps {
   onInspectProfile: (userId: string) => void;
 }
 
-type LeaderboardTab = 'most-views' | 'my-views' | 'most-stars' | 'minigames';
+type LeaderboardTab =
+  | 'most-views'
+  | 'my-views'
+  | 'most-stars'
+  | 'top-levels'
+  | 'minigames';
 
 const MINIGAME_BOARD_ORDER: MinigameId[] = [
   'geometrydash',
+  'basketball',
   'pacman',
   'tetris',
   'g2048',
@@ -99,6 +107,12 @@ function getMinigameMetric(
         primary: stats.hangmanBestStreak,
         unitLabel: 'streak',
         secondaryLabel: `${stats.hangmanWins} win${stats.hangmanWins === 1 ? '' : 's'} · ${stats.hangmanStarsEarned} ⭐`,
+      };
+    case 'basketball':
+      return {
+        primary: stats.basketballBestScore,
+        unitLabel: 'pts',
+        secondaryLabel: `${stats.basketballBestStreak} best streak · ${stats.basketballRuns} run${stats.basketballRuns === 1 ? '' : 's'} · ${stats.basketballStarsEarned} ⭐`,
       };
     case 'minesweeper':
       return {
@@ -201,6 +215,22 @@ export function TalkyLeaderboardsView({
       });
   }, [humanUsers]);
 
+  const topLevelsRanked = useMemo(() => {
+    return humanUsers
+      .map((member) => {
+        const xp =
+          typeof member.xp === 'number' && Number.isFinite(member.xp)
+            ? Math.max(0, Math.floor(member.xp))
+            : 0;
+        const progress = computeLevelProgress(xp);
+        return { member, xp, progress };
+      })
+      .sort((a, b) => {
+        if (b.xp !== a.xp) return b.xp - a.xp;
+        return a.member.username.localeCompare(b.member.username);
+      });
+  }, [humanUsers]);
+
   const minigameRanked = useMemo(() => {
     const rows = humanUsers
       .map((member) => {
@@ -280,6 +310,15 @@ export function TalkyLeaderboardsView({
     );
   }, [mostStarsRanked, cleanQuery]);
 
+  const filteredTopLevels = useMemo(() => {
+    if (!cleanQuery) return topLevelsRanked;
+    return topLevelsRanked.filter(
+      ({ member }) =>
+        member.displayName.toLowerCase().includes(cleanQuery) ||
+        member.username.toLowerCase().includes(cleanQuery),
+    );
+  }, [topLevelsRanked, cleanQuery]);
+
   const filteredVisitors = useMemo(() => {
     if (!cleanQuery) return myVisitorsList;
     return myVisitorsList.filter(({ visitor, entry }) => {
@@ -354,6 +393,7 @@ export function TalkyLeaderboardsView({
               { id: 'most-views', label: 'Most Profile Views', icon: Eye },
               { id: 'my-views', label: 'Your Profile Views', icon: Users },
               { id: 'most-stars', label: 'Most Stars', icon: Trophy },
+              { id: 'top-levels', label: 'Top Levels', icon: Sparkles },
               { id: 'minigames', label: 'Arcade High Scores', icon: Gamepad2 },
             ] as const
           ).map((tab) => {
@@ -649,7 +689,83 @@ export function TalkyLeaderboardsView({
         </div>
       )}
 
-      {/* Tab 4: Minigame High Scores */}
+      {/* Tab 4: Top Levels & XP */}
+      {activeTab === 'top-levels' && (
+        <div className="rounded-xl border border-white/10 bg-white/[0.02] overflow-hidden">
+          <div className="px-4 py-2.5 border-b border-white/[0.08] flex items-center justify-between text-[11px] font-medium text-white/45">
+            <span>Rank &amp; Member</span>
+            <span>Level &amp; XP</span>
+          </div>
+
+          {filteredTopLevels.length === 0 ? (
+            <div className="py-12 px-4 text-center text-xs text-white/45">
+              No matching members found.
+            </div>
+          ) : (
+            <div className="divide-y divide-white/[0.07]">
+              {filteredTopLevels.map(({ member, xp, progress }) => {
+                const trueRank =
+                  topLevelsRanked.findIndex((r) => r.member.id === member.id) + 1;
+                const isSelf = member.id === user.id;
+                return (
+                  <button
+                    key={member.id}
+                    type="button"
+                    onClick={() => onInspectProfile(member.id)}
+                    className={`w-full px-4 py-3 flex items-center justify-between gap-3 text-left transition-colors cursor-pointer ${
+                      isSelf ? 'bg-white/[0.06] hover:bg-white/[0.1]' : 'hover:bg-white/[0.04]'
+                    }`}
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <span
+                        className={`w-8 text-xs font-mono tabular-nums shrink-0 ${getRankTone(
+                          trueRank,
+                        )}`}
+                      >
+                        #{trueRank}
+                      </span>
+                      <AvatarMedia
+                        avatarUrl={member.avatarUrl}
+                        avatarColor={member.avatarColor}
+                        avatarCrop={member.avatarCrop ?? DEFAULT_CROP}
+                        sizeClass="w-9 h-9 shrink-0"
+                        logoClass="w-5 h-5"
+                      />
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <p className="text-sm font-semibold text-white truncate">
+                            {member.displayName || member.username}
+                            {isSelf && (
+                              <span className="ml-1.5 text-[11px] font-normal text-white/55">
+                                (You)
+                              </span>
+                            )}
+                          </p>
+                          <LevelBadgeInline xp={xp} compact />
+                        </div>
+                        <p className="text-xs text-white/45 truncate">
+                          @{member.username} · {progress.tierTitle}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="text-right shrink-0 tabular-nums">
+                      <p className="text-sm font-bold text-white">
+                        Lv {progress.level}
+                      </p>
+                      <p className="text-[11px] text-white/50">
+                        {xp.toLocaleString()} XP
+                      </p>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Tab 5: Minigame High Scores */}
       {activeTab === 'minigames' && (
         <div className="space-y-4">
           <div className="flex flex-wrap items-center gap-1.5">

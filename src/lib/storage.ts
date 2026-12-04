@@ -129,6 +129,10 @@ export interface UserProfile {
   equippedBadgeIds?: string[];
   ownedAccessoryIds?: string[];
   stars?: number;
+  xp?: number;
+  level?: number;
+  lastMessageXpAt?: number;
+  dailyRewards?: DailyRewardsState;
   advent2026Claims?: Record<string, AdventDayClaim>;
   equippedGuildTagServerId?: string | null;
   profileLinks?: ProfileLinkItem[];
@@ -145,6 +149,13 @@ export interface UserProfile {
   botOwnerId?: string | null;
   createdAt?: number;
   updatedAt?: number;
+}
+
+export interface DailyRewardsState {
+  streak: number;
+  lastClaimDayKey: string;
+  lastClaimAt: number;
+  totalClaims: number;
 }
 
 export interface AdventDayClaim {
@@ -315,6 +326,41 @@ export function normalizeAdventClaims(
   return out;
 }
 
+export function normalizeDailyRewards(raw: unknown): DailyRewardsState {
+  if (!raw || typeof raw !== 'object') {
+    return { streak: 0, lastClaimDayKey: '', lastClaimAt: 0, totalClaims: 0 };
+  }
+  const obj = raw as Partial<DailyRewardsState>;
+  return {
+    streak:
+      typeof obj.streak === 'number' && Number.isFinite(obj.streak)
+        ? Math.max(0, Math.floor(obj.streak))
+        : 0,
+    lastClaimDayKey:
+      typeof obj.lastClaimDayKey === 'string' ? obj.lastClaimDayKey.trim().slice(0, 16) : '',
+    lastClaimAt:
+      typeof obj.lastClaimAt === 'number' && Number.isFinite(obj.lastClaimAt)
+        ? Math.max(0, Math.floor(obj.lastClaimAt))
+        : 0,
+    totalClaims:
+      typeof obj.totalClaims === 'number' && Number.isFinite(obj.totalClaims)
+        ? Math.max(0, Math.floor(obj.totalClaims))
+        : 0,
+  };
+}
+
+function computeNormalizedLevelFromXp(xp: number): number {
+  let level = 1;
+  let remaining = Math.max(0, Math.floor(xp));
+  let stepNeed = 100;
+  while (remaining >= stepNeed && level < 500) {
+    remaining -= stepNeed;
+    level += 1;
+    stepNeed = 100 + (level - 1) * 60 + Math.floor((level - 1) ** 1.45 * 20);
+  }
+  return level;
+}
+
 export function normalizeUserProfile(raw: Partial<UserProfile> & { id: string }): UserProfile {
   return {
     id: String(raw.id),
@@ -406,6 +452,20 @@ export function normalizeUserProfile(raw: Partial<UserProfile> & { id: string })
       typeof raw.stars === 'number' && Number.isFinite(raw.stars)
         ? Math.max(0, Math.floor(raw.stars))
         : DEFAULT_STARTING_STARS,
+    xp:
+      typeof raw.xp === 'number' && Number.isFinite(raw.xp)
+        ? Math.max(0, Math.floor(raw.xp))
+        : 0,
+    level: computeNormalizedLevelFromXp(
+      typeof raw.xp === 'number' && Number.isFinite(raw.xp)
+        ? Math.max(0, Math.floor(raw.xp))
+        : 0,
+    ),
+    lastMessageXpAt:
+      typeof raw.lastMessageXpAt === 'number' && Number.isFinite(raw.lastMessageXpAt)
+        ? Math.max(0, Math.floor(raw.lastMessageXpAt))
+        : 0,
+    dailyRewards: normalizeDailyRewards(raw.dailyRewards),
     advent2026Claims: normalizeAdventClaims(raw.advent2026Claims),
     equippedGuildTagServerId:
       typeof raw.equippedGuildTagServerId === 'string' &&
@@ -907,6 +967,10 @@ export async function createAccount(params: {
       profileCloseAnimationId: null,
       ownedAccessoryIds: [],
       stars: DEFAULT_STARTING_STARS,
+      xp: 0,
+      level: 1,
+      lastMessageXpAt: 0,
+      dailyRewards: { streak: 0, lastClaimDayKey: '', lastClaimAt: 0, totalClaims: 0 },
       profileLayoutMode: 'new',
       customProfileLayout: null,
       privacy: { ...DEFAULT_PRIVACY_SETTINGS },
@@ -1152,6 +1216,25 @@ export async function updateUserProfile(
           : typeof previousUser.stars === 'number' && Number.isFinite(previousUser.stars)
             ? Math.max(0, Math.floor(previousUser.stars))
             : DEFAULT_STARTING_STARS,
+      xp:
+        typeof previousUser.xp === 'number' && Number.isFinite(previousUser.xp)
+          ? Math.max(0, Math.floor(previousUser.xp))
+          : typeof updated.xp === 'number' && Number.isFinite(updated.xp)
+            ? Math.max(0, Math.floor(updated.xp))
+            : 0,
+      level: computeNormalizedLevelFromXp(
+        typeof previousUser.xp === 'number' && Number.isFinite(previousUser.xp)
+          ? Math.max(0, Math.floor(previousUser.xp))
+          : typeof updated.xp === 'number' && Number.isFinite(updated.xp)
+            ? Math.max(0, Math.floor(updated.xp))
+            : 0,
+      ),
+      lastMessageXpAt:
+        typeof previousUser.lastMessageXpAt === 'number' &&
+        Number.isFinite(previousUser.lastMessageXpAt)
+          ? Math.max(0, Math.floor(previousUser.lastMessageXpAt))
+          : 0,
+      dailyRewards: normalizeDailyRewards(previousUser.dailyRewards ?? updated.dailyRewards),
       advent2026Claims: normalizeAdventClaims(
         updated.advent2026Claims ?? previousUser.advent2026Claims,
       ),

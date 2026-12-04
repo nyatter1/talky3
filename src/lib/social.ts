@@ -39,6 +39,19 @@ export interface DmReceiptState {
   lastReadAt: number;
 }
 
+export interface GroupDmThread {
+  groupId: string;
+  name: string;
+  ownerId: string;
+  memberIds: string[];
+  iconColor: string;
+  createdAt: number;
+  lastMessageAt: number;
+  lastMessageText: string;
+  lastMessageSenderId: string;
+  lastMessageSenderName: string;
+}
+
 export interface SocialState {
   friendIds: Set<string>;
   friends: FriendRecord[];
@@ -47,6 +60,7 @@ export interface SocialState {
   blockedIds: Set<string>;
   blockedByIds: Set<string>;
   dmThreads: DmThreadMeta[];
+  groupDms: GroupDmThread[];
 }
 
 export const EMPTY_SOCIAL_STATE: SocialState = {
@@ -57,6 +71,7 @@ export const EMPTY_SOCIAL_STATE: SocialState = {
   blockedIds: new Set(),
   blockedByIds: new Set(),
   dmThreads: [],
+  groupDms: [],
 };
 
 export function getDmChannelId(userA: string, userB: string): string {
@@ -247,6 +262,7 @@ export function subscribeToUserSocialState(
   let blockedIds = new Set<string>();
   let blockedByIds = new Set<string>();
   let dmThreads: DmThreadMeta[] = [];
+  let groupDms: GroupDmThread[] = [];
 
   function emit() {
     onChange({
@@ -257,6 +273,7 @@ export function subscribeToUserSocialState(
       blockedIds,
       blockedByIds,
       dmThreads,
+      groupDms,
     });
   }
 
@@ -374,6 +391,51 @@ export function subscribeToUserSocialState(
     emit();
   });
 
+  const unsubGroupDms = dbOnValue(dbRef('social/groupDms'), (snap) => {
+    if (!snap.exists()) {
+      groupDms = [];
+      emit();
+      return;
+    }
+    const raw = snap.val() as Record<string, Partial<GroupDmThread> | undefined>;
+    const list: GroupDmThread[] = [];
+    for (const [gid, entry] of Object.entries(raw)) {
+      if (!entry || typeof entry !== 'object') continue;
+      const memberList = Array.isArray(entry.memberIds)
+        ? entry.memberIds
+        : entry.memberIds && typeof entry.memberIds === 'object'
+          ? Object.values(entry.memberIds as Record<string, unknown>).filter(
+              (id): id is string => typeof id === 'string' && id.trim().length > 0,
+            )
+          : [];
+      const uniqueMembers = Array.from(new Set(memberList));
+      if (!uniqueMembers.includes(userId)) continue;
+      list.push({
+        groupId: entry.groupId || gid,
+        name:
+          typeof entry.name === 'string' && entry.name.trim()
+            ? entry.name.trim().slice(0, 60)
+            : 'Group Chat',
+        ownerId: entry.ownerId || uniqueMembers[0] || userId,
+        memberIds: uniqueMembers,
+        iconColor:
+          typeof entry.iconColor === 'string' && entry.iconColor.trim()
+            ? entry.iconColor.trim()
+            : '#38bdf8',
+        createdAt: Number(entry.createdAt) || 0,
+        lastMessageAt: Number(entry.lastMessageAt) || Number(entry.createdAt) || 0,
+        lastMessageText:
+          typeof entry.lastMessageText === 'string' ? entry.lastMessageText : '',
+        lastMessageSenderId: entry.lastMessageSenderId || '',
+        lastMessageSenderName:
+          typeof entry.lastMessageSenderName === 'string' ? entry.lastMessageSenderName : '',
+      });
+    }
+    list.sort((a, b) => b.lastMessageAt - a.lastMessageAt);
+    groupDms = list;
+    emit();
+  });
+
   return () => {
     unsubFriends();
     unsubIncoming();
@@ -381,6 +443,7 @@ export function subscribeToUserSocialState(
     unsubBlocked();
     unsubBlockedBy();
     unsubDms();
+    unsubGroupDms();
   };
 }
 
@@ -731,4 +794,235 @@ export function subscribeToDmPeerReceipt(
       lastReadAt,
     });
   });
+}
+
+const GROUP_DM_COLORS = [
+  '#38bdf8',
+  '#34d399',
+  '#a78bfa',
+  '#f472b6',
+  '#fbbf24',
+  '#fb923c',
+];
+
+export const MAX_GROUP_DM_MEMBERS = 25;
+
+export function buildDefaultGroupDmName(
+  creator: UserProfile,
+  otherMembers: UserProfile[],
+): string {
+  const names = [creator, ...otherMembers]
+    .map((u) => (u.displayName || u.username || 'Member').trim())
+    .filter(Boolean);
+  if (names.length === 0) return 'Group Chat';
+  if (names.length <= 3) return names.join(', ').slice(0, 60);
+  return `${names.slice(0, 2).join(', ')} +${names.length - 2}`.slice(0, 60);
+}
+
+export async function createGroupDm(params: {
+  creator: UserProfile;
+  members: UserProfile[];
+  name?: string;
+}): Promise<{ ok: boolean; group?: GroupDmThread; error?: string }> {
+  const { creator, members, name } = params;
+  if (!creator?.id) {
+    return { ok: false, error: 'You must be signed in to create a group DM.' };
+  }
+
+  const uniqueOthers = Array.from(
+    new Map(
+      members.filter((m) => m && m.id && m.id !== creator.id).map((m) => [m.id, m]),
+    ).values(),
+  );
+
+  if (uniqueOthers.length < 1) {
+    return { ok: false, error: 'Select at least 1 friend or member to start a group DM.' };
+  }
+  if (uniqueOthers.length + 1 > MAX_GROUP_DM_MEMBERS) {
+    return {
+      ok: false,
+      error: `Group DMs support up to ${MAX_GROUP_DM_MEMBERS} members.`,
+    };
+  }
+
+  const now = Date.now();
+  const groupId = `gdm_${now}_${Math.random().toString(36).slice(2, 8)}`;
+  const cleanName = (name ?? '').trim().slice(0, 60) || buildDefaultGroupDmName(creator, uniqueOthers);
+  const memberIds = [creator.id, ...uniqueOthers.map((m) => m.id)];
+  const iconColor = GROUP_DM_COLORS[Math.floor(Math.random() * GROUP_DM_COLORS.length)];
+
+  const group: GroupDmThread = {
+    groupId,
+    name: cleanName,
+    ownerId: creator.id,
+    memberIds,
+    iconColor,
+    createdAt: now,
+    lastMessageAt: now,
+    lastMessageText: `${creator.displayName || creator.username} created the group`,
+    lastMessageSenderId: '',
+    lastMessageSenderName: '',
+  };
+
+  try {
+    const updates: Record<string, unknown> = {
+      [`social/groupDms/${groupId}`]: group,
+    };
+    for (const uid of memberIds) {
+      updates[`social/userGroupDms/${uid}/${groupId}`] = {
+        groupId,
+        joinedAt: now,
+      };
+    }
+    await dbUpdate(dbRef(), updates);
+    return { ok: true, group };
+  } catch (err) {
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : 'Could not create group DM.',
+    };
+  }
+}
+
+export async function renameGroupDm(
+  groupId: string,
+  actingUserId: string,
+  newName: string,
+): Promise<{ ok: boolean; error?: string }> {
+  const clean = newName.trim().slice(0, 60);
+  if (!groupId || !actingUserId || !clean) {
+    return { ok: false, error: 'Please enter a valid group name.' };
+  }
+  try {
+    const snap = await dbGet(dbRef(`social/groupDms/${groupId}`));
+    if (!snap.exists()) {
+      return { ok: false, error: 'Group DM no longer exists.' };
+    }
+    const existing = snap.val() as Partial<GroupDmThread>;
+    const memberIds = Array.isArray(existing.memberIds) ? existing.memberIds : [];
+    if (!memberIds.includes(actingUserId)) {
+      return { ok: false, error: 'You are not a member of this group DM.' };
+    }
+    await dbUpdate(dbRef(`social/groupDms/${groupId}`), {
+      name: clean,
+    });
+    return { ok: true };
+  } catch (err) {
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : 'Could not rename group DM.',
+    };
+  }
+}
+
+export async function addMembersToGroupDm(
+  groupId: string,
+  actingUserId: string,
+  newMemberIds: string[],
+): Promise<{ ok: boolean; error?: string }> {
+  if (!groupId || !actingUserId || newMemberIds.length === 0) {
+    return { ok: false, error: 'Select at least one member to add.' };
+  }
+  try {
+    const snap = await dbGet(dbRef(`social/groupDms/${groupId}`));
+    if (!snap.exists()) {
+      return { ok: false, error: 'Group DM not found.' };
+    }
+    const existing = snap.val() as Partial<GroupDmThread>;
+    const currIds = Array.isArray(existing.memberIds) ? existing.memberIds : [];
+    if (!currIds.includes(actingUserId)) {
+      return { ok: false, error: 'Only group members can add people.' };
+    }
+    const merged = Array.from(new Set([...currIds, ...newMemberIds]));
+    if (merged.length > MAX_GROUP_DM_MEMBERS) {
+      return {
+        ok: false,
+        error: `Group DMs support up to ${MAX_GROUP_DM_MEMBERS} members.`,
+      };
+    }
+    const now = Date.now();
+    const updates: Record<string, unknown> = {
+      [`social/groupDms/${groupId}/memberIds`]: merged,
+    };
+    for (const uid of newMemberIds) {
+      if (!currIds.includes(uid)) {
+        updates[`social/userGroupDms/${uid}/${groupId}`] = {
+          groupId,
+          joinedAt: now,
+        };
+      }
+    }
+    await dbUpdate(dbRef(), updates);
+    return { ok: true };
+  } catch (err) {
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : 'Could not add members.',
+    };
+  }
+}
+
+export async function removeOrLeaveGroupDm(
+  groupId: string,
+  actingUserId: string,
+  targetUserId: string,
+): Promise<{ ok: boolean; dissolved?: boolean; error?: string }> {
+  if (!groupId || !actingUserId || !targetUserId) {
+    return { ok: false, error: 'Invalid group action.' };
+  }
+  try {
+    const snap = await dbGet(dbRef(`social/groupDms/${groupId}`));
+    if (!snap.exists()) {
+      return { ok: true, dissolved: true };
+    }
+    const existing = snap.val() as Partial<GroupDmThread>;
+    const currIds = Array.isArray(existing.memberIds) ? existing.memberIds : [];
+    const isSelf = actingUserId === targetUserId;
+    if (!isSelf && existing.ownerId !== actingUserId) {
+      return { ok: false, error: 'Only the group creator can remove other members.' };
+    }
+
+    const nextIds = currIds.filter((id) => id !== targetUserId);
+    const updates: Record<string, unknown> = {
+      [`social/userGroupDms/${targetUserId}/${groupId}`]: null,
+    };
+
+    if (nextIds.length === 0) {
+      updates[`social/groupDms/${groupId}`] = null;
+      await dbUpdate(dbRef(), updates);
+      return { ok: true, dissolved: true };
+    }
+
+    updates[`social/groupDms/${groupId}/memberIds`] = nextIds;
+    if (existing.ownerId === targetUserId) {
+      updates[`social/groupDms/${groupId}/ownerId`] = nextIds[0];
+    }
+    await dbUpdate(dbRef(), updates);
+    return { ok: true, dissolved: false };
+  } catch (err) {
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : 'Could not update group membership.',
+    };
+  }
+}
+
+export async function recordGroupDmMessageActivity(
+  sender: UserProfile,
+  groupId: string,
+  previewText: string,
+): Promise<void> {
+  if (!sender?.id || !groupId) return;
+  const now = Date.now();
+  const cleanPreview = previewText.trim().slice(0, 140);
+  try {
+    await dbUpdate(dbRef(`social/groupDms/${groupId}`), {
+      lastMessageAt: now,
+      lastMessageText: cleanPreview,
+      lastMessageSenderId: sender.id,
+      lastMessageSenderName: sender.displayName || sender.username || 'Member',
+    });
+  } catch {
+    // Ignore transient group metadata errors
+  }
 }

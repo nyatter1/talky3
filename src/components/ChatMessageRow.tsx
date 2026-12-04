@@ -48,6 +48,7 @@ import { AvatarMedia } from './ProfileMedia';
 import {
   BotBadgeInline,
   GuildTagInline,
+  LevelBadgeInline,
   RankBadgeInline,
   ServerBoosterBadgeInline,
   UserBadgesInline,
@@ -782,6 +783,9 @@ export const ChatMessageRow = memo(function ChatMessageRow({
               </button>
               <BotBadgeInline isBot={authorProfile?.isBot} compact />
               <VerifiedBadgeInline verified={authorProfile?.verified} size="xs" />
+              {!authorProfile?.isBot && (
+                <LevelBadgeInline xp={authorProfile?.xp} compact />
+              )}
               <GuildTagInline guildTag={authorGuildTag} compact />
               <RankBadgeInline rank={authorRank} compact />
               <ServerBoosterBadgeInline

@@ -36,6 +36,7 @@ import {
   Underline,
   Upload,
   User,
+  Users,
   X,
 } from 'lucide-react';
 import { DEFAULT_CROP, type UserProfile } from '../lib/storage';
@@ -62,7 +63,9 @@ import {
   markDmRead,
   subscribeToDmPeerReceipt,
   type DmReceiptState,
+  type GroupDmThread,
 } from '../lib/social';
+import { MESSAGE_XP_AMOUNT, awardUserXp } from '../lib/xp';
 import {
   evaluateBannedWords,
   evaluateOutgoingMessageAutoMod,
@@ -182,7 +185,11 @@ interface PendingOutgoingMessage {
 }
 
 export interface DmChatContext {
-  peer: UserProfile;
+  peer?: UserProfile;
+  isGroup?: boolean;
+  group?: GroupDmThread;
+  groupMembers?: UserProfile[];
+  onManageGroup?: () => void;
   canSend: boolean;
   blockedReason?: string;
   isBlockedBySelf?: boolean;
@@ -203,6 +210,7 @@ interface ChannelChatViewProps {
   jumpTarget?: { messageId: string; nonce: number } | null;
   pendingInsertText?: { text: string; nonce: number } | null;
   dmContext?: DmChatContext;
+  onUserUpdated?: (updated: UserProfile) => void;
   onMessagesChange?: (messages: ChannelMessage[]) => void;
   onSelectAuthor: (authorId: string) => void;
   onSelectChannel?: (channelId: string) => void;
@@ -502,6 +510,7 @@ export function ChannelChatView({
   jumpTarget = null,
   pendingInsertText = null,
   dmContext,
+  onUserUpdated,
   onMessagesChange,
   onSelectAuthor,
   onSelectChannel,
@@ -898,14 +907,14 @@ export function ChannelChatView({
     };
   }, [server.id, channel.id, user.id]);
 
-  // Subscribe to peer DM delivered/read receipts
+  // Subscribe to peer DM delivered/read receipts (1:1 DMs only)
   useEffect(() => {
-    if (!isDm || !dmContext?.peer.id) {
+    if (!isDm || dmContext?.isGroup || !dmContext?.peer?.id) {
       setDmPeerReceipt({ lastDeliveredAt: 0, lastReadAt: 0 });
       return;
     }
     return subscribeToDmPeerReceipt(channel.id, dmContext.peer.id, setDmPeerReceipt);
-  }, [isDm, channel.id, dmContext?.peer.id]);
+  }, [isDm, dmContext?.isGroup, dmContext?.peer?.id, channel.id]);
 
   // Mark incoming DM messages as delivered and read while this DM is actively viewed
   useEffect(() => {
@@ -2240,7 +2249,8 @@ export function ChannelChatView({
       channelId: channel.id,
       gameType: params.gameType,
       wager: params.wager,
-      targetOpponent: isDm ? dmContext?.peer ?? null : params.targetOpponent,
+      targetOpponent:
+        isDm && !dmContext?.isGroup ? dmContext?.peer ?? null : params.targetOpponent,
     });
     if (!created.ok || !created.duel) {
       throw new Error(created.error || 'Could not create 1v1 game.');
@@ -2262,7 +2272,7 @@ export function ChannelChatView({
     async (targetMsg: ChannelMessage, amount: number) => {
       const recipient =
         members.find((m) => m.id === targetMsg.authorId) ??
-        (isDm && dmContext?.peer.id === targetMsg.authorId ? dmContext.peer : undefined);
+        (isDm && dmContext?.peer?.id === targetMsg.authorId ? dmContext.peer : undefined);
       const recipientName =
         recipient?.displayName ||
         recipient?.username ||
@@ -2333,6 +2343,16 @@ export function ChannelChatView({
           ? `Sent ${params.attachments.length} attachment${params.attachments.length > 1 ? 's' : ''}`
           : 'Message');
       params.targetDmContext.onAfterMessageSent?.(preview);
+    }
+    if (!user.isBot) {
+      void awardUserXp(user, MESSAGE_XP_AMOUNT, {
+        source: 'message',
+        enforceMessageCooldown: true,
+      }).then((xpRes) => {
+        if (xpRes.ok && xpRes.user && (xpRes.xpEarned > 0 || xpRes.leveledUp)) {
+          onUserUpdated?.(xpRes.user);
+        }
+      });
     }
     if (FESTIVE_EMOJI_REGEX.test(params.content)) {
       triggerSnowBurst();
@@ -2789,7 +2809,11 @@ export function ChannelChatView({
           </div>
           <p className="text-sm font-semibold text-white">
             {dmContext
-              ? `Drop images, videos, or audio to send to @${dmContext.peer.username}`
+              ? dmContext.isGroup && dmContext.group
+                ? `Drop images, videos, or audio to send to ${dmContext.group.name}`
+                : dmContext.peer
+                  ? `Drop images, videos, or audio to send to @${dmContext.peer.username}`
+                  : 'Drop images, videos, or audio to upload'
               : `Drop images, videos, or audio to upload to #${channel.name}`}
           </p>
           <p className="text-xs text-white/55">
@@ -2809,11 +2833,43 @@ export function ChannelChatView({
           className="mt-auto w-full flex flex-col space-y-4"
         >
           {/* Classic Discord Welcome Banner */}
-          {dmContext ? (
+          {dmContext?.isGroup && dmContext.group ? (
+            <div className="max-w-xl space-y-3 pb-4 px-1 border-b border-white/[0.08]">
+              <div
+                className="w-16 h-16 sm:w-20 sm:h-20 rounded-full border border-white/20 flex items-center justify-center text-white shadow-lg"
+                style={{ backgroundColor: dmContext.group.iconColor || '#3b82f6' }}
+              >
+                <Users className="w-8 h-8 sm:w-9 sm:h-9" />
+              </div>
+              <div className="space-y-1">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <h2 className="text-xl sm:text-2xl font-bold text-white break-words">
+                    {dmContext.group.name}
+                  </h2>
+                  {dmContext.onManageGroup && (
+                    <button
+                      type="button"
+                      onClick={dmContext.onManageGroup}
+                      className="h-7 px-2.5 rounded-lg bg-white/[0.08] hover:bg-white/[0.15] border border-white/15 text-xs font-semibold text-white cursor-pointer"
+                    >
+                      Manage Group
+                    </button>
+                  )}
+                </div>
+                <p className="text-xs sm:text-sm text-white/55 tabular-nums">
+                  Welcome to the beginning of{' '}
+                  <span className="font-semibold text-white/85">
+                    {dmContext.group.name}
+                  </span>{' '}
+                  ({dmContext.group.memberIds.length} members).
+                </p>
+              </div>
+            </div>
+          ) : dmContext?.peer ? (
             <div className="max-w-xl space-y-3 pb-4 px-1 border-b border-white/[0.08]">
               <button
                 type="button"
-                onClick={() => onSelectAuthor(dmContext.peer.id)}
+                onClick={() => onSelectAuthor(dmContext.peer!.id)}
                 className="cursor-pointer inline-block rounded-full"
                 title={`View ${dmContext.peer.displayName || dmContext.peer.username}'s profile`}
               >
@@ -2899,7 +2955,7 @@ export function ChannelChatView({
               const authorGuildTag =
                 authorProf && resolveGuildTag ? resolveGuildTag(authorProf) : null;
               const dmReceiptStatus: 'sending' | 'sent' | 'delivered' | 'read' | null =
-                isDm && msg.authorId === user.id
+                isDm && !dmContext?.isGroup && msg.authorId === user.id
                   ? pendingEntry?.status === 'sending'
                     ? 'sending'
                     : pendingEntry?.status === 'failed'
@@ -3713,7 +3769,11 @@ export function ChannelChatView({
                         {voiceSending
                           ? 'Sending voice note...'
                           : dmContext
-                            ? `Message @${dmContext.peer.username}`
+                            ? dmContext.isGroup && dmContext.group
+                              ? `Message ${dmContext.group.name}`
+                              : dmContext.peer
+                                ? `Message @${dmContext.peer.username}`
+                                : 'Message'
                             : channel.locked
                               ? `Message #${channel.name} (staff only)`
                               : `Message #${channel.name}`}
@@ -3725,7 +3785,11 @@ export function ChannelChatView({
                       aria-multiline="true"
                       aria-label={
                         dmContext
-                          ? `Message @${dmContext.peer.username}`
+                          ? dmContext.isGroup && dmContext.group
+                            ? `Message ${dmContext.group.name}`
+                            : dmContext.peer
+                              ? `Message @${dmContext.peer.username}`
+                              : 'Message'
                           : channel.locked
                             ? `Message #${channel.name} (staff only)`
                             : `Message #${channel.name}`
@@ -3941,10 +4005,18 @@ export function ChannelChatView({
       {/* 1v1 Chat Duel Challenge Modal */}
       {duelModalOpen && (
         <DuelChallengeModal
-          channelName={isDm ? `@${dmContext?.peer.username}` : channel.name}
+          channelName={
+            isDm
+              ? dmContext?.isGroup
+                ? dmContext.group?.name || 'Group DM'
+                : `@${dmContext?.peer?.username ?? 'user'}`
+              : channel.name
+          }
           currentUser={user}
           members={members}
-          fixedOpponent={isDm ? dmContext?.peer ?? null : null}
+          fixedOpponent={
+            isDm && !dmContext?.isGroup ? dmContext?.peer ?? null : null
+          }
           onCancel={() => setDuelModalOpen(false)}
           onSubmit={handleSendDuel}
         />

@@ -63,6 +63,8 @@ import {
   type ProfileLayoutMode,
 } from '../lib/profileLayout';
 import type { UserProfile } from '../lib/storage';
+import { computeLevelProgress } from '../lib/xp';
+import { LevelBadgeInline } from './BadgeStrip';
 import {
   buildRoleNamePresentation,
   type ServerRole,
@@ -1457,9 +1459,12 @@ export function ProfileCard({
                     </div>
 
                     {/* Inline Compact Discord Badge + Rank Strip */}
-                    {hasBadgesOrRank && (
+                    {(hasBadgesOrRank || !profile.isBot) && (
                       <div className="pt-1 flex items-center gap-1.5 flex-wrap">
                         <div className="inline-flex items-center gap-1.5 flex-wrap px-2 py-1 rounded-lg bg-black/35 border border-white/10">
+                          {!profile.isBot && (
+                            <LevelBadgeInline xp={profile.xp} compact />
+                          )}
                           {resolvedRank && <RankBadgeInline rank={resolvedRank} compact />}
                           {equippedBadges.length > 0 && (
                             <UserBadgesInline badges={equippedBadges} size="sm" />
@@ -1467,6 +1472,33 @@ export function ProfileCard({
                         </div>
                       </div>
                     )}
+
+                    {/* Level & XP Progress */}
+                    {!profile.isBot && (() => {
+                      const xpProg = computeLevelProgress(profile.xp ?? 0);
+                      return (
+                        <div className="pt-1.5 space-y-1">
+                          <div className="flex items-center justify-between gap-2 text-[10px] text-white/60 tabular-nums">
+                            <span className="font-semibold text-white/80">
+                              Lv {xpProg.level} · {xpProg.tierTitle}
+                            </span>
+                            <span>
+                              {xpProg.currentLevelXp.toLocaleString()} /{' '}
+                              {xpProg.nextLevelXp.toLocaleString()} XP
+                            </span>
+                          </div>
+                          <div className="h-1.5 w-full rounded-full bg-white/10 overflow-hidden">
+                            <div
+                              className="h-full rounded-full transition-all duration-300"
+                              style={{
+                                width: `${xpProg.progressPct}%`,
+                                backgroundColor: xpProg.tierColor,
+                              }}
+                            />
+                          </div>
+                        </div>
+                      );
+                    })()}
                   </div>
 
                   {/* Compact Social Buttons when in compact/sidebar mode */}
@@ -2514,34 +2546,57 @@ export function ProfileCard({
             </section>
           );
 
-        case 'meta':
+        case 'meta': {
+          const xpProg = computeLevelProgress(profile.xp ?? 0);
           return (
             <section
               key={block.id}
               aria-label="Member Info"
               style={gridStyle}
-              className={`${tileCls} p-3 flex items-center justify-between gap-3`}
+              className={`${tileCls} p-3 flex flex-col justify-between gap-2.5`}
             >
-              <div className="space-y-0.5 min-w-0">
-                <div className="flex items-center gap-1.5 text-[11px] font-semibold text-white/55">
-                  <Calendar className="w-3.5 h-3.5 shrink-0" />
-                  <span>Member Since</span>
-                </div>
-                <p className="text-sm font-bold text-white truncate">{memberSinceLabel}</p>
-              </div>
-              {typeof profileViewsCount === 'number' && (
-                <div className="space-y-0.5 text-right shrink-0">
-                  <div className="flex items-center justify-end gap-1.5 text-[11px] font-semibold text-white/55">
-                    <Eye className="w-3.5 h-3.5 shrink-0" />
-                    <span>Views</span>
+              <div className="flex items-center justify-between gap-3">
+                <div className="space-y-0.5 min-w-0">
+                  <div className="flex items-center gap-1.5 text-[11px] font-semibold text-white/55">
+                    <Calendar className="w-3.5 h-3.5 shrink-0" />
+                    <span>Member Since</span>
                   </div>
-                  <p className="text-sm font-bold text-white tabular-nums">
-                    {formatCompactCount(profileViewsCount)}
-                  </p>
+                  <p className="text-sm font-bold text-white truncate">{memberSinceLabel}</p>
+                </div>
+                {typeof profileViewsCount === 'number' && (
+                  <div className="space-y-0.5 text-right shrink-0">
+                    <div className="flex items-center justify-end gap-1.5 text-[11px] font-semibold text-white/55">
+                      <Eye className="w-3.5 h-3.5 shrink-0" />
+                      <span>Views</span>
+                    </div>
+                    <p className="text-sm font-bold text-white tabular-nums">
+                      {formatCompactCount(profileViewsCount)}
+                    </p>
+                  </div>
+                )}
+              </div>
+              {!profile.isBot && (
+                <div className="pt-2 border-t border-white/[0.08] space-y-1">
+                  <div className="flex items-center justify-between gap-2 text-[10px] text-white/60 tabular-nums">
+                    <span className="font-semibold text-white/85">
+                      Lv {xpProg.level} · {xpProg.tierTitle}
+                    </span>
+                    <span>{xpProg.totalXp.toLocaleString()} XP</span>
+                  </div>
+                  <div className="h-1.5 w-full rounded-full bg-white/10 overflow-hidden">
+                    <div
+                      className="h-full rounded-full"
+                      style={{
+                        width: `${xpProg.progressPct}%`,
+                        backgroundColor: xpProg.tierColor,
+                      }}
+                    />
+                  </div>
                 </div>
               )}
             </section>
           );
+        }
       }
     };
 

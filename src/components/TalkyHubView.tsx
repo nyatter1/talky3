@@ -1,5 +1,6 @@
 import {
   ArrowLeft,
+  CalendarCheck,
   ChevronLeft,
   ChevronRight,
   Compass,
@@ -16,11 +17,13 @@ import type { ResolvedGuildTag } from '../lib/guildTags';
 import type { UserProfileViewsRecord } from '../lib/profileViews';
 import { VitroMarketplaceView } from './VitroMarketplaceView';
 import { AdventCalendarView } from './AdventCalendarView';
+import { DailyRewardsView } from './DailyRewardsView';
 import { TalkyLeaderboardsView } from './TalkyLeaderboardsView';
 import { MinigamesHubView } from './MinigamesHubView';
 
 export type TalkyHubSection =
   | 'menu'
+  | 'daily'
   | 'store'
   | 'leaderboards'
   | 'advent'
@@ -37,6 +40,8 @@ interface TalkyHubViewProps {
   globalRanks: GlobalRank[];
   guildTag: ResolvedGuildTag | null;
   readyAdventCount: number;
+  dailyReady?: boolean;
+  dailyStreak?: number;
   onUserUpdated: (updated: UserProfile) => void;
   onOpenMyAccessories: () => void;
   onInspectProfile: (userId: string) => void;
@@ -54,6 +59,8 @@ export function TalkyHubView({
   globalRanks,
   guildTag,
   readyAdventCount,
+  dailyReady = false,
+  dailyStreak = 0,
   onUserUpdated,
   onOpenMyAccessories,
   onInspectProfile,
@@ -66,15 +73,17 @@ export function TalkyHubView({
   const myViewsCount = profileViewsMap[user.id]?.totalCount ?? 0;
 
   const sectionTitle =
-    section === 'store'
-      ? 'Store'
-      : section === 'leaderboards'
-        ? 'Leaderboards'
-        : section === 'minigames'
-          ? 'Minigames'
-          : section === 'advent'
-            ? 'Advent Calendar'
-            : 'Talky Hub';
+    section === 'daily'
+      ? 'Daily Rewards'
+      : section === 'store'
+        ? 'Store'
+        : section === 'leaderboards'
+          ? 'Leaderboards'
+          : section === 'minigames'
+            ? 'Minigames'
+            : section === 'advent'
+              ? 'Advent Calendar'
+              : 'Talky Hub';
 
   return (
     <div className="flex-1 min-h-0 flex flex-col overflow-x-hidden">
@@ -119,6 +128,26 @@ export function TalkyHubView({
           {/* Desktop Section Switcher */}
           {section !== 'menu' && (
             <div className="hidden md:flex items-center gap-1 p-1 rounded-lg bg-white/[0.04] border border-white/10">
+              <button
+                type="button"
+                onClick={() => onChangeSection('daily')}
+                className={`h-7 px-2.5 rounded-md text-xs font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  section === 'daily'
+                    ? 'bg-white text-black font-semibold'
+                    : 'text-white/65 hover:text-white hover:bg-white/[0.06]'
+                }`}
+              >
+                <CalendarCheck className="w-3.5 h-3.5 shrink-0" />
+                <span>Daily</span>
+                {dailyReady && (
+                  <span
+                    className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                      section === 'daily' ? 'bg-amber-600' : 'bg-amber-400'
+                    }`}
+                  />
+                )}
+              </button>
+
               <button
                 type="button"
                 onClick={() => onChangeSection('store')}
@@ -183,13 +212,33 @@ export function TalkyHubView({
           )}
         </div>
 
-        {/* Mobile Section Switcher (2x2 Grid, zero horizontal scroll) */}
+        {/* Mobile Section Switcher (wrapped grid, zero horizontal scroll) */}
         {section !== 'menu' && (
-          <div className="md:hidden px-3 pb-2.5 pt-1 border-t border-white/[0.06] grid grid-cols-2 gap-1.5">
+          <div className="md:hidden px-3 pb-2.5 pt-1 border-t border-white/[0.06] grid grid-cols-3 gap-1.5">
+            <button
+              type="button"
+              onClick={() => onChangeSection('daily')}
+              className={`h-9 px-2.5 rounded-lg text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+                section === 'daily'
+                  ? 'bg-white text-black font-semibold'
+                  : 'bg-white/[0.04] border border-white/[0.07] text-white/70 hover:text-white'
+              }`}
+            >
+              <CalendarCheck className="w-3.5 h-3.5 shrink-0" />
+              <span>Daily</span>
+              {dailyReady && (
+                <span
+                  className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                    section === 'daily' ? 'bg-amber-600' : 'bg-amber-400'
+                  }`}
+                />
+              )}
+            </button>
+
             <button
               type="button"
               onClick={() => onChangeSection('store')}
-              className={`h-9 px-3 rounded-lg text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+              className={`h-9 px-2.5 rounded-lg text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
                 section === 'store'
                   ? 'bg-white text-black font-semibold'
                   : 'bg-white/[0.04] border border-white/[0.07] text-white/70 hover:text-white'
@@ -202,20 +251,20 @@ export function TalkyHubView({
             <button
               type="button"
               onClick={() => onChangeSection('leaderboards')}
-              className={`h-9 px-3 rounded-lg text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+              className={`h-9 px-2.5 rounded-lg text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
                 section === 'leaderboards'
                   ? 'bg-white text-black font-semibold'
                   : 'bg-white/[0.04] border border-white/[0.07] text-white/70 hover:text-white'
               }`}
             >
               <Trophy className="w-3.5 h-3.5 shrink-0" />
-              <span>Leaderboards</span>
+              <span className="truncate">Ranks</span>
             </button>
 
             <button
               type="button"
               onClick={() => onChangeSection('minigames')}
-              className={`h-9 px-3 rounded-lg text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+              className={`col-span-2 h-9 px-2.5 rounded-lg text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
                 section === 'minigames'
                   ? 'bg-white text-black font-semibold'
                   : 'bg-white/[0.04] border border-white/[0.07] text-white/70 hover:text-white'
@@ -228,7 +277,7 @@ export function TalkyHubView({
             <button
               type="button"
               onClick={() => onChangeSection('advent')}
-              className={`h-9 px-3 rounded-lg text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+              className={`h-9 px-2.5 rounded-lg text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
                 section === 'advent'
                   ? 'bg-white text-black font-semibold'
                   : 'bg-white/[0.04] border border-white/[0.07] text-white/70 hover:text-white'
@@ -267,6 +316,42 @@ export function TalkyHubView({
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {/* Daily Rewards Button */}
+              <button
+                type="button"
+                onClick={() => onChangeSection('daily')}
+                className="group md:col-span-2 rounded-2xl border border-amber-400/25 bg-gradient-to-r from-amber-500/[0.08] via-white/[0.03] to-emerald-500/[0.06] hover:border-amber-400/45 p-5 text-left flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-all cursor-pointer"
+              >
+                <div className="flex items-start gap-3.5 min-w-0">
+                  <div className="w-11 h-11 rounded-xl bg-amber-500/15 border border-amber-400/30 flex items-center justify-center shrink-0">
+                    <CalendarCheck className="w-5 h-5 text-amber-300" />
+                  </div>
+                  <div className="space-y-1 min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <h2 className="text-base font-bold text-white">Daily Rewards</h2>
+                      {dailyReady && (
+                        <span className="text-[11px] font-bold text-emerald-300">
+                          Ready to claim
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-xs text-white/60 leading-relaxed">
+                      Check in daily to build your 7-day streak and collect escalating Stars &amp; XP.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between sm:justify-end gap-4 shrink-0 text-xs">
+                  <span className="font-semibold text-amber-200 tabular-nums">
+                    {dailyStreak > 0 ? `${dailyStreak}-day streak` : 'Start Day 1'}
+                  </span>
+                  <span className="inline-flex items-center gap-1 text-white/75 group-hover:text-white transition-colors">
+                    <span>{dailyReady ? 'Claim' : 'View'}</span>
+                    <ChevronRight className="w-3.5 h-3.5" />
+                  </span>
+                </div>
+              </button>
+
               {/* Store Button */}
               <button
                 type="button"
@@ -374,7 +459,7 @@ export function TalkyHubView({
                   <div className="space-y-1">
                     <h2 className="text-base font-bold text-white">Minigames</h2>
                     <p className="text-xs text-white/55 leading-relaxed">
-                      Play Geometry Dash, Pac-Man, Tetris, 2048, Breakout, Wordle, Hangman, Minesweeper, Flappy Bird &amp; Snake for Stars.
+                      Play Basketball Shootout, Geometry Dash, Pac-Man, Tetris, 2048, Breakout, Wordle, Hangman, Minesweeper, Flappy Bird &amp; Snake for Stars and XP.
                     </p>
                   </div>
                 </div>
@@ -382,7 +467,7 @@ export function TalkyHubView({
                 <div className="pt-3 border-t border-white/[0.08] flex items-center justify-between gap-2 text-xs">
                   <span className="inline-flex items-center gap-1.5 text-amber-200 font-semibold">
                     <img src="/stars.png" alt="" className="w-3.5 h-3.5 object-contain" />
-                    <span>Earn Stars</span>
+                    <span>Earn Stars &amp; XP</span>
                   </span>
                   <span className="inline-flex items-center gap-1 text-white/60 group-hover:text-white transition-colors">
                     <span>Play</span>
@@ -391,6 +476,14 @@ export function TalkyHubView({
                 </div>
               </button>
             </div>
+          </div>
+        ) : section === 'daily' ? (
+          <div className="max-w-4xl mx-auto">
+            <DailyRewardsView
+              user={user}
+              onUserUpdated={onUserUpdated}
+              onOpenStore={() => onChangeSection('store')}
+            />
           </div>
         ) : section === 'store' ? (
           <div className="max-w-5xl mx-auto">

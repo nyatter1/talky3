@@ -54,6 +54,7 @@ interface FriendsViewProps {
   ownServers: ServerProfile[];
   onOpenMobileNav?: () => void;
   onOpenDm: (peer: UserProfile) => void;
+  onOpenCreateGroupDm?: () => void;
   onInspectProfile: (peerId: string) => void;
   onOpenRecap2026?: () => void;
   openPendingNonce?: number;
@@ -69,6 +70,7 @@ export function FriendsView({
   ownServers,
   onOpenMobileNav,
   onOpenDm,
+  onOpenCreateGroupDm,
   onInspectProfile,
   onOpenRecap2026,
   openPendingNonce,
@@ -332,6 +334,17 @@ export function FriendsView({
           </div>
 
           <div className="ml-auto flex items-center gap-1.5 shrink-0">
+            {onOpenCreateGroupDm && (
+              <button
+                type="button"
+                onClick={onOpenCreateGroupDm}
+                title="Create Group DM"
+                className="h-9 md:h-7 px-2.5 rounded-lg md:rounded-md border border-white/15 bg-white/[0.06] hover:bg-white/[0.14] text-xs font-semibold text-white inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <Users className="w-3.5 h-3.5 shrink-0" />
+                <span className="hidden sm:inline">New Group</span>
+              </button>
+            )}
             {headerRight}
             {onOpenRecap2026 && (
               <button

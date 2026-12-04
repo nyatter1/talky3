@@ -5,6 +5,10 @@ import {
   syncUserProfileLocalCache,
   type UserProfile,
 } from './storage';
+import {
+  computeLevelProgress,
+  computeLevelUpBonusStars,
+} from './xp';
 
 export type MinigameId =
   | 'geometrydash'
@@ -16,7 +20,8 @@ export type MinigameId =
   | 'minesweeper'
   | 'g2048'
   | 'breakout'
-  | 'wordle';
+  | 'wordle'
+  | 'basketball';
 
 export interface UserMinigameStats {
   gdBestPercent: number;
@@ -54,6 +59,10 @@ export interface UserMinigameStats {
   wordleBestStreak: number;
   wordleRuns: number;
   wordleStarsEarned: number;
+  basketballBestScore: number;
+  basketballBestStreak: number;
+  basketballRuns: number;
+  basketballStarsEarned: number;
   totalStarsEarned: number;
   lastPlayedAt: number;
 }
@@ -94,6 +103,10 @@ export const EMPTY_MINIGAME_STATS: UserMinigameStats = {
   wordleBestStreak: 0,
   wordleRuns: 0,
   wordleStarsEarned: 0,
+  basketballBestScore: 0,
+  basketballBestStreak: 0,
+  basketballRuns: 0,
+  basketballStarsEarned: 0,
   totalStarsEarned: 0,
   lastPlayedAt: 0,
 };
@@ -135,6 +148,10 @@ export const GD_CLEAR_BONUS_STARS = 75;
 export const GD_PB_BONUS_STARS = 25;
 export const GD_PB_MIN_PERCENT = 10;
 
+export const BASKETBALL_POINTS_PER_STAR = 2;
+export const BASKETBALL_PB_BONUS_STARS = 20;
+export const BASKETBALL_PB_MIN_SCORE = 8;
+
 export const MAX_STARS_PER_RUN = 1000;
 
 export const MINIGAME_DISPLAY_NAMES: Record<MinigameId, string> = {
@@ -148,6 +165,7 @@ export const MINIGAME_DISPLAY_NAMES: Record<MinigameId, string> = {
   g2048: '2048',
   breakout: 'Breakout',
   wordle: 'Wordle',
+  basketball: 'Basketball Shootout',
 };
 
 export interface StarBreakdown {
@@ -178,6 +196,7 @@ export function normalizeMinigameStats(raw: unknown): UserMinigameStats {
   const g2048StarsEarned = clampNonNegativeInt(obj.g2048StarsEarned);
   const breakoutStarsEarned = clampNonNegativeInt(obj.breakoutStarsEarned);
   const wordleStarsEarned = clampNonNegativeInt(obj.wordleStarsEarned);
+  const basketballStarsEarned = clampNonNegativeInt(obj.basketballStarsEarned);
 
   const summedStars =
     gdStarsEarned +
@@ -189,7 +208,8 @@ export function normalizeMinigameStats(raw: unknown): UserMinigameStats {
     minesweeperStarsEarned +
     g2048StarsEarned +
     breakoutStarsEarned +
-    wordleStarsEarned;
+    wordleStarsEarned +
+    basketballStarsEarned;
 
   const totalStarsEarned = Math.max(
     clampNonNegativeInt(obj.totalStarsEarned),
@@ -232,6 +252,10 @@ export function normalizeMinigameStats(raw: unknown): UserMinigameStats {
     wordleBestStreak: clampNonNegativeInt(obj.wordleBestStreak),
     wordleRuns: clampNonNegativeInt(obj.wordleRuns),
     wordleStarsEarned,
+    basketballBestScore: clampNonNegativeInt(obj.basketballBestScore),
+    basketballBestStreak: clampNonNegativeInt(obj.basketballBestStreak),
+    basketballRuns: clampNonNegativeInt(obj.basketballRuns),
+    basketballStarsEarned,
     totalStarsEarned,
     lastPlayedAt: clampNonNegativeInt(obj.lastPlayedAt),
   };
@@ -404,6 +428,23 @@ export function calculateMinesweeperStars(
   return { baseStars, newBestBonus, starsEarned, isNewBest };
 }
 
+export function calculateBasketballStars(
+  rawScore: number,
+  maxStreak: number,
+  previousBest: number,
+): StarBreakdown {
+  const score = Math.max(0, Math.floor(rawScore));
+  const best = Math.max(0, Math.floor(previousBest));
+  const streakBonus = Math.min(20, Math.max(0, Math.floor(maxStreak) - 2) * 2);
+  const baseStars =
+    score > 0 ? Math.floor(score / BASKETBALL_POINTS_PER_STAR) + streakBonus : 0;
+  const isNewBest = score > best;
+  const newBestBonus =
+    isNewBest && score >= BASKETBALL_PB_MIN_SCORE ? BASKETBALL_PB_BONUS_STARS : 0;
+  const starsEarned = Math.min(MAX_STARS_PER_RUN, baseStars + newBestBonus);
+  return { baseStars, newBestBonus, starsEarned, isNewBest };
+}
+
 export async function fetchUserMinigameStats(
   userId: string,
 ): Promise<UserMinigameStats> {
@@ -460,6 +501,7 @@ export interface MinigameRunMeta {
   livesRemaining?: number;
   guessesUsed?: number;
   streak?: number;
+  maxStreak?: number;
   difficulty?: 'beginner' | 'intermediate' | 'expert';
   elapsedSec?: number;
 }
@@ -479,6 +521,10 @@ export interface RecordMinigameRunResult {
   newBestBonus: number;
   isNewBest: boolean;
   updatedBestScore: number;
+  xpEarned?: number;
+  leveledUp?: boolean;
+  newLevel?: number;
+  levelUpBonusStars?: number;
   stats?: UserMinigameStats;
   user?: UserProfile;
   duplicate?: boolean;
@@ -667,6 +713,23 @@ export async function recordMinigameRun({
             totalStarsEarned: curr.totalStarsEarned + breakdown.starsEarned,
             lastPlayedAt: now,
           };
+        } else if (game === 'basketball') {
+          const maxStreak = Math.max(0, Math.floor(meta?.maxStreak ?? meta?.streak ?? 0));
+          const breakdown = calculateBasketballStars(
+            cleanScore,
+            maxStreak,
+            curr.basketballBestScore,
+          );
+          computedBreakdown = breakdown;
+          nextStats = {
+            ...curr,
+            basketballBestScore: Math.max(curr.basketballBestScore, cleanScore),
+            basketballBestStreak: Math.max(curr.basketballBestStreak, maxStreak),
+            basketballRuns: curr.basketballRuns + 1,
+            basketballStarsEarned: curr.basketballStarsEarned + breakdown.starsEarned,
+            totalStarsEarned: curr.totalStarsEarned + breakdown.starsEarned,
+            lastPlayedAt: now,
+          };
         } else {
           // Minesweeper
           const won = Boolean(meta?.won);
@@ -723,20 +786,20 @@ export async function recordMinigameRun({
                       ? nextStats.hangmanBestStreak
                       : game === 'wordle'
                         ? nextStats.wordleBestStreak
-                        : nextStats.minesweeperBestTimeSec;
+                        : game === 'basketball'
+                          ? nextStats.basketballBestScore
+                          : nextStats.minesweeperBestTimeSec;
 
-    if (computedBreakdown.starsEarned <= 0) {
-      return {
-        ok: true,
-        ...computedBreakdown,
-        updatedBestScore,
-        stats: nextStats,
-        user: actingUser,
-      };
-    }
+    const xpToAdd =
+      cleanScore > 0 || Boolean(meta?.won)
+        ? Math.min(250, Math.max(12, computedBreakdown.starsEarned * 2 + 10))
+        : 5;
 
     await dbGet(dbRef(`users/${actingUser.id}`)).catch(() => null);
     const starsToAdd = computedBreakdown.starsEarned;
+    let leveledUp = false;
+    let newLevel = computeLevelProgress(actingUser.xp ?? 0).level;
+    let levelUpBonusStars = 0;
 
     const userTx = await dbRunTransaction(dbRef(`users/${actingUser.id}`), (raw) => {
       const baseObj =
@@ -745,10 +808,27 @@ export async function recordMinigameRun({
         typeof baseObj.stars === 'number' && Number.isFinite(baseObj.stars)
           ? Math.max(0, Math.floor(baseObj.stars))
           : DEFAULT_STARTING_STARS;
+      const currXp =
+        typeof baseObj.xp === 'number' && Number.isFinite(baseObj.xp)
+          ? Math.max(0, Math.floor(baseObj.xp))
+          : 0;
+      const prevLevel = computeLevelProgress(currXp).level;
+      const nextXp = currXp + xpToAdd;
+      const nextProgress = computeLevelProgress(nextXp);
+      const didLevel = nextProgress.level > prevLevel;
+      const lvlBonus = didLevel
+        ? computeLevelUpBonusStars(prevLevel, nextProgress.level)
+        : 0;
+
+      leveledUp = didLevel;
+      newLevel = nextProgress.level;
+      levelUpBonusStars = lvlBonus;
 
       return {
         ...baseObj,
-        stars: currStars + starsToAdd,
+        stars: currStars + starsToAdd + lvlBonus,
+        xp: nextXp,
+        level: nextProgress.level,
         updatedAt: now,
       };
     });
@@ -759,7 +839,7 @@ export async function recordMinigameRun({
         ...computedBreakdown,
         updatedBestScore,
         stats: nextStats,
-        error: 'Could not update your Stars balance right now.',
+        error: 'Could not update your Stars and XP right now.',
       };
     }
 
@@ -775,7 +855,9 @@ export async function recordMinigameRun({
       stars:
         typeof committedRaw?.stars === 'number'
           ? committedRaw.stars
-          : (actingUser.stars ?? DEFAULT_STARTING_STARS) + starsToAdd,
+          : (actingUser.stars ?? DEFAULT_STARTING_STARS) +
+            starsToAdd +
+            levelUpBonusStars,
     });
 
     syncUserProfileLocalCache(updatedUser);
@@ -783,6 +865,11 @@ export async function recordMinigameRun({
     return {
       ok: true,
       ...computedBreakdown,
+      starsEarned: starsToAdd + levelUpBonusStars,
+      xpEarned: xpToAdd,
+      leveledUp,
+      newLevel,
+      levelUpBonusStars,
       updatedBestScore,
       stats: nextStats,
       user: updatedUser,

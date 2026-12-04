@@ -273,3 +273,70 @@ export function ServerBoostBadgeInline({
     </Tooltip>
   );
 }
+
+export function LevelBadgeInline({
+  xp,
+  compact = false,
+  className = '',
+}: {
+  xp?: number;
+  compact?: boolean;
+  className?: string;
+}) {
+  const cleanXp =
+    typeof xp === 'number' && Number.isFinite(xp) ? Math.max(0, Math.floor(xp)) : 0;
+  let level = 1;
+  let rem = cleanXp;
+  let stepNeed = 100;
+  while (rem >= stepNeed && level < 500) {
+    rem -= stepNeed;
+    level += 1;
+    stepNeed = 100 + (level - 1) * 60 + Math.floor((level - 1) ** 1.45 * 20);
+  }
+  const color =
+    level >= 50
+      ? '#fbbf24'
+      : level >= 35
+        ? '#f472b6'
+        : level >= 20
+          ? '#a78bfa'
+          : level >= 10
+            ? '#34d399'
+            : level >= 5
+              ? '#38bdf8'
+              : '#d4d4d8';
+  const tier =
+    level >= 50
+      ? 'Legend'
+      : level >= 35
+        ? 'Elite'
+        : level >= 20
+          ? 'Veteran'
+          : level >= 10
+            ? 'Active'
+            : level >= 5
+              ? 'Regular'
+              : 'Newcomer';
+
+  return (
+    <Tooltip
+      content={`Level ${level} (${tier}) · ${cleanXp.toLocaleString()} XP · ${rem}/${stepNeed} to Lv ${level + 1}`}
+      side="top"
+    >
+      <span
+        tabIndex={0}
+        aria-label={`Level ${level}`}
+        style={{
+          borderColor: hexToRgba(color, 0.38),
+          backgroundColor: hexToRgba(color, 0.14),
+          color,
+        }}
+        className={`inline-flex items-center gap-0.5 rounded-[5px] border shrink-0 align-middle leading-none font-bold tracking-wide uppercase cursor-default select-none tabular-nums ${
+          compact ? 'px-1.5 py-[2px] text-[9px]' : 'px-1.5 py-[2.5px] text-[9.5px]'
+        } ${className}`}
+      >
+        <span className="leading-none">LV {level}</span>
+      </span>
+    </Tooltip>
+  );
+}

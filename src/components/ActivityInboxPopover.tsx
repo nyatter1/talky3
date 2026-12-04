@@ -25,7 +25,12 @@ import {
 } from '../lib/notifications';
 import type { ServerProfile } from '../lib/servers';
 import type { ServerChannelItem } from '../lib/serverStyles';
-import { DM_SERVER_ID, type DmThreadMeta, type FriendRequestRecord } from '../lib/social';
+import {
+  DM_SERVER_ID,
+  type DmThreadMeta,
+  type FriendRequestRecord,
+  type GroupDmThread,
+} from '../lib/social';
 import type { StarTipInboxEntry } from '../lib/starTips';
 import type { UserProfile } from '../lib/storage';
 import { Tooltip } from './Tooltip';
@@ -39,6 +44,7 @@ interface ActivityInboxPopoverProps {
   lastSeenMap: Record<string, number>;
   sessionStartTs: number;
   visibleDmThreads: DmThreadMeta[];
+  visibleGroupDms?: GroupDmThread[];
   incomingRequests: FriendRequestRecord[];
   receivedStarTips: StarTipInboxEntry[];
   inboxSeenAt: number;
@@ -49,6 +55,7 @@ interface ActivityInboxPopoverProps {
   onInboxOpened: () => void;
   onJumpToChannelMessage: (serverId: string, channelId: string, messageId: string) => void;
   onOpenDm: (peerId: string, dmId: string) => void;
+  onOpenGroupDm?: (groupId: string) => void;
   onOpenFriendsPending: () => void;
   onInspectProfile: (userId: string) => void;
 }
@@ -71,6 +78,7 @@ export function ActivityInboxPopover({
   lastSeenMap,
   sessionStartTs,
   visibleDmThreads,
+  visibleGroupDms = [],
   incomingRequests,
   receivedStarTips,
   inboxSeenAt,
@@ -81,6 +89,7 @@ export function ActivityInboxPopover({
   onInboxOpened,
   onJumpToChannelMessage,
   onOpenDm,
+  onOpenGroupDm,
   onOpenFriendsPending,
   onInspectProfile,
 }: ActivityInboxPopoverProps) {
@@ -159,6 +168,7 @@ export function ActivityInboxPopover({
   const dmItems = useMemo(() => {
     const list: {
       dmId: string;
+      isGroup?: boolean;
       peerId: string;
       peerName: string;
       peerUsername: string;
@@ -184,9 +194,27 @@ export function ActivityInboxPopover({
       });
     }
 
+    for (const group of visibleGroupDms) {
+      if (!group.lastMessageSenderId || group.lastMessageSenderId === user.id) continue;
+      const seenAt = lastSeenMap[`${DM_SERVER_ID}/${group.groupId}`] ?? 0;
+      const unread = group.lastMessageAt > seenAt;
+      list.push({
+        dmId: group.groupId,
+        isGroup: true,
+        peerId: group.groupId,
+        peerName: group.name,
+        peerUsername: `${group.memberIds.length} members`,
+        preview: group.lastMessageSenderName
+          ? `${group.lastMessageSenderName}: ${group.lastMessageText || 'Sent a message'}`
+          : group.lastMessageText || 'Sent a message',
+        createdAt: group.lastMessageAt,
+        unread,
+      });
+    }
+
     list.sort((a, b) => b.createdAt - a.createdAt);
     return list.slice(0, 20);
-  }, [visibleDmThreads, user.id, allUsersMap, lastSeenMap]);
+  }, [visibleDmThreads, visibleGroupDms, user.id, allUsersMap, lastSeenMap]);
 
   const unreadMentionsCount = useMemo(
     () => mentionItems.filter((m) => m.unread).length,
@@ -530,7 +558,11 @@ export function ActivityInboxPopover({
                         key={entry.key}
                         type="button"
                         onClick={() => {
-                          onOpenDm(d.peerId, d.dmId);
+                          if (d.isGroup) {
+                            onOpenGroupDm?.(d.dmId);
+                          } else {
+                            onOpenDm(d.peerId, d.dmId);
+                          }
                           setOpen(false);
                         }}
                         className={`w-full text-left p-2.5 rounded-xl border transition-colors cursor-pointer flex items-start gap-2.5 ${
@@ -557,7 +589,9 @@ export function ActivityInboxPopover({
                             </div>
                           </div>
                           <p className="text-[11px] text-white/50 truncate">
-                            Direct Message · @{d.peerUsername}
+                            {d.isGroup
+                              ? `Group DM · ${d.peerUsername}`
+                              : `Direct Message · @${d.peerUsername}`}
                           </p>
                           <p className="text-xs text-white/80 line-clamp-2 mt-0.5">
                             {d.preview}

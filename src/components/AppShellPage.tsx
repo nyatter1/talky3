@@ -102,6 +102,7 @@ import {
   markDmDelivered,
   openOrCreateDmThread,
   recordDmMessageActivity,
+  recordGroupDmMessageActivity,
   removeFriend,
   sendFriendRequest,
   subscribeToAllUsers,
@@ -109,6 +110,9 @@ import {
   unblockUser,
   type SocialState,
 } from '../lib/social';
+import { computeDailyRewardStatus } from '../lib/dailyRewards';
+import { computeLevelProgress } from '../lib/xp';
+import { GroupDmModal } from './GroupDmModal';
 import {
   buildRoleNamePresentation,
   canAccessServerSettings,
@@ -165,6 +169,7 @@ import {
 } from './Talky2026Modal';
 import {
   GuildTagInline,
+  LevelBadgeInline,
   RankBadgeInline,
   ServerBoostBadgeInline,
   ServerBoosterBadgeInline,
@@ -695,6 +700,10 @@ export function AppShellPage({
   const [profileViewsMap, setProfileViewsMap] = useState<Record<string, UserProfileViewsRecord>>({});
   const [adventServerOffsetMs, setAdventServerOffsetMs] = useState(0);
   const [activeDmPeerId, setActiveDmPeerId] = useState<string | null>(null);
+  const [activeGroupDmId, setActiveGroupDmId] = useState<string | null>(null);
+  const [groupDmModal, setGroupDmModal] = useState<
+    { mode: 'create' } | { mode: 'manage'; groupId: string } | null
+  >(null);
   const [hoveredDmId, setHoveredDmId] = useState<string | null>(null);
   const [dmSidebarSearch, setDmSidebarSearch] = useState('');
   const [dmPickerOpen, setDmPickerOpen] = useState(false);
@@ -874,6 +883,11 @@ export function AppShellPage({
     return ADVENT_DOORS.filter((d) => d.day <= unlockedMaxDay && !claims[String(d.day)]).length;
   }, [adventServerOffsetMs, user.advent2026Claims]);
 
+  const dailyRewardStatus = useMemo(
+    () => computeDailyRewardStatus(user, Date.now() + adventServerOffsetMs),
+    [user, adventServerOffsetMs],
+  );
+
   useEffect(() => {
     setStatusCustomInput(user.customStatusText ?? '');
     setStatusEmojiInput(user.customStatusEmoji ?? '');
@@ -1001,10 +1015,26 @@ export function AppShellPage({
     [activeDmPeerId, allUsersMap],
   );
 
-  const activeDmId = useMemo(
-    () => (activeDmPeer ? getDmChannelId(user.id, activeDmPeer.id) : null),
-    [user.id, activeDmPeer],
+  const activeGroupDm = useMemo(
+    () =>
+      activeGroupDmId
+        ? socialState.groupDms.find((g) => g.groupId === activeGroupDmId) ?? null
+        : null,
+    [activeGroupDmId, socialState.groupDms],
   );
+
+  const activeGroupDmMembers = useMemo(() => {
+    if (!activeGroupDm) return [];
+    return activeGroupDm.memberIds
+      .map((id) => allUsersMap.get(id))
+      .filter((u): u is UserProfile => Boolean(u));
+  }, [activeGroupDm, allUsersMap]);
+
+  const activeDmId = useMemo(() => {
+    if (activeGroupDm) return activeGroupDm.groupId;
+    if (activeDmPeer) return getDmChannelId(user.id, activeDmPeer.id);
+    return null;
+  }, [user.id, activeDmPeer, activeGroupDm]);
 
   const dmVirtualServer = useMemo<ServerProfile>(
     () => ({
@@ -1019,13 +1049,18 @@ export function AppShellPage({
 
   const dmVirtualChannel = useMemo<ServerChannelItem | null>(
     () =>
-      activeDmPeer && activeDmId
+      activeGroupDm
         ? createDefaultChannelItem(0, {
-            id: activeDmId,
-            name: activeDmPeer.displayName || activeDmPeer.username,
+            id: activeGroupDm.groupId,
+            name: activeGroupDm.name,
           })
-        : null,
-    [activeDmPeer, activeDmId],
+        : activeDmPeer && activeDmId
+          ? createDefaultChannelItem(0, {
+              id: activeDmId,
+              name: activeDmPeer.displayName || activeDmPeer.username,
+            })
+          : null,
+    [activeGroupDm, activeDmPeer, activeDmId],
   );
 
   const visibleDmThreads = useMemo(
@@ -1035,6 +1070,8 @@ export function AppShellPage({
       ),
     [socialState.dmThreads, user.id, allUsersMap],
   );
+
+  const visibleGroupDms = socialState.groupDms;
 
   const activeChannelRef = useRef({
     space: activeSpace,
@@ -1094,7 +1131,10 @@ export function AppShellPage({
 
   useEffect(() => {
     if (activeSpace !== 'dms' || dmView !== 'chat' || !activeDmId) return;
-    const ts = Math.max(Date.now(), activeDmThreadMeta?.lastMessageAt ?? 0);
+    const ts = Math.max(
+      Date.now(),
+      activeDmThreadMeta?.lastMessageAt ?? activeGroupDm?.lastMessageAt ?? 0,
+    );
     const markVisible = () => {
       if (typeof document === 'undefined' || !document.hidden) {
         markChannelSeen(DM_SERVER_ID, activeDmId, ts);
@@ -1109,7 +1149,14 @@ export function AppShellPage({
       document.removeEventListener('visibilitychange', onVis);
       window.removeEventListener('focus', onVis);
     };
-  }, [activeSpace, dmView, activeDmId, activeDmThreadMeta?.lastMessageAt, user.id]);
+  }, [
+    activeSpace,
+    dmView,
+    activeDmId,
+    activeDmThreadMeta?.lastMessageAt,
+    activeGroupDm?.lastMessageAt,
+    user.id,
+  ]);
 
   function scheduleToastDismiss(toastId: string, delayMs = 5500) {
     const existing = toastTimersRef.current.get(toastId);
@@ -1155,11 +1202,25 @@ export function AppShellPage({
 
   const jumpToToastRef = useRef<(toast: SilentMentionToast) => void>(() => {});
   jumpToToastRef.current = (toast: SilentMentionToast) => {
+    if (toast.kind === 'dm' && toast.dmId?.startsWith('gdm_')) {
+      setActiveSpace('dms');
+      setDmView('chat');
+      setActiveDmPeerId(null);
+      setActiveGroupDmId(toast.dmId);
+      setSelectedMemberId(null);
+      setDmPickerOpen(false);
+      setDmSidebarSearch('');
+      setMobilePanel('chat');
+      markChannelSeen(DM_SERVER_ID, toast.dmId, Date.now());
+      dismissToast(toast.id);
+      return;
+    }
     if (toast.kind === 'dm' && toast.peerId) {
       const peer = memberLookupRef.current.get(toast.peerId);
       if (peer) {
         setActiveSpace('dms');
         setDmView('chat');
+        setActiveGroupDmId(null);
         setActiveDmPeerId(peer.id);
         setSelectedMemberId(null);
         setDmPickerOpen(false);
@@ -1434,7 +1495,71 @@ export function AppShellPage({
         });
       }
     }
-  }, [visibleDmThreads, user.id, allUsersMap]);
+    for (const group of visibleGroupDms) {
+      if (!group.lastMessageSenderId || group.lastMessageSenderId === user.id) continue;
+      if (!group.lastMessageAt) continue;
+
+      const gKey = `${group.groupId}_${group.lastMessageAt}`;
+      if (notifiedDmKeysRef.current.has(gKey)) continue;
+
+      if (group.lastMessageAt <= sessionStartRef.current - 2000) {
+        notifiedDmKeysRef.current.add(gKey);
+        continue;
+      }
+
+      const focused =
+        activeChannelRef.current.space === 'dms' &&
+        activeChannelRef.current.dmView === 'chat' &&
+        activeChannelRef.current.dmId === group.groupId &&
+        (typeof document === 'undefined' || !document.hidden);
+
+      notifiedDmKeysRef.current.add(gKey);
+
+      if (focused) {
+        markChannelSeen(
+          DM_SERVER_ID,
+          group.groupId,
+          Math.max(Date.now(), group.lastMessageAt),
+        );
+        continue;
+      }
+
+      const sender = allUsersMap.get(group.lastMessageSenderId);
+      const senderName =
+        sender?.displayName ||
+        sender?.username ||
+        group.lastMessageSenderName ||
+        'Someone';
+      const previewText = (group.lastMessageText || 'Sent a message').slice(0, 140);
+      const toastId = `toast_gdm_${gKey}`;
+      const groupToast: SilentMentionToast = {
+        id: toastId,
+        kind: 'dm',
+        serverId: DM_SERVER_ID,
+        serverName: group.name,
+        channelId: group.groupId,
+        channelName: group.name,
+        dmId: group.groupId,
+        authorId: group.lastMessageSenderId,
+        authorName: senderName,
+        authorAvatarUrl: sender?.avatarUrl ?? null,
+        authorAvatarColor: sender?.avatarColor ?? group.iconColor ?? '#262626',
+        preview: previewText,
+        createdAt: group.lastMessageAt,
+      };
+
+      enqueueToastRef.current(groupToast);
+
+      if (typeof document !== 'undefined' && document.hidden) {
+        void showPwaOrDesktopNotification({
+          title: `${senderName} in ${group.name}`,
+          body: previewText,
+          tag: toastId,
+          onClick: () => jumpToToastRef.current(groupToast),
+        });
+      }
+    }
+  }, [visibleDmThreads, visibleGroupDms, user.id, allUsersMap]);
 
   const { unreadMentionsByChannel, unreadMentionsByServer, totalUnreadMentions } = useMemo(() => {
     const byChannel: Record<string, number> = {};
@@ -1492,8 +1617,27 @@ export function AppShellPage({
       const seenAt = lastSeenMap[`${DM_SERVER_ID}/${thread.dmId}`] ?? 0;
       if (thread.lastMessageAt > seenAt) count += 1;
     }
+    for (const group of visibleGroupDms) {
+      if (!group.lastMessageSenderId || group.lastMessageSenderId === user.id) continue;
+      const focused =
+        activeSpace === 'dms' &&
+        dmView === 'chat' &&
+        activeDmId === group.groupId &&
+        (typeof document === 'undefined' || !document.hidden);
+      if (focused) continue;
+      const seenAt = lastSeenMap[`${DM_SERVER_ID}/${group.groupId}`] ?? 0;
+      if (group.lastMessageAt > seenAt) count += 1;
+    }
     return count;
-  }, [visibleDmThreads, user.id, activeSpace, dmView, activeDmId, lastSeenMap]);
+  }, [
+    visibleDmThreads,
+    visibleGroupDms,
+    user.id,
+    activeSpace,
+    dmView,
+    activeDmId,
+    lastSeenMap,
+  ]);
 
   const totalDmNotifications = socialState.incomingRequests.length + unreadDmCount;
   const totalAppNotifications = totalUnreadMentions + totalDmNotifications;
@@ -1546,7 +1690,9 @@ export function AppShellPage({
       }
       const hasSearchableChat =
         (activeSpace === 'server' && Boolean(activeChannel)) ||
-        (activeSpace === 'dms' && dmView === 'chat' && Boolean(activeDmPeer));
+        (activeSpace === 'dms' &&
+          dmView === 'chat' &&
+          Boolean(activeDmPeer || activeGroupDm));
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f' && hasSearchableChat) {
         e.preventDefault();
         setPinnedDrawerOpen(false);
@@ -1560,7 +1706,16 @@ export function AppShellPage({
       document.removeEventListener('mousedown', handlePointerDown);
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [serverMenuOpen, dmPickerOpen, userPopupOpen, activeSpace, activeChannel, dmView, activeDmPeer]);
+  }, [
+    serverMenuOpen,
+    dmPickerOpen,
+    userPopupOpen,
+    activeSpace,
+    activeChannel,
+    dmView,
+    activeDmPeer,
+    activeGroupDm,
+  ]);
 
   const pinnedMessages = useMemo(
     () =>
@@ -1750,6 +1905,7 @@ export function AppShellPage({
     const dmId = getDmChannelId(user.id, peer.id);
     setActiveSpace('dms');
     setDmView('chat');
+    setActiveGroupDmId(null);
     setActiveDmPeerId(peer.id);
     setSelectedMemberId(null);
     setDmPickerOpen(false);
@@ -1757,6 +1913,19 @@ export function AppShellPage({
     setMobilePanel('chat');
     markChannelSeen(DM_SERVER_ID, dmId, Date.now());
     void openOrCreateDmThread(user, peer);
+  }
+
+  function handleOpenGroupDm(groupId: string) {
+    if (!groupId) return;
+    setActiveSpace('dms');
+    setDmView('chat');
+    setActiveDmPeerId(null);
+    setActiveGroupDmId(groupId);
+    setSelectedMemberId(null);
+    setDmPickerOpen(false);
+    setDmSidebarSearch('');
+    setMobilePanel('chat');
+    markChannelSeen(DM_SERVER_ID, groupId, Date.now());
   }
 
   function buildSocialActionsForTarget(
@@ -2034,7 +2203,9 @@ export function AppShellPage({
 
   const canInsertIntoActiveChat =
     (activeSpace === 'server' && Boolean(activeChannel)) ||
-    (activeSpace === 'dms' && dmView === 'chat' && Boolean(activeDmPeer));
+    (activeSpace === 'dms' &&
+      dmView === 'chat' &&
+      Boolean(activeDmPeer || activeGroupDm));
 
   function queueComposerInsert(text: string) {
     setPendingInsertText({ text, nonce: Date.now() });
@@ -2090,6 +2261,13 @@ export function AppShellPage({
       }
       for (const thread of visibleDmThreads) {
         const key = `${DM_SERVER_ID}/${thread.dmId}`;
+        if ((next[key] ?? 0) < now) {
+          next[key] = now;
+          changed = true;
+        }
+      }
+      for (const group of visibleGroupDms) {
+        const key = `${DM_SERVER_ID}/${group.groupId}`;
         if ((next[key] ?? 0) < now) {
           next[key] = now;
           changed = true;
@@ -3699,7 +3877,7 @@ export function AppShellPage({
                 type="button"
                 onClick={() => {
                   setDmView('hub');
-                  setHubSection('menu');
+                  setHubSection(dailyRewardStatus.canClaim ? 'daily' : 'menu');
                   setMobilePanel('chat');
                 }}
                 className={`w-full px-3 py-2.5 md:px-2.5 md:py-2 rounded-xl md:rounded-lg text-[14px] font-medium flex items-center justify-between gap-2 transition-colors cursor-pointer ${
@@ -3712,9 +3890,9 @@ export function AppShellPage({
                   <Compass className="w-4 h-4 shrink-0" />
                   <span className="truncate">Talky Hub</span>
                 </span>
-                {readyAdventCount > 0 && (
+                {(readyAdventCount > 0 || dailyRewardStatus.canClaim) && (
                   <span className="min-w-[18px] h-[18px] px-1.5 rounded-full bg-amber-400 text-black text-[10px] font-bold flex items-center justify-center tabular-nums shrink-0">
-                    {readyAdventCount}
+                    {readyAdventCount + (dailyRewardStatus.canClaim ? 1 : 0)}
                   </span>
                 )}
               </button>
@@ -3734,29 +3912,95 @@ export function AppShellPage({
               </button>
 
               <div className="space-y-1">
-                <div className="px-2 py-1 flex items-center justify-between">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-white/45">
+                <div className="px-2 py-1 flex items-center justify-between gap-1">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-white/45 truncate">
                     Direct Messages
                   </span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setDmPickerOpen(true);
-                      requestAnimationFrame(() => dmSearchInputRef.current?.focus());
-                    }}
-                    title="Create DM"
-                    aria-label="Create DM"
-                    className="w-5 h-5 rounded flex items-center justify-center text-white/55 hover:text-white hover:bg-white/[0.1] cursor-pointer"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                  </button>
+                  <div className="flex items-center gap-0.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => setGroupDmModal({ mode: 'create' })}
+                      title="Create Group DM"
+                      aria-label="Create Group DM"
+                      className="w-5 h-5 rounded flex items-center justify-center text-white/55 hover:text-white hover:bg-white/[0.1] cursor-pointer"
+                    >
+                      <Users className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setDmPickerOpen(true);
+                        requestAnimationFrame(() => dmSearchInputRef.current?.focus());
+                      }}
+                      title="Create DM"
+                      aria-label="Create DM"
+                      className="w-5 h-5 rounded flex items-center justify-center text-white/55 hover:text-white hover:bg-white/[0.1] cursor-pointer"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
                 </div>
 
-                {visibleDmThreads.length === 0 ? (
+                {/* Group DMs */}
+                {visibleGroupDms.length > 0 && (
+                  <div className="space-y-0.5 pb-1">
+                    {visibleGroupDms.map((group) => {
+                      const isActive =
+                        dmView === 'chat' && activeGroupDmId === group.groupId;
+                      const isUnread =
+                        Boolean(group.lastMessageSenderId) &&
+                        group.lastMessageSenderId !== user.id &&
+                        !isActive &&
+                        group.lastMessageAt >
+                          (lastSeenMap[`${DM_SERVER_ID}/${group.groupId}`] ?? 0);
+                      return (
+                        <button
+                          key={group.groupId}
+                          type="button"
+                          onClick={() => handleOpenGroupDm(group.groupId)}
+                          className={`w-full rounded-lg px-2.5 py-2 md:px-2 md:py-1.5 flex items-center gap-2.5 text-left transition-colors cursor-pointer ${
+                            isActive
+                              ? 'bg-white/[0.14] text-white'
+                              : 'hover:bg-white/[0.07] text-white/75 hover:text-white'
+                          }`}
+                        >
+                          <div
+                            className="w-8 h-8 rounded-full border border-white/15 flex items-center justify-center text-white shrink-0"
+                            style={{ backgroundColor: group.iconColor || '#3b82f6' }}
+                          >
+                            <Users className="w-4 h-4" />
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-1.5 min-w-0">
+                              <span
+                                className={`text-[13.5px] md:text-[13px] truncate ${
+                                  isUnread ? 'font-bold text-white' : 'font-medium'
+                                }`}
+                              >
+                                {group.name}
+                              </span>
+                              {isUnread && (
+                                <span
+                                  aria-label="Unread group message"
+                                  className="w-2 h-2 rounded-full bg-white shrink-0 ml-auto"
+                                />
+                              )}
+                            </div>
+                            <p className="text-[10.5px] text-white/45 truncate tabular-nums">
+                              {group.memberIds.length} members
+                            </p>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {visibleDmThreads.length === 0 && visibleGroupDms.length === 0 ? (
                   <div className="px-2.5 py-4 text-center space-y-1">
                     <p className="text-xs text-white/45">No conversations yet.</p>
                     <p className="text-[11px] text-white/30">
-                      Open Friends or click a member to start a DM.
+                      Open Friends or start a Group DM to chat.
                     </p>
                   </div>
                 ) : (
@@ -4666,12 +4910,15 @@ export function AppShellPage({
             globalRanks={resolvedGlobalRanks}
             guildTag={resolveGuildTagForUser(user)}
             readyAdventCount={readyAdventCount}
+            dailyReady={dailyRewardStatus.canClaim}
+            dailyStreak={dailyRewardStatus.effectiveStreak}
             onUserUpdated={(updated) => onUserUpdated?.(updated)}
             onOpenMyAccessories={() => onOpenSettings('profile-accessories')}
             onInspectProfile={(pid) => setSelectedMemberId(pid)}
             onOpenMobileNav={() => setMobilePanel('browse')}
           />
-        ) : activeSpace === 'dms' && (dmView === 'friends' || !activeDmPeer || !activeDmId) ? (
+        ) : activeSpace === 'dms' &&
+          (dmView === 'friends' || (!activeDmPeer && !activeGroupDm) || !activeDmId) ? (
           <FriendsView
             user={user}
             allUsers={allUsers}
@@ -4681,6 +4928,7 @@ export function AppShellPage({
             ownServers={servers}
             onOpenMobileNav={() => setMobilePanel('browse')}
             onOpenDm={handleOpenDm}
+            onOpenCreateGroupDm={() => setGroupDmModal({ mode: 'create' })}
             onInspectProfile={(pid) => setSelectedMemberId(pid)}
             onOpenRecap2026={() => setRecap2026Open(true)}
             openPendingNonce={openFriendsPendingNonce}
@@ -4692,6 +4940,7 @@ export function AppShellPage({
                 lastSeenMap={lastSeenMap}
                 sessionStartTs={sessionStartRef.current}
                 visibleDmThreads={visibleDmThreads}
+                visibleGroupDms={visibleGroupDms}
                 incomingRequests={socialState.incomingRequests}
                 receivedStarTips={receivedStarTips}
                 inboxSeenAt={inboxSeenAt}
@@ -4716,6 +4965,7 @@ export function AppShellPage({
                     markChannelSeen(DM_SERVER_ID, dmId, Date.now());
                   }
                 }}
+                onOpenGroupDm={(groupId) => handleOpenGroupDm(groupId)}
                 onOpenFriendsPending={() => {
                   setActiveSpace('dms');
                   setDmView('friends');
@@ -4957,6 +5207,7 @@ export function AppShellPage({
                       lastSeenMap={lastSeenMap}
                       sessionStartTs={sessionStartRef.current}
                       visibleDmThreads={visibleDmThreads}
+                      visibleGroupDms={visibleGroupDms}
                       incomingRequests={socialState.incomingRequests}
                       receivedStarTips={receivedStarTips}
                       inboxSeenAt={inboxSeenAt}
@@ -4981,6 +5232,7 @@ export function AppShellPage({
                           markChannelSeen(DM_SERVER_ID, dmId, Date.now());
                         }
                       }}
+                      onOpenGroupDm={(groupId) => handleOpenGroupDm(groupId)}
                       onOpenFriendsPending={() => {
                         setActiveSpace('dms');
                         setDmView('friends');
@@ -5010,6 +5262,171 @@ export function AppShellPage({
                         }`}
                       >
                         <Users className="w-5 h-5" />
+                      </button>
+                    </Tooltip>
+                  </div>
+                </>
+              ) : activeGroupDm ? (
+                <>
+                  <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setGroupDmModal({
+                          mode: 'manage',
+                          groupId: activeGroupDm.groupId,
+                        })
+                      }
+                      className="flex items-center gap-2.5 min-w-0 cursor-pointer group text-left"
+                    >
+                      <div
+                        className="w-7 h-7 rounded-full border border-white/15 flex items-center justify-center text-white shrink-0"
+                        style={{ backgroundColor: activeGroupDm.iconColor || '#3b82f6' }}
+                      >
+                        <Users className="w-3.5 h-3.5" />
+                      </div>
+                      <span className="text-[15px] font-semibold text-white truncate group-hover:underline">
+                        {activeGroupDm.name}
+                      </span>
+                    </button>
+                    <span className="text-xs text-white/45 shrink-0 tabular-nums hidden sm:inline">
+                      {activeGroupDm.memberIds.length} members
+                    </span>
+                  </div>
+
+                  <div className="flex items-center gap-0.5 sm:gap-1 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setGroupDmModal({
+                          mode: 'manage',
+                          groupId: activeGroupDm.groupId,
+                        })
+                      }
+                      className="h-7 px-2.5 mr-1 rounded-md bg-white/[0.08] hover:bg-white/[0.16] border border-white/12 text-xs font-semibold text-white inline-flex items-center gap-1 cursor-pointer"
+                    >
+                      <Users className="w-3.5 h-3.5" />
+                      <span className="hidden sm:inline">Manage</span>
+                    </button>
+
+                    <Tooltip
+                      content={`Pinned Messages (${pinnedMessages.length})`}
+                      side="bottom"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPinnedDrawerOpen((v) => !v);
+                          setSearchDrawerOpen(false);
+                        }}
+                        aria-label="Pinned Messages"
+                        className={`relative w-9 h-9 md:w-8 md:h-8 rounded-lg md:rounded-md flex items-center justify-center transition-colors shrink-0 cursor-pointer ${
+                          pinnedDrawerOpen
+                            ? 'text-white bg-white/[0.18]'
+                            : 'text-white/65 hover:text-white hover:bg-white/[0.08]'
+                        }`}
+                      >
+                        <Pin className="w-4 h-4" />
+                        {pinnedMessages.length > 0 && (
+                          <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-white" />
+                        )}
+                      </button>
+                    </Tooltip>
+
+                    <Tooltip content="Search Messages (Ctrl+F)" side="bottom">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPinnedDrawerOpen(false);
+                          setSearchDrawerOpen((v) => {
+                            const next = !v;
+                            if (next) {
+                              requestAnimationFrame(() => searchInputRef.current?.focus());
+                            }
+                            return next;
+                          });
+                        }}
+                        aria-label="Search Group DM"
+                        className={`w-9 h-9 md:w-8 md:h-8 rounded-lg md:rounded-md flex items-center justify-center transition-colors shrink-0 cursor-pointer ${
+                          searchDrawerOpen
+                            ? 'text-white bg-white/[0.18]'
+                            : 'text-white/65 hover:text-white hover:bg-white/[0.08]'
+                        }`}
+                      >
+                        <Search className="w-4 h-4" />
+                      </button>
+                    </Tooltip>
+
+                    <ActivityInboxPopover
+                      user={user}
+                      servers={servers}
+                      channelHeads={channelHeads}
+                      lastSeenMap={lastSeenMap}
+                      sessionStartTs={sessionStartRef.current}
+                      visibleDmThreads={visibleDmThreads}
+                      visibleGroupDms={visibleGroupDms}
+                      incomingRequests={socialState.incomingRequests}
+                      receivedStarTips={receivedStarTips}
+                      inboxSeenAt={inboxSeenAt}
+                      allUsersMap={allUsersMap}
+                      notifPermission={notifPermission}
+                      onNotifPermissionChange={setNotifPermission}
+                      onMarkAllRead={markAllInboxRead}
+                      onInboxOpened={markInboxOpened}
+                      onJumpToChannelMessage={(srvId, chId, msgId) => {
+                        pendingJumpChannelIdRef.current = chId;
+                        setActiveSpace('server');
+                        onSelectServer(srvId);
+                        setActiveChannelId(chId);
+                        setMobilePanel('chat');
+                        setJumpTarget({ messageId: msgId, nonce: Date.now() });
+                        markChannelSeen(srvId, chId, Date.now());
+                      }}
+                      onOpenDm={(peerId, dmId) => {
+                        const peer = allUsersMap.get(peerId);
+                        if (peer) {
+                          handleOpenDm(peer);
+                          markChannelSeen(DM_SERVER_ID, dmId, Date.now());
+                        }
+                      }}
+                      onOpenGroupDm={(groupId) => handleOpenGroupDm(groupId)}
+                      onOpenFriendsPending={() => {
+                        setActiveSpace('dms');
+                        setDmView('friends');
+                        setOpenFriendsPendingNonce((n) => n + 1);
+                        setMobilePanel('chat');
+                      }}
+                      onInspectProfile={(pid) => setSelectedMemberId(pid)}
+                    />
+
+                    <Tooltip
+                      content={
+                        showDmProfilePanel ? 'Hide Members' : 'Show Members'
+                      }
+                      side="bottom"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (window.innerWidth < 1024) {
+                            setGroupDmModal({
+                              mode: 'manage',
+                              groupId: activeGroupDm.groupId,
+                            });
+                          } else {
+                            setShowDmProfilePanel((v) => !v);
+                          }
+                        }}
+                        aria-label={
+                          showDmProfilePanel ? 'Hide Members' : 'Show Members'
+                        }
+                        className={`w-9 h-9 md:w-8 md:h-8 rounded-lg md:rounded-md flex items-center justify-center transition-colors shrink-0 cursor-pointer ${
+                          showDmProfilePanel
+                            ? 'text-white hover:bg-white/[0.08]'
+                            : 'text-white/50 hover:text-white hover:bg-white/[0.08]'
+                        }`}
+                      >
+                        <PanelRight className="w-4 h-4" />
                       </button>
                     </Tooltip>
                   </div>
@@ -5216,6 +5633,7 @@ export function AppShellPage({
                       lastSeenMap={lastSeenMap}
                       sessionStartTs={sessionStartRef.current}
                       visibleDmThreads={visibleDmThreads}
+                      visibleGroupDms={visibleGroupDms}
                       incomingRequests={socialState.incomingRequests}
                       receivedStarTips={receivedStarTips}
                       inboxSeenAt={inboxSeenAt}
@@ -5240,6 +5658,7 @@ export function AppShellPage({
                           markChannelSeen(DM_SERVER_ID, dmId, Date.now());
                         }
                       }}
+                      onOpenGroupDm={(groupId) => handleOpenGroupDm(groupId)}
                       onOpenFriendsPending={() => {
                         setActiveSpace('dms');
                         setDmView('friends');
@@ -5290,7 +5709,10 @@ export function AppShellPage({
             <div className="flex-1 min-h-0 relative flex flex-col">
               {/* Pinned Messages Popover Drawer */}
               {((activeSpace === 'server' && activeChannel) ||
-                (activeSpace === 'dms' && dmView === 'chat' && activeDmPeer && activeDmId)) &&
+                (activeSpace === 'dms' &&
+                  dmView === 'chat' &&
+                  Boolean(activeDmPeer || activeGroupDm) &&
+                  activeDmId)) &&
                 pinnedDrawerOpen && (
                 <div className="absolute top-2 right-2 sm:right-4 z-40 w-[min(420px,calc(100vw-1rem))] max-h-[70dvh] rounded-2xl discord-glass-popover flex flex-col overflow-hidden">
                   <div className="px-4 py-3 border-b border-white/10 flex items-center justify-between">
@@ -5420,7 +5842,10 @@ export function AppShellPage({
 
               {/* In-Channel / In-DM Search Popover Drawer */}
               {((activeSpace === 'server' && activeChannel) ||
-                (activeSpace === 'dms' && dmView === 'chat' && activeDmPeer && activeDmId)) &&
+                (activeSpace === 'dms' &&
+                  dmView === 'chat' &&
+                  Boolean(activeDmPeer || activeGroupDm) &&
+                  activeDmId)) &&
                 searchDrawerOpen && (
                 <div className="absolute top-2 right-2 sm:right-4 z-40 w-[min(440px,calc(100vw-1rem))] max-h-[72dvh] rounded-2xl discord-glass-popover flex flex-col overflow-hidden">
                   <div className="p-3 border-b border-white/10 space-y-2">
@@ -5433,9 +5858,11 @@ export function AppShellPage({
                           value={searchQuery}
                           onChange={(e) => setSearchQuery(e.target.value)}
                           placeholder={
-                            activeSpace === 'dms' && activeDmPeer
-                              ? `Search @${activeDmPeer.username}...`
-                              : `Search #${activeChannel?.name || 'channel'}...`
+                            activeSpace === 'dms' && activeGroupDm
+                              ? `Search ${activeGroupDm.name}...`
+                              : activeSpace === 'dms' && activeDmPeer
+                                ? `Search @${activeDmPeer.username}...`
+                                : `Search #${activeChannel?.name || 'channel'}...`
                           }
                           className="flex-1 bg-transparent text-xs text-white placeholder:text-white/35 focus:outline-none"
                         />
@@ -5585,6 +6012,7 @@ export function AppShellPage({
                     resolveGuildTag={resolveGuildTagForUser}
                     jumpTarget={jumpTarget}
                     pendingInsertText={pendingInsertText}
+                    onUserUpdated={(updated) => onUserUpdated?.(updated)}
                     onMessagesChange={setChannelMessages}
                     onSelectAuthor={(authorId) =>
                       setSelectedMemberId((curr) => (curr === authorId ? null : authorId))
@@ -5658,6 +6086,118 @@ export function AppShellPage({
                 </div>
               ) : activeSpace === 'dms' &&
                 dmView === 'chat' &&
+                activeGroupDm &&
+                activeDmId &&
+                dmVirtualChannel ? (
+                <div className="flex-1 min-h-0 flex overflow-hidden">
+                  <div className="flex-1 min-w-0 min-h-0 flex flex-col">
+                    {(() => {
+                      const groupMembers =
+                        activeGroupDmMembers.some((m) => m.id === user.id)
+                          ? activeGroupDmMembers
+                          : [user, ...activeGroupDmMembers];
+                      const dmChatContext: DmChatContext = {
+                        isGroup: true,
+                        group: activeGroupDm,
+                        groupMembers,
+                        onManageGroup: () =>
+                          setGroupDmModal({
+                            mode: 'manage',
+                            groupId: activeGroupDm.groupId,
+                          }),
+                        canSend: true,
+                        onAfterMessageSent: (preview) => {
+                          void recordGroupDmMessageActivity(
+                            user,
+                            activeGroupDm.groupId,
+                            preview,
+                          );
+                          markChannelSeen(DM_SERVER_ID, activeGroupDm.groupId, Date.now());
+                        },
+                      };
+                      return (
+                        <ChannelChatView
+                          key={activeGroupDm.groupId}
+                          user={user}
+                          server={dmVirtualServer}
+                          channel={dmVirtualChannel}
+                          members={groupMembers}
+                          globalBadges={globalBadges}
+                          globalRanks={resolvedGlobalRanks}
+                          resolveGuildTag={resolveGuildTagForUser}
+                          jumpTarget={jumpTarget}
+                          pendingInsertText={pendingInsertText}
+                          onUserUpdated={(updated) => onUserUpdated?.(updated)}
+                          onMessagesChange={setChannelMessages}
+                          onSelectAuthor={(authorId) =>
+                            setSelectedMemberId((curr) =>
+                              curr === authorId ? null : authorId,
+                            )
+                          }
+                          onOpenContextMenu={setActiveContextMenu}
+                          onOpenUserContextMenu={(uid, coords) => {
+                            const target = allUsersMap.get(uid);
+                            if (target) openUserContextMenu(target, coords);
+                          }}
+                          dmContext={dmChatContext}
+                        />
+                      );
+                    })()}
+                  </div>
+
+                  {showDmProfilePanel && (
+                    <aside
+                      aria-label="Group DM members"
+                      className="hidden lg:flex w-[240px] shrink-0 h-full flex-col border-l border-white/[0.08] bg-black/25 p-2.5 space-y-3 overflow-y-auto"
+                    >
+                      <div className="flex items-center justify-between px-1">
+                        <span className="text-[11px] font-bold uppercase tracking-wider text-white/50 tabular-nums">
+                          Members — {activeGroupDm.memberIds.length}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setGroupDmModal({
+                              mode: 'manage',
+                              groupId: activeGroupDm.groupId,
+                            })
+                          }
+                          className="text-[11px] font-semibold text-white/65 hover:text-white cursor-pointer"
+                        >
+                          Manage
+                        </button>
+                      </div>
+                      <div className="space-y-1">
+                        {activeGroupDmMembers.map((member) => {
+                          const resolved = resolveMemberPresence(member, presence, user.id, {
+                            friendIds: socialState.friendIds,
+                          });
+                          return (
+                            <MemberRow
+                              key={member.id}
+                              member={member}
+                              status={resolved.status}
+                              customStatusText={resolved.customStatusText}
+                              customStatusEmoji={resolved.customStatusEmoji}
+                              activity={resolved.activity}
+                              isOwner={member.id === activeGroupDm.ownerId}
+                              isSelected={selectedMemberId === member.id}
+                              guildTag={resolveGuildTagForUser(member)}
+                              globalBadges={globalBadges}
+                              globalRanks={resolvedGlobalRanks}
+                              onSelect={(mid) =>
+                                setSelectedMemberId((curr) => (curr === mid ? null : mid))
+                              }
+                              onOpenContextMenu={openUserContextMenu}
+                            />
+                          );
+                        })}
+                      </div>
+                    </aside>
+                  )}
+                </div>
+              ) : activeSpace === 'dms' &&
+                dmView === 'chat' &&
                 activeDmPeer &&
                 activeDmId &&
                 dmVirtualChannel ? (
@@ -5715,6 +6255,7 @@ export function AppShellPage({
                           resolveGuildTag={resolveGuildTagForUser}
                           jumpTarget={jumpTarget}
                           pendingInsertText={pendingInsertText}
+                          onUserUpdated={(updated) => onUserUpdated?.(updated)}
                           onMessagesChange={setChannelMessages}
                           onSelectAuthor={(authorId) =>
                             setSelectedMemberId((curr) =>
@@ -6249,6 +6790,32 @@ export function AppShellPage({
         onClose={() => setBoostModalServerId(null)}
       />
 
+      {/* Group DM Creation / Management Modal */}
+      {groupDmModal && (
+        <GroupDmModal
+          mode={groupDmModal.mode}
+          user={user}
+          allUsers={allUsers}
+          presence={presence}
+          social={socialState}
+          group={
+            groupDmModal.mode === 'manage'
+              ? socialState.groupDms.find((g) => g.groupId === groupDmModal.groupId) ??
+                null
+              : null
+          }
+          onClose={() => setGroupDmModal(null)}
+          onCreated={(created) => handleOpenGroupDm(created.groupId)}
+          onLeftOrDissolved={(leftGroupId) => {
+            if (activeGroupDmId === leftGroupId) {
+              setActiveGroupDmId(null);
+              setDmView('friends');
+            }
+          }}
+          onInspectProfile={(pid) => setSelectedMemberId(pid)}
+        />
+      )}
+
       {/* Instant Multi-Account Switcher Modal */}
       <AnimatePresence>
         {accountSwitcherOpen && (
@@ -6421,6 +6988,7 @@ export function AppShellPage({
                               {String(user.displayName ?? '').trim() || String(user.username ?? '').trim() || 'user'}
                             </p>
                             <VerifiedBadgeInline verified={user.verified} size="sm" />
+                            <LevelBadgeInline xp={user.xp} compact />
                             <GuildTagInline guildTag={selfGuildTag} />
                             <RankBadgeInline rank={selfRank} compact />
                             {selfEquippedBadges.length > 0 && (
@@ -6432,6 +7000,31 @@ export function AppShellPage({
                           <p className="text-[11px] text-white/60 mt-0.5 truncate">
                             @{String(user.username ?? '').trim().replace(/^@+/, '') || 'user'}
                           </p>
+                          {!user.isBot && (() => {
+                            const selfXp = computeLevelProgress(user.xp ?? 0);
+                            return (
+                              <div className="mt-2 space-y-1">
+                                <div className="flex items-center justify-between gap-2 text-[10px] text-white/60 tabular-nums">
+                                  <span className="font-semibold text-white/85">
+                                    Lv {selfXp.level} · {selfXp.tierTitle}
+                                  </span>
+                                  <span>
+                                    {selfXp.currentLevelXp.toLocaleString()} /{' '}
+                                    {selfXp.nextLevelXp.toLocaleString()} XP
+                                  </span>
+                                </div>
+                                <div className="h-1.5 w-full rounded-full bg-white/10 overflow-hidden">
+                                  <div
+                                    className="h-full rounded-full transition-all duration-300"
+                                    style={{
+                                      width: `${selfXp.progressPct}%`,
+                                      backgroundColor: selfXp.tierColor,
+                                    }}
+                                  />
+                                </div>
+                              </div>
+                            );
+                          })()}
                         </div>
 
                         {/* Status & Online Dot Selector */}

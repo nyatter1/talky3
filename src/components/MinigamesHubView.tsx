@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { DEFAULT_STARTING_STARS, type UserProfile } from '../lib/storage';
 import {
+  BASKETBALL_POINTS_PER_STAR,
   BREAKOUT_POINTS_PER_STAR,
   EMPTY_MINIGAME_STATS,
   FLAPPY_PB_BONUS_STARS,
@@ -35,6 +36,7 @@ import {
 } from '../lib/minigames';
 import { updateOwnPresenceActivity } from '../lib/servers';
 import { GeometryDashGame } from './GeometryDashGame';
+import { BasketballGame } from './BasketballGame';
 import { FlappyBirdGame } from './FlappyBirdGame';
 import { SnakeGame } from './SnakeGame';
 import { PacManGame } from './PacManGame';
@@ -111,14 +113,22 @@ export function MinigamesHubView({
         setStats(res.stats);
       }
 
-      if (res.ok && res.user && res.starsEarned > 0) {
+      if (res.ok && res.user) {
         onUserUpdated(res.user);
-        setBannerMsg({
-          text:
-            res.newBestBonus > 0
-              ? `New personal best! Earned +${res.starsEarned.toLocaleString()} Stars (+${res.newBestBonus} PB bonus).`
-              : `Run complete — earned +${res.starsEarned.toLocaleString()} Stars.`,
-        });
+        const xpNote = res.xpEarned ? ` · +${res.xpEarned} XP` : '';
+        const lvlNote = res.leveledUp ? ` · Level Up! Lv ${res.newLevel}` : '';
+        if (res.starsEarned > 0) {
+          setBannerMsg({
+            text:
+              res.newBestBonus > 0
+                ? `New personal best! Earned +${res.starsEarned.toLocaleString()} Stars (+${res.newBestBonus} PB)${xpNote}${lvlNote}`
+                : `Run complete — earned +${res.starsEarned.toLocaleString()} Stars${xpNote}${lvlNote}`,
+          });
+        } else if (res.xpEarned) {
+          setBannerMsg({
+            text: `Run complete — earned +${res.xpEarned} XP${lvlNote}`,
+          });
+        }
       } else if (!res.ok && res.error) {
         setBannerMsg({ text: res.error, isError: true });
       }
@@ -140,7 +150,7 @@ export function MinigamesHubView({
             Minigames Arcade
           </h1>
           <p className="text-xs sm:text-sm text-white/60">
-            Play 10 classic 1:1 arcade &amp; puzzle replicas to earn Stars · Total
+            Play 11 arcade &amp; puzzle games to earn Stars and XP · Total
             earned:{' '}
             <span className="text-amber-200 font-semibold tabular-nums">
               {stats.totalStarsEarned.toLocaleString()}
@@ -216,6 +226,35 @@ export function MinigamesHubView({
             </p>
           </div>
         </button>
+
+        {/* Basketball Shootout */}
+        <button
+          type="button"
+          onClick={() => setActiveGame('basketball')}
+          className={`rounded-2xl border p-3.5 text-left flex items-center gap-3 transition-all cursor-pointer ${
+            activeGame === 'basketball'
+              ? 'border-orange-400/50 bg-orange-500/[0.12] shadow-lg'
+              : 'border-white/12 bg-white/[0.03] hover:bg-white/[0.06] hover:border-white/25'
+          }`}
+        >
+          <div className="w-11 h-11 rounded-xl bg-orange-500/20 border border-orange-400/30 flex items-center justify-center shrink-0">
+            <span className="w-6 h-6 rounded-full bg-gradient-to-br from-orange-400 to-orange-700 border border-orange-950 block" />
+          </div>
+          <div className="min-w-0 flex-1 space-y-0.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-sm font-bold text-white truncate">
+                Basketball
+              </span>
+              <span className="text-[11px] font-semibold text-amber-200 tabular-nums shrink-0">
+                Best {stats.basketballBestScore}
+              </span>
+            </div>
+            <p className="text-[11px] text-white/60 truncate">
+              +1 Star / {BASKETBALL_POINTS_PER_STAR} pts · Swishes &amp; streaks
+            </p>
+          </div>
+        </button>
+
         {/* Pac-Man */}
         <button
           type="button"
@@ -496,6 +535,15 @@ export function MinigamesHubView({
             muted={muted}
             onRunComplete={(score, runId, meta) =>
               handleRunComplete('geometrydash', score, runId, meta)
+            }
+          />
+        ) : activeGame === 'basketball' ? (
+          <BasketballGame
+            bestScore={stats.basketballBestScore}
+            bestStreak={stats.basketballBestStreak}
+            muted={muted}
+            onRunComplete={(score, runId, meta) =>
+              handleRunComplete('basketball', score, runId, meta)
             }
           />
         ) : activeGame === 'pacman' ? (
