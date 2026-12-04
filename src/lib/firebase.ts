@@ -68,6 +68,8 @@ const resolvedFirebaseConfig = {
   ...(resolvedDatabaseUrl ? { databaseURL: resolvedDatabaseUrl } : {}),
 };
 
+export const firebaseDatabaseUrl: string = resolvedDatabaseUrl;
+
 export const isFirebaseConfigured = Boolean(
   resolvedFirebaseConfig.apiKey && resolvedDatabaseUrl,
 );

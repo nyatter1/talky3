@@ -66,14 +66,12 @@ export default defineConfig(() => {
           // lazy chunks & fonts are cached automatically on first use via runtimeCaching.
           ignoreURLParametersMatching: [/^v$/],
           globPatterns: [
-            'index.html',
             'logo.png',
             'icons/*.png',
-            'assets/index-*.{js,css}',
             'assets/workbox-*.js',
           ],
           globIgnores: ['**/assets/aistudio/**'],
-          navigateFallbackDenylist: [/^\/api\//],
+          navigateFallback: null,
           maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
           runtimeCaching: [
             {
@@ -109,13 +107,27 @@ export default defineConfig(() => {
               },
             },
             {
+              urlPattern: ({request}) => request.mode === 'navigate',
+              handler: 'NetworkFirst',
+              options: {
+                cacheName: 'html-navigation-cache',
+                networkTimeoutSeconds: 4,
+                cacheableResponse: {
+                  statuses: [200],
+                },
+              },
+            },
+            {
               urlPattern: /\/assets\/.*\.(js|css)$/i,
-              handler: 'StaleWhileRevalidate',
+              handler: 'CacheFirst',
               options: {
                 cacheName: 'app-chunks-cache',
                 expiration: {
                   maxEntries: 64,
                   maxAgeSeconds: 60 * 60 * 24 * 30,
+                },
+                cacheableResponse: {
+                  statuses: [200],
                 },
               },
             },
@@ -193,8 +205,7 @@ export default defineConfig(() => {
           ],
         },
         devOptions: {
-          enabled: true,
-          type: 'module',
+          enabled: false,
         },
       }),
       // Copies src/assets into dist/ so root-relative URLs like

@@ -17,7 +17,7 @@ import {
   type Query,
   type QueryConstraint,
 } from 'firebase/database';
-import { isFirebaseConfigured, rtdb } from './firebase';
+import { firebaseDatabaseUrl, isFirebaseConfigured, rtdb } from './firebase';
 
 const LOCAL_RTDB_STORAGE_KEY = 'talky_v3_local_rtdb_v1';
 
@@ -81,6 +81,83 @@ function extractFirebaseRefPath(target: RtdbRef | RtdbQuery): string | null {
     }
   }
   return null;
+}
+
+function buildRtdbRestUrl(path: string): string {
+  const base = firebaseDatabaseUrl.replace(/\/+$/, '');
+  const clean = normalizeFirebasePath(path);
+  if (!clean) {
+    return `${base}/.json`;
+  }
+  const encoded = clean
+    .split('/')
+    .map((seg) => encodeURIComponent(seg))
+    .join('/');
+  return `${base}/${encoded}.json`;
+}
+
+function makeRestSnapshot(val: unknown): LocalDataSnapshot {
+  const existsVal =
+    val !== undefined &&
+    val !== null &&
+    (typeof val !== 'object' || Object.keys(val as object).length > 0);
+  return {
+    exists: () => existsVal,
+    val: () => (existsVal ? val : null),
+  };
+}
+
+async function fetchRtdbRestJson(
+  path: string,
+  init?: RequestInit,
+  timeoutMs = 6000,
+): Promise<unknown> {
+  if (!firebaseDatabaseUrl) {
+    throw new Error('Firebase database URL is missing.');
+  }
+  const res = await fetch(buildRtdbRestUrl(path), {
+    ...init,
+    cache: 'no-store',
+    signal: AbortSignal.timeout(timeoutMs),
+  });
+  if (!res.ok) {
+    throw new Error(`Database request failed (${res.status}).`);
+  }
+  return res.json();
+}
+
+let preferRestUntil = 0;
+
+function withTimeoutFallback<T>(
+  promise: Promise<T>,
+  ms: number,
+  onFallback: () => Promise<T>,
+): Promise<T> {
+  let settled = false;
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      preferRestUntil = Date.now() + 60_000;
+      onFallback().then(resolve, reject);
+    }, ms);
+
+    promise.then(
+      (val) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        preferRestUntil = 0;
+        resolve(val);
+      },
+      (err) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        onFallback().then(resolve, () => reject(err));
+      },
+    );
+  });
 }
 
 type JsonTree = Record<string, unknown>;
@@ -443,7 +520,23 @@ export async function dbGet(target: RtdbRef | RtdbQuery): Promise<LocalDataSnaps
         return channel.latestSnap;
       }
     }
-    return fbGet(target as Query);
+    if (path !== null && firebaseDatabaseUrl) {
+      if (Date.now() < preferRestUntil) {
+        return makeRestSnapshot(await fetchRtdbRestJson(path));
+      }
+      return withTimeoutFallback<LocalDataSnapshot | DataSnapshot>(
+        fbGet(target as Query),
+        2200,
+        async () => makeRestSnapshot(await fetchRtdbRestJson(path)),
+      );
+    }
+    return withTimeoutFallback<LocalDataSnapshot | DataSnapshot>(
+      fbGet(target as Query),
+      5000,
+      async () => {
+        throw new Error('Timed out reading from database.');
+      },
+    );
   }
   return makeSnapshot(target as LocalRef | LocalQuery);
 }
@@ -451,7 +544,21 @@ export async function dbGet(target: RtdbRef | RtdbQuery): Promise<LocalDataSnaps
 export async function dbSet(target: RtdbRef, value: unknown): Promise<void> {
   if (isFirebaseConfigured) {
     const sanitized = sanitizeForFirebase(value);
-    await fbSet(target as DatabaseReference, sanitized === undefined ? null : sanitized);
+    const payload = sanitized === undefined ? null : sanitized;
+    const path = extractFirebaseRefPath(target);
+    const writePromise = fbSet(target as DatabaseReference, payload);
+    if (path !== null && firebaseDatabaseUrl) {
+      await withTimeoutFallback(writePromise, 3500, async () => {
+        const restPayload = resolveTimestamps(payload);
+        await fetchRtdbRestJson(path, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(restPayload === undefined ? null : restPayload),
+        });
+      });
+      return;
+    }
+    await writePromise;
     return;
   }
   const localTarget = target as LocalRef;
@@ -475,7 +582,20 @@ export async function dbUpdate(
       }
     }
     if (Object.keys(sanitizedUpdates).length === 0) return;
-    await fbUpdate(target as DatabaseReference, sanitizedUpdates);
+    const path = extractFirebaseRefPath(target);
+    const writePromise = fbUpdate(target as DatabaseReference, sanitizedUpdates);
+    if (path !== null && firebaseDatabaseUrl) {
+      await withTimeoutFallback(writePromise, 3500, async () => {
+        const restUpdates = resolveTimestamps(sanitizedUpdates);
+        await fetchRtdbRestJson(path, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(restUpdates),
+        });
+      });
+      return;
+    }
+    await writePromise;
     return;
   }
   const localTarget = target as LocalRef;
@@ -497,7 +617,15 @@ export async function dbUpdate(
 
 export async function dbRemove(target: RtdbRef): Promise<void> {
   if (isFirebaseConfigured) {
-    await fbRemove(target as DatabaseReference);
+    const path = extractFirebaseRefPath(target);
+    const removePromise = fbRemove(target as DatabaseReference);
+    if (path !== null && firebaseDatabaseUrl) {
+      await withTimeoutFallback(removePromise, 3500, async () => {
+        await fetchRtdbRestJson(path, { method: 'DELETE' });
+      });
+      return;
+    }
+    await removePromise;
     return;
   }
   const localTarget = target as LocalRef;
@@ -626,9 +754,37 @@ export function dbOnValue(
 
       if (!channel.unsub) {
         const activeChannel = channel;
-        activeChannel.unsub = fbOnValue(
+        let receivedInitialSocketSnap = false;
+        let restBootstrapTimer: number | null = null;
+
+        if (firebaseDatabaseUrl && typeof window !== 'undefined') {
+          const delayMs = Date.now() < preferRestUntil ? 200 : 1800;
+          restBootstrapTimer = window.setTimeout(() => {
+            restBootstrapTimer = null;
+            if (receivedInitialSocketSnap || activeChannel.callbacks.size === 0) return;
+            fetchRtdbRestJson(path)
+              .then((val) => {
+                if (receivedInitialSocketSnap || activeChannel.callbacks.size === 0) return;
+                const restSnap = makeRestSnapshot(val) as unknown as DataSnapshot;
+                activeChannel.latestSnap = restSnap;
+                for (const cb of Array.from(activeChannel.callbacks)) {
+                  cb(restSnap);
+                }
+              })
+              .catch(() => {
+                // Keep waiting for live socket listener
+              });
+          }, delayMs);
+        }
+
+        const rawUnsub = fbOnValue(
           target as Query,
           (snap) => {
+            receivedInitialSocketSnap = true;
+            if (restBootstrapTimer !== null) {
+              window.clearTimeout(restBootstrapTimer);
+              restBootstrapTimer = null;
+            }
             activeChannel.latestSnap = snap;
             for (const cb of Array.from(activeChannel.callbacks)) {
               cb(snap);
@@ -641,6 +797,14 @@ export function dbOnValue(
             }
           },
         );
+
+        activeChannel.unsub = () => {
+          if (restBootstrapTimer !== null) {
+            window.clearTimeout(restBootstrapTimer);
+            restBootstrapTimer = null;
+          }
+          rawUnsub();
+        };
       }
 
       return () => {
