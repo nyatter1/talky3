@@ -1,20 +1,35 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ChevronRight, Volume2, VolumeX } from 'lucide-react';
+import {
+  Bomb,
+  ChevronRight,
+  Grid2x2,
+  Type,
+  Volume2,
+  VolumeX,
+} from 'lucide-react';
 import { DEFAULT_STARTING_STARS, type UserProfile } from '../lib/storage';
 import {
   EMPTY_MINIGAME_STATS,
   FLAPPY_PB_BONUS_STARS,
   FLAPPY_STARS_PER_PIPE,
+  HANGMAN_WIN_BASE_STARS,
+  PACMAN_POINTS_PER_STAR,
   SNAKE_PB_BONUS_STARS,
   SNAKE_STARS_PER_APPLE,
+  TETRIS_POINTS_PER_STAR,
   recordMinigameRun,
   subscribeToUserMinigameStats,
   type MinigameId,
+  type MinigameRunMeta,
   type RecordMinigameRunResult,
   type UserMinigameStats,
 } from '../lib/minigames';
 import { FlappyBirdGame } from './FlappyBirdGame';
 import { SnakeGame } from './SnakeGame';
+import { PacManGame } from './PacManGame';
+import { HangmanGame } from './HangmanGame';
+import { TetrisGame } from './TetrisGame';
+import { MinesweeperGame } from './MinesweeperGame';
 
 interface MinigamesHubViewProps {
   user: UserProfile;
@@ -27,7 +42,7 @@ export function MinigamesHubView({
   onUserUpdated,
   onOpenStore,
 }: MinigamesHubViewProps) {
-  const [activeGame, setActiveGame] = useState<MinigameId>('flappybird');
+  const [activeGame, setActiveGame] = useState<MinigameId>('pacman');
   const [muted, setMuted] = useState(false);
   const [stats, setStats] = useState<UserMinigameStats>(EMPTY_MINIGAME_STATS);
   const [bannerMsg, setBannerMsg] = useState<{
@@ -55,12 +70,14 @@ export function MinigamesHubView({
       game: MinigameId,
       score: number,
       runId: string,
+      meta?: MinigameRunMeta,
     ): Promise<RecordMinigameRunResult | null> => {
       const res = await recordMinigameRun({
         actingUser: user,
         game,
         score,
         runId,
+        meta,
       });
 
       if (res.stats) {
@@ -96,7 +113,8 @@ export function MinigamesHubView({
             Minigames Arcade
           </h1>
           <p className="text-xs sm:text-sm text-white/60">
-            Play Flappy Bird and Snake to earn Stars · Total earned:{' '}
+            Play 1:1 classic arcade &amp; puzzle replicas to earn Stars · Total
+            earned:{' '}
             <span className="text-amber-200 font-semibold tabular-nums">
               {stats.totalStarsEarned.toLocaleString()}
             </span>
@@ -138,64 +156,176 @@ export function MinigamesHubView({
         </div>
       </div>
 
-      {/* Game Selector Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+      {/* 6 Classic Replicas Selector Grid (3x2) */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+        {/* Pac-Man */}
+        <button
+          type="button"
+          onClick={() => setActiveGame('pacman')}
+          className={`rounded-2xl border p-3.5 text-left flex items-center gap-3 transition-all cursor-pointer ${
+            activeGame === 'pacman'
+              ? 'border-white/40 bg-white/[0.09] shadow-lg'
+              : 'border-white/12 bg-white/[0.03] hover:bg-white/[0.06] hover:border-white/25'
+          }`}
+        >
+          <div className="w-11 h-11 rounded-xl bg-yellow-400/15 border border-white/12 flex items-center justify-center shrink-0">
+            <span
+              className="w-6 h-6 rounded-full bg-yellow-400 block"
+              style={{
+                clipPath:
+                  'polygon(100% 20%, 50% 50%, 100% 80%, 100% 100%, 0 100%, 0 0, 100% 0)',
+              }}
+            />
+          </div>
+          <div className="min-w-0 flex-1 space-y-0.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-sm font-bold text-white">Pac-Man</span>
+              <span className="text-[11px] font-semibold text-amber-200 tabular-nums">
+                Best {stats.pacmanBestScore.toLocaleString()}
+              </span>
+            </div>
+            <p className="text-[11px] text-white/60 truncate">
+              +1 Star per {PACMAN_POINTS_PER_STAR} pts · 28×31 arcade
+            </p>
+          </div>
+        </button>
+
+        {/* Hangman */}
+        <button
+          type="button"
+          onClick={() => setActiveGame('hangman')}
+          className={`rounded-2xl border p-3.5 text-left flex items-center gap-3 transition-all cursor-pointer ${
+            activeGame === 'hangman'
+              ? 'border-white/40 bg-white/[0.09] shadow-lg'
+              : 'border-white/12 bg-white/[0.03] hover:bg-white/[0.06] hover:border-white/25'
+          }`}
+        >
+          <div className="w-11 h-11 rounded-xl bg-violet-500/15 border border-white/12 flex items-center justify-center shrink-0">
+            <Type className="w-5 h-5 text-violet-300" />
+          </div>
+          <div className="min-w-0 flex-1 space-y-0.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-sm font-bold text-white">Hangman</span>
+              <span className="text-[11px] font-semibold text-amber-200 tabular-nums">
+                Streak {stats.hangmanBestStreak}
+              </span>
+            </div>
+            <p className="text-[11px] text-white/60 truncate">
+              +{HANGMAN_WIN_BASE_STARS}+ Stars per solve · 5 categories
+            </p>
+          </div>
+        </button>
+
+        {/* Tetris */}
+        <button
+          type="button"
+          onClick={() => setActiveGame('tetris')}
+          className={`rounded-2xl border p-3.5 text-left flex items-center gap-3 transition-all cursor-pointer ${
+            activeGame === 'tetris'
+              ? 'border-white/40 bg-white/[0.09] shadow-lg'
+              : 'border-white/12 bg-white/[0.03] hover:bg-white/[0.06] hover:border-white/25'
+          }`}
+        >
+          <div className="w-11 h-11 rounded-xl bg-cyan-500/15 border border-white/12 flex items-center justify-center shrink-0">
+            <Grid2x2 className="w-5 h-5 text-cyan-300" />
+          </div>
+          <div className="min-w-0 flex-1 space-y-0.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-sm font-bold text-white">Tetris</span>
+              <span className="text-[11px] font-semibold text-amber-200 tabular-nums">
+                Best {stats.tetrisBestScore.toLocaleString()}
+              </span>
+            </div>
+            <p className="text-[11px] text-white/60 truncate">
+              +1 Star per {TETRIS_POINTS_PER_STAR} pts · 7-bag SRS
+            </p>
+          </div>
+        </button>
+
+        {/* Minesweeper */}
+        <button
+          type="button"
+          onClick={() => setActiveGame('minesweeper')}
+          className={`rounded-2xl border p-3.5 text-left flex items-center gap-3 transition-all cursor-pointer ${
+            activeGame === 'minesweeper'
+              ? 'border-white/40 bg-white/[0.09] shadow-lg'
+              : 'border-white/12 bg-white/[0.03] hover:bg-white/[0.06] hover:border-white/25'
+          }`}
+        >
+          <div className="w-11 h-11 rounded-xl bg-rose-500/15 border border-white/12 flex items-center justify-center shrink-0">
+            <Bomb className="w-5 h-5 text-rose-300" />
+          </div>
+          <div className="min-w-0 flex-1 space-y-0.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-sm font-bold text-white">Minesweeper</span>
+              <span className="text-[11px] font-semibold text-amber-200 tabular-nums">
+                {stats.minesweeperWins} wins
+              </span>
+            </div>
+            <p className="text-[11px] text-white/60 truncate">
+              +25 to +120+ Stars per clear
+            </p>
+          </div>
+        </button>
+
+        {/* Flappy Bird */}
         <button
           type="button"
           onClick={() => setActiveGame('flappybird')}
-          className={`rounded-2xl border p-4 text-left flex items-center gap-3.5 transition-all cursor-pointer ${
+          className={`rounded-2xl border p-3.5 text-left flex items-center gap-3 transition-all cursor-pointer ${
             activeGame === 'flappybird'
               ? 'border-white/40 bg-white/[0.09] shadow-lg'
               : 'border-white/12 bg-white/[0.03] hover:bg-white/[0.06] hover:border-white/25'
           }`}
         >
-          <div className="w-12 h-12 rounded-xl bg-sky-500/15 border border-white/12 flex items-center justify-center shrink-0">
+          <div className="w-11 h-11 rounded-xl bg-sky-500/15 border border-white/12 flex items-center justify-center shrink-0">
             <img
               src="/games/flappybird/sprites/yellowbird-midflap.png"
               alt="Flappy Bird"
-              className="w-8 h-6 object-contain [image-rendering:pixelated]"
+              className="w-7 h-5 object-contain [image-rendering:pixelated]"
             />
           </div>
           <div className="min-w-0 flex-1 space-y-0.5">
             <div className="flex items-center justify-between gap-2">
               <span className="text-sm font-bold text-white">Flappy Bird</span>
-              <span className="text-xs font-semibold text-amber-200 tabular-nums">
+              <span className="text-[11px] font-semibold text-amber-200 tabular-nums">
                 Best {stats.flappyBestScore}
               </span>
             </div>
-            <p className="text-xs text-white/60">
+            <p className="text-[11px] text-white/60 truncate">
               +{FLAPPY_STARS_PER_PIPE} Stars per pipe · +{FLAPPY_PB_BONUS_STARS}{' '}
-              PB bonus
+              PB
             </p>
           </div>
         </button>
 
+        {/* Classic Snake */}
         <button
           type="button"
           onClick={() => setActiveGame('snake')}
-          className={`rounded-2xl border p-4 text-left flex items-center gap-3.5 transition-all cursor-pointer ${
+          className={`rounded-2xl border p-3.5 text-left flex items-center gap-3 transition-all cursor-pointer ${
             activeGame === 'snake'
               ? 'border-white/40 bg-white/[0.09] shadow-lg'
               : 'border-white/12 bg-white/[0.03] hover:bg-white/[0.06] hover:border-white/25'
           }`}
         >
-          <div className="w-12 h-12 rounded-xl bg-emerald-500/15 border border-white/12 flex items-center justify-center shrink-0">
+          <div className="w-11 h-11 rounded-xl bg-emerald-500/15 border border-white/12 flex items-center justify-center shrink-0">
             <img
               src="/games/snake/graphics/apple.png"
               alt="Snake"
-              className="w-7 h-7 object-contain"
+              className="w-6 h-6 object-contain"
             />
           </div>
           <div className="min-w-0 flex-1 space-y-0.5">
             <div className="flex items-center justify-between gap-2">
               <span className="text-sm font-bold text-white">Classic Snake</span>
-              <span className="text-xs font-semibold text-amber-200 tabular-nums">
+              <span className="text-[11px] font-semibold text-amber-200 tabular-nums">
                 Best {stats.snakeBestScore}
               </span>
             </div>
-            <p className="text-xs text-white/60">
+            <p className="text-[11px] text-white/60 truncate">
               +{SNAKE_STARS_PER_APPLE} Stars per apple · +{SNAKE_PB_BONUS_STARS}{' '}
-              PB bonus
+              PB
             </p>
           </div>
         </button>
@@ -222,7 +352,41 @@ export function MinigamesHubView({
 
       {/* Active Game Cabinet */}
       <div className="rounded-2xl border border-white/12 bg-white/[0.025] p-4 sm:p-6">
-        {activeGame === 'flappybird' ? (
+        {activeGame === 'pacman' ? (
+          <PacManGame
+            bestScore={stats.pacmanBestScore}
+            muted={muted}
+            onRunComplete={(score, runId) =>
+              handleRunComplete('pacman', score, runId)
+            }
+          />
+        ) : activeGame === 'hangman' ? (
+          <HangmanGame
+            bestStreak={stats.hangmanBestStreak}
+            totalWins={stats.hangmanWins}
+            muted={muted}
+            onRunComplete={(score, runId, meta) =>
+              handleRunComplete('hangman', score, runId, meta)
+            }
+          />
+        ) : activeGame === 'tetris' ? (
+          <TetrisGame
+            bestScore={stats.tetrisBestScore}
+            muted={muted}
+            onRunComplete={(score, runId) =>
+              handleRunComplete('tetris', score, runId)
+            }
+          />
+        ) : activeGame === 'minesweeper' ? (
+          <MinesweeperGame
+            totalWins={stats.minesweeperWins}
+            bestTimeSec={stats.minesweeperBestTimeSec}
+            muted={muted}
+            onRunComplete={(score, runId, meta) =>
+              handleRunComplete('minesweeper', score, runId, meta)
+            }
+          />
+        ) : activeGame === 'flappybird' ? (
           <FlappyBirdGame
             bestScore={stats.flappyBestScore}
             muted={muted}

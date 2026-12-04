@@ -6,7 +6,13 @@ import {
   type UserProfile,
 } from './storage';
 
-export type MinigameId = 'flappybird' | 'snake';
+export type MinigameId =
+  | 'flappybird'
+  | 'snake'
+  | 'pacman'
+  | 'hangman'
+  | 'tetris'
+  | 'minesweeper';
 
 export interface UserMinigameStats {
   flappyBestScore: number;
@@ -15,6 +21,20 @@ export interface UserMinigameStats {
   snakeBestScore: number;
   snakeRuns: number;
   snakeStarsEarned: number;
+  pacmanBestScore: number;
+  pacmanRuns: number;
+  pacmanStarsEarned: number;
+  hangmanWins: number;
+  hangmanBestStreak: number;
+  hangmanRuns: number;
+  hangmanStarsEarned: number;
+  tetrisBestScore: number;
+  tetrisRuns: number;
+  tetrisStarsEarned: number;
+  minesweeperWins: number;
+  minesweeperBestTimeSec: number;
+  minesweeperRuns: number;
+  minesweeperStarsEarned: number;
   totalStarsEarned: number;
   lastPlayedAt: number;
 }
@@ -26,6 +46,20 @@ export const EMPTY_MINIGAME_STATS: UserMinigameStats = {
   snakeBestScore: 0,
   snakeRuns: 0,
   snakeStarsEarned: 0,
+  pacmanBestScore: 0,
+  pacmanRuns: 0,
+  pacmanStarsEarned: 0,
+  hangmanWins: 0,
+  hangmanBestStreak: 0,
+  hangmanRuns: 0,
+  hangmanStarsEarned: 0,
+  tetrisBestScore: 0,
+  tetrisRuns: 0,
+  tetrisStarsEarned: 0,
+  minesweeperWins: 0,
+  minesweeperBestTimeSec: 0,
+  minesweeperRuns: 0,
+  minesweeperStarsEarned: 0,
   totalStarsEarned: 0,
   lastPlayedAt: 0,
 };
@@ -37,6 +71,19 @@ export const FLAPPY_PB_MIN_SCORE = 3;
 export const SNAKE_STARS_PER_APPLE = 3;
 export const SNAKE_PB_BONUS_STARS = 15;
 export const SNAKE_PB_MIN_SCORE = 5;
+
+export const PACMAN_POINTS_PER_STAR = 100;
+export const PACMAN_PB_BONUS_STARS = 25;
+export const PACMAN_PB_MIN_SCORE = 500;
+
+export const HANGMAN_WIN_BASE_STARS = 14;
+export const HANGMAN_PB_BONUS_STARS = 15;
+
+export const TETRIS_POINTS_PER_STAR = 200;
+export const TETRIS_PB_BONUS_STARS = 20;
+export const TETRIS_PB_MIN_SCORE = 400;
+
+export const MINESWEEPER_PB_BONUS_STARS = 15;
 
 export const MAX_STARS_PER_RUN = 1000;
 
@@ -60,10 +107,24 @@ export function normalizeMinigameStats(raw: unknown): UserMinigameStats {
   const obj = raw as Partial<UserMinigameStats>;
   const flappyStarsEarned = clampNonNegativeInt(obj.flappyStarsEarned);
   const snakeStarsEarned = clampNonNegativeInt(obj.snakeStarsEarned);
+  const pacmanStarsEarned = clampNonNegativeInt(obj.pacmanStarsEarned);
+  const hangmanStarsEarned = clampNonNegativeInt(obj.hangmanStarsEarned);
+  const tetrisStarsEarned = clampNonNegativeInt(obj.tetrisStarsEarned);
+  const minesweeperStarsEarned = clampNonNegativeInt(obj.minesweeperStarsEarned);
+
+  const summedStars =
+    flappyStarsEarned +
+    snakeStarsEarned +
+    pacmanStarsEarned +
+    hangmanStarsEarned +
+    tetrisStarsEarned +
+    minesweeperStarsEarned;
+
   const totalStarsEarned = Math.max(
     clampNonNegativeInt(obj.totalStarsEarned),
-    flappyStarsEarned + snakeStarsEarned,
+    summedStars,
   );
+
   return {
     flappyBestScore: clampNonNegativeInt(obj.flappyBestScore),
     flappyRuns: clampNonNegativeInt(obj.flappyRuns),
@@ -71,6 +132,20 @@ export function normalizeMinigameStats(raw: unknown): UserMinigameStats {
     snakeBestScore: clampNonNegativeInt(obj.snakeBestScore),
     snakeRuns: clampNonNegativeInt(obj.snakeRuns),
     snakeStarsEarned,
+    pacmanBestScore: clampNonNegativeInt(obj.pacmanBestScore),
+    pacmanRuns: clampNonNegativeInt(obj.pacmanRuns),
+    pacmanStarsEarned,
+    hangmanWins: clampNonNegativeInt(obj.hangmanWins),
+    hangmanBestStreak: clampNonNegativeInt(obj.hangmanBestStreak),
+    hangmanRuns: clampNonNegativeInt(obj.hangmanRuns),
+    hangmanStarsEarned,
+    tetrisBestScore: clampNonNegativeInt(obj.tetrisBestScore),
+    tetrisRuns: clampNonNegativeInt(obj.tetrisRuns),
+    tetrisStarsEarned,
+    minesweeperWins: clampNonNegativeInt(obj.minesweeperWins),
+    minesweeperBestTimeSec: clampNonNegativeInt(obj.minesweeperBestTimeSec),
+    minesweeperRuns: clampNonNegativeInt(obj.minesweeperRuns),
+    minesweeperStarsEarned,
     totalStarsEarned,
     lastPlayedAt: clampNonNegativeInt(obj.lastPlayedAt),
   };
@@ -87,12 +162,7 @@ export function calculateFlappyStars(
   const newBestBonus =
     isNewBest && score >= FLAPPY_PB_MIN_SCORE ? FLAPPY_PB_BONUS_STARS : 0;
   const starsEarned = Math.min(MAX_STARS_PER_RUN, baseStars + newBestBonus);
-  return {
-    baseStars,
-    newBestBonus,
-    starsEarned,
-    isNewBest,
-  };
+  return { baseStars, newBestBonus, starsEarned, isNewBest };
 }
 
 export function calculateSnakeStars(
@@ -106,22 +176,92 @@ export function calculateSnakeStars(
   const newBestBonus =
     isNewBest && score >= SNAKE_PB_MIN_SCORE ? SNAKE_PB_BONUS_STARS : 0;
   const starsEarned = Math.min(MAX_STARS_PER_RUN, baseStars + newBestBonus);
-  return {
-    baseStars,
-    newBestBonus,
-    starsEarned,
-    isNewBest,
-  };
+  return { baseStars, newBestBonus, starsEarned, isNewBest };
 }
 
-export function calculateMinigameStars(
-  game: MinigameId,
-  score: number,
+export function calculatePacmanStars(
+  rawScore: number,
   previousBest: number,
 ): StarBreakdown {
-  return game === 'flappybird'
-    ? calculateFlappyStars(score, previousBest)
-    : calculateSnakeStars(score, previousBest);
+  const score = Math.max(0, Math.floor(rawScore));
+  const best = Math.max(0, Math.floor(previousBest));
+  const baseStars = Math.floor(score / PACMAN_POINTS_PER_STAR);
+  const isNewBest = score > best;
+  const newBestBonus =
+    isNewBest && score >= PACMAN_PB_MIN_SCORE ? PACMAN_PB_BONUS_STARS : 0;
+  const starsEarned = Math.min(MAX_STARS_PER_RUN, baseStars + newBestBonus);
+  return { baseStars, newBestBonus, starsEarned, isNewBest };
+}
+
+export function calculateTetrisStars(
+  rawScore: number,
+  previousBest: number,
+): StarBreakdown {
+  const score = Math.max(0, Math.floor(rawScore));
+  const best = Math.max(0, Math.floor(previousBest));
+  const baseStars = Math.floor(score / TETRIS_POINTS_PER_STAR);
+  const isNewBest = score > best;
+  const newBestBonus =
+    isNewBest && score >= TETRIS_PB_MIN_SCORE ? TETRIS_PB_BONUS_STARS : 0;
+  const starsEarned = Math.min(MAX_STARS_PER_RUN, baseStars + newBestBonus);
+  return { baseStars, newBestBonus, starsEarned, isNewBest };
+}
+
+/**
+ * For Hangman, `score` represents points/stars value from round (e.g. win + lives left bonus)
+ * OR direct star-equivalent score passed via meta.
+ * When `won` is false, baseStars = 0.
+ */
+export function calculateHangmanStars(
+  won: boolean,
+  livesRemaining: number,
+  currentStreak: number,
+  previousBestStreak: number,
+): StarBreakdown {
+  if (!won) {
+    return {
+      baseStars: 0,
+      newBestBonus: 0,
+      starsEarned: 0,
+      isNewBest: false,
+    };
+  }
+  const cleanLives = Math.max(0, Math.min(6, Math.floor(livesRemaining)));
+  const cleanStreak = Math.max(1, Math.floor(currentStreak));
+  const baseStars =
+    HANGMAN_WIN_BASE_STARS + cleanLives * 2 + Math.min(25, (cleanStreak - 1) * 4);
+  const isNewBest = cleanStreak > previousBestStreak;
+  const newBestBonus =
+    isNewBest && cleanStreak >= 2 ? HANGMAN_PB_BONUS_STARS : 0;
+  const starsEarned = Math.min(MAX_STARS_PER_RUN, baseStars + newBestBonus);
+  return { baseStars, newBestBonus, starsEarned, isNewBest };
+}
+
+export function calculateMinesweeperStars(
+  won: boolean,
+  difficulty: 'beginner' | 'intermediate' | 'expert',
+  elapsedSec: number,
+  previousBestSec: number,
+): StarBreakdown {
+  if (!won) {
+    return {
+      baseStars: 0,
+      newBestBonus: 0,
+      starsEarned: 0,
+      isNewBest: false,
+    };
+  }
+  const baseByDiff =
+    difficulty === 'expert' ? 120 : difficulty === 'intermediate' ? 60 : 25;
+  const parTime =
+    difficulty === 'expert' ? 240 : difficulty === 'intermediate' ? 120 : 45;
+  const speedBonus = Math.max(0, Math.min(25, Math.floor((parTime - elapsedSec) / 4)));
+  const baseStars = baseByDiff + speedBonus;
+  const isNewBest =
+    elapsedSec > 0 && (previousBestSec === 0 || elapsedSec < previousBestSec);
+  const newBestBonus = isNewBest ? MINESWEEPER_PB_BONUS_STARS : 0;
+  const starsEarned = Math.min(MAX_STARS_PER_RUN, baseStars + newBestBonus);
+  return { baseStars, newBestBonus, starsEarned, isNewBest };
 }
 
 export async function fetchUserMinigameStats(
@@ -157,11 +297,20 @@ export function subscribeToUserMinigameStats(
 
 const submittedRunIds = new Set<string>();
 
+export interface MinigameRunMeta {
+  won?: boolean;
+  livesRemaining?: number;
+  streak?: number;
+  difficulty?: 'beginner' | 'intermediate' | 'expert';
+  elapsedSec?: number;
+}
+
 export interface RecordMinigameRunParams {
   actingUser: UserProfile;
   game: MinigameId;
   score: number;
   runId: string;
+  meta?: MinigameRunMeta;
 }
 
 export interface RecordMinigameRunResult {
@@ -182,6 +331,7 @@ export async function recordMinigameRun({
   game,
   score,
   runId,
+  meta,
 }: RecordMinigameRunParams): Promise<RecordMinigameRunResult> {
   const cleanScore = Math.max(0, Math.floor(score));
 
@@ -232,12 +382,10 @@ export async function recordMinigameRun({
       dbRef(`minigames/stats/${actingUser.id}`),
       (raw) => {
         const curr = normalizeMinigameStats(raw);
-        const prevBest =
-          game === 'flappybird' ? curr.flappyBestScore : curr.snakeBestScore;
-        const breakdown = calculateMinigameStars(game, cleanScore, prevBest);
-        computedBreakdown = breakdown;
 
         if (game === 'flappybird') {
+          const breakdown = calculateFlappyStars(cleanScore, curr.flappyBestScore);
+          computedBreakdown = breakdown;
           nextStats = {
             ...curr,
             flappyBestScore: Math.max(curr.flappyBestScore, cleanScore),
@@ -246,7 +394,9 @@ export async function recordMinigameRun({
             totalStarsEarned: curr.totalStarsEarned + breakdown.starsEarned,
             lastPlayedAt: now,
           };
-        } else {
+        } else if (game === 'snake') {
+          const breakdown = calculateSnakeStars(cleanScore, curr.snakeBestScore);
+          computedBreakdown = breakdown;
           nextStats = {
             ...curr,
             snakeBestScore: Math.max(curr.snakeBestScore, cleanScore),
@@ -255,7 +405,76 @@ export async function recordMinigameRun({
             totalStarsEarned: curr.totalStarsEarned + breakdown.starsEarned,
             lastPlayedAt: now,
           };
+        } else if (game === 'pacman') {
+          const breakdown = calculatePacmanStars(cleanScore, curr.pacmanBestScore);
+          computedBreakdown = breakdown;
+          nextStats = {
+            ...curr,
+            pacmanBestScore: Math.max(curr.pacmanBestScore, cleanScore),
+            pacmanRuns: curr.pacmanRuns + 1,
+            pacmanStarsEarned: curr.pacmanStarsEarned + breakdown.starsEarned,
+            totalStarsEarned: curr.totalStarsEarned + breakdown.starsEarned,
+            lastPlayedAt: now,
+          };
+        } else if (game === 'tetris') {
+          const breakdown = calculateTetrisStars(cleanScore, curr.tetrisBestScore);
+          computedBreakdown = breakdown;
+          nextStats = {
+            ...curr,
+            tetrisBestScore: Math.max(curr.tetrisBestScore, cleanScore),
+            tetrisRuns: curr.tetrisRuns + 1,
+            tetrisStarsEarned: curr.tetrisStarsEarned + breakdown.starsEarned,
+            totalStarsEarned: curr.totalStarsEarned + breakdown.starsEarned,
+            lastPlayedAt: now,
+          };
+        } else if (game === 'hangman') {
+          const won = Boolean(meta?.won);
+          const streak = won ? Math.max(1, meta?.streak ?? 1) : 0;
+          const breakdown = calculateHangmanStars(
+            won,
+            meta?.livesRemaining ?? 0,
+            streak,
+            curr.hangmanBestStreak,
+          );
+          computedBreakdown = breakdown;
+          nextStats = {
+            ...curr,
+            hangmanWins: curr.hangmanWins + (won ? 1 : 0),
+            hangmanBestStreak: Math.max(curr.hangmanBestStreak, streak),
+            hangmanRuns: curr.hangmanRuns + 1,
+            hangmanStarsEarned: curr.hangmanStarsEarned + breakdown.starsEarned,
+            totalStarsEarned: curr.totalStarsEarned + breakdown.starsEarned,
+            lastPlayedAt: now,
+          };
+        } else {
+          // Minesweeper
+          const won = Boolean(meta?.won);
+          const diff = meta?.difficulty ?? 'beginner';
+          const elapsedSec = Math.max(1, Math.floor(meta?.elapsedSec ?? cleanScore));
+          const breakdown = calculateMinesweeperStars(
+            won,
+            diff,
+            elapsedSec,
+            curr.minesweeperBestTimeSec,
+          );
+          computedBreakdown = breakdown;
+          const nextBestTime = won
+            ? curr.minesweeperBestTimeSec === 0
+              ? elapsedSec
+              : Math.min(curr.minesweeperBestTimeSec, elapsedSec)
+            : curr.minesweeperBestTimeSec;
+          nextStats = {
+            ...curr,
+            minesweeperWins: curr.minesweeperWins + (won ? 1 : 0),
+            minesweeperBestTimeSec: nextBestTime,
+            minesweeperRuns: curr.minesweeperRuns + 1,
+            minesweeperStarsEarned:
+              curr.minesweeperStarsEarned + breakdown.starsEarned,
+            totalStarsEarned: curr.totalStarsEarned + breakdown.starsEarned,
+            lastPlayedAt: now,
+          };
         }
+
         return nextStats;
       },
     );
@@ -267,7 +486,15 @@ export async function recordMinigameRun({
     const updatedBestScore =
       game === 'flappybird'
         ? nextStats.flappyBestScore
-        : nextStats.snakeBestScore;
+        : game === 'snake'
+          ? nextStats.snakeBestScore
+          : game === 'pacman'
+            ? nextStats.pacmanBestScore
+            : game === 'tetris'
+              ? nextStats.tetrisBestScore
+              : game === 'hangman'
+                ? nextStats.hangmanBestStreak
+                : nextStats.minesweeperBestTimeSec;
 
     if (computedBreakdown.starsEarned <= 0) {
       return {
