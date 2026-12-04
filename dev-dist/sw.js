@@ -67,7 +67,7 @@ if (!self.define) {
     });
   };
 }
-define(['./workbox-02894ca7'], (function (workbox) { 'use strict';
+define(['./workbox-7b6a58a6'], (function (workbox) { 'use strict';
 
   self.skipWaiting();
   workbox.clientsClaim();
@@ -78,7 +78,7 @@ define(['./workbox-02894ca7'], (function (workbox) { 'use strict';
    */
   workbox.precacheAndRoute([{
     "url": "index.html",
-    "revision": "0.j42pnaf27q"
+    "revision": "0.fcr58lunf6g"
   }], {
     "ignoreURLParametersMatching": [/^v$/]
   });
@@ -87,12 +87,48 @@ define(['./workbox-02894ca7'], (function (workbox) { 'use strict';
     allowlist: [/^\/$/],
     denylist: [/^\/api\//]
   }));
+  workbox.registerRoute(/^\/api\/(?:proxy-image|minecraft\/icon).*/i, new workbox.CacheFirst({
+    "cacheName": "proxied-media-cache",
+    plugins: [new workbox.ExpirationPlugin({
+      maxEntries: 250,
+      maxAgeSeconds: 1209600
+    }), new workbox.CacheableResponsePlugin({
+      statuses: [200]
+    })]
+  }), 'GET');
   workbox.registerRoute(/^\/api\/.*/i, new workbox.NetworkOnly(), 'GET');
+  workbox.registerRoute(/^\/games\/.*/i, new workbox.CacheFirst({
+    "cacheName": "minigames-assets-cache",
+    plugins: [new workbox.ExpirationPlugin({
+      maxEntries: 140,
+      maxAgeSeconds: 2592000
+    }), new workbox.CacheableResponsePlugin({
+      statuses: [200]
+    })]
+  }), 'GET');
   workbox.registerRoute(/\/assets\/.*\.(js|css)$/i, new workbox.StaleWhileRevalidate({
     "cacheName": "app-chunks-cache",
     plugins: [new workbox.ExpirationPlugin({
       maxEntries: 64,
       maxAgeSeconds: 2592000
+    })]
+  }), 'GET');
+  workbox.registerRoute(/^https:\/\/res\.cloudinary\.com\/.*/i, new workbox.CacheFirst({
+    "cacheName": "cloudinary-media-cache",
+    plugins: [new workbox.ExpirationPlugin({
+      maxEntries: 320,
+      maxAgeSeconds: 2592000
+    }), new workbox.CacheableResponsePlugin({
+      statuses: [0, 200]
+    })]
+  }), 'GET');
+  workbox.registerRoute(/^https:\/\/cdn\.discordapp\.com\/.*/i, new workbox.CacheFirst({
+    "cacheName": "discord-collectibles-cache",
+    plugins: [new workbox.ExpirationPlugin({
+      maxEntries: 240,
+      maxAgeSeconds: 2592000
+    }), new workbox.CacheableResponsePlugin({
+      statuses: [0, 200]
     })]
   }), 'GET');
   workbox.registerRoute(/^https:\/\/(?:cdn\.jsdelivr\.net\/gh\/jdecked\/twemoji|cdnjs\.cloudflare\.com\/ajax\/libs\/twemoji)\/.*/i, new workbox.CacheFirst({

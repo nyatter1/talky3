@@ -20,10 +20,21 @@ const optionalAppletConfigModules = import.meta.glob<{ default?: OptionalFirebas
 const optionalAppletConfig: OptionalFirebaseAppletConfig =
   Object.values(optionalAppletConfigModules)[0]?.default ?? {};
 
+const DEFAULT_PUBLIC_FIREBASE_CONFIG: Required<OptionalFirebaseAppletConfig> = {
+  apiKey: 'AIzaSyBRHvPZfdnWJRqB91eXvJsF0d02qRlV2BY',
+  authDomain: 'yapperv3.firebaseapp.com',
+  databaseURL: 'https://yapperv3-default-rtdb.firebaseio.com',
+  projectId: 'yapperv3',
+  storageBucket: 'yapperv3.firebasestorage.app',
+  messagingSenderId: '873974642176',
+  appId: '1:873974642176:web:1db337d7f5c3acf3768ae5',
+  measurementId: 'G-6KQ3CB849J',
+};
+
 function readPublicEnv(
   key: string,
   configField: keyof OptionalFirebaseAppletConfig,
-  fallback = '',
+  fallback = DEFAULT_PUBLIC_FIREBASE_CONFIG[configField],
 ): string {
   const viteVal = (import.meta.env as Record<string, string | undefined>)[key];
   const runtimeVal =

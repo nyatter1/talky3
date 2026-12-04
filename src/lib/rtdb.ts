@@ -31,17 +31,37 @@ interface SharedFirebaseChannel {
 }
 
 const sharedFirebaseChannels = new Map<string, SharedFirebaseChannel>();
+const firebaseRefPaths = new WeakMap<object, string>();
+
+function normalizeFirebasePath(path = ''): string {
+  return path.split('/').filter(Boolean).join('/');
+}
 
 function extractFirebaseRefPath(target: RtdbRef | RtdbQuery): string | null {
   if (!target || typeof target !== 'object') return null;
   if ('__localRef' in target || '__localQuery' in target) return null;
-  // Query objects have `_queryParams` or lack direct single-path semantics; DatabaseReference exposes `key` & `parent` & `root`
+  const tracked = firebaseRefPaths.get(target);
+  if (tracked !== undefined) return tracked;
+
   const maybeAny = target as unknown as {
-    _queryParams?: unknown;
+    _queryParams?: {
+      isDefault?: () => boolean;
+      limitSet_?: boolean;
+      startSet_?: boolean;
+      endSet_?: boolean;
+    };
+    _orderByCalled?: boolean;
     _path?: { pieces_?: string[] };
     toString?: () => string;
   };
-  if (maybeAny._queryParams !== undefined) return null;
+  const qp = maybeAny._queryParams;
+  if (qp) {
+    if (typeof qp.isDefault === 'function') {
+      if (!qp.isDefault()) return null;
+    } else if (qp.limitSet_ || qp.startSet_ || qp.endSet_ || maybeAny._orderByCalled) {
+      return null;
+    }
+  }
   if (Array.isArray(maybeAny._path?.pieces_)) {
     return maybeAny._path.pieces_.join('/');
   }
@@ -401,7 +421,9 @@ if (typeof window !== 'undefined') {
 
 export function dbRef(path = ''): RtdbRef {
   if (isFirebaseConfigured && rtdb) {
-    return path ? fbRef(rtdb, path) : fbRef(rtdb);
+    const refObj = path ? fbRef(rtdb, path) : fbRef(rtdb);
+    firebaseRefPaths.set(refObj, normalizeFirebasePath(path));
+    return refObj;
   }
   const segments = splitPath(path);
   return {
