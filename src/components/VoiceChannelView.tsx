@@ -45,6 +45,7 @@ import { AvatarMedia } from './ProfileMedia';
 import { VerifiedBadgeInline } from './BadgeStrip';
 import { ChannelChatView } from './ChannelChatView';
 import { VoiceSoundboardPanel } from './VoiceSoundboardPanel';
+import { getServerBoostPerks } from '../lib/serverBoosts';
 import type { ContextMenuState } from './ContextMenu';
 
 interface VoiceChannelViewProps {
@@ -1152,12 +1153,20 @@ export function VoiceChannelView({
                 </div>
 
                 {/* Voice Soundboard */}
-                <VoiceSoundboardPanel
-                  serverId={server.id}
-                  channelId={channel.id}
-                  user={user}
-                  deafened={voice.deafened}
-                />
+                {(() => {
+                  const boostPerks = getServerBoostPerks(server);
+                  return (
+                    <VoiceSoundboardPanel
+                      serverId={server.id}
+                      channelId={channel.id}
+                      user={user}
+                      deafened={voice.deafened}
+                      boostLevel={boostPerks.level}
+                      soundboardCount={boostPerks.soundboardCount}
+                      cooldownMs={boostPerks.soundboardCooldownMs}
+                    />
+                  );
+                })()}
               </div>
 
               <button

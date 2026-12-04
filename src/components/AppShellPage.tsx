@@ -52,6 +52,7 @@ import {
   Users,
   Volume2,
   X,
+  Zap,
 } from 'lucide-react';
 import { useSnowMode, type SnowMode } from '../lib/snowfall';
 import {
@@ -165,6 +166,8 @@ import {
 import {
   GuildTagInline,
   RankBadgeInline,
+  ServerBoostBadgeInline,
+  ServerBoosterBadgeInline,
   UserBadgesInline,
   VerifiedBadgeInline,
 } from './BadgeStrip';
@@ -255,6 +258,14 @@ import {
   showPwaOrDesktopNotification,
 } from '../lib/notifications';
 import { subscribeToStarTipInbox, type StarTipInboxEntry } from '../lib/starTips';
+import {
+  getServerBoostCount,
+  getServerBoostPerks,
+  getUserServerBoostCount,
+  MAX_SERVER_BOOSTS,
+  userHasBoostedServer,
+} from '../lib/serverBoosts';
+import { ServerBoostModal } from './ServerBoostModal';
 
 interface AppShellPageProps {
   user: UserProfile;
@@ -270,6 +281,7 @@ interface AppShellPageProps {
   onUserUpdated?: (updated: UserProfile) => void;
   onSelectChannel?: (channelId: string | null) => void;
   onSelectServer: (serverId: string) => void;
+  onServerUpdated?: (server: ServerProfile) => void;
   onServerCreated: (server: ServerProfile) => void;
   onSwitchAccount: (userId: string) => void;
   onAccountAdded: (user: UserProfile) => void;
@@ -286,6 +298,7 @@ const MemberRow = memo(function MemberRow({
   member,
   status,
   activity,
+  boostCount = 0,
   isSelected,
   isOfflineGroup = false,
   onSelect,
@@ -296,6 +309,7 @@ const MemberRow = memo(function MemberRow({
   customStatusText?: string;
   customStatusEmoji?: string | null;
   activity?: PresenceActivity | null;
+  boostCount?: number;
   isOwner?: boolean;
   isSelected: boolean;
   isOfflineGroup?: boolean;
@@ -360,18 +374,23 @@ const MemberRow = memo(function MemberRow({
         />
       </div>
       <div className="relative z-10 min-w-0 flex-1">
-        <span
-          className={`block text-sm font-medium ${
-            memberNameplate
-              ? 'text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.9)]'
-              : isOfflineGroup
-                ? 'text-white/85'
-                : 'text-white/95'
-          } truncate min-w-0 ${memberNamePres.className}`}
-          style={memberNamePres.style}
-        >
-          {member.displayName || member.username}
-        </span>
+        <div className="flex items-center gap-1.5 min-w-0">
+          <span
+            className={`block text-sm font-medium ${
+              memberNameplate
+                ? 'text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.9)]'
+                : isOfflineGroup
+                  ? 'text-white/85'
+                  : 'text-white/95'
+            } truncate min-w-0 ${memberNamePres.className}`}
+            style={memberNamePres.style}
+          >
+            {member.displayName || member.username}
+          </span>
+          {boostCount > 0 && (
+            <ServerBoosterBadgeInline boosts={boostCount} compact />
+          )}
+        </div>
         {activity && !isOfflineGroup && (
           <p className="text-[11px] text-emerald-300/90 leading-tight truncate flex items-center gap-1">
             <Gamepad2 className="w-3 h-3 shrink-0" />
@@ -556,6 +575,7 @@ export function AppShellPage({
   onUserUpdated,
   onSelectChannel,
   onSelectServer,
+  onServerUpdated,
   onServerCreated,
   onSwitchAccount,
   onAccountAdded,
@@ -574,6 +594,7 @@ export function AppShellPage({
   const [serverMenuOpen, setServerMenuOpen] = useState(false);
   const [mobileEditChannels, setMobileEditChannels] = useState(false);
   const [createServerOpen, setCreateServerOpen] = useState(false);
+  const [boostModalServerId, setBoostModalServerId] = useState<string | null>(null);
   const [accountSwitcherOpen, setAccountSwitcherOpen] = useState(false);
   const [recap2026Open, setRecap2026Open] = useState(false);
   const [installModalOpen, setInstallModalOpen] = useState(false);
@@ -2540,9 +2561,19 @@ export function AppShellPage({
         }),
     });
 
-    if (canOpenSettings || isTargetOwner || canCreateCh) {
-      items.push({ type: 'separator', id: 'sep-srv-manage' });
-    }
+    items.push({ type: 'separator', id: 'sep-srv-manage' });
+
+    items.push({
+      type: 'item',
+      id: 'srv-boost',
+      label: 'Boost Server',
+      icon: <Zap className="w-4 h-4 text-amber-300" />,
+      hint: `${getServerBoostCount(targetSrv)}/${MAX_SERVER_BOOSTS}`,
+      onSelect: () => {
+        ensureSelected();
+        setBoostModalServerId(targetSrv.id);
+      },
+    });
 
     if (canOpenSettings) {
       items.push({
@@ -2563,7 +2594,7 @@ export function AppShellPage({
         id: 'srv-emojis',
         label: 'Manage Emojis',
         icon: <Smile className="w-4 h-4" />,
-        hint: `${targetSrv.customEmojis?.length ?? 0}/5`,
+        hint: `${targetSrv.customEmojis?.length ?? 0}/${getServerBoostPerks(targetSrv).emojiLimit}`,
         onSelect: () => {
           ensureSelected();
           onOpenServerSettings('emojis');
@@ -2971,6 +3002,7 @@ export function AppShellPage({
             ) => {
               const isActiveSrv = activeSpace === 'server' && srv.id === server.id;
               const srvMentions = unreadMentionsByServer[srv.id] ?? 0;
+              const srvBoostPerks = getServerBoostPerks(srv);
               const isDropBefore =
                 options.token &&
                 railDragOver?.token === options.token &&
@@ -3061,7 +3093,14 @@ export function AppShellPage({
                       options.inFolder ? 'w-11 h-11' : 'w-12 h-12'
                     } shrink-0`}
                   >
-                    <Tooltip content={srv.name} side="right">
+                    <Tooltip
+                      content={
+                        srvBoostPerks.level > 0
+                          ? `${srv.name} · Boost Lvl ${srvBoostPerks.level}`
+                          : srv.name
+                      }
+                      side="right"
+                    >
                       <button
                         type="button"
                         {...bindContextMenu((coords) =>
@@ -3079,13 +3118,27 @@ export function AppShellPage({
                                 borderColor:
                                   theme.railStyle === 'ring' || theme.railStyle === 'glow'
                                     ? theme.accentColor
-                                    : undefined,
+                                    : srvBoostPerks.apexCrestUnlocked
+                                      ? 'rgba(252,211,77,0.65)'
+                                      : undefined,
                                 boxShadow:
                                   theme.railStyle === 'glow'
                                     ? `0 0 16px ${hexToRgba(theme.accentColor, 0.55)}`
-                                    : undefined,
+                                    : srvBoostPerks.apexCrestUnlocked
+                                      ? '0 0 16px rgba(252,211,77,0.35)'
+                                      : srvBoostPerks.railAuraUnlocked
+                                        ? '0 0 14px rgba(255,255,255,0.22)'
+                                        : undefined,
                               }
-                            : undefined
+                            : srvBoostPerks.apexCrestUnlocked
+                              ? {
+                                  boxShadow: '0 0 12px rgba(252,211,77,0.2)',
+                                }
+                              : srvBoostPerks.railAuraUnlocked
+                                ? {
+                                    boxShadow: '0 0 10px rgba(255,255,255,0.14)',
+                                  }
+                                : undefined
                         }
                         className={`context-menu-target ${
                           options.inFolder ? 'w-11 h-11' : 'w-12 h-12'
@@ -3098,7 +3151,11 @@ export function AppShellPage({
                         } ${
                           isActiveSrv
                             ? 'bg-white/[0.16] border border-white/[0.24] shadow-[inset_0_1px_0_rgba(255,255,255,0.22)]'
-                            : 'bg-white/[0.08] hover:bg-white/[0.14] border border-white/[0.1]'
+                            : srvBoostPerks.apexCrestUnlocked
+                              ? 'bg-white/[0.09] hover:bg-white/[0.15] border border-amber-300/45'
+                              : srvBoostPerks.railAuraUnlocked
+                                ? 'bg-white/[0.09] hover:bg-white/[0.15] border border-white/25'
+                                : 'bg-white/[0.08] hover:bg-white/[0.14] border border-white/[0.1]'
                         }`}
                       >
                         {renderServerGlyph(srv, 'md')}
@@ -3939,11 +3996,17 @@ export function AppShellPage({
                     aria-label="Server options"
                     className="context-menu-target absolute inset-x-0 top-0 h-12 px-4 flex items-center justify-between gap-2 text-left hover:bg-black/25 transition-colors cursor-pointer"
                   >
-                    <span
-                      className={`text-[15px] font-bold tracking-tight truncate ${serverNamePresentation.className}`}
-                      style={serverNamePresentation.style}
-                    >
-                      {server.name}
+                    <span className="flex items-center gap-1.5 min-w-0 flex-1">
+                      <span
+                        className={`text-[15px] font-bold tracking-tight truncate ${serverNamePresentation.className}`}
+                        style={serverNamePresentation.style}
+                      >
+                        {server.name}
+                      </span>
+                      <ServerBoostBadgeInline
+                        boostLevel={getServerBoostCount(server)}
+                        compact
+                      />
                     </span>
                     {serverMenuOpen ? (
                       <X className="w-4 h-4 text-white shrink-0 drop-shadow" />
@@ -3964,13 +4027,25 @@ export function AppShellPage({
                   }}
                   aria-expanded={serverMenuOpen}
                   aria-label="Server options"
-                  className="context-menu-target w-full h-12 px-4 border-b border-white/[0.065] flex items-center justify-between gap-2 text-left hover:bg-white/[0.04] transition-colors cursor-pointer"
+                  className={`context-menu-target w-full h-12 px-4 border-b flex items-center justify-between gap-2 text-left hover:bg-white/[0.04] transition-colors cursor-pointer ${
+                    getServerBoostPerks(server).apexCrestUnlocked
+                      ? 'border-amber-300/25 shadow-[inset_0_-1px_12px_rgba(252,211,77,0.08)]'
+                      : getServerBoostPerks(server).railAuraUnlocked
+                        ? 'border-white/20 shadow-[inset_0_-1px_10px_rgba(255,255,255,0.06)]'
+                        : 'border-white/[0.065]'
+                  }`}
                 >
-                  <span
-                    className={`text-[15px] font-bold tracking-tight truncate ${serverNamePresentation.className}`}
-                    style={serverNamePresentation.style}
-                  >
-                    {server.name}
+                  <span className="flex items-center gap-1.5 min-w-0 flex-1">
+                    <span
+                      className={`text-[15px] font-bold tracking-tight truncate ${serverNamePresentation.className}`}
+                      style={serverNamePresentation.style}
+                    >
+                      {server.name}
+                    </span>
+                    <ServerBoostBadgeInline
+                      boostLevel={getServerBoostCount(server)}
+                      compact
+                    />
                   </span>
                   {serverMenuOpen ? (
                     <X className="w-4 h-4 text-white/90 shrink-0" />
@@ -3989,6 +4064,23 @@ export function AppShellPage({
               {/* Frosted Glass Server Options Dropdown */}
               {serverMenuOpen && (
                 <div className="absolute left-2.5 right-2.5 top-[52px] z-50 discord-glass-popover rounded-xl p-1.5 space-y-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setServerMenuOpen(false);
+                      setBoostModalServerId(server.id);
+                    }}
+                    className="w-full px-3 py-2.5 rounded-lg text-[13px] font-semibold text-white bg-white/[0.06] hover:bg-white/[0.15] flex items-center justify-between transition-colors cursor-pointer"
+                  >
+                    <span className="flex items-center gap-2">
+                      <span>Server Boost</span>
+                      <span className="text-[11px] font-mono text-white/60 tabular-nums">
+                        {getServerBoostCount(server)}/{MAX_SERVER_BOOSTS}
+                      </span>
+                    </span>
+                    <Zap className="w-4 h-4 text-amber-300" />
+                  </button>
+
                   {canEditServer && (
                     <button
                       type="button"
@@ -4073,6 +4165,48 @@ export function AppShellPage({
                 </div>
               )}
             </div>
+
+            {Boolean(server.id) && (
+              <div className="px-2 pt-2 pb-0.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setBoostModalServerId(server.id)}
+                  className="w-full px-2.5 py-2 rounded-lg bg-white/[0.035] hover:bg-white/[0.09] border border-white/[0.08] flex items-center justify-between gap-2 text-left transition-colors cursor-pointer"
+                >
+                  <span className="flex items-center gap-2 min-w-0">
+                    <Zap
+                      className={`w-3.5 h-3.5 shrink-0 ${
+                        getServerBoostCount(server) >= 5
+                          ? 'text-amber-300'
+                          : 'text-white/75'
+                      }`}
+                    />
+                    <span className="text-[12px] font-semibold text-white/90 truncate">
+                      {getServerBoostCount(server) > 0
+                        ? `Boost Level ${getServerBoostCount(server)}`
+                        : 'Boost Server'}
+                    </span>
+                  </span>
+                  <span className="flex items-center gap-1 shrink-0 tabular-nums">
+                    <span className="flex items-center gap-0.5">
+                      {[1, 2, 3, 4, 5].map((lv) => (
+                        <span
+                          key={lv}
+                          className={`w-1.5 h-2.5 rounded-[2px] ${
+                            getServerBoostCount(server) >= lv
+                              ? 'bg-white'
+                              : 'bg-white/15'
+                          }`}
+                        />
+                      ))}
+                    </span>
+                    <span className="text-[10.5px] font-mono text-white/55 ml-1">
+                      {getServerBoostCount(server)}/{MAX_SERVER_BOOSTS}
+                    </span>
+                  </span>
+                </button>
+              </div>
+            )}
 
             {hasOnboarding && (
               <div className="px-2 pt-2 pb-1 shrink-0 space-y-1.5">
@@ -5973,6 +6107,11 @@ export function AppShellPage({
                       customStatusText={entry.customStatusText}
                       customStatusEmoji={entry.customStatusEmoji}
                       activity={entry.activity}
+                      boostCount={
+                        userHasBoostedServer(server, entry.member.id)
+                          ? getUserServerBoostCount(server, entry.member.id)
+                          : 0
+                      }
                       isOwner={isMemberOwner}
                       isSelected={selectedMemberId === entry.member.id}
                       taggedRole={taggedRole}
@@ -6010,6 +6149,11 @@ export function AppShellPage({
                     customStatusText={entry.customStatusText}
                     customStatusEmoji={entry.customStatusEmoji}
                     activity={entry.activity}
+                    boostCount={
+                      userHasBoostedServer(server, entry.member.id)
+                        ? getUserServerBoostCount(server, entry.member.id)
+                        : 0
+                    }
                     isOwner={isMemberOwner}
                     isSelected={selectedMemberId === entry.member.id}
                     taggedRole={taggedRole}
@@ -6042,6 +6186,11 @@ export function AppShellPage({
                     status={entry.status}
                     customStatusText={entry.customStatusText}
                     customStatusEmoji={entry.customStatusEmoji}
+                    boostCount={
+                      userHasBoostedServer(server, entry.member.id)
+                        ? getUserServerBoostCount(server, entry.member.id)
+                        : 0
+                    }
                     isOwner={isMemberOwner}
                     isSelected={selectedMemberId === entry.member.id}
                     isOfflineGroup
@@ -6084,6 +6233,21 @@ export function AppShellPage({
           }}
         />
       )}
+
+      {/* Server Boosts Modal */}
+      <ServerBoostModal
+        open={Boolean(boostModalServerId)}
+        user={user}
+        server={
+          boostModalServerId
+            ? servers.find((s) => s.id === boostModalServerId) ??
+              (server.id === boostModalServerId ? server : null)
+            : null
+        }
+        onUserUpdated={(updated) => onUserUpdated?.(updated)}
+        onServerUpdated={(updated) => onServerUpdated?.(updated)}
+        onClose={() => setBoostModalServerId(null)}
+      />
 
       {/* Instant Multi-Account Switcher Modal */}
       <AnimatePresence>

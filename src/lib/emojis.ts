@@ -670,6 +670,7 @@ export function extractActiveEmojiQuery(
 }
 
 export const MAX_SERVER_EMOJIS = 5;
+export const MAX_BOOSTED_SERVER_EMOJIS = 50;
 
 export interface ServerCustomEmoji {
   id: string;

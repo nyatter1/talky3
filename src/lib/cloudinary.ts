@@ -541,6 +541,11 @@ function uploadWithProgress(
 export async function uploadChatAttachmentToCloudinary(
   file: File,
   onProgress?: (percent: number) => void,
+  limits?: {
+    maxImageBytes?: number;
+    maxAudioBytes?: number;
+    maxVideoBytes?: number;
+  },
 ): Promise<MessageAttachment> {
   const isAudio = isSupportedChatAudio(file);
   const isVideo = !isAudio && isSupportedChatVideo(file);
@@ -552,18 +557,22 @@ export async function uploadChatAttachmentToCloudinary(
     );
   }
 
+  const maxVideoBytes = limits?.maxVideoBytes ?? 50 * 1024 * 1024;
+  const maxAudioBytes = limits?.maxAudioBytes ?? 25 * 1024 * 1024;
+  const maxImageBytes = limits?.maxImageBytes ?? 15 * 1024 * 1024;
   const maxBytes = isVideo
-    ? 50 * 1024 * 1024
+    ? maxVideoBytes
     : isAudio
-      ? 25 * 1024 * 1024
-      : 15 * 1024 * 1024;
+      ? maxAudioBytes
+      : maxImageBytes;
   if (file.size > maxBytes) {
+    const limitMb = Math.round(maxBytes / (1024 * 1024));
     throw new Error(
       isVideo
-        ? `"${file.name}" exceeds the 50 MB video limit.`
+        ? `"${file.name}" exceeds the ${limitMb} MB video limit.`
         : isAudio
-          ? `"${file.name}" exceeds the 25 MB audio limit.`
-          : `"${file.name}" exceeds the 15 MB image limit.`,
+          ? `"${file.name}" exceeds the ${limitMb} MB audio limit.`
+          : `"${file.name}" exceeds the ${limitMb} MB image limit.`,
     );
   }
 

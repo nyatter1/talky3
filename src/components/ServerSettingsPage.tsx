@@ -63,7 +63,8 @@ import { AutoModSettingsTab } from './AutoModSettingsTab';
 import { OnboardingSettingsTab } from './OnboardingSettingsTab';
 import { ServerOnboardingModal } from './ServerOnboardingModal';
 import { ServerEmojisSettingsTab } from './ServerEmojisSettingsTab';
-import { MAX_SERVER_EMOJIS } from '../lib/emojis';
+import { ServerBoostContent } from './ServerBoostModal';
+import { getServerBoostCount, getServerBoostPerks, MAX_SERVER_BOOSTS } from '../lib/serverBoosts';
 import {
   DEFAULT_SERVER_GUILD_TAG,
   DISCORD_GUILD_ICON_PRESETS,
@@ -79,6 +80,7 @@ interface ServerSettingsPageProps {
   server: ServerProfile;
   members: UserProfile[];
   initialTab?: ServerSettingsTab | null;
+  onUserUpdated?: (updated: UserProfile) => void;
   onServerUpdated: (updated: ServerProfile) => void;
   onServerDeleted?: (serverId: string) => void;
   onClose: () => void;
@@ -86,6 +88,7 @@ interface ServerSettingsPageProps {
 
 export type ServerSettingsTab =
   | 'overview'
+  | 'boosts'
   | 'guild-tag'
   | 'name-style'
   | 'theme'
@@ -107,6 +110,7 @@ export function ServerSettingsPage({
   server,
   members,
   initialTab,
+  onUserUpdated,
   onServerUpdated,
   onServerDeleted,
   onClose,
@@ -162,13 +166,14 @@ export function ServerSettingsPage({
   const allowedTabs = useMemo<ServerSettingsTab[]>(() => {
     const tabs: ServerSettingsTab[] = [];
     if (canEditOverview) tabs.push('overview', 'guild-tag', 'name-style', 'theme');
+    if (canEditServer) tabs.push('boosts');
     if (canEditChannels) tabs.push('channels');
     if (owner) tabs.push('emojis');
     if (canEditRoles) tabs.push('roles');
     if (canEditOnboarding) tabs.push('onboarding');
     if (canEditAutoMod) tabs.push('automod');
     return tabs;
-  }, [canEditOverview, canEditChannels, owner, canEditRoles, canEditOnboarding, canEditAutoMod]);
+  }, [canEditOverview, canEditServer, canEditChannels, owner, canEditRoles, canEditOnboarding, canEditAutoMod]);
 
   useEffect(() => {
     if (initialTab && allowedTabs.includes(initialTab)) {
@@ -790,8 +795,12 @@ export function ServerSettingsPage({
 
   const namePresentation = buildServerNameTextPresentation(draft.nameStyle);
 
+  const draftBoostPerks = getServerBoostPerks(draft);
+  const draftBoostCount = getServerBoostCount(draft);
+
   const serverTabLabel: Record<ServerSettingsTab, string> = {
     overview: 'Overview',
+    boosts: 'Server Boosts',
     'guild-tag': 'Guild Tag',
     'name-style': 'Server Name',
     theme: 'Appearance & Theme',
@@ -971,10 +980,10 @@ export function ServerSettingsPage({
             </div>
           )}
 
-          {(canEditChannels || canEditRoles || owner) && (
+          {(canEditChannels || canEditRoles || owner || canEditServer) && (
             <div className={canEditOverview ? 'md:border-t md:border-white/[0.08] md:pt-3 md:mt-3 space-y-1.5 md:space-y-0.5' : 'space-y-1.5 md:space-y-0.5'}>
               <p className="px-1 md:px-2.5 pb-1 md:pb-1.5 text-[11px] font-bold uppercase tracking-wider text-white/45">
-                Channels &amp; Roles
+                Channels &amp; Boosts
               </p>
               <div className="rounded-2xl md:rounded-none border border-white/[0.08] md:border-0 bg-white/[0.025] md:bg-transparent divide-y divide-white/[0.06] md:divide-y-0 overflow-hidden md:overflow-visible md:space-y-0.5">
                 {canEditChannels && (
@@ -991,6 +1000,25 @@ export function ServerSettingsPage({
                     <ChevronRight className="w-4 h-4 text-white/35 md:hidden" />
                   </button>
                 )}
+                {canEditServer && (
+                  <button
+                    type="button"
+                    onClick={() => selectServerTab('boosts')}
+                    className={`w-full text-left min-h-[48px] md:min-h-0 px-3.5 py-2.5 md:px-2.5 md:py-1.5 rounded-none md:rounded-[6px] text-[15px] md:text-[14px] flex items-center justify-between transition-colors cursor-pointer ${
+                      activeTab === 'boosts'
+                        ? 'font-semibold text-white bg-white/[0.11] md:bg-white/[0.13] md:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
+                        : 'font-medium text-white/75 md:text-white/60 hover:text-white/95 hover:bg-white/[0.06]'
+                    }`}
+                  >
+                    <span className="flex items-center gap-2">
+                      <span>Server Boosts</span>
+                      <span className="text-[11px] font-mono text-white/55 tabular-nums">
+                        {draftBoostCount}/{MAX_SERVER_BOOSTS}
+                      </span>
+                    </span>
+                    <ChevronRight className="w-4 h-4 text-white/35 md:hidden" />
+                  </button>
+                )}
                 {owner && (
                   <button
                     type="button"
@@ -1004,7 +1032,7 @@ export function ServerSettingsPage({
                     <span className="flex items-center gap-2">
                       <span>Emojis</span>
                       <span className="text-[11px] font-mono text-white/45 tabular-nums">
-                        {(draft.customEmojis || []).length}/{MAX_SERVER_EMOJIS}
+                        {(draft.customEmojis || []).length}/{draftBoostPerks.emojiLimit}
                       </span>
                     </span>
                     <ChevronRight className="w-4 h-4 text-white/35 md:hidden" />
@@ -3016,12 +3044,29 @@ export function ServerSettingsPage({
                   </div>
                 </div>
               </div>
+            ) : activeTab === 'boosts' ? (
+              <ServerBoostContent
+                user={user}
+                server={draft}
+                onUserUpdated={onUserUpdated}
+                onServerUpdated={(updated) => {
+                  setDraft((prev) => ({
+                    ...prev,
+                    boostCount: updated.boostCount,
+                    boosters: updated.boosters,
+                  }));
+                  onServerUpdated(updated);
+                }}
+              />
             ) : activeTab === 'emojis' ? (
               <ServerEmojisSettingsTab
                 serverName={draft.name || server.name}
                 userId={user.id}
                 emojis={draft.customEmojis || []}
                 isOwner={owner}
+                maxEmojis={draftBoostPerks.emojiLimit}
+                boostLevel={draftBoostCount}
+                onOpenBoosts={() => selectServerTab('boosts')}
                 onChangeEmojis={(nextEmojis) =>
                   setDraft((prev) => ({
                     ...prev,

@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { ImagePlus, Sparkles, Trash2, Upload } from 'lucide-react';
 import {
+  MAX_BOOSTED_SERVER_EMOJIS,
   MAX_SERVER_EMOJIS,
   sanitizeEmojiShortcode,
   type ServerCustomEmoji,
@@ -16,6 +17,9 @@ interface ServerEmojisSettingsTabProps {
   userId: string;
   emojis: ServerCustomEmoji[];
   isOwner: boolean;
+  maxEmojis?: number;
+  boostLevel?: number;
+  onOpenBoosts?: () => void;
   onChangeEmojis: (nextEmojis: ServerCustomEmoji[]) => void;
   onTrackUploadedUrl?: (url: string) => void;
   onDiscardUploadedUrl?: (url: string) => void;
@@ -60,6 +64,9 @@ export function ServerEmojisSettingsTab({
   userId,
   emojis,
   isOwner,
+  maxEmojis = MAX_SERVER_EMOJIS,
+  boostLevel = 0,
+  onOpenBoosts,
   onChangeEmojis,
   onTrackUploadedUrl,
   onDiscardUploadedUrl,
@@ -69,19 +76,20 @@ export function ServerEmojisSettingsTab({
   const [dragOver, setDragOver] = useState(false);
   const [error, setError] = useState('');
 
-  const remainingSlots = Math.max(0, MAX_SERVER_EMOJIS - emojis.length);
+  const effectiveMaxEmojis = Math.max(MAX_SERVER_EMOJIS, Math.min(MAX_BOOSTED_SERVER_EMOJIS, maxEmojis));
+  const remainingSlots = Math.max(0, effectiveMaxEmojis - emojis.length);
 
   async function handleFiles(fileList: FileList | File[]) {
     if (!isOwner || uploading) return;
     const files = Array.from(fileList);
     if (files.length === 0) return;
 
-    if (emojis.length >= MAX_SERVER_EMOJIS) {
-      setError(`This server already uses all ${MAX_SERVER_EMOJIS} custom emoji slots.`);
+    if (emojis.length >= effectiveMaxEmojis) {
+      setError(`This server already uses all ${effectiveMaxEmojis} custom emoji slots.`);
       return;
     }
 
-    const slice = files.slice(0, MAX_SERVER_EMOJIS - emojis.length);
+    const slice = files.slice(0, effectiveMaxEmojis - emojis.length);
     setError('');
     setUploading(true);
 
@@ -133,7 +141,7 @@ export function ServerEmojisSettingsTab({
         nextList.push(newEmoji);
       }
 
-      onChangeEmojis(nextList.slice(0, MAX_SERVER_EMOJIS));
+      onChangeEmojis(nextList.slice(0, effectiveMaxEmojis));
     } catch (err) {
       setError(
         err instanceof Error ? err.message : 'Could not upload custom emoji.',
@@ -199,19 +207,30 @@ export function ServerEmojisSettingsTab({
             Server Emojis
           </h1>
           <p className="text-xs text-white/60 mt-1 max-w-xl leading-relaxed">
-            Upload up to {MAX_SERVER_EMOJIS} custom emojis for{' '}
+            Upload up to {effectiveMaxEmojis} custom emojis for{' '}
             <span className="text-white font-medium">{serverName}</span>. Members can use
             them in messages, reactions, and <span className="font-mono text-white/80">:shortcode:</span>{' '}
             autocomplete inside this server.
           </p>
         </div>
 
-        <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg discord-glass-input">
-          <Sparkles className="w-3.5 h-3.5 text-white/70" />
-          <span className="text-xs font-bold tabular-nums text-white">
-            {emojis.length} / {MAX_SERVER_EMOJIS}
-          </span>
-          <span className="text-[11px] text-white/50">slots used</span>
+        <div className="flex items-center gap-2 shrink-0">
+          {boostLevel < 5 && onOpenBoosts && (
+            <button
+              type="button"
+              onClick={onOpenBoosts}
+              className="h-8 px-2.5 rounded-lg border border-white/15 bg-white/[0.06] hover:bg-white/[0.12] text-[11px] font-semibold text-white/85 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+            >
+              Boost for up to 50 slots
+            </button>
+          )}
+          <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg discord-glass-input">
+            <Sparkles className="w-3.5 h-3.5 text-white/70" />
+            <span className="text-xs font-bold tabular-nums text-white">
+              {emojis.length} / {effectiveMaxEmojis}
+            </span>
+            <span className="text-[11px] text-white/50">slots used</span>
+          </div>
         </div>
       </div>
 
@@ -219,7 +238,7 @@ export function ServerEmojisSettingsTab({
       <div className="h-1.5 w-full rounded-full bg-white/[0.08] overflow-hidden">
         <div
           className="h-full rounded-full bg-white/80 transition-all duration-300"
-          style={{ width: `${Math.min(100, (emojis.length / MAX_SERVER_EMOJIS) * 100)}%` }}
+          style={{ width: `${Math.min(100, (emojis.length / effectiveMaxEmojis) * 100)}%` }}
         />
       </div>
 
@@ -259,7 +278,7 @@ export function ServerEmojisSettingsTab({
                 <p className="text-sm font-semibold text-white">
                   {remainingSlots > 0
                     ? `Upload custom emoji (${remainingSlots} slot${remainingSlots === 1 ? '' : 's'} left)`
-                    : 'All 5 custom emoji slots are in use'}
+                    : `All ${effectiveMaxEmojis} custom emoji slots are in use`}
                 </p>
                 <p className="text-xs text-white/50 mt-0.5">
                   PNG, JPG, WebP, or animated GIF · Automatically resized to 96×96 for crisp chat &amp; reactions.
@@ -299,7 +318,7 @@ export function ServerEmojisSettingsTab({
           <div className="px-6 py-10 text-center space-y-1.5">
             <p className="text-sm font-semibold text-white/80">No custom emojis yet</p>
             <p className="text-xs text-white/45">
-              Upload up to {MAX_SERVER_EMOJIS} emojis to give {serverName} its own reactions and inline emotes.
+              Upload up to {effectiveMaxEmojis} emojis to give {serverName} its own reactions and inline emotes.
             </p>
           </div>
         ) : (

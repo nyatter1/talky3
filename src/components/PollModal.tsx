@@ -7,6 +7,7 @@ import { TwemojiImg } from './Twemoji';
 
 interface PollModalProps {
   channelName: string;
+  maxOptions?: number;
   onCancel: () => void;
   onSubmit: (poll: MessagePoll) => Promise<void> | void;
 }
@@ -28,7 +29,13 @@ interface DraftOption {
   emoji: string;
 }
 
-export function PollModal({ channelName, onCancel, onSubmit }: PollModalProps) {
+export function PollModal({
+  channelName,
+  maxOptions = 8,
+  onCancel,
+  onSubmit,
+}: PollModalProps) {
+  const effectiveMaxOptions = Math.max(2, Math.min(16, maxOptions));
   const [question, setQuestion] = useState('');
   const [options, setOptions] = useState<DraftOption[]>([
     { id: 'opt_1', text: '', emoji: '' },
@@ -50,7 +57,7 @@ export function PollModal({ channelName, onCancel, onSubmit }: PollModalProps) {
   }, [onCancel, submitting]);
 
   function addOption() {
-    if (options.length >= 8) return;
+    if (options.length >= effectiveMaxOptions) return;
     setOptions((prev) => [
       ...prev,
       {
@@ -182,10 +189,10 @@ export function PollModal({ channelName, onCancel, onSubmit }: PollModalProps) {
 
           <div className="space-y-2">
             <div className="flex items-center justify-between">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-white/60">
-                Answers ({options.length}/8)
+              <span className="text-[11px] font-bold uppercase tracking-wider text-white/60 tabular-nums">
+                Answers ({options.length}/{effectiveMaxOptions})
               </span>
-              {options.length < 8 && (
+              {options.length < effectiveMaxOptions && (
                 <button
                   type="button"
                   onClick={addOption}

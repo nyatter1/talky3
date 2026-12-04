@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { DEFAULT_CROP, type UserProfile } from '../lib/storage';
 import { isServerOwner, type ServerProfile } from '../lib/servers';
+import { getUserServerBoostCount, userHasBoostedServer } from '../lib/serverBoosts';
 import {
   canUserEmbedLinksInChannel,
   canUserMentionEveryoneInChannel,
@@ -48,6 +49,7 @@ import {
   BotBadgeInline,
   GuildTagInline,
   RankBadgeInline,
+  ServerBoosterBadgeInline,
   UserBadgesInline,
   VerifiedBadgeInline,
 } from './BadgeStrip';
@@ -782,6 +784,14 @@ export const ChatMessageRow = memo(function ChatMessageRow({
               <VerifiedBadgeInline verified={authorProfile?.verified} size="xs" />
               <GuildTagInline guildTag={authorGuildTag} compact />
               <RankBadgeInline rank={authorRank} compact />
+              <ServerBoosterBadgeInline
+                boosts={
+                  userHasBoostedServer(server, msg.authorId)
+                    ? getUserServerBoostCount(server, msg.authorId)
+                    : 0
+                }
+                compact
+              />
               <UserBadgesInline badges={authorBadges} size="sm" />
               {isAuthorOwner && (
                 <Tooltip content="Server Owner" side="top">

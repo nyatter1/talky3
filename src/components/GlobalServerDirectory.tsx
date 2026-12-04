@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { ChevronLeft, Compass, LogOut, Search } from 'lucide-react';
+import { ChevronLeft, Compass, Crown, LogOut, Search, Zap } from 'lucide-react';
 import type { UserProfile } from '../lib/storage';
 import {
   isTalkyHqServer,
@@ -9,6 +9,12 @@ import {
   type PresenceRecord,
   type ServerProfile,
 } from '../lib/servers';
+import {
+  getServerBoostCount,
+  getServerBoostPerks,
+  MAX_SERVER_BOOSTS,
+  SERVER_BOOST_TIERS,
+} from '../lib/serverBoosts';
 import { buildServerNameTextPresentation, hexToRgba } from '../lib/serverStyles';
 
 export type DirectoryFilter = 'all' | 'joined' | 'discover';
@@ -226,11 +232,20 @@ export function GlobalServerDirectory({
                 .join('');
               const isBusy = busyServerId === server.id;
               const canLeave = isMember && !isOwner && !isTalkyHqServer(server);
+              const boostLevel = getServerBoostCount(server);
+              const boostPerks = getServerBoostPerks(boostLevel);
+              const boostTier = boostLevel > 0 ? SERVER_BOOST_TIERS[boostLevel - 1] : null;
 
               return (
                 <article
                   key={server.id}
-                  className="group mac-glass-subtle rounded-2xl border border-white/14 hover:border-white/28 overflow-hidden flex flex-col transition-all duration-150 shadow-xl"
+                  className={`group mac-glass-subtle rounded-2xl border overflow-hidden flex flex-col transition-all duration-150 shadow-xl ${
+                    boostPerks.apexCrestUnlocked
+                      ? 'border-amber-300/35 hover:border-amber-300/55 shadow-[0_0_24px_rgba(252,211,77,0.1)]'
+                      : boostPerks.railAuraUnlocked
+                        ? 'border-white/25 hover:border-white/40 shadow-[0_0_18px_rgba(255,255,255,0.08)]'
+                        : 'border-white/14 hover:border-white/28'
+                  }`}
                 >
                   {/* Banner + Overlapping Icon */}
                   <div className="relative h-28 bg-black/40 shrink-0">
@@ -255,6 +270,23 @@ export function GlobalServerDirectory({
                       />
                     )}
                     <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0d0d0d] via-transparent to-black/25" />
+
+                    {boostLevel > 0 && (
+                      <div
+                        className={`absolute top-2.5 right-2.5 px-2 py-0.5 rounded-md border backdrop-blur-md text-[10px] font-bold uppercase tracking-wider inline-flex items-center gap-1 tabular-nums ${
+                          boostPerks.apexCrestUnlocked
+                            ? 'bg-black/75 border-amber-300/50 text-amber-200'
+                            : 'bg-black/70 border-white/25 text-white/90'
+                        }`}
+                      >
+                        {boostPerks.apexCrestUnlocked ? (
+                          <Crown className="w-3 h-3 text-amber-300" />
+                        ) : (
+                          <Zap className="w-3 h-3 text-white/85" />
+                        )}
+                        <span>Lvl {boostLevel}/{MAX_SERVER_BOOSTS}</span>
+                      </div>
+                    )}
 
                     {/* Server Icon */}
                     <div className="absolute left-4 -bottom-5 w-12 h-12 rounded-2xl border-[3px] border-[#0d0d0d] bg-[#141414] overflow-hidden flex items-center justify-center shadow-lg">
@@ -293,7 +325,7 @@ export function GlobalServerDirectory({
                     </div>
 
                     <div className="space-y-3 pt-1">
-                      <div className="flex items-center gap-3 text-[11px] text-white/50 tabular-nums">
+                      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] text-white/50 tabular-nums">
                         <span className="inline-flex items-center gap-1.5">
                           <span
                             aria-hidden="true"
@@ -305,6 +337,14 @@ export function GlobalServerDirectory({
                         <span>
                           {memberCount} {memberCount === 1 ? 'Member' : 'Members'}
                         </span>
+                        {boostTier && (
+                          <>
+                            <span>·</span>
+                            <span className="text-white/75 font-medium">
+                              {boostTier.name} · {boostPerks.emojiLimit} Emojis
+                            </span>
+                          </>
+                        )}
                       </div>
 
                       <div className="flex items-center gap-2">

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Music2, Volume2, VolumeX } from 'lucide-react';
+import { Lock, Music2, Volume2, VolumeX } from 'lucide-react';
 import type { UserProfile } from '../lib/storage';
 import {
   SOUNDBOARD_PRESETS,
@@ -15,6 +15,9 @@ interface VoiceSoundboardPanelProps {
   channelId: string;
   user: UserProfile;
   deafened: boolean;
+  boostLevel?: number;
+  soundboardCount?: number;
+  cooldownMs?: number;
 }
 
 export function VoiceSoundboardPanel({
@@ -22,6 +25,9 @@ export function VoiceSoundboardPanel({
   channelId,
   user,
   deafened,
+  boostLevel = 0,
+  soundboardCount = 8,
+  cooldownMs = 1500,
 }: VoiceSoundboardPanelProps) {
   const [open, setOpen] = useState(false);
   const [mutedBoard, setMutedBoard] = useState(false);
@@ -64,12 +70,15 @@ export function VoiceSoundboardPanel({
     return () => window.removeEventListener('mousedown', handleOutside);
   }, [open]);
 
-  async function handlePadClick(soundId: SoundboardSoundId) {
+  async function handlePadClick(soundId: SoundboardSoundId, unlocked: boolean) {
+    if (!unlocked) return;
     const now = Date.now();
     if (now < cooldownUntil) return;
-    setCooldownUntil(now + 1500);
+    setCooldownUntil(now + Math.max(400, cooldownMs));
     await triggerVoiceSoundboardEvent(serverId, channelId, user, soundId);
   }
+
+  const unlockedTotal = Math.min(SOUNDBOARD_PRESETS.length, Math.max(8, soundboardCount));
 
   return (
     <div className="relative flex items-center" ref={panelRef}>
@@ -77,7 +86,7 @@ export function VoiceSoundboardPanel({
         type="button"
         onClick={() => setOpen((v) => !v)}
         title="Voice Soundboard"
-        className={`h-10 px-3.5 rounded-xl border text-xs font-semibold flex items-center gap-2 transition-colors cursor-pointer ${
+        className={`h-10 px-3.5 rounded-xl border text-xs font-semibold flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
           open
             ? 'bg-white text-black border-white'
             : 'bg-white/[0.08] border-white/15 text-white/85 hover:text-white hover:bg-white/[0.14]'
@@ -94,15 +103,20 @@ export function VoiceSoundboardPanel({
       )}
 
       {open && (
-        <div className="absolute bottom-12 left-0 w-72 discord-glass-popover rounded-2xl border border-white/15 p-3 shadow-2xl z-40 space-y-2.5">
+        <div className="absolute bottom-12 left-0 w-80 discord-glass-popover rounded-2xl border border-white/15 p-3 shadow-2xl z-40 space-y-2.5">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-white/65">
-              Voice Soundboard
-            </span>
+            <div>
+              <span className="text-[11px] font-bold uppercase tracking-wider text-white/65">
+                Voice Soundboard
+              </span>
+              <p className="text-[10px] text-white/45 tabular-nums">
+                {unlockedTotal}/{SOUNDBOARD_PRESETS.length} pads · {(cooldownMs / 1000).toFixed(1)}s cooldown
+              </p>
+            </div>
             <button
               type="button"
               onClick={() => setMutedBoard((m) => !m)}
-              className="h-6 px-2 rounded-md bg-white/[0.06] hover:bg-white/[0.12] text-[10.5px] font-medium text-white/75 inline-flex items-center gap-1 cursor-pointer"
+              className="h-6 px-2 rounded-md bg-white/[0.06] hover:bg-white/[0.12] text-[10.5px] font-medium text-white/75 inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
             >
               {mutedBoard ? (
                 <>
@@ -118,18 +132,42 @@ export function VoiceSoundboardPanel({
             </button>
           </div>
 
-          <div className="grid grid-cols-2 gap-1.5">
-            {SOUNDBOARD_PRESETS.map((pad) => (
-              <button
-                key={pad.id}
-                type="button"
-                onClick={() => void handlePadClick(pad.id)}
-                className="h-9 px-2.5 rounded-xl bg-white/[0.06] hover:bg-white/[0.15] border border-white/10 text-xs font-medium text-white flex items-center gap-2 transition-colors cursor-pointer active:scale-95"
-              >
-                <span className="text-sm leading-none">{pad.emoji}</span>
-                <span className="truncate">{pad.label}</span>
-              </button>
-            ))}
+          <div className="grid grid-cols-2 gap-1.5 max-h-64 overflow-y-auto pr-0.5">
+            {SOUNDBOARD_PRESETS.map((pad, idx) => {
+              const reqLevel = pad.requiredBoostLevel ?? 0;
+              const unlocked = idx < unlockedTotal && boostLevel >= reqLevel;
+              return (
+                <button
+                  key={pad.id}
+                  type="button"
+                  disabled={!unlocked}
+                  title={
+                    unlocked
+                      ? pad.label
+                      : `Unlocks at Server Boost Level ${reqLevel || 2}`
+                  }
+                  onClick={() => void handlePadClick(pad.id, unlocked)}
+                  className={`h-9 px-2.5 rounded-xl border text-xs font-medium flex items-center justify-between gap-1.5 transition-colors ${
+                    unlocked
+                      ? 'bg-white/[0.06] hover:bg-white/[0.15] border-white/10 text-white cursor-pointer active:scale-95'
+                      : 'bg-white/[0.02] border-white/[0.06] text-white/35 cursor-not-allowed'
+                  }`}
+                >
+                  <span className="flex items-center gap-1.5 min-w-0">
+                    <span className={`text-sm leading-none ${unlocked ? '' : 'opacity-45'}`}>
+                      {pad.emoji}
+                    </span>
+                    <span className="truncate">{pad.label}</span>
+                  </span>
+                  {!unlocked && (
+                    <span className="inline-flex items-center gap-0.5 text-[9.5px] font-semibold text-white/45 shrink-0 tabular-nums">
+                      <Lock className="w-2.5 h-2.5" />
+                      L{reqLevel || 2}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
           </div>
 
           {recentNotice && (

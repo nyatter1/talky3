@@ -72,6 +72,12 @@ import {
   type ServerCustomEmoji,
 } from './emojis';
 import {
+  clampServerBoostCount,
+  getServerBoostPerks,
+  normalizeServerBoosters,
+  type ServerBoosterRecord,
+} from './serverBoosts';
+import {
   MAX_GUILD_TAG_LENGTH,
   normalizeGuildTag,
   resolveUserGuildTag,
@@ -85,6 +91,7 @@ export {
   normalizeGuildTag,
   resolveUserGuildTag,
   type ServerCustomEmoji,
+  type ServerBoosterRecord,
   type ServerGuildTag,
   type ResolvedGuildTag,
 };
@@ -163,6 +170,8 @@ export interface ServerProfile {
   memberTimeouts?: Record<string, number>;
   customEmojis?: ServerCustomEmoji[];
   guildTag?: ServerGuildTag | null;
+  boostCount?: number;
+  boosters?: Record<string, ServerBoosterRecord>;
   autoMod: ServerAutoModConfig;
   onboarding: ServerOnboardingConfig;
   onboardingProgress?: Record<string, UserOnboardingProgress>;
@@ -908,7 +917,10 @@ function normalizeMemberTimeouts(raw: unknown): Record<string, number> {
   return out;
 }
 
-function normalizeServerCustomEmojis(raw: unknown): ServerCustomEmoji[] {
+function normalizeServerCustomEmojis(
+  raw: unknown,
+  maxEmojis = MAX_SERVER_EMOJIS,
+): ServerCustomEmoji[] {
   if (!raw) return [];
   const rawList = Array.isArray(raw)
     ? raw
@@ -916,6 +928,7 @@ function normalizeServerCustomEmojis(raw: unknown): ServerCustomEmoji[] {
       ? Object.values(raw as Record<string, unknown>)
       : [];
 
+  const cap = Math.max(MAX_SERVER_EMOJIS, maxEmojis);
   const result: ServerCustomEmoji[] = [];
   const usedIds = new Set<string>();
   const usedNames = new Set<string>();
@@ -949,7 +962,7 @@ function normalizeServerCustomEmojis(raw: unknown): ServerCustomEmoji[] {
         ? { createdAt: obj.createdAt }
         : {}),
     });
-    if (result.length >= MAX_SERVER_EMOJIS) break;
+    if (result.length >= cap) break;
   }
 
   return result;
@@ -974,6 +987,8 @@ export function createDefaultServerProfile(): ServerProfile {
     memberRoles: {},
     memberTimeouts: {},
     customEmojis: [],
+    boostCount: 0,
+    boosters: {},
     autoMod: { ...DEFAULT_SERVER_AUTOMOD },
     onboarding: { ...DEFAULT_SERVER_ONBOARDING, defaultChannelIds: [], prompts: [] },
     onboardingProgress: {},
@@ -981,12 +996,14 @@ export function createDefaultServerProfile(): ServerProfile {
 }
 
 export function normalizeServerProfile(
-  raw: (Partial<Omit<ServerProfile, 'items' | 'roles' | 'memberRoles' | 'memberTimeouts' | 'customEmojis' | 'autoMod' | 'onboarding' | 'onboardingProgress'>> & {
+  raw: (Partial<Omit<ServerProfile, 'items' | 'roles' | 'memberRoles' | 'memberTimeouts' | 'customEmojis' | 'boosters' | 'autoMod' | 'onboarding' | 'onboardingProgress'>> & {
     items?: unknown;
     roles?: unknown;
     memberRoles?: unknown;
     memberTimeouts?: unknown;
     customEmojis?: unknown;
+    boostCount?: unknown;
+    boosters?: unknown;
     autoMod?: Partial<ServerAutoModConfig> | null;
     onboarding?: Partial<ServerOnboardingConfig> | null;
     onboardingProgress?: unknown;
@@ -994,6 +1011,8 @@ export function normalizeServerProfile(
   fallbackId = DEFAULT_SERVER_ID,
 ): ServerProfile {
   const id = raw?.id || fallbackId;
+  const boostCount = clampServerBoostCount(raw?.boostCount);
+  const emojiLimit = getServerBoostPerks(boostCount).emojiLimit;
   return {
     id,
     name: raw?.name?.trim() ? raw.name : 'My Server',
@@ -1030,8 +1049,10 @@ export function normalizeServerProfile(
     memberRoles:
       raw?.memberRoles !== undefined ? normalizeMemberRoles(raw.memberRoles) : {},
     memberTimeouts: normalizeMemberTimeouts(raw?.memberTimeouts),
-    customEmojis: normalizeServerCustomEmojis(raw?.customEmojis),
+    customEmojis: normalizeServerCustomEmojis(raw?.customEmojis, emojiLimit),
     guildTag: normalizeGuildTag(raw?.guildTag),
+    boostCount,
+    boosters: normalizeServerBoosters(raw?.boosters),
     autoMod: normalizeServerAutoMod(raw?.autoMod),
     onboarding: normalizeServerOnboarding(raw?.onboarding),
     onboardingProgress: normalizeOnboardingProgressMap(raw?.onboardingProgress),
@@ -1282,6 +1303,9 @@ export function subscribeToGlobalServers(
       const aHq = isTalkyHqServer(a.server);
       const bHq = isTalkyHqServer(b.server);
       if (aHq !== bHq) return aHq ? -1 : 1;
+      const aBoost = getServerBoostPerks(a.server).level >= 3 ? getServerBoostPerks(a.server).discoveryBoostScore : 0;
+      const bBoost = getServerBoostPerks(b.server).level >= 3 ? getServerBoostPerks(b.server).discoveryBoostScore : 0;
+      if (bBoost !== aBoost) return bBoost - aBoost;
       if (b.memberCount !== a.memberCount) {
         return b.memberCount - a.memberCount;
       }
@@ -2348,10 +2372,11 @@ export async function saveServerCustomEmojis(
   if (!isServerOwner(actingUser, server)) {
     return { ok: false, error: 'Only the server owner can manage custom server emojis.' };
   }
-  if (emojis.length > MAX_SERVER_EMOJIS) {
+  const emojiLimit = getServerBoostPerks(server).emojiLimit;
+  if (emojis.length > emojiLimit) {
     return {
       ok: false,
-      error: `Servers can have at most ${MAX_SERVER_EMOJIS} custom emojis.`,
+      error: `This server allows up to ${emojiLimit} custom emojis. Boost the server to unlock more slots.`,
     };
   }
 
@@ -2359,7 +2384,7 @@ export async function saveServerCustomEmojis(
   if (!serverId) {
     return { ok: false, error: 'Invalid server ID.' };
   }
-  const cleanList = normalizeServerCustomEmojis(emojis);
+  const cleanList = normalizeServerCustomEmojis(emojis, emojiLimit);
   const indexed: Record<string, ServerCustomEmoji> = {};
   const nextUrls = new Set<string>();
   for (const ce of cleanList) {

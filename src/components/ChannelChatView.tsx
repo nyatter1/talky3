@@ -40,6 +40,7 @@ import {
 } from 'lucide-react';
 import { DEFAULT_CROP, type UserProfile } from '../lib/storage';
 import { type ServerProfile } from '../lib/servers';
+import { getServerBoostPerks } from '../lib/serverBoosts';
 import {
   canDeleteOwnMessages,
   canEditOwnMessages,
@@ -601,6 +602,10 @@ export function ChannelChatView({
     return subscribeToServerBotCommands(server.id, members, setBotSlashCommands);
   }, [isDm, server?.id, members]);
 
+  const boostPerks = useMemo(
+    () => getServerBoostPerks(isDm ? null : server),
+    [isDm, server],
+  );
   const serverCustomEmojis = useMemo(
     () => (isDm ? [] : server.customEmojis || []),
     [isDm, server.customEmojis],
@@ -1362,7 +1367,15 @@ export function ChannelChatView({
 
         setVoiceSending(true);
         try {
-          const uploaded = await uploadChatAttachmentToCloudinary(voiceFile);
+          const uploaded = await uploadChatAttachmentToCloudinary(
+            voiceFile,
+            undefined,
+            {
+              maxImageBytes: boostPerks.maxImageBytes,
+              maxAudioBytes: boostPerks.maxAudioBytes,
+              maxVideoBytes: boostPerks.maxVideoBytes,
+            },
+          );
           const clientMessageId = createChannelMessageKey(
             targetServerId,
             targetChannelId,
@@ -1628,9 +1641,10 @@ export function ChannelChatView({
     const incoming = Array.from(files);
     if (incoming.length === 0) return;
 
-    const remainingSlots = Math.max(0, 10 - pendingAttachments.length);
+    const maxAttachments = boostPerks.maxAttachmentsPerMessage;
+    const remainingSlots = Math.max(0, maxAttachments - pendingAttachments.length);
     if (remainingSlots === 0) {
-      setSendError('You can attach up to 10 files per message.');
+      setSendError(`You can attach up to ${maxAttachments} files per message.`);
       return;
     }
 
@@ -1646,17 +1660,17 @@ export function ChannelChatView({
         continue;
       }
       const maxBytes = isVideo
-        ? 50 * 1024 * 1024
+        ? boostPerks.maxVideoBytes
         : isAudio
-          ? 25 * 1024 * 1024
-          : 15 * 1024 * 1024;
+          ? boostPerks.maxAudioBytes
+          : boostPerks.maxImageBytes;
       if (file.size > maxBytes) {
         setSendError(
           isVideo
-            ? `"${file.name}" is too large (max 50 MB for videos).`
+            ? `"${file.name}" is too large (max ${boostPerks.maxVideoMb} MB for videos).`
             : isAudio
-              ? `"${file.name}" is too large (max 25 MB for audio).`
-              : `"${file.name}" is too large (max 15 MB for images).`,
+              ? `"${file.name}" is too large (max ${boostPerks.maxAudioMb} MB for audio).`
+              : `"${file.name}" is too large (max ${boostPerks.maxImageMb} MB for images).`,
         );
         continue;
       }
@@ -1677,7 +1691,7 @@ export function ChannelChatView({
     }
 
     if (toAdd.length > 0) {
-      setPendingAttachments((prev) => [...prev, ...toAdd].slice(0, 10));
+      setPendingAttachments((prev) => [...prev, ...toAdd].slice(0, maxAttachments));
       requestAnimationFrame(() => composerRef.current?.focus());
     }
   }
@@ -2455,13 +2469,21 @@ export function ChannelChatView({
                 p.id === item.id ? { ...p, status: 'uploading', progress: 10 } : p,
               ),
             );
-            const result = await uploadChatAttachmentToCloudinary(item.file, (pct) => {
-              setPendingAttachments((curr) =>
-                curr.map((p) =>
-                  p.id === item.id ? { ...p, progress: pct } : p,
-                ),
-              );
-            });
+            const result = await uploadChatAttachmentToCloudinary(
+              item.file,
+              (pct) => {
+                setPendingAttachments((curr) =>
+                  curr.map((p) =>
+                    p.id === item.id ? { ...p, progress: pct } : p,
+                  ),
+                );
+              },
+              {
+                maxImageBytes: boostPerks.maxImageBytes,
+                maxAudioBytes: boostPerks.maxAudioBytes,
+                maxVideoBytes: boostPerks.maxVideoBytes,
+              },
+            );
             setPendingAttachments((curr) =>
               curr.map((p) =>
                 p.id === item.id ? { ...p, status: 'done', progress: 100 } : p,
@@ -3351,7 +3373,7 @@ export function ChannelChatView({
                     </div>
                   ))}
 
-                  {pendingAttachments.length < 10 && !sending && (
+                  {pendingAttachments.length < boostPerks.maxAttachmentsPerMessage && !sending && (
                     <button
                       type="button"
                       onClick={() => fileInputRef.current?.click()}
@@ -3909,6 +3931,7 @@ export function ChannelChatView({
         {pollModalOpen && (
           <PollModal
             channelName={channel.name}
+            maxOptions={boostPerks.maxPollOptions}
             onCancel={() => setPollModalOpen(false)}
             onSubmit={handleSendPoll}
           />

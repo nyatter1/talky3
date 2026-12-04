@@ -1,4 +1,4 @@
-import { BadgeCheck, Bot, Shield } from 'lucide-react';
+import { BadgeCheck, Bot, Crown, Shield, Zap } from 'lucide-react';
 import type { GlobalBadge } from '../lib/badges';
 import type { ResolvedGuildTag } from '../lib/guildTags';
 import type { GlobalRank } from '../lib/ranks';
@@ -207,6 +207,68 @@ export function GuildTagInline({
           />
         )}
         <span className="leading-none">{label}</span>
+      </span>
+    </Tooltip>
+  );
+}
+
+export function ServerBoosterBadgeInline({
+  boosts = 1,
+  compact = false,
+  className = '',
+}: {
+  boosts?: number;
+  compact?: boolean;
+  className?: string;
+}) {
+  if (!boosts || boosts < 1) return null;
+  const label = boosts === 1 ? 'Server Booster · 1 Boost' : `Server Booster · ${boosts} Boosts`;
+  return (
+    <Tooltip content={label} side="top">
+      <span
+        tabIndex={0}
+        aria-label={label}
+        className={`inline-flex items-center gap-0.5 rounded-[5px] border border-amber-300/35 bg-amber-400/12 text-amber-200 shrink-0 align-middle leading-none font-bold tracking-wide uppercase cursor-default select-none tabular-nums ${
+          compact ? 'px-1 py-[2px] text-[9px]' : 'px-1.5 py-[2.5px] text-[9.5px]'
+        } ${className}`}
+      >
+        <Zap className={compact ? 'w-2.5 h-2.5 shrink-0' : 'w-3 h-3 shrink-0'} />
+        {boosts > 1 && <span className="leading-none">{boosts}x</span>}
+      </span>
+    </Tooltip>
+  );
+}
+
+export function ServerBoostBadgeInline({
+  boostLevel,
+  compact = false,
+  className = '',
+}: {
+  boostLevel: number;
+  compact?: boolean;
+  className?: string;
+}) {
+  if (!boostLevel || boostLevel < 1) return null;
+  const isApex = boostLevel >= 5;
+  return (
+    <Tooltip content={`Server Boost Level ${boostLevel}/5`} side="top">
+      <span
+        tabIndex={0}
+        aria-label={`Server Boost Level ${boostLevel} of 5`}
+        className={`inline-flex items-center gap-1 rounded-[5px] border shrink-0 align-middle leading-none font-bold tracking-wide uppercase cursor-default select-none tabular-nums ${
+          isApex
+            ? 'border-amber-300/45 bg-amber-400/15 text-amber-200'
+            : 'border-white/25 bg-white/[0.1] text-white/90'
+        } ${
+          compact ? 'px-1.5 py-[2px] text-[9px]' : 'px-1.5 py-[2.5px] text-[9.5px]'
+        } ${className}`}
+      >
+        {isApex ? (
+          <Crown className={compact ? 'w-2.5 h-2.5 shrink-0' : 'w-3 h-3 shrink-0'} />
+        ) : (
+          <Zap className={compact ? 'w-2.5 h-2.5 shrink-0' : 'w-3 h-3 shrink-0'} />
+        )}
+        <span className="leading-none">L{boostLevel}</span>
       </span>
     </Tooltip>
   );

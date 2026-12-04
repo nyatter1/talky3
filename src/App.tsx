@@ -575,6 +575,11 @@ export default function App() {
                   setSavedAccounts(getSavedAccounts());
                 }}
                 onSelectServer={(serverId) => setActiveServerId(serverId)}
+                onServerUpdated={(updated) =>
+                  setServers((prev) =>
+                    prev.map((s) => (s.id === updated.id ? updated : s)),
+                  )
+                }
                 onServerCreated={(created) => {
                   setServers((prev) =>
                     prev.some((s) => s.id === created.id) ? prev : [...prev, created],
@@ -654,6 +659,10 @@ export default function App() {
                         server={activeServer}
                         members={members}
                         initialTab={serverSettingsInitialTab}
+                        onUserUpdated={(updated) => {
+                          setCurrentUser(updated);
+                          setSavedAccounts(getSavedAccounts());
+                        }}
                         onServerUpdated={(updated) =>
                           setServers((prev) =>
                             prev.map((s) => (s.id === updated.id ? updated : s)),
