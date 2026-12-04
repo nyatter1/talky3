@@ -7,6 +7,7 @@ import {
 } from './storage';
 
 export type MinigameId =
+  | 'geometrydash'
   | 'flappybird'
   | 'snake'
   | 'pacman'
@@ -18,6 +19,11 @@ export type MinigameId =
   | 'wordle';
 
 export interface UserMinigameStats {
+  gdBestPercent: number;
+  gdBestCoins: number;
+  gdClears: number;
+  gdRuns: number;
+  gdStarsEarned: number;
   flappyBestScore: number;
   flappyRuns: number;
   flappyStarsEarned: number;
@@ -53,6 +59,11 @@ export interface UserMinigameStats {
 }
 
 export const EMPTY_MINIGAME_STATS: UserMinigameStats = {
+  gdBestPercent: 0,
+  gdBestCoins: 0,
+  gdClears: 0,
+  gdRuns: 0,
+  gdStarsEarned: 0,
   flappyBestScore: 0,
   flappyRuns: 0,
   flappyStarsEarned: 0,
@@ -119,9 +130,15 @@ export const BREAKOUT_PB_MIN_SCORE = 300;
 export const WORDLE_WIN_BASE_STARS = 16;
 export const WORDLE_PB_BONUS_STARS = 15;
 
+export const GD_STARS_PER_COIN = 15;
+export const GD_CLEAR_BONUS_STARS = 75;
+export const GD_PB_BONUS_STARS = 25;
+export const GD_PB_MIN_PERCENT = 10;
+
 export const MAX_STARS_PER_RUN = 1000;
 
 export const MINIGAME_DISPLAY_NAMES: Record<MinigameId, string> = {
+  geometrydash: 'Geometry Dash',
   pacman: 'Pac-Man',
   tetris: 'Tetris',
   hangman: 'Hangman',
@@ -151,6 +168,7 @@ export function normalizeMinigameStats(raw: unknown): UserMinigameStats {
     return { ...EMPTY_MINIGAME_STATS };
   }
   const obj = raw as Partial<UserMinigameStats>;
+  const gdStarsEarned = clampNonNegativeInt(obj.gdStarsEarned);
   const flappyStarsEarned = clampNonNegativeInt(obj.flappyStarsEarned);
   const snakeStarsEarned = clampNonNegativeInt(obj.snakeStarsEarned);
   const pacmanStarsEarned = clampNonNegativeInt(obj.pacmanStarsEarned);
@@ -162,6 +180,7 @@ export function normalizeMinigameStats(raw: unknown): UserMinigameStats {
   const wordleStarsEarned = clampNonNegativeInt(obj.wordleStarsEarned);
 
   const summedStars =
+    gdStarsEarned +
     flappyStarsEarned +
     snakeStarsEarned +
     pacmanStarsEarned +
@@ -178,6 +197,11 @@ export function normalizeMinigameStats(raw: unknown): UserMinigameStats {
   );
 
   return {
+    gdBestPercent: Math.min(100, clampNonNegativeInt(obj.gdBestPercent)),
+    gdBestCoins: Math.min(3, clampNonNegativeInt(obj.gdBestCoins)),
+    gdClears: clampNonNegativeInt(obj.gdClears),
+    gdRuns: clampNonNegativeInt(obj.gdRuns),
+    gdStarsEarned,
     flappyBestScore: clampNonNegativeInt(obj.flappyBestScore),
     flappyRuns: clampNonNegativeInt(obj.flappyRuns),
     flappyStarsEarned,
@@ -211,6 +235,26 @@ export function normalizeMinigameStats(raw: unknown): UserMinigameStats {
     totalStarsEarned,
     lastPlayedAt: clampNonNegativeInt(obj.lastPlayedAt),
   };
+}
+
+export function calculateGeometryDashStars(
+  rawPercent: number,
+  rawCoins: number,
+  cleared: boolean,
+  previousBestPercent: number,
+): StarBreakdown {
+  const percent = Math.min(100, Math.max(0, Math.floor(rawPercent)));
+  const coins = Math.min(3, Math.max(0, Math.floor(rawCoins)));
+  const prevBest = Math.min(100, Math.max(0, Math.floor(previousBestPercent)));
+  const progressStars = Math.floor(percent / 2);
+  const coinStars = coins * GD_STARS_PER_COIN;
+  const clearStars = cleared ? GD_CLEAR_BONUS_STARS : 0;
+  const baseStars = progressStars + coinStars + clearStars;
+  const isNewBest = percent > prevBest;
+  const newBestBonus =
+    isNewBest && percent >= GD_PB_MIN_PERCENT ? GD_PB_BONUS_STARS : 0;
+  const starsEarned = Math.min(MAX_STARS_PER_RUN, baseStars + newBestBonus);
+  return { baseStars, newBestBonus, starsEarned, isNewBest };
 }
 
 export function calculateFlappyStars(
@@ -412,6 +456,7 @@ const submittedRunIds = new Set<string>();
 
 export interface MinigameRunMeta {
   won?: boolean;
+  coins?: number;
   livesRemaining?: number;
   guessesUsed?: number;
   streak?: number;
@@ -497,7 +542,28 @@ export async function recordMinigameRun({
       (raw) => {
         const curr = normalizeMinigameStats(raw);
 
-        if (game === 'flappybird') {
+        if (game === 'geometrydash') {
+          const cleared = Boolean(meta?.won) || cleanScore >= 100;
+          const pct = cleared ? 100 : Math.min(99, cleanScore);
+          const coins = Math.min(3, Math.max(0, Math.floor(meta?.coins ?? 0)));
+          const breakdown = calculateGeometryDashStars(
+            pct,
+            coins,
+            cleared,
+            curr.gdBestPercent,
+          );
+          computedBreakdown = breakdown;
+          nextStats = {
+            ...curr,
+            gdBestPercent: Math.max(curr.gdBestPercent, pct),
+            gdBestCoins: Math.max(curr.gdBestCoins, coins),
+            gdClears: curr.gdClears + (cleared ? 1 : 0),
+            gdRuns: curr.gdRuns + 1,
+            gdStarsEarned: curr.gdStarsEarned + breakdown.starsEarned,
+            totalStarsEarned: curr.totalStarsEarned + breakdown.starsEarned,
+            lastPlayedAt: now,
+          };
+        } else if (game === 'flappybird') {
           const breakdown = calculateFlappyStars(cleanScore, curr.flappyBestScore);
           computedBreakdown = breakdown;
           nextStats = {
@@ -639,23 +705,25 @@ export async function recordMinigameRun({
     }
 
     const updatedBestScore =
-      game === 'flappybird'
-        ? nextStats.flappyBestScore
-        : game === 'snake'
-          ? nextStats.snakeBestScore
-          : game === 'pacman'
-            ? nextStats.pacmanBestScore
-            : game === 'tetris'
-              ? nextStats.tetrisBestScore
-              : game === 'g2048'
-                ? nextStats.g2048BestScore
-                : game === 'breakout'
-                  ? nextStats.breakoutBestScore
-                  : game === 'hangman'
-                    ? nextStats.hangmanBestStreak
-                    : game === 'wordle'
-                      ? nextStats.wordleBestStreak
-                      : nextStats.minesweeperBestTimeSec;
+      game === 'geometrydash'
+        ? nextStats.gdBestPercent
+        : game === 'flappybird'
+          ? nextStats.flappyBestScore
+          : game === 'snake'
+            ? nextStats.snakeBestScore
+            : game === 'pacman'
+              ? nextStats.pacmanBestScore
+              : game === 'tetris'
+                ? nextStats.tetrisBestScore
+                : game === 'g2048'
+                  ? nextStats.g2048BestScore
+                  : game === 'breakout'
+                    ? nextStats.breakoutBestScore
+                    : game === 'hangman'
+                      ? nextStats.hangmanBestStreak
+                      : game === 'wordle'
+                        ? nextStats.wordleBestStreak
+                        : nextStats.minesweeperBestTimeSec;
 
     if (computedBreakdown.starsEarned <= 0) {
       return {

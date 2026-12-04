@@ -17,6 +17,8 @@ import {
   FLAPPY_PB_BONUS_STARS,
   FLAPPY_STARS_PER_PIPE,
   G2048_POINTS_PER_STAR,
+  GD_CLEAR_BONUS_STARS,
+  GD_STARS_PER_COIN,
   HANGMAN_WIN_BASE_STARS,
   MINIGAME_DISPLAY_NAMES,
   PACMAN_POINTS_PER_STAR,
@@ -32,6 +34,7 @@ import {
   type UserMinigameStats,
 } from '../lib/minigames';
 import { updateOwnPresenceActivity } from '../lib/servers';
+import { GeometryDashGame } from './GeometryDashGame';
 import { FlappyBirdGame } from './FlappyBirdGame';
 import { SnakeGame } from './SnakeGame';
 import { PacManGame } from './PacManGame';
@@ -53,7 +56,7 @@ export function MinigamesHubView({
   onUserUpdated,
   onOpenStore,
 }: MinigamesHubViewProps) {
-  const [activeGame, setActiveGame] = useState<MinigameId>('pacman');
+  const [activeGame, setActiveGame] = useState<MinigameId>('geometrydash');
   const [muted, setMuted] = useState(false);
   const [stats, setStats] = useState<UserMinigameStats>(EMPTY_MINIGAME_STATS);
   const [bannerMsg, setBannerMsg] = useState<{
@@ -137,7 +140,7 @@ export function MinigamesHubView({
             Minigames Arcade
           </h1>
           <p className="text-xs sm:text-sm text-white/60">
-            Play 9 classic 1:1 arcade &amp; puzzle replicas to earn Stars · Total
+            Play 10 classic 1:1 arcade &amp; puzzle replicas to earn Stars · Total
             earned:{' '}
             <span className="text-amber-200 font-semibold tabular-nums">
               {stats.totalStarsEarned.toLocaleString()}
@@ -180,8 +183,39 @@ export function MinigamesHubView({
         </div>
       </div>
 
-      {/* 9 Classic Replicas Selector Grid (3x3) */}
+      {/* Featured Geometry Dash + Classic Replicas Selector Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+        {/* Geometry Dash: Stereo Madness (Featured Full-Width Card) */}
+        <button
+          type="button"
+          onClick={() => setActiveGame('geometrydash')}
+          className={`sm:col-span-2 lg:col-span-3 rounded-2xl border p-3.5 sm:p-4 text-left flex items-center gap-3.5 transition-all cursor-pointer ${
+            activeGame === 'geometrydash'
+              ? 'border-emerald-400/60 bg-gradient-to-r from-[#1a33ff]/25 via-[#7b1aff]/20 to-emerald-500/15 shadow-lg'
+              : 'border-white/12 bg-white/[0.03] hover:bg-white/[0.06] hover:border-white/25'
+          }`}
+        >
+          <div className="w-11 h-11 rounded-xl bg-[#00ff00] border-2 border-[#00ffff] shadow-[0_0_14px_rgba(0,255,255,0.35)] flex flex-col items-center justify-center shrink-0">
+            <div className="flex items-center gap-1.5">
+              <span className="w-1.5 h-1.5 bg-[#00ffff] block" />
+              <span className="w-1.5 h-1.5 bg-[#00ffff] block" />
+            </div>
+            <span className="w-5 h-1.5 bg-[#00ffff] mt-1.5 block" />
+          </div>
+          <div className="min-w-0 flex-1 space-y-0.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-sm sm:text-base font-bold text-white truncate">
+                Geometry Dash · Stereo Madness
+              </span>
+              <span className="text-[11px] sm:text-xs font-semibold text-emerald-300 tabular-nums shrink-0">
+                Best {stats.gdBestPercent}% · {stats.gdBestCoins}/3 coins
+              </span>
+            </div>
+            <p className="text-[11px] sm:text-xs text-white/65 truncate">
+              1:1 Stereo Madness replica · +1 Star / 2% · +{GD_STARS_PER_COIN} / coin · +{GD_CLEAR_BONUS_STARS} Clear
+            </p>
+          </div>
+        </button>
         {/* Pac-Man */}
         <button
           type="button"
@@ -454,7 +488,17 @@ export function MinigamesHubView({
 
       {/* Active Game Cabinet */}
       <div className="rounded-2xl border border-white/12 bg-white/[0.025] p-4 sm:p-6">
-        {activeGame === 'pacman' ? (
+        {activeGame === 'geometrydash' ? (
+          <GeometryDashGame
+            bestPercent={stats.gdBestPercent}
+            bestCoins={stats.gdBestCoins}
+            clears={stats.gdClears}
+            muted={muted}
+            onRunComplete={(score, runId, meta) =>
+              handleRunComplete('geometrydash', score, runId, meta)
+            }
+          />
+        ) : activeGame === 'pacman' ? (
           <PacManGame
             bestScore={stats.pacmanBestScore}
             muted={muted}

@@ -24,6 +24,7 @@ interface TalkyLeaderboardsViewProps {
 type LeaderboardTab = 'most-views' | 'my-views' | 'most-stars' | 'minigames';
 
 const MINIGAME_BOARD_ORDER: MinigameId[] = [
+  'geometrydash',
   'pacman',
   'tetris',
   'g2048',
@@ -45,6 +46,12 @@ function getMinigameMetric(
   ascending?: boolean;
 } {
   switch (game) {
+    case 'geometrydash':
+      return {
+        primary: stats.gdBestPercent,
+        unitLabel: '%',
+        secondaryLabel: `${stats.gdClears} clear${stats.gdClears === 1 ? '' : 's'} · ${stats.gdBestCoins}/3 coins · ${stats.gdStarsEarned} ⭐`,
+      };
     case 'pacman':
       return {
         primary: stats.pacmanBestScore,
