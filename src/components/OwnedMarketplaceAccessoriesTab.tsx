@@ -315,6 +315,19 @@ export function OwnedMarketplaceAccessoriesTab({
                       </div>
                     </div>
                   )}
+
+                  {item.kind === 'pet' && (
+                    <div className="w-full h-28 rounded-lg bg-black/55 border border-white/10 flex items-center justify-center p-3">
+                      <img
+                        src={item.assetUrl}
+                        alt={item.name}
+                        referrerPolicy="no-referrer"
+                        draggable={false}
+                        style={{ imageRendering: 'pixelated' }}
+                        className="w-16 h-16 object-contain pointer-events-none select-none"
+                      />
+                    </div>
+                  )}
                 </button>
 
                 <div className="flex items-center justify-between gap-2">
@@ -453,6 +466,11 @@ export function OwnedMarketplaceAccessoriesTab({
                             }
                             frameIdOverride={
                               previewItem.kind === 'profile-frame'
+                                ? previewItem.id
+                                : undefined
+                            }
+                            petIdOverride={
+                              previewItem.kind === 'pet'
                                 ? previewItem.id
                                 : undefined
                             }

@@ -73,6 +73,7 @@ import { OwnedMarketplaceAccessoriesTab } from './OwnedMarketplaceAccessoriesTab
 import { AdminAccessoryApprovalsTab } from './AdminAccessoryApprovalsTab';
 import { PROFILE_EFFECTS } from '../lib/profileEffects';
 import { NAMEPLATES } from '../lib/nameplates';
+import { PETS, customAccessoryToPetProduct } from '../lib/pets';
 import {
   PROFILE_ANIMATION_CATEGORIES,
   PROFILE_ANIMATIONS,
@@ -148,7 +149,7 @@ import {
 } from '../lib/userStyles';
 
 import { resolveUserGuildTag, type ServerProfile } from '../lib/servers';
-import { GuildTagInline } from './BadgeStrip';
+import { GuildTagInline, PetInline } from './BadgeStrip';
 import {
   normalizeCustomProfileLayout,
   normalizeProfileLayoutMode,
@@ -184,6 +185,7 @@ export type SettingsTab =
   | 'profile-effects'
   | 'nameplates'
   | 'profile-frames'
+  | 'pets'
   | 'profile-animations'
   | 'verification'
   | 'badge-applications'
@@ -372,9 +374,22 @@ export function SettingsPage({
     return idx >= 0 ? idx : 0;
   });
 
+  const availablePets = useMemo(() => {
+    const customOwned = customAccessories
+      .filter((item) => item.kind === 'pet' && userOwnsCustomAccessory(user, item))
+      .map(customAccessoryToPetProduct);
+    return [...PETS, ...customOwned];
+  }, [customAccessories, user]);
+
   const [previewFrameIndex, setPreviewFrameIndex] = useState<number>(() => {
     if (!user.profileFrameId) return 0;
     const idx = PROFILE_FRAMES.findIndex((f) => f.sku_id === user.profileFrameId);
+    return idx >= 0 ? idx : 0;
+  });
+
+  const [previewPetIndex, setPreviewPetIndex] = useState<number>(() => {
+    if (!user.petId) return 0;
+    const idx = PETS.findIndex((p) => p.sku_id === user.petId);
     return idx >= 0 ? idx : 0;
   });
 
@@ -399,6 +414,8 @@ export function SettingsPage({
   const [effectCategoryFilter, setEffectCategoryFilter] = useState('all');
   const [nameplateSearchQuery, setNameplateSearchQuery] = useState('');
   const [nameplateCategoryFilter, setNameplateCategoryFilter] = useState('all');
+  const [petSearchQuery, setPetSearchQuery] = useState('');
+  const [petCategoryFilter, setPetCategoryFilter] = useState('all');
   const [animationTargetTab, setAnimationTargetTab] = useState<'open' | 'close'>('open');
   const [animationCategory, setAnimationCategory] = useState<
     'all' | ProfileAnimationCategory
@@ -412,9 +429,11 @@ export function SettingsPage({
   const [decoRenderLimit, setDecoRenderLimit] = useState(COLLECTIBLE_BATCH_SIZE);
   const [effectRenderLimit, setEffectRenderLimit] = useState(COLLECTIBLE_BATCH_SIZE);
   const [nameplateRenderLimit, setNameplateRenderLimit] = useState(COLLECTIBLE_BATCH_SIZE);
+  const [petRenderLimit, setPetRenderLimit] = useState(COLLECTIBLE_BATCH_SIZE);
   const decoLoadMoreRef = useRef<HTMLDivElement>(null);
   const effectLoadMoreRef = useRef<HTMLDivElement>(null);
   const nameplateLoadMoreRef = useRef<HTMLDivElement>(null);
+  const petLoadMoreRef = useRef<HTMLDivElement>(null);
 
   const avatarInputRef = useRef<HTMLInputElement>(null);
   const bannerInputRef = useRef<HTMLInputElement>(null);
@@ -464,6 +483,10 @@ export function SettingsPage({
     if (user.profileFrameId) {
       const idx = PROFILE_FRAMES.findIndex((f) => f.sku_id === user.profileFrameId);
       if (idx >= 0) setPreviewFrameIndex(idx);
+    }
+    if (user.petId) {
+      const idx = availablePets.findIndex((p) => p.sku_id === user.petId);
+      if (idx >= 0) setPreviewPetIndex(idx);
     }
     if (user.profileAnimationId) {
       const idx = PROFILE_ANIMATIONS.findIndex((a) => a.id === user.profileAnimationId);
@@ -526,6 +549,7 @@ export function SettingsPage({
       (draft.nameplateId ?? null) !== (user.nameplateId ?? null) ||
       draft.avatarDecorationId !== user.avatarDecorationId ||
       draft.profileFrameId !== user.profileFrameId ||
+      (draft.petId ?? null) !== (user.petId ?? null) ||
       draft.profileAnimationId !== user.profileAnimationId ||
       (draft.profileCloseAnimationId ?? null) !== (user.profileCloseAnimationId ?? null) ||
       JSON.stringify(draft.equippedBadgeIds ?? []) !==
@@ -759,6 +783,10 @@ export function SettingsPage({
       const idx = PROFILE_FRAMES.findIndex((f) => f.sku_id === user.profileFrameId);
       if (idx >= 0) setPreviewFrameIndex(idx);
     }
+    if (user.petId) {
+      const idx = availablePets.findIndex((p) => p.sku_id === user.petId);
+      if (idx >= 0) setPreviewPetIndex(idx);
+    }
     if (user.profileAnimationId) {
       const idx = PROFILE_ANIMATIONS.findIndex((a) => a.id === user.profileAnimationId);
       if (idx >= 0) setPreviewAnimationIndex(idx);
@@ -907,6 +935,33 @@ export function SettingsPage({
     });
   }, [nameplateCategoryFilter, nameplateSearchQuery]);
 
+  const petCategories = useMemo(
+    () =>
+      Array.from(
+        new Set(availablePets.map((p) => p.category_name).filter(Boolean)),
+      ).sort((a, b) => a.localeCompare(b)),
+    [availablePets],
+  );
+
+  const visiblePets = useMemo(() => {
+    const q = petSearchQuery.trim().toLowerCase();
+    return availablePets.filter((pet) => {
+      if (
+        petCategoryFilter !== 'all' &&
+        pet.category_name !== petCategoryFilter
+      ) {
+        return false;
+      }
+      if (!q) return true;
+      return (
+        pet.name.toLowerCase().includes(q) ||
+        pet.category_name.toLowerCase().includes(q) ||
+        (pet.summary?.toLowerCase().includes(q) ?? false) ||
+        (pet.creatorUsername?.toLowerCase().includes(q) ?? false)
+      );
+    });
+  }, [availablePets, petCategoryFilter, petSearchQuery]);
+
   useEffect(() => {
     setDecoRenderLimit(COLLECTIBLE_BATCH_SIZE);
   }, [vitroFilter, activeTab]);
@@ -920,6 +975,10 @@ export function SettingsPage({
   }, [nameplateCategoryFilter, nameplateSearchQuery, activeTab]);
 
   useEffect(() => {
+    setPetRenderLimit(COLLECTIBLE_BATCH_SIZE);
+  }, [petCategoryFilter, petSearchQuery, activeTab]);
+
+  useEffect(() => {
     const target =
       activeTab === 'avatar-decorations'
         ? decoLoadMoreRef.current
@@ -927,7 +986,9 @@ export function SettingsPage({
           ? effectLoadMoreRef.current
           : activeTab === 'nameplates'
             ? nameplateLoadMoreRef.current
-            : null;
+            : activeTab === 'pets'
+              ? petLoadMoreRef.current
+              : null;
     if (!target || typeof IntersectionObserver === 'undefined') return;
 
     const observer = new IntersectionObserver(
@@ -939,6 +1000,8 @@ export function SettingsPage({
           setEffectRenderLimit((n) => n + COLLECTIBLE_BATCH_SIZE);
         } else if (activeTab === 'nameplates') {
           setNameplateRenderLimit((n) => n + COLLECTIBLE_BATCH_SIZE);
+        } else if (activeTab === 'pets') {
+          setPetRenderLimit((n) => n + COLLECTIBLE_BATCH_SIZE);
         }
       },
       { root: mainScrollRef.current, rootMargin: '320px' },
@@ -951,9 +1014,11 @@ export function SettingsPage({
     decoRenderLimit,
     effectRenderLimit,
     nameplateRenderLimit,
+    petRenderLimit,
     visibleDecorations.length,
     visibleEffects.length,
     visibleNameplates.length,
+    visiblePets.length,
   ]);
 
   const visibleFrames = useMemo(
@@ -996,6 +1061,10 @@ export function SettingsPage({
   const safeFrameIdx = Math.min(previewFrameIndex, Math.max(0, visibleFrames.length - 1));
   const previewedFrame = visibleFrames[safeFrameIdx] ?? PROFILE_FRAMES[0];
   const isFrameSelected = draft.profileFrameId === previewedFrame.sku_id;
+
+  const safePetIdx = Math.min(previewPetIndex, Math.max(0, visiblePets.length - 1));
+  const previewedPet = visiblePets[safePetIdx] ?? availablePets[0] ?? PETS[0];
+  const isPetSelected = draft.petId === previewedPet?.sku_id;
 
   const safeAnimIdx = Math.min(previewAnimationIndex, Math.max(0, visibleAnimations.length - 1));
   const previewedAnimation = visibleAnimations[safeAnimIdx] ?? PROFILE_ANIMATIONS[0];
@@ -1050,6 +1119,7 @@ export function SettingsPage({
     'profile-effects': 'Profile Effects',
     nameplates: 'Nameplates',
     'profile-frames': 'Profile Frames',
+    pets: 'Pets',
     'profile-animations': 'Profile Animations',
     verification: 'Verification',
     'badge-applications': 'Badge Applications',
@@ -1111,6 +1181,9 @@ export function SettingsPage({
     setMobileShowNav(false);
     if (next === 'profile-animations') {
       setAnimationReplayNonce((n) => n + 1);
+    } else if (next === 'pets' && draft.petId) {
+      const idx = visiblePets.findIndex((p) => p.sku_id === draft.petId);
+      if (idx >= 0) setPreviewPetIndex(idx);
     }
     mainScrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
   }
@@ -1209,6 +1282,11 @@ export function SettingsPage({
             id: 'profile-frames',
             label: 'Profile Frames',
             keywords: 'collectibles borders',
+          },
+          {
+            id: 'pets',
+            label: 'Pets',
+            keywords: 'collectibles pixel art companion pet animal chat profile',
           },
           {
             id: 'profile-animations',
@@ -4038,6 +4116,293 @@ export function SettingsPage({
                 </div>
               </div>
             )}
+
+            {activeTab === 'pets' && (() => {
+              const previewDeco = getAvatarDecorationById(draft.avatarDecorationId);
+              const previewDecoAsset = previewDeco?.items?.[0]?.asset ?? null;
+              const previewNamePres = buildUserNamePresentation(draft.nameStyle, {
+                compact: true,
+              });
+
+              return (
+                <div className="flex flex-col items-center">
+                  <h1
+                    className="text-[20px] font-bold tracking-tight text-white mb-1 text-center"
+                    style={{ fontFamily: 'var(--font-display)' }}
+                  >
+                    Pets
+                  </h1>
+                  <p className="text-xs text-white/50 mb-5 text-center tabular-nums">
+                    {availablePets.length} pixel-art companions · shown next to your name in chat &amp; on your profile card
+                  </p>
+
+                  {/* Live Profile Card Preview */}
+                  <div className="w-full max-w-[300px] pt-1">
+                    <ProfileCard
+                      profile={draft}
+                      globalBadges={globalBadges}
+                      globalRanks={resolvedGlobalRanks}
+                      disableMusicAutoplay
+                      petIdOverride={previewedPet?.sku_id ?? null}
+                    />
+                  </div>
+
+                  {/* Live Chat Line Preview */}
+                  <div className="w-full max-w-[340px] mt-3 rounded-xl bg-[#111214]/90 border border-white/12 px-3 py-2.5 flex items-start gap-2.5 shadow-lg">
+                    <div className="shrink-0 pt-0.5">
+                      <AvatarMedia
+                        avatarUrl={draft.avatarUrl}
+                        avatarColor={draft.avatarColor}
+                        avatarCrop={draft.avatarCrop}
+                        sizeClass="w-8 h-8"
+                        logoClass="w-5 h-5"
+                        decorationAsset={previewDecoAsset}
+                        decorationAnimate
+                      />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span
+                          className={`text-xs font-semibold text-white truncate ${previewNamePres.className}`}
+                          style={previewNamePres.style}
+                        >
+                          {draft.displayName || draft.username}
+                        </span>
+                        <PetInline pet={previewedPet} size="xs" />
+                        <span className="text-[10px] text-white/35">Today at 4:20 PM</span>
+                      </div>
+                      <p className="text-xs text-white/75 mt-0.5 truncate">
+                        hanging out with {previewedPet?.name ?? 'my pet'}!
+                      </p>
+                    </div>
+                  </div>
+
+                  {previewedPet && (
+                    <div className="mt-5 text-center space-y-0.5">
+                      <p className="text-sm font-semibold text-white">{previewedPet.name}</p>
+                      <p className="text-xs text-white/50 tabular-nums">
+                        {previewedPet.category_name}
+                        {previewedPet.creatorUsername
+                          ? ` · by @${previewedPet.creatorUsername}`
+                          : ''}
+                        {' · '}
+                        {visiblePets.length > 0 ? safePetIdx + 1 : 0} / {visiblePets.length}
+                      </p>
+                    </div>
+                  )}
+
+                  <div className="mt-4 flex items-center justify-center gap-3">
+                    <button
+                      type="button"
+                      aria-label="Previous pet"
+                      disabled={visiblePets.length === 0}
+                      onClick={() =>
+                        setPreviewPetIndex((idx) =>
+                          idx <= 0 ? Math.max(0, visiblePets.length - 1) : idx - 1,
+                        )
+                      }
+                      className="mac-glass-button w-10 h-10 rounded-xl flex items-center justify-center text-white cursor-pointer disabled:opacity-40"
+                    >
+                      <ChevronLeft className="w-5 h-5" />
+                    </button>
+
+                    <button
+                      type="button"
+                      disabled={visiblePets.length === 0 || !previewedPet}
+                      onClick={() =>
+                        previewedPet &&
+                        setDraft((prev) => ({
+                          ...prev,
+                          petId: previewedPet.sku_id,
+                        }))
+                      }
+                      className={`min-w-[132px] h-10 px-6 rounded-xl text-sm font-semibold transition-colors cursor-pointer disabled:opacity-40 ${
+                        isPetSelected
+                          ? 'bg-white/[0.18] text-white border border-white/35 shadow-[inset_0_1px_0_rgba(255,255,255,0.2)]'
+                          : 'mac-glass-button glass-sheen-layer text-white'
+                      }`}
+                    >
+                      {isPetSelected ? 'Selected' : 'Select'}
+                    </button>
+
+                    <button
+                      type="button"
+                      aria-label="Next pet"
+                      disabled={visiblePets.length === 0}
+                      onClick={() =>
+                        setPreviewPetIndex((idx) =>
+                          idx >= visiblePets.length - 1 ? 0 : idx + 1,
+                        )
+                      }
+                      className="mac-glass-button w-10 h-10 rounded-xl flex items-center justify-center text-white cursor-pointer disabled:opacity-40"
+                    >
+                      <ChevronRight className="w-5 h-5" />
+                    </button>
+                  </div>
+
+                  <div className="mt-3 flex flex-wrap items-center justify-center gap-4">
+                    {draft.petId && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setDraft((prev) => ({
+                            ...prev,
+                            petId: null,
+                          }))
+                        }
+                        className="text-xs font-medium text-white/50 hover:text-white transition-colors cursor-pointer"
+                      >
+                        Remove equipped pet
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => selectTab('profile-accessories')}
+                      className="text-xs font-medium text-white/60 hover:text-white underline underline-offset-2 transition-colors cursor-pointer"
+                    >
+                      Upload your own pet for review
+                    </button>
+                  </div>
+
+                  {/* Filter + Pixel Pets Grid */}
+                  <div className="w-full mt-8 pt-6 border-t border-white/10 space-y-4">
+                    <div className="flex flex-col sm:flex-row gap-2.5">
+                      <div className="relative flex-1">
+                        <Search className="w-3.5 h-3.5 text-white/45 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                        <input
+                          type="text"
+                          value={petSearchQuery}
+                          onChange={(e) => {
+                            setPetSearchQuery(e.target.value);
+                            setPreviewPetIndex(0);
+                          }}
+                          placeholder={`Search ${availablePets.length} pixel pets...`}
+                          className="w-full h-11 sm:h-9 pl-8 pr-8 rounded-lg discord-glass-input border text-[16px] sm:text-xs text-white placeholder:text-white/35 focus:outline-none focus:border-white/40"
+                        />
+                        {petSearchQuery && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setPetSearchQuery('');
+                              setPreviewPetIndex(0);
+                            }}
+                            aria-label="Clear pet search"
+                            className="absolute right-2.5 top-1/2 -translate-y-1/2 text-white/45 hover:text-white cursor-pointer"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
+                      <select
+                        value={petCategoryFilter}
+                        onChange={(e) => {
+                          setPetCategoryFilter(e.target.value);
+                          setPreviewPetIndex(0);
+                        }}
+                        aria-label="Filter pets by category"
+                        className="h-11 sm:h-9 px-3 rounded-lg discord-glass-input border text-[16px] sm:text-xs text-white focus:outline-none focus:border-white/40 sm:w-52 cursor-pointer"
+                      >
+                        <option value="all" className="bg-[#111214] text-white">
+                          All Categories ({availablePets.length})
+                        </option>
+                        {petCategories.map((cat) => (
+                          <option key={cat} value={cat} className="bg-[#111214] text-white">
+                            {cat}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    {visiblePets.length === 0 ? (
+                      <div className="py-10 text-center space-y-2 rounded-xl border border-white/10 bg-white/[0.02]">
+                        <p className="text-sm font-medium text-white/75">
+                          No pets match your filter
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setPetSearchQuery('');
+                            setPetCategoryFilter('all');
+                            setPreviewPetIndex(0);
+                          }}
+                          className="text-xs font-semibold text-white/60 hover:text-white underline cursor-pointer"
+                        >
+                          Clear filters
+                        </button>
+                      </div>
+                    ) : (
+                      <>
+                        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+                          {visiblePets.slice(0, petRenderLimit).map((pet, idx) => {
+                            const isEquipped = draft.petId === pet.sku_id;
+                            const isPreviewed = safePetIdx === idx;
+
+                            return (
+                              <button
+                                key={pet.sku_id}
+                                type="button"
+                                onClick={() => {
+                                  setPreviewPetIndex(idx);
+                                  setDraft((prev) => ({
+                                    ...prev,
+                                    petId: pet.sku_id,
+                                  }));
+                                }}
+                                className={`mac-glass-subtle rounded-xl p-2.5 flex flex-col gap-2 text-left transition-colors cursor-pointer ${
+                                  isEquipped
+                                    ? 'border-white/75 bg-white/[0.11]'
+                                    : isPreviewed
+                                      ? 'border-white/40 bg-white/[0.06]'
+                                      : 'border-white/10 hover:border-white/30'
+                                }`}
+                              >
+                                <div className="flex items-center justify-between gap-1.5 px-0.5">
+                                  <span className="text-xs font-semibold text-white truncate">
+                                    {pet.name}
+                                  </span>
+                                  {pet.isCustom && (
+                                    <span className="text-[9px] font-semibold uppercase tracking-wider text-white/55 shrink-0">
+                                      Custom
+                                    </span>
+                                  )}
+                                </div>
+
+                                <div className="w-full aspect-square rounded-lg bg-black/55 border border-white/10 flex items-center justify-center p-3">
+                                  <img
+                                    src={pet.assetUrl}
+                                    alt={pet.name}
+                                    loading="lazy"
+                                    referrerPolicy="no-referrer"
+                                    draggable={false}
+                                    style={{ imageRendering: 'pixelated' }}
+                                    className="w-16 h-16 object-contain pointer-events-none select-none"
+                                  />
+                                </div>
+
+                                <span className="text-[10px] text-white/45 truncate px-0.5">
+                                  {pet.category_name}
+                                </span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                        {petRenderLimit < visiblePets.length && (
+                          <div ref={petLoadMoreRef} className="pt-4 flex justify-center">
+                            <button
+                              type="button"
+                              onClick={() => setPetRenderLimit((n) => n + COLLECTIBLE_BATCH_SIZE)}
+                              className="mac-glass-subtle px-4 py-2 rounded-lg text-xs font-semibold text-white/80 hover:text-white cursor-pointer tabular-nums"
+                            >
+                              Load more ({visiblePets.length - petRenderLimit} left)
+                            </button>
+                          </div>
+                        )}
+                      </>
+                    )}
+                  </div>
+                </div>
+              );
+            })()}
 
             {activeTab === 'profile-animations' && (
               <div className="flex flex-col items-center">

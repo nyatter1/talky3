@@ -2,7 +2,8 @@ export type CustomAccessoryKind =
   | 'avatar-decoration'
   | 'profile-effect'
   | 'nameplate'
-  | 'profile-frame';
+  | 'profile-frame'
+  | 'pet';
 
 export type CustomAccessoryStatus = 'pending' | 'approved' | 'declined';
 

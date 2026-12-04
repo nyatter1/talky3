@@ -129,6 +129,22 @@ function AccessoryThumbnail({
     );
   }
 
+  if (item.kind === 'pet') {
+    return (
+      <div className="w-full aspect-[4/3] rounded-lg bg-black/55 border border-white/10 flex items-center justify-center p-3">
+        <img
+          src={item.assetUrl}
+          alt={item.name}
+          loading="lazy"
+          referrerPolicy="no-referrer"
+          draggable={false}
+          style={{ imageRendering: 'pixelated' }}
+          className="w-16 h-16 object-contain pointer-events-none select-none"
+        />
+      </div>
+    );
+  }
+
   const frame = customAccessoryToFrameProduct(item);
   return (
     <div className="w-full aspect-[4/3] rounded-lg bg-black/55 border border-white/10 flex items-center justify-center p-3">
@@ -347,7 +363,7 @@ export function VitroMarketplaceView({
           </p>
           <p className="text-xs text-white/45 max-w-sm mx-auto">
             {marketplaceItems.length === 0
-              ? 'Upload a custom decoration, effect, nameplate, or frame in Profile Accessories to share it here once approved.'
+              ? 'Upload a custom decoration, effect, nameplate, frame, or pixel pet in Profile Accessories to share it here once approved.'
               : 'Try a different filter or search term.'}
           </p>
         </div>
@@ -535,6 +551,11 @@ export function VitroMarketplaceView({
                             }
                             frameIdOverride={
                               selectedItem.kind === 'profile-frame'
+                                ? selectedItem.id
+                                : undefined
+                            }
+                            petIdOverride={
+                              selectedItem.kind === 'pet'
                                 ? selectedItem.id
                                 : undefined
                             }

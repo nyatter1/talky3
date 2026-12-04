@@ -45,10 +45,12 @@ import {
   type MessageSegment,
 } from '../lib/mentions';
 import { AvatarMedia } from './ProfileMedia';
+import { getPetById } from '../lib/pets';
 import {
   BotBadgeInline,
   GuildTagInline,
   LevelBadgeInline,
+  PetInline,
   RankBadgeInline,
   ServerBoosterBadgeInline,
   UserBadgesInline,
@@ -403,6 +405,7 @@ export const ChatMessageRow = memo(function ChatMessageRow({
     ? getAvatarDecorationById(authorProfile.avatarDecorationId)
     : null;
   const authorDecoAsset = authorDeco?.items?.[0]?.asset ?? null;
+  const authorPet = authorProfile ? getPetById(authorProfile.petId) : null;
   const isAuthorOwner = authorProfile
     ? isServerOwner(authorProfile, server)
     : false;
@@ -781,6 +784,7 @@ export const ChatMessageRow = memo(function ChatMessageRow({
               >
                 {displayName}
               </button>
+              <PetInline pet={authorPet} size="xs" />
               <BotBadgeInline isBot={authorProfile?.isBot} compact />
               <VerifiedBadgeInline verified={authorProfile?.verified} size="xs" />
               {!authorProfile?.isBot && (

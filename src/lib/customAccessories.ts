@@ -62,6 +62,12 @@ export const CUSTOM_ACCESSORY_SLOTS: Array<{
     shortLabel: 'Frame',
     description: 'Decorative transparent border frame wrapped around the profile card.',
   },
+  {
+    kind: 'pet',
+    label: 'Profile Pet',
+    shortLabel: 'Pet',
+    description: 'Pixel-art GIF, PNG, or WEBP companion shown next to your username.',
+  },
 ];
 
 export function getAccessorySlotLabel(kind: CustomAccessoryKind): string {
@@ -101,7 +107,8 @@ export function normalizeCustomAccessory(
     raw.kind === 'avatar-decoration' ||
     raw.kind === 'profile-effect' ||
     raw.kind === 'nameplate' ||
-    raw.kind === 'profile-frame'
+    raw.kind === 'profile-frame' ||
+    raw.kind === 'pet'
       ? raw.kind
       : 'avatar-decoration';
 
@@ -209,7 +216,7 @@ export function userOwnsCustomAccessory(
 
 export function getEquippedSlotField(kind: CustomAccessoryKind): keyof Pick<
   UserProfile,
-  'avatarDecorationId' | 'profileEffectId' | 'nameplateId' | 'profileFrameId'
+  'avatarDecorationId' | 'profileEffectId' | 'nameplateId' | 'profileFrameId' | 'petId'
 > {
   switch (kind) {
     case 'avatar-decoration':
@@ -220,6 +227,8 @@ export function getEquippedSlotField(kind: CustomAccessoryKind): keyof Pick<
       return 'nameplateId';
     case 'profile-frame':
       return 'profileFrameId';
+    case 'pet':
+      return 'petId';
   }
 }
 

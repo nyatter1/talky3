@@ -195,6 +195,20 @@ export function AdminAccessoryApprovalsTab({
                       />
                     </div>
                   )}
+                  {item.kind === 'pet' && (
+                    <div className="flex flex-col items-center justify-center gap-1.5 p-2">
+                      <img
+                        src={item.assetUrl}
+                        alt={item.name}
+                        referrerPolicy="no-referrer"
+                        style={{ imageRendering: 'pixelated' }}
+                        className="w-16 h-16 object-contain"
+                      />
+                      <span className="text-[10px] text-white/60 truncate max-w-[120px]">
+                        @{item.creatorUsername}
+                      </span>
+                    </div>
+                  )}
                 </div>
 
                 {/* Details + Actions */}

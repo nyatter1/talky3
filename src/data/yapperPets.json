@@ -1,0 +1,506 @@
+[
+  {
+    "sku_id": "pet_akita_dog",
+    "product_id": "pet_akita_dog",
+    "name": "Akita Shiba",
+    "category_name": "Dogs & Pups",
+    "summary": "Loyal golden akita pup wagging at your side.",
+    "assetUrl": "https://cdn.jsdelivr.net/gh/tonybaloney/vscode-pets@main/media/dog/akita_idle_8fps.gif"
+  },
+  {
+    "sku_id": "pet_black_dog",
+    "product_id": "pet_black_dog",
+    "name": "Midnight Pup",
+    "category_name": "Dogs & Pups",
+    "summary": "Sleek black pixel pup ready for late-night chats.",
+    "assetUrl": "https://cdn.jsdelivr.net/gh/tonybaloney/vscode-pets@main/media/dog/black_idle_8fps.gif"
+  },
+  {
+    "sku_id": "pet_brown_dog",
+    "product_id": "pet_brown_dog",
+    "name": "Cocoa Pup",
+    "category_name": "Dogs & Pups",
+    "summary": "Friendly chestnut pup keeping watch over your messages.",
+    "assetUrl": "https://cdn.jsdelivr.net/gh/tonybaloney/vscode-pets@main/media/dog/brown_idle_8fps.gif"
+  },
+  {
+    "sku_id": "pet_red_dog",
+    "product_id": "pet_red_dog",
+    "name": "Rusty Setter",
+    "category_name": "Dogs & Pups",
+    "summary": "Warm copper pixel pup with endless energy.",
+    "assetUrl": "https://cdn.jsdelivr.net/gh/tonybaloney/vscode-pets@main/media/dog/red_idle_8fps.gif"
+  },
+  {
+    "sku_id": "pet_white_dog",
+    "product_id": "pet_white_dog",
+    "name": "Snow Samoyed",
+    "category_name": "Dogs & Pups",
+    "summary": "Fluffy cloud-white pixel pup.",
+    "assetUrl": "https://cdn.jsdelivr.net/gh/tonybaloney/vscode-pets@main/media/dog/white_idle_8fps.gif"
+  },
+  {
+    "sku_id": "pet_growlithe",
+    "product_id": "pet_growlithe",
+    "name": "Growlithe",
+    "category_name": "Dogs & Pups",
+    "summary": "Fiery loyal pixel puppy companion.",
+    "assetUrl": "https://cdn.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/pokemon/versions/generation-v/black-white/animated/58.gif"
+  },
+  {
+    "sku_id": "pet_meowth",
+    "product_id": "pet_meowth",
+    "name": "Meowth Kitty",
+    "category_name": "Cats & Critters",
+    "summary": "Mischievous pixel cat with a shiny lucky charm.",
+    "assetUrl": "https://cdn.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/pokemon/versions/generation-v/black-white/animated/52.gif"
+  },
+  {
+    "sku_id": "pet_skitty",
+    "product_id": "pet_skitty",
+    "name": "Skitty",
+    "category_name": "Cats & Critters",
+    "summary": "Playful pink pixel kitten chasing its tail.",
+    "assetUrl": "https://cdn.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/pokemon/versions/generation-v/black-white/animated/300.gif"
+  },
+  {
+    "sku_id": "pet_red_fox",
+    "product_id": "pet_red_fox",
+    "name": "Red Fox",
+    "category_name": "Cats & Critters",
+    "summary": "Clever woodland pixel fox with a bushy tail.",
+    "assetUrl": "https://cdn.jsdelivr.net/gh/tonybaloney/vscode-pets@main/media/fox/red_idle_8fps.gif"
+  },
+  {
+    "sku_id": "pet_arctic_fox",
+    "product_id": "pet_arctic_fox",
+    "name": "Arctic Fox",
+    "category_name": "Cats & Critters",
+    "summary": "Frosted snow-white fox curled beside your name.",
+    "assetUrl": "https://cdn.jsdelivr.net/gh/tonybaloney/vscode-pets@main/media/fox/white_idle_8fps.gif"
+  },
+  {
+    "sku_id": "pet_raccoon",
+    "product_id": "pet_raccoon",
+    "name": "Trash Panda",
+    "category_name": "Cats & Critters",
+    "summary": "Sneaky masked pixel raccoon looking for snacks.",
+    "assetUrl": "https://cdn.jsdelivr.net/gh/tonybaloney/vscode-pets@main/media/raccoon/gray_idle_8fps.gif"
+  },
+  {
+    "sku_id": "pet_jimothy_raccoon",
+    "product_id": "pet_jimothy_raccoon",
+    "name": "Jimothy Raccoon",
+    "category_name": "Cats & Critters",
+    "summary": "Distinguished raccoon with extra pixel charm.",
+    "assetUrl": "https://cdn.jsdelivr.net/gh/tonybaloney/vscode-pets@main/media/raccoon/gray_jimothy_idle_8fps.gif"
+  },
+  {
+    "sku_id": "pet_panda",
+    "product_id": "pet_panda",
+    "name": "Bamboo Panda",
+    "category_name": "Cats & Critters",
+    "summary": "Chill monochrome pixel panda lounging around.",
+    "assetUrl": "https://cdn.jsdelivr.net/gh/tonybaloney/vscode-pets@main/media/panda/black_idle_8fps.gif"
+  },
+  {
+    "sku_id": "pet_red_panda",
+    "product_id": "pet_red_panda",
+    "name": "Red Panda",
+    "category_name": "Cats & Critters",
+    "summary": "Cinnamon-furred pixel red panda.",
+    "assetUrl": "https://cdn.jsdelivr.net/gh/tonybaloney/vscode-pets@main/media/panda/brown_idle_8fps.gif"
+  },
+  {
+    "sku_id": "pet_minccino",
+    "product_id": "pet_minccino",
+    "name": "Minccino",
+    "category_name": "Cats & Critters",
+    "summary": "Tidy silver pixel chinchilla waving hello.",
+    "assetUrl": "https://cdn.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/pokemon/versions/generation-v/black-white/animated/572.gif"
+  },
+  {
+    "sku_id": "pet_brown_rat",
+    "product_id": "pet_brown_rat",
+    "name": "Pocket Mouse",
+    "category_name": "Cats & Critters",
+    "summary": "Tiny scuttling pixel mouse companion.",
+    "assetUrl": "https://cdn.jsdelivr.net/gh/tonybaloney/vscode-pets@main/media/rat/brown_idle_8fps.gif"
+  },
+  {
+    "sku_id": "pet_white_rat",
+    "product_id": "pet_white_rat",
+    "name": "Albino Mouse",
+    "category_name": "Cats & Critters",
+    "summary": "Snowy little lab mouse perched by your handle.",
+    "assetUrl": "https://cdn.jsdelivr.net/gh/tonybaloney/vscode-pets@main/media/rat/white_idle_8fps.gif"
+  },
+  {
+    "sku_id": "pet_gray_monkey",
+    "product_id": "pet_gray_monkey",
+    "name": "Pixel Monkey",
+    "category_name": "Cats & Critters",
+    "summary": "Cheeky pixel monkey hanging out in chat.",
+    "assetUrl": "https://cdn.jsdelivr.net/gh/tonybaloney/vscode-pets@main/media/monkey/gray_idle_8fps.gif"
+  },
+  {
+    "sku_id": "pet_green_turtle",
+    "product_id": "pet_green_turtle",
+    "name": "Moss Turtle",
+    "category_name": "Birds, Sea & Forest",
+    "summary": "Steady emerald pixel turtle taking it easy.",
+    "assetUrl": "https://cdn.jsdelivr.net/gh/tonybaloney/vscode-pets@main/media/turtle/green_idle_8fps.gif"
+  },
+  {
+    "sku_id": "pet_orange_turtle",
+    "product_id": "pet_orange_turtle",
+    "name": "Coral Tortoise",
+    "category_name": "Birds, Sea & Forest",
+    "summary": "Warm amber-shelled pixel tortoise.",
+    "assetUrl": "https://cdn.jsdelivr.net/gh/tonybaloney/vscode-pets@main/media/turtle/orange_idle_8fps.gif"
+  },
+  {
+    "sku_id": "pet_red_crab",
+    "product_id": "pet_red_crab",
+    "name": "Snappy Crab",
+    "category_name": "Birds, Sea & Forest",
+    "summary": "Pixel beach crab doing a little sideways shuffle.",
+    "assetUrl": "https://cdn.jsdelivr.net/gh/tonybaloney/vscode-pets@main/media/crab/red_idle_8fps.gif"
+  },
+  {
+    "sku_id": "pet_rubber_duck",
+    "product_id": "pet_rubber_duck",
+    "name": "Rubber Duck",
+    "category_name": "Birds, Sea & Forest",
+    "summary": "Classic yellow debugging rubber ducky.",
+    "assetUrl": "https://cdn.jsdelivr.net/gh/tonybaloney/vscode-pets@main/media/rubber-duck/yellow_idle_8fps.gif"
+  },
+  {
+    "sku_id": "pet_cockatiel_pied",
+    "product_id": "pet_cockatiel_pied",
+    "name": "Pied Cockatiel",
+    "category_name": "Birds, Sea & Forest",
+    "summary": "Chirpy crested pixel cockatiel.",
+    "assetUrl": "https://cdn.jsdelivr.net/gh/tonybaloney/vscode-pets@main/media/cockatiel/piedpearl_idle_8fps.gif"
+  },
+  {
+    "sku_id": "pet_cockatiel_white",
+    "product_id": "pet_cockatiel_white",
+    "name": "Snow Cockatiel",
+    "category_name": "Birds, Sea & Forest",
+    "summary": "Pearl-white pixel bird perched next to your name.",
+    "assetUrl": "https://cdn.jsdelivr.net/gh/tonybaloney/vscode-pets@main/media/cockatiel/whiteface_idle_8fps.gif"
+  },
+  {
+    "sku_id": "pet_brown_chicken",
+    "product_id": "pet_brown_chicken",
+    "name": "Coop Hen",
+    "category_name": "Birds, Sea & Forest",
+    "summary": "Plump pixel farm hen pecking around.",
+    "assetUrl": "https://cdn.jsdelivr.net/gh/tonybaloney/vscode-pets@main/media/chicken/brown_idle_8fps.gif"
+  },
+  {
+    "sku_id": "pet_white_chicken",
+    "product_id": "pet_white_chicken",
+    "name": "Cloud Chicken",
+    "category_name": "Birds, Sea & Forest",
+    "summary": "Crisp white pixel chicken.",
+    "assetUrl": "https://cdn.jsdelivr.net/gh/tonybaloney/vscode-pets@main/media/chicken/white_idle_8fps.gif"
+  },
+  {
+    "sku_id": "pet_green_snake",
+    "product_id": "pet_green_snake",
+    "name": "Python Snek",
+    "category_name": "Birds, Sea & Forest",
+    "summary": "Friendly emerald pixel snek.",
+    "assetUrl": "https://cdn.jsdelivr.net/gh/tonybaloney/vscode-pets@main/media/snake/green_idle_8fps.gif"
+  },
+  {
+    "sku_id": "pet_brown_snail",
+    "product_id": "pet_brown_snail",
+    "name": "Garden Snail",
+    "category_name": "Birds, Sea & Forest",
+    "summary": "Cozy spiral-shelled pixel snail.",
+    "assetUrl": "https://cdn.jsdelivr.net/gh/tonybaloney/vscode-pets@main/media/snail/brown_idle_8fps.gif"
+  },
+  {
+    "sku_id": "pet_politoed",
+    "product_id": "pet_politoed",
+    "name": "Froggy Buddy",
+    "category_name": "Birds, Sea & Forest",
+    "summary": "Bouncy lime-green pixel frog.",
+    "assetUrl": "https://cdn.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/pokemon/versions/generation-v/black-white/animated/186.gif"
+  },
+  {
+    "sku_id": "pet_piplup",
+    "product_id": "pet_piplup",
+    "name": "Piplup",
+    "category_name": "Birds, Sea & Forest",
+    "summary": "Tiny proud pixel penguin.",
+    "assetUrl": "https://cdn.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/pokemon/versions/generation-v/black-white/animated/393.gif"
+  },
+  {
+    "sku_id": "pet_mudkip",
+    "product_id": "pet_mudkip",
+    "name": "Mudkip",
+    "category_name": "Birds, Sea & Forest",
+    "summary": "Cheerful pixel mud fish companion.",
+    "assetUrl": "https://cdn.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/pokemon/versions/generation-v/black-white/animated/258.gif"
+  },
+  {
+    "sku_id": "pet_oshawott",
+    "product_id": "pet_oshawott",
+    "name": "Oshawott",
+    "category_name": "Birds, Sea & Forest",
+    "summary": "Spunky sea-otter pixel pal.",
+    "assetUrl": "https://cdn.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/pokemon/versions/generation-v/black-white/animated/501.gif"
+  },
+  {
+    "sku_id": "pet_lapras",
+    "product_id": "pet_lapras",
+    "name": "Lapras",
+    "category_name": "Birds, Sea & Forest",
+    "summary": "Gentle ocean-voyager pixel companion.",
+    "assetUrl": "https://cdn.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/pokemon/versions/generation-v/black-white/animated/131.gif"
+  },
+  {
+    "sku_id": "pet_pikachu",
+    "product_id": "pet_pikachu",
+    "name": "Pikachu",
+    "category_name": "Pixel Companions",
+    "summary": "Electric yellow pixel mouse icon.",
+    "assetUrl": "https://cdn.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/pokemon/versions/generation-v/black-white/animated/25.gif"
+  },
+  {
+    "sku_id": "pet_eevee",
+    "product_id": "pet_eevee",
+    "name": "Eevee",
+    "category_name": "Pixel Companions",
+    "summary": "Fluffy-collared pixel fox companion.",
+    "assetUrl": "https://cdn.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/pokemon/versions/generation-v/black-white/animated/133.gif"
+  },
+  {
+    "sku_id": "pet_bulbasaur",
+    "product_id": "pet_bulbasaur",
+    "name": "Bulbasaur",
+    "category_name": "Pixel Companions",
+    "summary": "Classic sprout-backed pixel companion.",
+    "assetUrl": "https://cdn.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/pokemon/versions/generation-v/black-white/animated/1.gif"
+  },
+  {
+    "sku_id": "pet_charmander",
+    "product_id": "pet_charmander",
+    "name": "Charmander",
+    "category_name": "Pixel Companions",
+    "summary": "Pixel fire lizard with a flickering tail flame.",
+    "assetUrl": "https://cdn.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/pokemon/versions/generation-v/black-white/animated/4.gif"
+  },
+  {
+    "sku_id": "pet_squirtle",
+    "product_id": "pet_squirtle",
+    "name": "Squirtle",
+    "category_name": "Pixel Companions",
+    "summary": "Breezy pixel turtle pal.",
+    "assetUrl": "https://cdn.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/pokemon/versions/generation-v/black-white/animated/7.gif"
+  },
+  {
+    "sku_id": "pet_jigglypuff",
+    "product_id": "pet_jigglypuff",
+    "name": "Jigglypuff",
+    "category_name": "Pixel Companions",
+    "summary": "Bouncy pastel-pink pixel singer.",
+    "assetUrl": "https://cdn.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/pokemon/versions/generation-v/black-white/animated/39.gif"
+  },
+  {
+    "sku_id": "pet_vulpix",
+    "product_id": "pet_vulpix",
+    "name": "Vulpix",
+    "category_name": "Pixel Companions",
+    "summary": "Six-tailed ember pixel fox.",
+    "assetUrl": "https://cdn.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/pokemon/versions/generation-v/black-white/animated/37.gif"
+  },
+  {
+    "sku_id": "pet_gengar",
+    "product_id": "pet_gengar",
+    "name": "Gengar",
+    "category_name": "Pixel Companions",
+    "summary": "Grinning shadow pixel spirit.",
+    "assetUrl": "https://cdn.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/pokemon/versions/generation-v/black-white/animated/94.gif"
+  },
+  {
+    "sku_id": "pet_ditto",
+    "product_id": "pet_ditto",
+    "name": "Ditto",
+    "category_name": "Pixel Companions",
+    "summary": "Squishy lavender pixel slime buddy.",
+    "assetUrl": "https://cdn.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/pokemon/versions/generation-v/black-white/animated/132.gif"
+  },
+  {
+    "sku_id": "pet_snorlax",
+    "product_id": "pet_snorlax",
+    "name": "Snorlax",
+    "category_name": "Pixel Companions",
+    "summary": "Sleepy gentle giant pixel buddy.",
+    "assetUrl": "https://cdn.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/pokemon/versions/generation-v/black-white/animated/143.gif"
+  },
+  {
+    "sku_id": "pet_mew",
+    "product_id": "pet_mew",
+    "name": "Mew",
+    "category_name": "Pixel Companions",
+    "summary": "Floating mythic pink pixel companion.",
+    "assetUrl": "https://cdn.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/pokemon/versions/generation-v/black-white/animated/151.gif"
+  },
+  {
+    "sku_id": "pet_togepi",
+    "product_id": "pet_togepi",
+    "name": "Togepi",
+    "category_name": "Pixel Companions",
+    "summary": "Cheerful eggshell pixel hatchling.",
+    "assetUrl": "https://cdn.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/pokemon/versions/generation-v/black-white/animated/175.gif"
+  },
+  {
+    "sku_id": "pet_wooper",
+    "product_id": "pet_wooper",
+    "name": "Wooper",
+    "category_name": "Pixel Companions",
+    "summary": "Smiling pixel axolotl friend.",
+    "assetUrl": "https://cdn.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/pokemon/versions/generation-v/black-white/animated/194.gif"
+  },
+  {
+    "sku_id": "pet_espeon",
+    "product_id": "pet_espeon",
+    "name": "Espeon",
+    "category_name": "Pixel Companions",
+    "summary": "Sleek psychic lavender pixel companion.",
+    "assetUrl": "https://cdn.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/pokemon/versions/generation-v/black-white/animated/196.gif"
+  },
+  {
+    "sku_id": "pet_umbreon",
+    "product_id": "pet_umbreon",
+    "name": "Umbreon",
+    "category_name": "Pixel Companions",
+    "summary": "Moonlit obsidian pixel fox with golden rings.",
+    "assetUrl": "https://cdn.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/pokemon/versions/generation-v/black-white/animated/197.gif"
+  },
+  {
+    "sku_id": "pet_leafeon",
+    "product_id": "pet_leafeon",
+    "name": "Leafeon",
+    "category_name": "Pixel Companions",
+    "summary": "Verdant botanical pixel companion.",
+    "assetUrl": "https://cdn.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/pokemon/versions/generation-v/black-white/animated/470.gif"
+  },
+  {
+    "sku_id": "pet_glaceon",
+    "product_id": "pet_glaceon",
+    "name": "Glaceon",
+    "category_name": "Pixel Companions",
+    "summary": "Frosted ice-crystal pixel fox.",
+    "assetUrl": "https://cdn.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/pokemon/versions/generation-v/black-white/animated/471.gif"
+  },
+  {
+    "sku_id": "pet_dragonite",
+    "product_id": "pet_dragonite",
+    "name": "Dragonite",
+    "category_name": "Pixel Companions",
+    "summary": "Friendly winged pixel dragon.",
+    "assetUrl": "https://cdn.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/pokemon/versions/generation-v/black-white/animated/149.gif"
+  },
+  {
+    "sku_id": "pet_lucario",
+    "product_id": "pet_lucario",
+    "name": "Lucario",
+    "category_name": "Pixel Companions",
+    "summary": "Focused aura-guardian pixel fighter.",
+    "assetUrl": "https://cdn.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/pokemon/versions/generation-v/black-white/animated/448.gif"
+  },
+  {
+    "sku_id": "pet_totoro",
+    "product_id": "pet_totoro",
+    "name": "Forest Spirit",
+    "category_name": "Retro & Fantasy",
+    "summary": "Cozy gray woodland spirit bouncing beside your tag.",
+    "assetUrl": "https://cdn.jsdelivr.net/gh/tonybaloney/vscode-pets@main/media/totoro/gray_idle_8fps.gif"
+  },
+  {
+    "sku_id": "pet_deno",
+    "product_id": "pet_deno",
+    "name": "Pixel Dino",
+    "category_name": "Retro & Fantasy",
+    "summary": "Friendly emerald pixel brontosaurus.",
+    "assetUrl": "https://cdn.jsdelivr.net/gh/tonybaloney/vscode-pets@main/media/deno/green_idle_8fps.gif"
+  },
+  {
+    "sku_id": "pet_clippy",
+    "product_id": "pet_clippy",
+    "name": "Clippy",
+    "category_name": "Retro & Fantasy",
+    "summary": "Retro desktop paperclip helper in pixel form.",
+    "assetUrl": "https://cdn.jsdelivr.net/gh/tonybaloney/vscode-pets@main/media/clippy/yellow_idle_8fps.gif"
+  },
+  {
+    "sku_id": "pet_zappy",
+    "product_id": "pet_zappy",
+    "name": "Zappy Bolt",
+    "category_name": "Retro & Fantasy",
+    "summary": "Sparky golden lightning mascot.",
+    "assetUrl": "https://cdn.jsdelivr.net/gh/tonybaloney/vscode-pets@main/media/zappy/yellow_idle_8fps.gif"
+  },
+  {
+    "sku_id": "pet_finley",
+    "product_id": "pet_finley",
+    "name": "Finley",
+    "category_name": "Retro & Fantasy",
+    "summary": "Cheerful cobalt pixel critter.",
+    "assetUrl": "https://cdn.jsdelivr.net/gh/tonybaloney/vscode-pets@main/media/finley/blue_idle_8fps.gif"
+  },
+  {
+    "sku_id": "pet_morph",
+    "product_id": "pet_morph",
+    "name": "Morph Slime",
+    "category_name": "Retro & Fantasy",
+    "summary": "Bouncy violet pixel blob companion.",
+    "assetUrl": "https://cdn.jsdelivr.net/gh/tonybaloney/vscode-pets@main/media/morph/purple_idle_8fps.gif"
+  },
+  {
+    "sku_id": "pet_magical_horse",
+    "product_id": "pet_magical_horse",
+    "name": "Prism Unicorn",
+    "category_name": "Retro & Fantasy",
+    "summary": "Enchanted pixel unicorn trotting along.",
+    "assetUrl": "https://cdn.jsdelivr.net/gh/tonybaloney/vscode-pets@main/media/horse/magical_idle_8fps.gif"
+  },
+  {
+    "sku_id": "pet_warrior_horse",
+    "product_id": "pet_warrior_horse",
+    "name": "Armored Steed",
+    "category_name": "Retro & Fantasy",
+    "summary": "Armored pixel warhorse ready for duty.",
+    "assetUrl": "https://cdn.jsdelivr.net/gh/tonybaloney/vscode-pets@main/media/horse/warrior_idle_8fps.gif"
+  },
+  {
+    "sku_id": "pet_blue_skeleton",
+    "product_id": "pet_blue_skeleton",
+    "name": "Spectral Skelly",
+    "category_name": "Retro & Fantasy",
+    "summary": "Spooky cobalt pixel skeleton.",
+    "assetUrl": "https://cdn.jsdelivr.net/gh/tonybaloney/vscode-pets@main/media/skeleton/blue_idle_8fps.gif"
+  },
+  {
+    "sku_id": "pet_warrior_skeleton",
+    "product_id": "pet_warrior_skeleton",
+    "name": "Knight Skelly",
+    "category_name": "Retro & Fantasy",
+    "summary": "Armored dungeon pixel skeleton.",
+    "assetUrl": "https://cdn.jsdelivr.net/gh/tonybaloney/vscode-pets@main/media/skeleton/warrior_idle_8fps.gif"
+  },
+  {
+    "sku_id": "pet_rocky",
+    "product_id": "pet_rocky",
+    "name": "Pet Rock",
+    "category_name": "Retro & Fantasy",
+    "summary": "Stoic pixel pet rock. Never runs away.",
+    "assetUrl": "https://cdn.jsdelivr.net/gh/tonybaloney/vscode-pets@main/media/rocky/gray_idle_8fps.gif"
+  }
+]

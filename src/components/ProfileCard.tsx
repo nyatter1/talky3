@@ -72,6 +72,7 @@ import {
 import { hexToRgba } from '../lib/serverStyles';
 import { buildUserNamePresentation } from '../lib/userStyles';
 import { getProfileEffectById } from '../lib/profileEffects';
+import { getPetById } from '../lib/pets';
 import { getAvatarDecorationById, getProfileFrameById } from '../lib/vitroCatalog';
 import { getUserEquippedBadges, type GlobalBadge } from '../lib/badges';
 import {
@@ -86,6 +87,7 @@ import { PresenceDot, RoleIconGlyph, STATUS_LABELS } from './StatusIndicator';
 import {
   BotBadgeInline,
   GuildTagInline,
+  PetInline,
   RankBadgeInline,
   UserBadgesInline,
   VerifiedBadgeInline,
@@ -135,6 +137,7 @@ interface ProfileCardProps {
   effectIdOverride?: string | null;
   decorationIdOverride?: string | null;
   frameIdOverride?: string | null;
+  petIdOverride?: string | null;
   interactiveMedia?: boolean;
   onClickBanner?: () => void;
   onClickAvatar?: () => void;
@@ -236,6 +239,7 @@ export function ProfileCard({
   effectIdOverride,
   decorationIdOverride,
   frameIdOverride,
+  petIdOverride,
   interactiveMedia = false,
   onClickBanner,
   onClickAvatar,
@@ -494,6 +498,10 @@ export function ProfileCard({
   const activeFrameId =
     frameIdOverride !== undefined ? frameIdOverride : profile.profileFrameId;
   const activeFrame = getProfileFrameById(activeFrameId);
+
+  const activePetId =
+    petIdOverride !== undefined ? petIdOverride : profile.petId;
+  const activePet = getPetById(activePetId);
 
   const frameItem = activeFrame?.items?.[0];
   const isChristmasFrame = Boolean(activeFrame?.sku_id.startsWith('christmas_'));
@@ -1426,6 +1434,7 @@ export function ProfileCard({
                       >
                         {cleanDisplayName}
                       </h2>
+                      <PetInline pet={activePet} size={isFull ? 'md' : 'sm'} />
                       <BotBadgeInline isBot={profile.isBot} />
                       <VerifiedBadgeInline verified={profile.verified} size={isFull ? 'md' : 'sm'} />
                       <GuildTagInline guildTag={guildTag} />
@@ -2102,6 +2111,7 @@ export function ProfileCard({
                   >
                     {cleanDisplayName}
                   </h2>
+                  <PetInline pet={activePet} size={isFull ? 'md' : 'sm'} />
                   <BotBadgeInline isBot={profile.isBot} />
                   <VerifiedBadgeInline verified={profile.verified} size={isFull ? 'md' : 'sm'} />
                   <GuildTagInline guildTag={guildTag} />
@@ -2955,6 +2965,7 @@ export function ProfileCard({
                         >
                           {cleanDisplayName}
                         </h2>
+                        <PetInline pet={activePet} size="md" />
                         <BotBadgeInline isBot={profile.isBot} />
                         <VerifiedBadgeInline verified={profile.verified} size="md" />
                         <GuildTagInline guildTag={guildTag} />
@@ -4026,6 +4037,7 @@ export function ProfileCard({
                         >
                           {String(profile.displayName ?? '').trim() || String(profile.username ?? '').trim() || 'user'}
                         </p>
+                        <PetInline pet={activePet} size="sm" />
                         <BotBadgeInline isBot={profile.isBot} />
                         <VerifiedBadgeInline verified={profile.verified} size="sm" />
                         <GuildTagInline guildTag={guildTag} />

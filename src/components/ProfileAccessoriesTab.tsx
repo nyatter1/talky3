@@ -25,8 +25,10 @@ import {
 } from '../lib/vitroCatalog';
 import { customAccessoryToEffectProduct } from '../lib/profileEffects';
 import { customAccessoryToNameplateProduct } from '../lib/nameplates';
+import { customAccessoryToPetProduct } from '../lib/pets';
 import { buildUserNamePresentation } from '../lib/userStyles';
 import { AvatarMedia } from './ProfileMedia';
+import { PetInline } from './BadgeStrip';
 import { ProfileEffectOverlay } from './ProfileEffectOverlay';
 import { ProfileFrameOverlay } from './ProfileFrameOverlay';
 import { NameplateBackdrop } from './NameplateBackdrop';
@@ -259,7 +261,7 @@ export function ProfileAccessoriesTab({
           Profile Accessories
         </h1>
         <p className="mt-1 text-xs text-white/55">
-          Upload custom profile accessories only (Avatar Decorations, Profile Effects, Nameplates, or Profile Frames). Staff or Admins review every submission before publishing.
+          Upload custom profile accessories (Avatar Decorations, Profile Effects, Nameplates, Profile Frames, or Pixel Pets). Staff or Admins review every submission before publishing.
         </p>
       </div>
 
@@ -626,6 +628,47 @@ export function ProfileAccessoriesTab({
               </div>
             </div>
           )}
+
+          {kind === 'pet' && (
+            <div className="space-y-2.5">
+              <div className="aspect-square rounded-lg bg-black/55 border border-white/10 flex items-center justify-center p-4">
+                {previewRecord ? (
+                  <img
+                    src={previewRecord.assetUrl}
+                    alt={previewRecord.name}
+                    referrerPolicy="no-referrer"
+                    style={{ imageRendering: 'pixelated' }}
+                    className="w-24 h-24 object-contain"
+                  />
+                ) : (
+                  <span className="text-[11px] text-white/35 text-center px-3">
+                    Upload a pixel-art GIF/PNG or paste a URL to preview your pet
+                  </span>
+                )}
+              </div>
+              <div className="rounded-lg bg-[#111214] border border-white/10 px-2.5 py-2 flex items-center gap-2">
+                <AvatarMedia
+                  avatarUrl={user.avatarUrl}
+                  avatarColor={user.avatarColor}
+                  avatarCrop={user.avatarCrop}
+                  sizeClass="w-7 h-7"
+                  logoClass="w-4 h-4"
+                />
+                <div className="min-w-0 flex-1 flex items-center gap-1.5">
+                  <span
+                    className={`text-xs font-semibold text-white truncate ${namePres.className}`}
+                    style={namePres.style}
+                  >
+                    {user.displayName || user.username}
+                  </span>
+                  <PetInline
+                    pet={previewRecord ? customAccessoryToPetProduct(previewRecord) : null}
+                    size="xs"
+                  />
+                </div>
+              </div>
+            </div>
+          )}
         </div>
       </form>
 
@@ -661,6 +704,14 @@ export function ProfileAccessoriesTab({
                           sizeClass="w-8 h-8"
                           logoClass="w-5 h-5"
                           decorationAsset={customAccessoryToDecorationProduct(item).items[0]?.asset ?? null}
+                        />
+                      ) : item.kind === 'pet' ? (
+                        <img
+                          src={item.assetUrl}
+                          alt={item.name}
+                          referrerPolicy="no-referrer"
+                          style={{ imageRendering: 'pixelated' }}
+                          className="w-full h-full object-contain p-1.5"
                         />
                       ) : item.assetType === 'video' ? (
                         <video

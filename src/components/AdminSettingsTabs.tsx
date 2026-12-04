@@ -551,6 +551,9 @@ export function AdminUsersTab({
                           user.nameplateId
                             ? `Nameplate: ${user.nameplateId}`
                             : null,
+                          user.petId
+                            ? `Pet: ${user.petId}`
+                            : null,
                         ]
                           .filter(Boolean)
                           .join(' · ') || 'None'}

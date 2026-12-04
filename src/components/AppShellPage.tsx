@@ -167,9 +167,11 @@ import {
   Talky2026Modal,
   type RecapShareDestination,
 } from './Talky2026Modal';
+import { getPetById } from '../lib/pets';
 import {
   GuildTagInline,
   LevelBadgeInline,
+  PetInline,
   RankBadgeInline,
   ServerBoostBadgeInline,
   ServerBoosterBadgeInline,
@@ -333,6 +335,7 @@ const MemberRow = memo(function MemberRow({
   const memberDeco = getAvatarDecorationById(member.avatarDecorationId);
   const memberDecoAsset = memberDeco?.items?.[0]?.asset ?? null;
   const memberNameplate = getNameplateById(member.nameplateId);
+  const memberPet = getPetById(member.petId);
   const memberNamePres = buildUserNamePresentation(member.nameStyle, { compact: true });
 
   return (
@@ -392,6 +395,7 @@ const MemberRow = memo(function MemberRow({
           >
             {member.displayName || member.username}
           </span>
+          <PetInline pet={memberPet} size="xs" className="shrink-0" />
           {boostCount > 0 && (
             <ServerBoosterBadgeInline boosts={boostCount} compact />
           )}
@@ -440,6 +444,7 @@ const SelfUserDock = memo(function SelfUserDock({
 }) {
   const [hovered, setHovered] = useState(false);
   const selfNameplate = getNameplateById(user.nameplateId);
+  const selfPet = getPetById(user.petId);
   const selfNamePres = buildUserNamePresentation(user.nameStyle, { compact: true });
 
   const userStars =
@@ -486,14 +491,17 @@ const SelfUserDock = memo(function SelfUserDock({
             />
           </div>
           <div className="min-w-0">
-            <p
-              className={`text-[13px] font-semibold text-white leading-tight truncate ${
-                selfNameplate ? 'drop-shadow-[0_1px_3px_rgba(0,0,0,0.9)]' : ''
-              } ${selfNamePres.className}`}
-              style={selfNamePres.style}
-            >
-              {user.displayName || user.username}
-            </p>
+            <div className="flex items-center gap-1 min-w-0">
+              <p
+                className={`text-[13px] font-semibold text-white leading-tight truncate ${
+                  selfNameplate ? 'drop-shadow-[0_1px_3px_rgba(0,0,0,0.9)]' : ''
+                } ${selfNamePres.className}`}
+                style={selfNamePres.style}
+              >
+                {user.displayName || user.username}
+              </p>
+              <PetInline pet={selfPet} size="xs" />
+            </div>
             {activity ? (
               <p className="text-[11px] text-emerald-300/95 leading-tight truncate flex items-center gap-1">
                 <Gamepad2 className="w-3 h-3 shrink-0" />
@@ -5472,6 +5480,7 @@ export function AppShellPage({
                       >
                         {activeDmPeer.displayName || activeDmPeer.username}
                       </span>
+                      <PetInline pet={getPetById(activeDmPeer.petId)} size="xs" />
                       <VerifiedBadgeInline verified={activeDmPeer.verified} size="xs" />
                       <span className="hidden sm:inline-flex items-center gap-1.5 shrink-0">
                         <GuildTagInline
@@ -6987,6 +6996,7 @@ export function AppShellPage({
                             >
                               {String(user.displayName ?? '').trim() || String(user.username ?? '').trim() || 'user'}
                             </p>
+                            <PetInline pet={getPetById(user.petId)} size="sm" />
                             <VerifiedBadgeInline verified={user.verified} size="sm" />
                             <LevelBadgeInline xp={user.xp} compact />
                             <GuildTagInline guildTag={selfGuildTag} />

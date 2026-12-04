@@ -1,6 +1,7 @@
 import { BadgeCheck, Bot, Crown, Shield, Zap } from 'lucide-react';
 import type { GlobalBadge } from '../lib/badges';
 import type { ResolvedGuildTag } from '../lib/guildTags';
+import type { PetProduct } from '../lib/pets';
 import type { GlobalRank } from '../lib/ranks';
 import { hexToRgba } from '../lib/serverStyles';
 import { RoleIconGlyph } from './StatusIndicator';
@@ -340,3 +341,45 @@ export function LevelBadgeInline({
     </Tooltip>
   );
 }
+
+export function PetInline({
+  pet,
+  size = 'sm',
+  className = '',
+}: {
+  pet: PetProduct | null | undefined;
+  size?: 'xs' | 'sm' | 'md';
+  className?: string;
+}) {
+  if (!pet?.assetUrl) return null;
+  const sizeClass =
+    size === 'xs'
+      ? 'w-5 h-5'
+      : size === 'md'
+        ? 'w-7 h-7'
+        : 'w-6 h-6';
+  const label = pet.creatorUsername
+    ? `Pet: ${pet.name} (by @${pet.creatorUsername})`
+    : `Pet: ${pet.name}`;
+
+  return (
+    <Tooltip content={label} side="top">
+      <span
+        tabIndex={0}
+        aria-label={label}
+        className={`inline-flex items-center justify-center shrink-0 align-middle leading-none cursor-default select-none ${className}`}
+      >
+        <img
+          src={pet.assetUrl}
+          alt={pet.name}
+          loading="lazy"
+          referrerPolicy="no-referrer"
+          draggable={false}
+          style={{ imageRendering: 'pixelated' }}
+          className={`${sizeClass} object-contain pointer-events-none select-none block drop-shadow-[0_1px_2px_rgba(0,0,0,0.65)]`}
+        />
+      </span>
+    </Tooltip>
+  );
+}
+
