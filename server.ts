@@ -503,9 +503,49 @@ async function startServer() {
   app.disable('x-powered-by');
   app.set('trust proxy', true);
 
+  const configuredRtdbBaseUrl = (
+    process.env.VITE_FIREBASE_DATABASE_URL ||
+    process.env.FIREBASE_DATABASE_URL ||
+    (process.env.VITE_FIREBASE_PROJECT_ID || process.env.FIREBASE_PROJECT_ID
+      ? `https://${(process.env.VITE_FIREBASE_PROJECT_ID || process.env.FIREBASE_PROJECT_ID || '').trim()}-default-rtdb.firebaseio.com`
+      : 'https://yapperv3-default-rtdb.firebaseio.com')
+  )
+    .trim()
+    .replace(/\/+$/, '');
+
+  function buildServerRtdbUrl(
+    rawPath: string,
+    opts?: { limitToLast?: number; orderBy?: string },
+  ): string {
+    const cleanSegs = String(rawPath || '')
+      .split('/')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    for (const seg of cleanSegs) {
+      if (seg === '.' || seg === '..' || seg.includes('://')) {
+        throw new Error('Invalid database path.');
+      }
+    }
+    const encodedPath =
+      cleanSegs.length > 0
+        ? `/${cleanSegs.map((seg) => encodeURIComponent(seg)).join('/')}.json`
+        : '/.json';
+    const url = new URL(`${configuredRtdbBaseUrl}${encodedPath}`);
+    if (
+      typeof opts?.limitToLast === 'number' &&
+      Number.isFinite(opts.limitToLast) &&
+      opts.limitToLast > 0
+    ) {
+      const orderField = (opts.orderBy || '$key').trim();
+      url.searchParams.set('orderBy', JSON.stringify(orderField));
+      url.searchParams.set('limitToLast', String(Math.floor(opts.limitToLast)));
+    }
+    return url.toString();
+  }
+
   app.use('/api', (req, res, next) => {
     res.setHeader('Access-Control-Allow-Origin', '*');
-    res.setHeader('Access-Control-Allow-Methods', 'GET,OPTIONS');
+    res.setHeader('Access-Control-Allow-Methods', 'GET,POST,OPTIONS');
     res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
     if (req.method === 'OPTIONS') {
       res.status(204).end();
@@ -530,6 +570,71 @@ async function startServer() {
       firebaseConfigured,
       cloudinaryConfigured: true,
     });
+  });
+
+  app.get('/api/rtdb', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    try {
+      const rawPath = String(req.query.path || '');
+      const limitRaw = Number(req.query.limitToLast || 0);
+      const orderByRaw = typeof req.query.orderBy === 'string' ? req.query.orderBy : undefined;
+      const targetUrl = buildServerRtdbUrl(rawPath, {
+        limitToLast: Number.isFinite(limitRaw) && limitRaw > 0 ? limitRaw : undefined,
+        orderBy: orderByRaw,
+      });
+      const upstream = await fetch(targetUrl, {
+        headers: { Accept: 'application/json' },
+        signal: AbortSignal.timeout(7000),
+      });
+      if (!upstream.ok) {
+        res.status(upstream.status).json({ error: `Upstream DB error (${upstream.status})` });
+        return;
+      }
+      const data = await upstream.json();
+      res.json(data);
+    } catch (err) {
+      res.status(502).json({
+        error: err instanceof Error ? err.message : 'Database proxy read failed.',
+      });
+    }
+  });
+
+  app.post('/api/rtdb', express.json({ limit: '512kb' }), async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    try {
+      const body = (req.body || {}) as {
+        method?: string;
+        path?: string;
+        payload?: unknown;
+      };
+      const method = String(body.method || 'PATCH').toUpperCase();
+      if (method !== 'PUT' && method !== 'PATCH' && method !== 'DELETE') {
+        res.status(400).json({ error: 'Unsupported database method.' });
+        return;
+      }
+      const targetUrl = buildServerRtdbUrl(String(body.path || ''));
+      const upstream = await fetch(targetUrl, {
+        method,
+        headers: {
+          Accept: 'application/json',
+          ...(method !== 'DELETE' ? { 'Content-Type': 'application/json' } : {}),
+        },
+        ...(method !== 'DELETE'
+          ? { body: JSON.stringify(body.payload === undefined ? null : body.payload) }
+          : {}),
+        signal: AbortSignal.timeout(7000),
+      });
+      if (!upstream.ok) {
+        res.status(upstream.status).json({ error: `Upstream DB error (${upstream.status})` });
+        return;
+      }
+      const data = await upstream.json();
+      res.json(data);
+    } catch (err) {
+      res.status(502).json({
+        error: err instanceof Error ? err.message : 'Database proxy write failed.',
+      });
+    }
   });
 
   app.get('/api/time', (_req, res) => {

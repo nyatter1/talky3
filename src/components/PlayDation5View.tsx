@@ -54,6 +54,17 @@ type Ps5Phase =
   | 'GAME_BOOTING'
   | 'PLAYING_GAME';
 
+export type ConsoleTheme = 'ps5' | 'dbox';
+
+export const XBOX_ONLINE_ASSETS = {
+  orbSvg: 'https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons@latest/svg/xbox.svg',
+  emblemWhite: 'https://api.iconify.design/mdi/microsoft-xbox.svg?color=%23ffffff',
+  emblemGreen: 'https://api.iconify.design/mdi/microsoft-xbox.svg?color=%235dc21e',
+  controllerWhite: 'https://api.iconify.design/mdi/microsoft-xbox-controller.svg?color=%23ffffff',
+  batteryWhite: 'https://api.iconify.design/mdi/microsoft-xbox-controller-battery-full.svg?color=%23ffffff',
+  menuWhite: 'https://api.iconify.design/mdi/microsoft-xbox-controller-menu.svg?color=%23ffffff',
+} as const;
+
 interface PlayDation5ViewProps {
   user: UserProfile;
   onUserUpdated: (updated: UserProfile) => void;
@@ -61,6 +72,7 @@ interface PlayDation5ViewProps {
   initialFullscreen?: boolean;
   launchNonce?: number;
   onExitConsole?: () => void;
+  consoleTheme?: ConsoleTheme;
 }
 
 interface DustParticle {
@@ -153,7 +165,120 @@ export function PlayDationEmblem({
   );
 }
 
-function DualSenseBadge({ playerNum = 1 }: { playerNum?: number }) {
+export function DBoxEmblem({
+  className = 'w-16 h-16',
+  variant = 'orb',
+}: {
+  className?: string;
+  variant?: 'orb' | 'white' | 'green';
+}) {
+  const [failed, setFailed] = useState(false);
+  const src =
+    variant === 'white'
+      ? XBOX_ONLINE_ASSETS.emblemWhite
+      : variant === 'green'
+        ? XBOX_ONLINE_ASSETS.emblemGreen
+        : XBOX_ONLINE_ASSETS.orbSvg;
+
+  if (!failed) {
+    return (
+      <img
+        src={src}
+        alt="DBox"
+        referrerPolicy="no-referrer"
+        draggable={false}
+        onError={() => setFailed(true)}
+        className={`${className} object-contain select-none`}
+      />
+    );
+  }
+
+  return (
+    <svg viewBox="0 0 64 64" fill="none" className={className} aria-hidden="true">
+      <circle
+        cx="32"
+        cy="32"
+        r="28"
+        fill={variant === 'white' ? '#ffffff' : '#107C10'}
+        opacity={variant === 'white' ? 0.16 : 0.95}
+      />
+      <path
+        d="M17 17C24 22 32 30 32 32C32 30 40 22 47 17M15 46C20 38 27 33 32 32C37 33 44 38 49 46"
+        stroke={variant === 'green' ? '#5dc21e' : '#ffffff'}
+        strokeWidth="5.2"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
+export function XboxButtonGlyph({
+  kind,
+  className = 'w-5 h-5 text-[11px]',
+}: {
+  kind: 'A' | 'B' | 'X' | 'Y';
+  className?: string;
+}) {
+  const palette =
+    kind === 'A'
+      ? 'bg-[#5dc21e] text-black border-[#8de855]'
+      : kind === 'B'
+        ? 'bg-[#e03e36] text-white border-[#ff736b]'
+        : kind === 'X'
+          ? 'bg-[#1d7ff2] text-white border-[#6ab2ff]'
+          : 'bg-[#f5b800] text-black border-[#ffe066]';
+  return (
+    <span
+      aria-hidden="true"
+      className={`inline-flex items-center justify-center rounded-full border font-black leading-none shadow-sm ${palette} ${className}`}
+    >
+      {kind}
+    </span>
+  );
+}
+
+function DualSenseBadge({
+  playerNum = 1,
+  consoleTheme = 'ps5',
+}: {
+  playerNum?: number;
+  consoleTheme?: ConsoleTheme;
+}) {
+  const [padImgFailed, setPadImgFailed] = useState(false);
+  const [batImgFailed, setBatImgFailed] = useState(false);
+
+  if (consoleTheme === 'dbox') {
+    return (
+      <div className="inline-flex items-center gap-1.5 text-white/85">
+        {!padImgFailed ? (
+          <img
+            src={XBOX_ONLINE_ASSETS.controllerWhite}
+            alt=""
+            referrerPolicy="no-referrer"
+            draggable={false}
+            onError={() => setPadImgFailed(true)}
+            className="w-4 h-4 object-contain opacity-90"
+          />
+        ) : (
+          <span className="w-2 h-2 rounded-full bg-[#5dc21e]" />
+        )}
+        {!batImgFailed && (
+          <img
+            src={XBOX_ONLINE_ASSETS.batteryWhite}
+            alt=""
+            referrerPolicy="no-referrer"
+            draggable={false}
+            onError={() => setBatImgFailed(true)}
+            className="w-3.5 h-3.5 object-contain opacity-80"
+          />
+        )}
+        <span className="text-[11px] font-semibold tabular-nums text-white/85">
+          {playerNum}
+        </span>
+      </div>
+    );
+  }
+
   return (
     <div className="inline-flex items-center gap-1.5 text-white/80">
       <svg viewBox="0 0 36 22" fill="none" className="w-5 h-3.5" aria-hidden="true">
@@ -320,15 +445,19 @@ function GameCoverTile({
 function Ps5AmbientCanvas({
   phase,
   accentGlow,
+  consoleTheme = 'ps5',
 }: {
   phase: Ps5Phase;
   accentGlow: string;
+  consoleTheme?: ConsoleTheme;
 }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const phaseRef = useRef<Ps5Phase>(phase);
   const glowRef = useRef<string>(accentGlow);
+  const themeRef = useRef<ConsoleTheme>(consoleTheme);
   phaseRef.current = phase;
   glowRef.current = accentGlow;
+  themeRef.current = consoleTheme;
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -374,104 +503,172 @@ function Ps5AmbientCanvas({
       const w = canvas.width;
       const h = canvas.height;
       const cur = phaseRef.current;
+      const isDbox = themeRef.current === 'dbox';
       t += cur === 'LOADING' || cur === 'GAME_BOOTING' ? 0.022 : 0.011;
 
-      const targetIntensity = cur === 'BOOT_LOGO' ? 0.45 : 1;
-      bootFade += (targetIntensity - bootFade) * 0.035;
+      const targetIntensity = cur === 'BOOT_LOGO' ? (isDbox ? 0.85 : 0.45) : 1;
+      bootFade += (targetIntensity - bootFade) * 0.04;
 
-      const bgGrad = ctx.createRadialGradient(
-        w * 0.64,
-        h * 0.38,
-        w * 0.04,
-        w * 0.5,
-        h * 0.5,
-        w * 0.88,
-      );
-      bgGrad.addColorStop(
-        0,
-        `rgba(16, 36, 78, ${(0.88 * bootFade).toFixed(3)})`,
-      );
-      bgGrad.addColorStop(
-        0.48,
-        `rgba(7, 15, 36, ${(0.96 * bootFade).toFixed(3)})`,
-      );
-      bgGrad.addColorStop(1, '#02040a');
-      ctx.fillStyle = '#010207';
-      ctx.fillRect(0, 0, w, h);
-      ctx.fillStyle = bgGrad;
-      ctx.fillRect(0, 0, w, h);
-
-      // Game-reactive spotlight when on HOME screen
-      if (cur === 'HOME' || cur === 'GAME_BOOTING') {
-        const heroGlow = ctx.createRadialGradient(
-          w * 0.72,
-          h * 0.45,
-          0,
-          w * 0.72,
-          h * 0.45,
-          w * 0.55,
-        );
-        heroGlow.addColorStop(0, glowRef.current);
-        heroGlow.addColorStop(1, 'rgba(0,0,0,0)');
-        ctx.fillStyle = heroGlow;
+      if (isDbox) {
+        const isBoot = cur === 'BOOT_LOGO';
+        ctx.fillStyle = isBoot ? '#072207' : '#0b0e0b';
         ctx.fillRect(0, 0, w, h);
-      }
 
-      const goldGlow = ctx.createRadialGradient(
-        w * (0.68 + Math.sin(t * 0.45) * 0.04),
-        h * (0.36 + Math.cos(t * 0.35) * 0.04),
-        0,
-        w * 0.68,
-        h * 0.36,
-        w * 0.45,
-      );
-      goldGlow.addColorStop(
-        0,
-        `rgba(246, 194, 112, ${(0.12 * bootFade).toFixed(3)})`,
-      );
-      goldGlow.addColorStop(
-        0.45,
-        `rgba(186, 134, 62, ${(0.05 * bootFade).toFixed(3)})`,
-      );
-      goldGlow.addColorStop(1, 'rgba(0,0,0,0)');
-      ctx.fillStyle = goldGlow;
-      ctx.fillRect(0, 0, w, h);
+        const xbGrad = ctx.createRadialGradient(
+          w * (isBoot ? 0.5 : 0.65),
+          h * (isBoot ? 0.48 : 0.35),
+          w * 0.03,
+          w * 0.5,
+          h * 0.5,
+          w * 0.85,
+        );
+        xbGrad.addColorStop(
+          0,
+          isBoot
+            ? `rgba(16, 124, 16, ${(0.88 * bootFade).toFixed(3)})`
+            : `rgba(20, 74, 24, ${(0.52 * bootFade).toFixed(3)})`,
+        );
+        xbGrad.addColorStop(
+          0.52,
+          isBoot
+            ? `rgba(8, 56, 10, ${(0.92 * bootFade).toFixed(3)})`
+            : `rgba(14, 24, 16, ${(0.94 * bootFade).toFixed(3)})`,
+        );
+        xbGrad.addColorStop(1, '#070907');
+        ctx.fillStyle = xbGrad;
+        ctx.fillRect(0, 0, w, h);
 
-      const blueGlow = ctx.createRadialGradient(
-        w * (0.24 + Math.cos(t * 0.3) * 0.03),
-        h * 0.68,
-        0,
-        w * 0.24,
-        h * 0.68,
-        w * 0.52,
-      );
-      blueGlow.addColorStop(
-        0,
-        `rgba(0, 112, 209, ${(0.2 * bootFade).toFixed(3)})`,
-      );
-      blueGlow.addColorStop(1, 'rgba(0,0,0,0)');
-      ctx.fillStyle = blueGlow;
-      ctx.fillRect(0, 0, w, h);
-
-      for (let i = 0; i < 3; i += 1) {
-        ctx.beginPath();
-        const baseY = h * (0.46 + i * 0.11);
-        ctx.moveTo(0, baseY);
-        for (let x = 0; x <= w; x += Math.max(16, w / 28)) {
-          const nx = x / w;
-          const wave =
-            Math.sin(nx * 3.1 + t * (0.6 + i * 0.18) + i * 1.4) * (h * 0.065) +
-            Math.cos(nx * 5.2 - t * 0.4 + i) * (h * 0.025);
-          ctx.lineTo(x, baseY + wave);
+        if (cur === 'HOME' || cur === 'GAME_BOOTING') {
+          const heroGlow = ctx.createRadialGradient(
+            w * 0.72,
+            h * 0.4,
+            0,
+            w * 0.72,
+            h * 0.4,
+            w * 0.52,
+          );
+          heroGlow.addColorStop(0, glowRef.current);
+          heroGlow.addColorStop(1, 'rgba(0,0,0,0)');
+          ctx.fillStyle = heroGlow;
+          ctx.fillRect(0, 0, w, h);
         }
-        ctx.lineTo(w, h);
-        ctx.lineTo(0, h);
-        ctx.closePath();
-        ctx.fillStyle =
-          i === 1
-            ? `rgba(255, 208, 128, ${(0.024 * bootFade).toFixed(3)})`
-            : `rgba(54, 145, 255, ${(0.028 * bootFade).toFixed(3)})`;
-        ctx.fill();
+
+        // Xbox One diagonal emerald light sheen & gentle wave ribbons
+        for (let i = 0; i < 2; i += 1) {
+          ctx.beginPath();
+          const baseY = h * (0.56 + i * 0.14);
+          ctx.moveTo(0, baseY);
+          for (let x = 0; x <= w; x += Math.max(16, w / 24)) {
+            const nx = x / w;
+            const wave =
+              Math.sin(nx * 2.6 + t * (0.55 + i * 0.2) + i) * (h * 0.05) +
+              Math.cos(nx * 4.4 - t * 0.35 + i) * (h * 0.02);
+            ctx.lineTo(x, baseY + wave);
+          }
+          ctx.lineTo(w, h);
+          ctx.lineTo(0, h);
+          ctx.closePath();
+          ctx.fillStyle =
+            i === 0
+              ? `rgba(93, 194, 30, ${(0.035 * bootFade).toFixed(3)})`
+              : `rgba(16, 124, 16, ${(0.045 * bootFade).toFixed(3)})`;
+          ctx.fill();
+        }
+      } else {
+        const bgGrad = ctx.createRadialGradient(
+          w * 0.64,
+          h * 0.38,
+          w * 0.04,
+          w * 0.5,
+          h * 0.5,
+          w * 0.88,
+        );
+        bgGrad.addColorStop(
+          0,
+          `rgba(16, 36, 78, ${(0.88 * bootFade).toFixed(3)})`,
+        );
+        bgGrad.addColorStop(
+          0.48,
+          `rgba(7, 15, 36, ${(0.96 * bootFade).toFixed(3)})`,
+        );
+        bgGrad.addColorStop(1, '#02040a');
+        ctx.fillStyle = '#010207';
+        ctx.fillRect(0, 0, w, h);
+        ctx.fillStyle = bgGrad;
+        ctx.fillRect(0, 0, w, h);
+
+        // Game-reactive spotlight when on HOME screen
+        if (cur === 'HOME' || cur === 'GAME_BOOTING') {
+          const heroGlow = ctx.createRadialGradient(
+            w * 0.72,
+            h * 0.45,
+            0,
+            w * 0.72,
+            h * 0.45,
+            w * 0.55,
+          );
+          heroGlow.addColorStop(0, glowRef.current);
+          heroGlow.addColorStop(1, 'rgba(0,0,0,0)');
+          ctx.fillStyle = heroGlow;
+          ctx.fillRect(0, 0, w, h);
+        }
+
+        const goldGlow = ctx.createRadialGradient(
+          w * (0.68 + Math.sin(t * 0.45) * 0.04),
+          h * (0.36 + Math.cos(t * 0.35) * 0.04),
+          0,
+          w * 0.68,
+          h * 0.36,
+          w * 0.45,
+        );
+        goldGlow.addColorStop(
+          0,
+          `rgba(246, 194, 112, ${(0.12 * bootFade).toFixed(3)})`,
+        );
+        goldGlow.addColorStop(
+          0.45,
+          `rgba(186, 134, 62, ${(0.05 * bootFade).toFixed(3)})`,
+        );
+        goldGlow.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = goldGlow;
+        ctx.fillRect(0, 0, w, h);
+
+        const blueGlow = ctx.createRadialGradient(
+          w * (0.24 + Math.cos(t * 0.3) * 0.03),
+          h * 0.68,
+          0,
+          w * 0.24,
+          h * 0.68,
+          w * 0.52,
+        );
+        blueGlow.addColorStop(
+          0,
+          `rgba(0, 112, 209, ${(0.2 * bootFade).toFixed(3)})`,
+        );
+        blueGlow.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = blueGlow;
+        ctx.fillRect(0, 0, w, h);
+
+        for (let i = 0; i < 3; i += 1) {
+          ctx.beginPath();
+          const baseY = h * (0.46 + i * 0.11);
+          ctx.moveTo(0, baseY);
+          for (let x = 0; x <= w; x += Math.max(16, w / 28)) {
+            const nx = x / w;
+            const wave =
+              Math.sin(nx * 3.1 + t * (0.6 + i * 0.18) + i * 1.4) * (h * 0.065) +
+              Math.cos(nx * 5.2 - t * 0.4 + i) * (h * 0.025);
+            ctx.lineTo(x, baseY + wave);
+          }
+          ctx.lineTo(w, h);
+          ctx.lineTo(0, h);
+          ctx.closePath();
+          ctx.fillStyle =
+            i === 1
+              ? `rgba(255, 208, 128, ${(0.024 * bootFade).toFixed(3)})`
+              : `rgba(54, 145, 255, ${(0.028 * bootFade).toFixed(3)})`;
+          ctx.fill();
+        }
       }
 
       const speedMult =
@@ -500,16 +697,22 @@ function Ps5AmbientCanvas({
 
         ctx.beginPath();
         ctx.arc(px, py, Math.max(0.8, radius * 2.2), 0, Math.PI * 2);
-        ctx.fillStyle =
-          p.hue === 'gold'
+        ctx.fillStyle = isDbox
+          ? p.hue === 'white'
+            ? `rgba(210, 255, 210, ${(alpha * 0.16).toFixed(3)})`
+            : `rgba(93, 194, 30, ${(alpha * 0.22).toFixed(3)})`
+          : p.hue === 'gold'
             ? `rgba(255, 198, 102, ${(alpha * 0.24).toFixed(3)})`
             : `rgba(90, 170, 255, ${(alpha * 0.2).toFixed(3)})`;
         ctx.fill();
 
         ctx.beginPath();
         ctx.arc(px, py, Math.max(0.5, radius), 0, Math.PI * 2);
-        ctx.fillStyle =
-          p.hue === 'gold'
+        ctx.fillStyle = isDbox
+          ? p.hue === 'white'
+            ? `rgba(255, 255, 255, ${(alpha * 0.72).toFixed(3)})`
+            : `rgba(116, 224, 58, ${(alpha * 0.85).toFixed(3)})`
+          : p.hue === 'gold'
             ? `rgba(255, 214, 132, ${alpha.toFixed(3)})`
             : p.hue === 'blue'
               ? `rgba(116, 188, 255, ${alpha.toFixed(3)})`
@@ -542,8 +745,12 @@ export function PlayDation5View({
   initialFullscreen = false,
   launchNonce = 0,
   onExitConsole,
+  consoleTheme = 'ps5',
 }: PlayDation5ViewProps) {
+  const isDbox = consoleTheme === 'dbox';
+  const consoleName = isDbox ? 'DBox' : 'PlayDation 5';
   const [phase, setPhase] = useState<Ps5Phase>('BOOT_LOGO');
+  const [dboxTab, setDboxTab] = useState<'home' | 'apps'>('home');
   const [bootVisible, setBootVisible] = useState(false);
   const [muted, setMuted] = useState(false);
   const [bootNonce, setBootNonce] = useState(0);
@@ -648,9 +855,9 @@ export function PlayDation5View({
           const osc = ctx.createOscillator();
           const gain = ctx.createGain();
           osc.type = 'sine';
-          osc.frequency.setValueAtTime(1040, now);
-          osc.frequency.exponentialRampToValueAtTime(1280, now + 0.04);
-          gain.gain.setValueAtTime(0.032, now);
+          osc.frequency.setValueAtTime(isDbox ? 440 : 1040, now);
+          osc.frequency.exponentialRampToValueAtTime(isDbox ? 580 : 1280, now + 0.04);
+          gain.gain.setValueAtTime(isDbox ? 0.026 : 0.032, now);
           gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.055);
           osc.connect(gain);
           gain.connect(ctx.destination);
@@ -660,11 +867,17 @@ export function PlayDation5View({
         }
 
         if (kind === 'confirm' || kind === 'launchGame') {
-          const notes = kind === 'confirm' ? [587.33, 880] : [523.25, 783.99, 1046.5];
+          const notes = isDbox
+            ? kind === 'confirm'
+              ? [440, 659.25]
+              : [392, 587.33, 783.99]
+            : kind === 'confirm'
+              ? [587.33, 880]
+              : [523.25, 783.99, 1046.5];
           notes.forEach((freq, i) => {
             const osc = ctx.createOscillator();
             const gain = ctx.createGain();
-            osc.type = 'triangle';
+            osc.type = isDbox ? 'sine' : 'triangle';
             const t0 = now + i * 0.085;
             osc.frequency.setValueAtTime(freq, t0);
             gain.gain.setValueAtTime(0.001, t0);
@@ -679,15 +892,17 @@ export function PlayDation5View({
         }
 
         if (kind === 'boot') {
-          const freqs = [138.59, 207.65, 329.63, 415.3, 622.25];
+          const freqs = isDbox
+            ? [98, 196, 293.66, 392, 587.33]
+            : [138.59, 207.65, 329.63, 415.3, 622.25];
           freqs.forEach((freq, i) => {
             const osc = ctx.createOscillator();
             const gain = ctx.createGain();
             osc.type = i < 2 ? 'sine' : 'triangle';
-            const start = now + i * 0.07;
+            const start = now + i * 0.08;
             osc.frequency.setValueAtTime(freq, start);
             gain.gain.setValueAtTime(0.0001, start);
-            gain.gain.linearRampToValueAtTime(0.045 / (1 + i * 0.25), start + 0.45);
+            gain.gain.linearRampToValueAtTime(0.048 / (1 + i * 0.25), start + 0.45);
             gain.gain.exponentialRampToValueAtTime(0.0001, start + 2.3);
             osc.connect(gain);
             gain.connect(ctx.destination);
@@ -697,7 +912,9 @@ export function PlayDation5View({
           return;
         }
 
-        const freqs = [220, 329.63, 493.88, 659.25];
+        const freqs = isDbox
+          ? [261.63, 392, 523.25, 659.25]
+          : [220, 329.63, 493.88, 659.25];
         freqs.forEach((freq, i) => {
           const osc = ctx.createOscillator();
           const gain = ctx.createGain();
@@ -716,7 +933,7 @@ export function PlayDation5View({
         // Ignore Web Audio blocks
       }
     },
-    [ensureAudioCtx],
+    [ensureAudioCtx, isDbox],
   );
 
   // Live clock
@@ -846,7 +1063,7 @@ export function PlayDation5View({
     return () => document.removeEventListener('fullscreenchange', onFsChange);
   }, [expandedFullscreen, initialFullscreen]);
 
-  // Keyboard navigation across PS5 screens
+  // Keyboard navigation across Console screens
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
@@ -895,6 +1112,111 @@ export function PlayDation5View({
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [handleLaunchGame, handleSelectProfile, phase, playPs5Chime]);
+
+  // Xbox / Standard Gamepad Navigation for Console Menus (paused while active game owns input)
+  useEffect(() => {
+    if (phase === 'PLAYING_GAME' || phase === 'LOADING' || phase === 'GAME_BOOTING') {
+      return;
+    }
+
+    let rafId = 0;
+    const prevBtns = new Uint8Array(18);
+    let lastMoveAt = 0;
+
+    const pollMenuGamepad = () => {
+      const pads = navigator.getGamepads?.();
+      if (pads) {
+        let activePad: Gamepad | null = null;
+        for (let i = 0; i < pads.length; i += 1) {
+          const p = pads[i];
+          if (!p || !p.connected) continue;
+          if (!activePad) activePad = p;
+          if (
+            Math.abs(p.axes[0] ?? 0) > 0.35 ||
+            p.buttons.some((b) => b?.pressed)
+          ) {
+            activePad = p;
+            break;
+          }
+        }
+
+        if (activePad) {
+          const now = performance.now();
+          const btnLen = Math.min(prevBtns.length, activePad.buttons.length);
+          for (let i = 0; i < btnLen; i += 1) {
+            const pressed = Boolean(activePad.buttons[i]?.pressed);
+            const rising = pressed && prevBtns[i] === 0;
+            prevBtns[i] = pressed ? 1 : 0;
+            if (!rising) continue;
+
+            if (i === 0 || i === 9) {
+              // A or Start/Menu
+              if (phase === 'BOOT_LOGO') {
+                setPhase('PROFILE_SELECT');
+              } else if (phase === 'PROFILE_SELECT') {
+                handleSelectProfile();
+              } else if (phase === 'HOME') {
+                handleLaunchGame();
+              }
+            } else if (i === 1) {
+              // B: step back
+              if (phase === 'HOME') {
+                if (isDbox && dboxTab === 'apps') {
+                  playPs5Chime('hover');
+                  setDboxTab('home');
+                } else {
+                  playPs5Chime('hover');
+                  setPhase('PROFILE_SELECT');
+                }
+              }
+            } else if (i === 4 || i === 5) {
+              // LB / RB
+              if (phase === 'HOME' && isDbox) {
+                playPs5Chime('hover');
+                setDboxTab((prev) => (prev === 'home' ? 'apps' : 'home'));
+              } else if (phase === 'HOME') {
+                playPs5Chime('hover');
+                setSelectedIdx((idx) =>
+                  i === 5
+                    ? (idx + 1) % PLAYDATION_GAMES.length
+                    : (idx - 1 + PLAYDATION_GAMES.length) % PLAYDATION_GAMES.length,
+                );
+              }
+            } else if (i === 14 && phase === 'HOME') {
+              playPs5Chime('hover');
+              setSelectedIdx(
+                (idx) => (idx - 1 + PLAYDATION_GAMES.length) % PLAYDATION_GAMES.length,
+              );
+              lastMoveAt = now;
+            } else if (i === 15 && phase === 'HOME') {
+              playPs5Chime('hover');
+              setSelectedIdx((idx) => (idx + 1) % PLAYDATION_GAMES.length);
+              lastMoveAt = now;
+            }
+          }
+
+          if (phase === 'HOME' && now - lastMoveAt > 220) {
+            const stickX = activePad.axes[0] ?? 0;
+            if (stickX > 0.55) {
+              playPs5Chime('hover');
+              setSelectedIdx((idx) => (idx + 1) % PLAYDATION_GAMES.length);
+              lastMoveAt = now;
+            } else if (stickX < -0.55) {
+              playPs5Chime('hover');
+              setSelectedIdx(
+                (idx) => (idx - 1 + PLAYDATION_GAMES.length) % PLAYDATION_GAMES.length,
+              );
+              lastMoveAt = now;
+            }
+          }
+        }
+      }
+      rafId = window.requestAnimationFrame(pollMenuGamepad);
+    };
+
+    rafId = window.requestAnimationFrame(pollMenuGamepad);
+    return () => window.cancelAnimationFrame(rafId);
+  }, [dboxTab, handleLaunchGame, handleSelectProfile, isDbox, phase, playPs5Chime]);
 
   const handleRunComplete = useCallback(
     async (
@@ -966,15 +1288,25 @@ export function PlayDation5View({
       {!expandedFullscreen && (
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-9 h-9 rounded-xl bg-[#00439c]/30 border border-[#4da6ff]/30 flex items-center justify-center text-white shrink-0">
-              <PlayDationEmblem className="w-6 h-4" />
+            <div
+              className={`w-9 h-9 rounded-xl border flex items-center justify-center text-white shrink-0 ${
+                isDbox
+                  ? 'bg-[#107C10]/35 border-[#5dc21e]/45'
+                  : 'bg-[#00439c]/30 border-[#4da6ff]/30'
+              }`}
+            >
+              {isDbox ? (
+                <DBoxEmblem className="w-5 h-5" variant="orb" />
+              ) : (
+                <PlayDationEmblem className="w-6 h-4" />
+              )}
             </div>
             <div className="min-w-0">
               <h1
                 className="text-lg sm:text-xl font-bold tracking-tight text-white truncate"
                 style={{ fontFamily: 'var(--font-display)' }}
               >
-                PlayDation 5
+                {consoleName}
               </h1>
               <p className="text-xs text-white/55 truncate">
                 {PLAYDATION_GAMES.length} console games ·{' '}
@@ -992,7 +1324,9 @@ export function PlayDation5View({
               {muted ? (
                 <VolumeX className="w-3.5 h-3.5 text-white/60" />
               ) : (
-                <Volume2 className="w-3.5 h-3.5 text-sky-300" />
+                <Volume2
+                  className={`w-3.5 h-3.5 ${isDbox ? 'text-[#5dc21e]' : 'text-sky-300'}`}
+                />
               )}
               <span>{muted ? 'Muted' : 'Sound'}</span>
             </button>
@@ -1009,7 +1343,11 @@ export function PlayDation5View({
             <button
               type="button"
               onClick={() => void toggleFullscreen()}
-              className="h-8 px-3 rounded-lg bg-white text-black text-xs font-semibold inline-flex items-center gap-1.5 hover:bg-white/90 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className={`h-8 px-3 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                isDbox
+                  ? 'bg-[#107C10] hover:bg-[#149614] text-white'
+                  : 'bg-white hover:bg-white/90 text-black'
+              }`}
             >
               <Maximize2 className="w-3.5 h-3.5" />
               <span>Full Screen</span>
@@ -1018,7 +1356,7 @@ export function PlayDation5View({
         </div>
       )}
 
-      {/* Main PlayDation 5 Console Screen */}
+      {/* Main Console Screen (PlayDation 5 or DBox Xbox One) */}
       <div
         ref={stageRef}
         onClick={() => {
@@ -1026,13 +1364,19 @@ export function PlayDation5View({
         }}
         className={containerClasses}
       >
-        <Ps5AmbientCanvas phase={phase} accentGlow={selectedGame.heroGlow} />
+        <Ps5AmbientCanvas
+          phase={phase}
+          accentGlow={selectedGame.heroGlow}
+          consoleTheme={consoleTheme}
+        />
 
         {/* Dynamic Background Art Layer when browsing/booting a game */}
         {(phase === 'HOME' || phase === 'GAME_BOOTING') && (
           <div
             aria-hidden="true"
-            className={`pointer-events-none absolute inset-0 bg-gradient-to-br ${selectedGame.gradientBg} opacity-55 transition-all duration-500`}
+            className={`pointer-events-none absolute inset-0 bg-gradient-to-br ${selectedGame.gradientBg} ${
+              isDbox ? 'opacity-45' : 'opacity-55'
+            } transition-all duration-500`}
           >
             {selectedGame.backdropImage && (
               <img
@@ -1054,21 +1398,49 @@ export function PlayDation5View({
               bootVisible ? 'opacity-100 scale-100' : 'opacity-0 scale-95'
             }`}
           >
-            <div className="flex flex-col items-center gap-4">
-              <div className="relative flex items-center justify-center">
-                <div
-                  aria-hidden="true"
-                  className="absolute w-40 h-40 rounded-full bg-amber-300/12 blur-2xl"
-                />
-                <PlayDationEmblem className="w-24 h-18 sm:w-32 sm:h-24 text-white drop-shadow-[0_0_26px_rgba(255,255,255,0.4)]" />
-              </div>
-              <div className="space-y-1.5">
-                <div className="text-xl sm:text-3xl font-light tracking-[0.24em] text-white uppercase">
-                  PlayDation 5
+            {isDbox ? (
+              <div className="flex flex-col items-center gap-5">
+                <div className="relative flex items-center justify-center">
+                  <div
+                    aria-hidden="true"
+                    className="absolute w-44 h-44 rounded-full bg-[#5dc21e]/25 blur-3xl animate-pulse"
+                  />
+                  <div
+                    aria-hidden="true"
+                    className="absolute w-32 h-32 rounded-full border border-[#5dc21e]/40"
+                  />
+                  <DBoxEmblem
+                    className="relative w-24 h-24 sm:w-28 sm:h-28 drop-shadow-[0_0_32px_rgba(93,194,30,0.65)]"
+                    variant="orb"
+                  />
                 </div>
-                <div className="h-[1px] w-40 mx-auto bg-gradient-to-r from-transparent via-amber-200/70 to-transparent" />
+                <div className="space-y-1.5">
+                  <div className="text-2xl sm:text-4xl font-semibold tracking-[0.26em] text-white uppercase">
+                    DBox
+                  </div>
+                  <div className="text-[11px] font-medium tracking-[0.28em] text-[#8de855]/85 uppercase">
+                    Xbox One Experience
+                  </div>
+                  <div className="h-[2px] w-44 mx-auto bg-gradient-to-r from-transparent via-[#5dc21e] to-transparent" />
+                </div>
               </div>
-            </div>
+            ) : (
+              <div className="flex flex-col items-center gap-4">
+                <div className="relative flex items-center justify-center">
+                  <div
+                    aria-hidden="true"
+                    className="absolute w-40 h-40 rounded-full bg-amber-300/12 blur-2xl"
+                  />
+                  <PlayDationEmblem className="w-24 h-18 sm:w-32 sm:h-24 text-white drop-shadow-[0_0_26px_rgba(255,255,255,0.4)]" />
+                </div>
+                <div className="space-y-1.5">
+                  <div className="text-xl sm:text-3xl font-light tracking-[0.24em] text-white uppercase">
+                    PlayDation 5
+                  </div>
+                  <div className="h-[1px] w-40 mx-auto bg-gradient-to-r from-transparent via-amber-200/70 to-transparent" />
+                </div>
+              </div>
+            )}
 
             <div className="absolute bottom-5 right-6 flex items-center gap-3">
               {expandedFullscreen && (
@@ -1091,16 +1463,27 @@ export function PlayDation5View({
           </div>
         )}
 
-        {/* PHASE 2: WHO'S USING THIS CONTROLLER? */}
+        {/* PHASE 2: PROFILE SIGN IN */}
         {phase === 'PROFILE_SELECT' && (
           <div className="relative z-10 w-full h-full flex flex-col justify-between px-6 sm:px-12 py-6 sm:py-8">
             <div className="flex items-center justify-between text-white/80">
-              <div className="flex items-center gap-2 text-xs font-light tracking-wide text-white/65">
-                <PlayDationEmblem className="w-5 h-4 text-white/85" />
-                <span>PlayDation 5</span>
+              <div className="flex items-center gap-2 text-xs font-light tracking-wide text-white/75">
+                {isDbox ? (
+                  <>
+                    <DBoxEmblem className="w-5 h-5" variant="orb" />
+                    <span className="font-semibold tracking-wider uppercase text-white">
+                      DBox
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <PlayDationEmblem className="w-5 h-4 text-white/85" />
+                    <span>PlayDation 5</span>
+                  </>
+                )}
               </div>
               <div className="flex items-center gap-4 text-xs sm:text-sm font-light tabular-nums text-white/85">
-                <DualSenseBadge playerNum={1} />
+                <DualSenseBadge playerNum={1} consoleTheme={consoleTheme} />
                 <span>{clockText}</span>
                 {expandedFullscreen && (
                   <button
@@ -1118,10 +1501,12 @@ export function PlayDation5View({
             <div className="flex flex-col items-center justify-center gap-7 sm:gap-9 my-auto">
               <div className="text-center space-y-1.5">
                 <h2 className="text-2xl sm:text-4xl font-light tracking-tight text-white/95">
-                  Who&apos;s using this controller?
+                  {isDbox ? `Hi, ${displayName}` : "Who's using this controller?"}
                 </h2>
-                <p className="text-xs sm:text-sm font-light text-white/55">
-                  Select your profile to load PlayDation 5
+                <p className="text-xs sm:text-sm font-light text-white/60">
+                  {isDbox
+                    ? 'Choose your gamertag to sign in to DBox Live'
+                    : 'Select your profile to load PlayDation 5'}
                 </p>
               </div>
 
@@ -1130,14 +1515,28 @@ export function PlayDation5View({
                 onMouseEnter={() => playPs5Chime('hover')}
                 onFocus={() => playPs5Chime('hover')}
                 onClick={handleSelectProfile}
-                className="group relative flex flex-col items-center gap-3.5 px-8 py-6 sm:px-10 sm:py-7 rounded-2xl bg-white/[0.06] hover:bg-white/[0.11] border-2 border-white/90 shadow-[0_0_40px_rgba(120,185,255,0.28),inset_0_1px_0_rgba(255,255,255,0.25)] transition-all duration-200 hover:scale-[1.03] active:scale-[0.985] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-sky-300/60 cursor-pointer"
+                className={`group relative flex flex-col items-center gap-3.5 px-8 py-6 sm:px-10 sm:py-7 transition-all duration-200 hover:scale-[1.03] active:scale-[0.985] focus-visible:outline-none cursor-pointer ${
+                  isDbox
+                    ? 'rounded-lg bg-[#151e15]/90 hover:bg-[#1a271a] border-2 border-[#5dc21e] shadow-[0_0_40px_rgba(93,194,30,0.28),inset_0_1px_0_rgba(255,255,255,0.18)] focus-visible:ring-4 focus-visible:ring-[#5dc21e]/55'
+                    : 'rounded-2xl bg-white/[0.06] hover:bg-white/[0.11] border-2 border-white/90 shadow-[0_0_40px_rgba(120,185,255,0.28),inset_0_1px_0_rgba(255,255,255,0.25)] focus-visible:ring-4 focus-visible:ring-sky-300/60'
+                }`}
               >
                 <span
                   aria-hidden="true"
-                  className="pointer-events-none absolute -inset-1 rounded-[18px] border border-sky-300/35 opacity-75 group-hover:opacity-100 transition-opacity"
+                  className={`pointer-events-none absolute -inset-1 opacity-75 group-hover:opacity-100 transition-opacity ${
+                    isDbox
+                      ? 'rounded-[10px] border border-[#5dc21e]/40'
+                      : 'rounded-[18px] border border-sky-300/35'
+                  }`}
                 />
 
-                <div className="relative rounded-full p-1 bg-gradient-to-b from-white/85 via-white/35 to-white/15 shadow-[0_10px_28px_rgba(0,0,0,0.55)]">
+                <div
+                  className={`relative rounded-full p-1 shadow-[0_10px_28px_rgba(0,0,0,0.55)] ${
+                    isDbox
+                      ? 'bg-gradient-to-b from-[#5dc21e] via-[#107C10] to-[#0a360a]'
+                      : 'bg-gradient-to-b from-white/85 via-white/35 to-white/15'
+                  }`}
+                >
                   <AvatarMedia
                     avatarUrl={user.avatarUrl}
                     avatarColor={user.avatarColor}
@@ -1147,19 +1546,30 @@ export function PlayDation5View({
                   />
                 </div>
 
-                <span className="text-base sm:text-lg font-medium tracking-tight text-white max-w-[200px] truncate">
-                  {displayName}
-                </span>
+                <div className="flex flex-col items-center gap-0.5">
+                  <span className="text-base sm:text-lg font-medium tracking-tight text-white max-w-[200px] truncate">
+                    {displayName}
+                  </span>
+                  {isDbox && (
+                    <span className="text-[11px] font-semibold text-[#8de855] tabular-nums">
+                      {userStars.toLocaleString()} ★ Gamerscore
+                    </span>
+                  )}
+                </div>
 
-                <DualSenseBadge playerNum={1} />
+                <DualSenseBadge playerNum={1} consoleTheme={consoleTheme} />
               </button>
             </div>
 
             <div className="flex items-center justify-between text-xs text-white/70">
               <span className="inline-flex items-center gap-1.5">
-                <span className="w-5 h-5 rounded-full border border-white/65 flex items-center justify-center text-white">
-                  <PlayStationGlyph kind="cross" className="w-3 h-3" />
-                </span>
+                {isDbox ? (
+                  <XboxButtonGlyph kind="A" className="w-5 h-5 text-[11px]" />
+                ) : (
+                  <span className="w-5 h-5 rounded-full border border-white/65 flex items-center justify-center text-white">
+                    <PlayStationGlyph kind="cross" className="w-3 h-3" />
+                  </span>
+                )}
                 <span className="font-light">Sign In</span>
               </span>
 
@@ -1169,7 +1579,7 @@ export function PlayDation5View({
                 className="inline-flex items-center gap-1.5 text-white/60 hover:text-white transition-colors cursor-pointer"
               >
                 <span className="px-1.5 py-0.5 rounded border border-white/40 text-[10px] font-medium tracking-wider">
-                  OPTIONS
+                  {isDbox ? 'MENU' : 'OPTIONS'}
                 </span>
                 <span className="font-light">Reboot</span>
               </button>
@@ -1177,7 +1587,7 @@ export function PlayDation5View({
           </div>
         )}
 
-        {/* PHASE 3: PROFILE LOADING SEQUENCE */}
+        {/* PHASE 3: PROFILE LOADING SEQUENCE (SAME LOADING SCREEN ACROSS BOTH CONSOLES) */}
         {phase === 'LOADING' && (
           <div className="relative z-10 w-full h-full flex flex-col items-center justify-center px-6 text-center">
             <div className="flex flex-col items-center gap-6">
@@ -1188,12 +1598,18 @@ export function PlayDation5View({
                 />
                 <div
                   aria-hidden="true"
-                  className="absolute inset-0 rounded-full border-[2.5px] border-transparent border-t-white border-r-sky-400 animate-spin"
+                  className={`absolute inset-0 rounded-full border-[2.5px] border-transparent animate-spin ${
+                    isDbox
+                      ? 'border-t-[#5dc21e] border-r-emerald-300'
+                      : 'border-t-white border-r-sky-400'
+                  }`}
                   style={{ animationDuration: '1.1s' }}
                 />
                 <div
                   aria-hidden="true"
-                  className="absolute inset-2 rounded-full border border-amber-200/25"
+                  className={`absolute inset-2 rounded-full border ${
+                    isDbox ? 'border-[#5dc21e]/35' : 'border-amber-200/25'
+                  }`}
                 />
                 <AvatarMedia
                   avatarUrl={user.avatarUrl}
@@ -1209,51 +1625,110 @@ export function PlayDation5View({
                   {displayName}
                 </div>
                 <div className="text-xs sm:text-sm font-light text-white/65 tracking-wide">
-                  Loading PlayDation 5...
+                  {isDbox ? 'Loading DBox One...' : 'Loading PlayDation 5...'}
                 </div>
               </div>
 
               <div className="flex items-center gap-4 pt-1" aria-label="Loading">
-                {(['triangle', 'circle', 'cross', 'square'] as const).map(
-                  (sym, idx) => {
-                    const active = activeSymbolIdx === idx;
-                    return (
-                      <span
-                        key={sym}
-                        className={`transition-all duration-200 ${
-                          active
-                            ? 'text-white scale-125 drop-shadow-[0_0_10px_rgba(255,255,255,0.85)]'
-                            : 'text-white/30 scale-100'
-                        }`}
-                      >
-                        <PlayStationGlyph kind={sym} className="w-4 h-4 sm:w-5 sm:h-5" />
-                      </span>
-                    );
-                  },
-                )}
+                {isDbox
+                  ? (['Y', 'B', 'A', 'X'] as const).map((btn, idx) => {
+                      const active = activeSymbolIdx === idx;
+                      return (
+                        <span
+                          key={btn}
+                          className={`transition-all duration-200 ${
+                            active
+                              ? 'scale-125 opacity-100 drop-shadow-[0_0_10px_rgba(93,194,30,0.85)]'
+                              : 'scale-95 opacity-35'
+                          }`}
+                        >
+                          <XboxButtonGlyph kind={btn} className="w-5 h-5 text-[11px]" />
+                        </span>
+                      );
+                    })
+                  : (['triangle', 'circle', 'cross', 'square'] as const).map(
+                      (sym, idx) => {
+                        const active = activeSymbolIdx === idx;
+                        return (
+                          <span
+                            key={sym}
+                            className={`transition-all duration-200 ${
+                              active
+                                ? 'text-white scale-125 drop-shadow-[0_0_10px_rgba(255,255,255,0.85)]'
+                                : 'text-white/30 scale-100'
+                            }`}
+                          >
+                            <PlayStationGlyph kind={sym} className="w-4 h-4 sm:w-5 sm:h-5" />
+                          </span>
+                        );
+                      },
+                    )}
               </div>
             </div>
           </div>
         )}
 
-        {/* PHASE 4: PLAYSTATION 5 HOME LAYOUT (ALL 13 GAMES) */}
+        {/* PHASE 4: CONSOLE HOME DASHBOARD (ALL 14 GAMES) */}
         {phase === 'HOME' && (
           <div className="relative z-10 w-full h-full flex flex-col justify-between px-5 sm:px-10 lg:px-14 py-5 sm:py-7 overflow-hidden">
-            {/* PS5 Top OS Bar */}
+            {/* Top OS Bar */}
             <div className="flex items-center justify-between gap-4">
-              <div className="flex items-center gap-5 sm:gap-7">
-                <span className="text-base sm:text-xl font-medium text-white tracking-tight">
-                  Games
-                </span>
-                <span className="text-xs sm:text-sm font-medium text-amber-200 tabular-nums inline-flex items-center gap-1.5">
-                  <img
-                    src="/stars.png"
-                    alt=""
-                    className="w-3.5 h-3.5 object-contain"
-                  />
-                  <span>{userStars.toLocaleString()} Stars</span>
-                </span>
-              </div>
+              {isDbox ? (
+                <div className="flex items-center gap-3 sm:gap-5">
+                  <button
+                    type="button"
+                    data-ps5-control="true"
+                    onClick={() => {
+                      playPs5Chime('hover');
+                      setDboxTab('home');
+                    }}
+                    className={`pb-1 text-sm sm:text-base font-medium tracking-tight border-b-2 transition-colors cursor-pointer ${
+                      dboxTab === 'home'
+                        ? 'text-white border-[#5dc21e]'
+                        : 'text-white/55 border-transparent hover:text-white/85'
+                    }`}
+                  >
+                    Home
+                  </button>
+                  <button
+                    type="button"
+                    data-ps5-control="true"
+                    onClick={() => {
+                      playPs5Chime('hover');
+                      setDboxTab('apps');
+                    }}
+                    className={`pb-1 text-sm sm:text-base font-medium tracking-tight border-b-2 transition-colors cursor-pointer ${
+                      dboxTab === 'apps'
+                        ? 'text-white border-[#5dc21e]'
+                        : 'text-white/55 border-transparent hover:text-white/85'
+                    }`}
+                  >
+                    My games &amp; apps
+                  </button>
+                  <span className="hidden md:inline-flex items-center gap-1.5 text-xs font-medium text-[#8de855] tabular-nums">
+                    <img
+                      src="/stars.png"
+                      alt=""
+                      className="w-3.5 h-3.5 object-contain"
+                    />
+                    <span>{userStars.toLocaleString()} ★</span>
+                  </span>
+                </div>
+              ) : (
+                <div className="flex items-center gap-5 sm:gap-7">
+                  <span className="text-base sm:text-xl font-medium text-white tracking-tight">
+                    Games
+                  </span>
+                  <span className="text-xs sm:text-sm font-medium text-amber-200 tabular-nums inline-flex items-center gap-1.5">
+                    <img
+                      src="/stars.png"
+                      alt=""
+                      className="w-3.5 h-3.5 object-contain"
+                    />
+                    <span>{userStars.toLocaleString()} Stars</span>
+                  </span>
+                </div>
+              )}
 
               <div className="flex items-center gap-2 sm:gap-3.5">
                 <button
@@ -1261,12 +1736,18 @@ export function PlayDation5View({
                   data-ps5-control="true"
                   onClick={() => setMuted((prev) => !prev)}
                   title={muted ? 'Unmute audio' : 'Mute audio'}
-                  className="w-8 h-8 rounded-full bg-white/[0.08] hover:bg-white/[0.16] flex items-center justify-center text-white/80 hover:text-white transition-colors cursor-pointer"
+                  className={`w-8 h-8 flex items-center justify-center text-white/80 hover:text-white transition-colors cursor-pointer ${
+                    isDbox
+                      ? 'rounded-md bg-white/[0.08] hover:bg-white/[0.16]'
+                      : 'rounded-full bg-white/[0.08] hover:bg-white/[0.16]'
+                  }`}
                 >
                   {muted ? (
                     <VolumeX className="w-4 h-4" />
                   ) : (
-                    <Volume2 className="w-4 h-4 text-sky-300" />
+                    <Volume2
+                      className={`w-4 h-4 ${isDbox ? 'text-[#5dc21e]' : 'text-sky-300'}`}
+                    />
                   )}
                 </button>
 
@@ -1278,7 +1759,11 @@ export function PlayDation5View({
                     setPhase('PROFILE_SELECT');
                   }}
                   title="Switch profile"
-                  className="h-8 pl-1 pr-2.5 rounded-full bg-white/[0.08] hover:bg-white/[0.16] inline-flex items-center gap-2 transition-colors cursor-pointer"
+                  className={`h-8 pl-1 pr-2.5 inline-flex items-center gap-2 transition-colors cursor-pointer ${
+                    isDbox
+                      ? 'rounded-md bg-white/[0.08] hover:bg-white/[0.16]'
+                      : 'rounded-full bg-white/[0.08] hover:bg-white/[0.16]'
+                  }`}
                 >
                   <AvatarMedia
                     avatarUrl={user.avatarUrl}
@@ -1293,7 +1778,7 @@ export function PlayDation5View({
                 </button>
 
                 <div className="hidden sm:flex items-center">
-                  <DualSenseBadge playerNum={1} />
+                  <DualSenseBadge playerNum={1} consoleTheme={consoleTheme} />
                 </div>
 
                 <span className="text-xs sm:text-sm font-light tabular-nums text-white/85">
@@ -1309,7 +1794,11 @@ export function PlayDation5View({
                       : void toggleFullscreen()
                   }
                   title={expandedFullscreen ? 'Exit Full Screen' : 'Full Screen'}
-                  className="h-8 px-2.5 rounded-full bg-white/[0.09] hover:bg-white/[0.18] text-xs font-medium text-white/85 hover:text-white inline-flex items-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer"
+                  className={`h-8 px-2.5 text-xs font-medium text-white/85 hover:text-white inline-flex items-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer ${
+                    isDbox
+                      ? 'rounded-md bg-white/[0.09] hover:bg-white/[0.18]'
+                      : 'rounded-full bg-white/[0.09] hover:bg-white/[0.18]'
+                  }`}
                 >
                   {expandedFullscreen ? (
                     <>
@@ -1323,38 +1812,16 @@ export function PlayDation5View({
               </div>
             </div>
 
-            {/* PS5 Horizontal Game Ribbon */}
-            <div className="space-y-4 my-auto">
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  data-ps5-control="true"
-                  aria-label="Previous game"
-                  onClick={() => {
-                    playPs5Chime('hover');
-                    setSelectedIdx(
-                      (i) =>
-                        (i - 1 + PLAYDATION_GAMES.length) %
-                        PLAYDATION_GAMES.length,
-                    );
-                  }}
-                  className="hidden sm:flex w-8 h-8 rounded-full bg-white/[0.08] hover:bg-white/[0.18] items-center justify-center text-white/80 hover:text-white shrink-0 transition-colors cursor-pointer"
-                >
-                  <ChevronLeft className="w-4 h-4" />
-                </button>
-
-                <div
-                  className="flex-1 flex items-center gap-3 sm:gap-3.5 overflow-x-auto py-3 px-1 scrollbar-none"
-                  style={{ scrollbarWidth: 'none' }}
-                >
+            {/* Dashboard Main Area */}
+            {isDbox && dboxTab === 'apps' ? (
+              /* DBox Xbox One "My games & apps" Grid View */
+              <div className="flex-1 min-h-0 overflow-y-auto my-3 pr-1">
+                <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-7 gap-3 py-1">
                   {PLAYDATION_GAMES.map((game, idx) => {
                     const isSelected = idx === selectedIdx;
                     return (
                       <button
                         key={game.id}
-                        ref={(el) => {
-                          tileRefs.current[idx] = el;
-                        }}
                         type="button"
                         onMouseEnter={() => {
                           if (selectedIdx !== idx) {
@@ -1370,114 +1837,249 @@ export function PlayDation5View({
                             setSelectedIdx(idx);
                           }
                         }}
-                        className={`relative shrink-0 rounded-[18px] overflow-hidden transition-all duration-200 cursor-pointer focus-visible:outline-none ${
+                        className={`group flex flex-col rounded-[6px] overflow-hidden bg-[#181c18]/90 text-left transition-all cursor-pointer ${
                           isSelected
-                            ? 'w-24 h-24 sm:w-28 sm:h-28 ring-2 ring-white shadow-[0_0_28px_rgba(255,255,255,0.35)] scale-[1.03]'
-                            : 'w-[70px] h-[70px] sm:w-[78px] sm:h-[78px] opacity-75 hover:opacity-100 ring-1 ring-white/15'
+                            ? 'ring-2 ring-[#5dc21e] shadow-[0_0_24px_rgba(93,194,30,0.4)] scale-[1.02]'
+                            : 'ring-1 ring-white/15 opacity-85 hover:opacity-100'
                         }`}
-                        title={game.title}
                       >
-                        <GameCoverTile
-                          game={game}
-                          imgClass={
+                        <div className="aspect-square w-full overflow-hidden">
+                          <GameCoverTile game={game} imgClass="w-12 h-12" />
+                        </div>
+                        <div
+                          className={`px-2.5 py-2 border-t ${
                             isSelected
-                              ? 'w-14 h-14 sm:w-16 sm:h-16'
-                              : 'w-10 h-10 sm:w-11 sm:h-11'
-                          }
-                        />
+                              ? 'bg-[#107C10] border-[#5dc21e]/50'
+                              : 'bg-[#151815] border-white/10'
+                          }`}
+                        >
+                          <div className="text-xs font-semibold text-white truncate">
+                            {game.shortTitle}
+                          </div>
+                          <div className="text-[10px] text-white/75 truncate">
+                            {getPlayDationGameStatLabel(game.id, stats)}
+                          </div>
+                        </div>
                       </button>
                     );
                   })}
                 </div>
-
-                <button
-                  type="button"
-                  data-ps5-control="true"
-                  aria-label="Next game"
-                  onClick={() => {
-                    playPs5Chime('hover');
-                    setSelectedIdx((i) => (i + 1) % PLAYDATION_GAMES.length);
-                  }}
-                  className="hidden sm:flex w-8 h-8 rounded-full bg-white/[0.08] hover:bg-white/[0.18] items-center justify-center text-white/80 hover:text-white shrink-0 transition-colors cursor-pointer"
-                >
-                  <ChevronRight className="w-4 h-4" />
-                </button>
               </div>
-
-              {/* Selected Game Hero Details (PS5 Lower-Left Showcase) */}
-              <div className="max-w-xl space-y-3 pt-1 sm:pt-3">
-                <div className="flex items-center gap-2 text-xs text-white/70 tabular-nums">
-                  <span>{selectedGame.genre}</span>
-                  <span aria-hidden="true">·</span>
-                  <span className="text-amber-200 font-medium">
-                    {getPlayDationGameStatLabel(selectedGame.id, stats)}
-                  </span>
-                </div>
-
-                <h2
-                  className="text-2xl sm:text-4xl font-light tracking-tight text-white text-balance"
-                  style={{ fontFamily: 'var(--font-display)' }}
-                >
-                  {selectedGame.title}
-                </h2>
-
-                <p className="text-xs sm:text-sm font-light text-white/70 leading-relaxed">
-                  {selectedGame.description}
-                </p>
-
-                <div className="text-xs text-amber-200/85 font-medium">
-                  {selectedGame.rewardSummary}
-                </div>
-
-                <div className="flex flex-wrap items-center gap-3 pt-2">
+            ) : (
+              /* Horizontal Game Ribbon + Hero Details (PS5 or DBox Home) */
+              <div className="space-y-4 my-auto">
+                <div className="flex items-center gap-2">
                   <button
                     type="button"
                     data-ps5-control="true"
-                    onClick={() => handleLaunchGame()}
-                    className="h-10 sm:h-11 px-7 rounded-full bg-white text-black text-sm font-semibold inline-flex items-center gap-2 hover:bg-white/90 transition-all shadow-[0_8px_24px_rgba(255,255,255,0.2)] cursor-pointer"
+                    aria-label="Previous game"
+                    onClick={() => {
+                      playPs5Chime('hover');
+                      setSelectedIdx(
+                        (i) =>
+                          (i - 1 + PLAYDATION_GAMES.length) %
+                          PLAYDATION_GAMES.length,
+                      );
+                    }}
+                    className={`hidden sm:flex w-8 h-8 bg-white/[0.08] hover:bg-white/[0.18] items-center justify-center text-white/80 hover:text-white shrink-0 transition-colors cursor-pointer ${
+                      isDbox ? 'rounded-md' : 'rounded-full'
+                    }`}
                   >
-                    <Play className="w-4 h-4 fill-current" />
-                    <span>Play</span>
+                    <ChevronLeft className="w-4 h-4" />
                   </button>
 
-                  {onOpenStore && (
+                  <div
+                    className="flex-1 flex items-center gap-3 sm:gap-3.5 overflow-x-auto py-3 px-1 scrollbar-none"
+                    style={{ scrollbarWidth: 'none' }}
+                  >
+                    {PLAYDATION_GAMES.map((game, idx) => {
+                      const isSelected = idx === selectedIdx;
+                      return (
+                        <button
+                          key={game.id}
+                          ref={(el) => {
+                            tileRefs.current[idx] = el;
+                          }}
+                          type="button"
+                          onMouseEnter={() => {
+                            if (selectedIdx !== idx) {
+                              playPs5Chime('hover');
+                              setSelectedIdx(idx);
+                            }
+                          }}
+                          onClick={() => {
+                            if (selectedIdx === idx) {
+                              handleLaunchGame(idx);
+                            } else {
+                              playPs5Chime('hover');
+                              setSelectedIdx(idx);
+                            }
+                          }}
+                          className={`relative shrink-0 overflow-hidden transition-all duration-200 cursor-pointer focus-visible:outline-none ${
+                            isDbox
+                              ? isSelected
+                                ? 'w-28 h-28 sm:w-32 sm:h-32 rounded-[6px] ring-2 ring-[#5dc21e] shadow-[0_0_28px_rgba(93,194,30,0.45)] scale-[1.03]'
+                                : 'w-[74px] h-[74px] sm:w-[82px] sm:h-[82px] rounded-[6px] opacity-80 hover:opacity-100 ring-1 ring-white/15'
+                              : isSelected
+                                ? 'w-24 h-24 sm:w-28 sm:h-28 rounded-[18px] ring-2 ring-white shadow-[0_0_28px_rgba(255,255,255,0.35)] scale-[1.03]'
+                                : 'w-[70px] h-[70px] sm:w-[78px] sm:h-[78px] rounded-[18px] opacity-75 hover:opacity-100 ring-1 ring-white/15'
+                          }`}
+                          title={game.title}
+                        >
+                          <GameCoverTile
+                            game={game}
+                            imgClass={
+                              isSelected
+                                ? 'w-14 h-14 sm:w-16 sm:h-16'
+                                : 'w-10 h-10 sm:w-11 sm:h-11'
+                            }
+                          />
+                          {isDbox && isSelected && (
+                            <span className="absolute inset-x-0 bottom-0 z-20 px-1.5 py-0.5 bg-[#107C10]/95 text-[10px] font-semibold text-white truncate">
+                              {game.shortTitle}
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <button
+                    type="button"
+                    data-ps5-control="true"
+                    aria-label="Next game"
+                    onClick={() => {
+                      playPs5Chime('hover');
+                      setSelectedIdx((i) => (i + 1) % PLAYDATION_GAMES.length);
+                    }}
+                    className={`hidden sm:flex w-8 h-8 bg-white/[0.08] hover:bg-white/[0.18] items-center justify-center text-white/80 hover:text-white shrink-0 transition-colors cursor-pointer ${
+                      isDbox ? 'rounded-md' : 'rounded-full'
+                    }`}
+                  >
+                    <ChevronRight className="w-4 h-4" />
+                  </button>
+                </div>
+
+                {/* Selected Game Hero Details */}
+                <div
+                  className={`max-w-xl space-y-3 pt-1 sm:pt-3 ${
+                    isDbox
+                      ? 'bg-[#121712]/70 border border-white/15 border-l-4 border-l-[#5dc21e] rounded-[6px] p-4 sm:p-5'
+                      : ''
+                  }`}
+                >
+                  <div className="flex items-center gap-2 text-xs text-white/70 tabular-nums">
+                    <span>{selectedGame.genre}</span>
+                    <span aria-hidden="true">·</span>
+                    <span
+                      className={`font-medium ${
+                        isDbox ? 'text-[#8de855]' : 'text-amber-200'
+                      }`}
+                    >
+                      {getPlayDationGameStatLabel(selectedGame.id, stats)}
+                    </span>
+                  </div>
+
+                  <h2
+                    className="text-2xl sm:text-4xl font-light tracking-tight text-white text-balance"
+                    style={{ fontFamily: 'var(--font-display)' }}
+                  >
+                    {selectedGame.title}
+                  </h2>
+
+                  <p className="text-xs sm:text-sm font-light text-white/70 leading-relaxed">
+                    {selectedGame.description}
+                  </p>
+
+                  <div
+                    className={`text-xs font-medium ${
+                      isDbox ? 'text-[#8de855]/90' : 'text-amber-200/85'
+                    }`}
+                  >
+                    {selectedGame.rewardSummary}
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-3 pt-2">
                     <button
                       type="button"
                       data-ps5-control="true"
-                      onClick={() => {
-                        if (expandedFullscreen) {
-                          handleExitFullscreenOrConsole();
-                        }
-                        onOpenStore();
-                      }}
-                      className="h-10 sm:h-11 px-5 rounded-full bg-white/[0.1] hover:bg-white/[0.18] border border-white/15 text-xs sm:text-sm font-medium text-white transition-colors cursor-pointer"
+                      onClick={() => handleLaunchGame()}
+                      className={`h-10 sm:h-11 px-7 text-sm font-semibold inline-flex items-center gap-2 transition-all cursor-pointer ${
+                        isDbox
+                          ? 'rounded-[6px] bg-[#107C10] hover:bg-[#149614] text-white shadow-[0_8px_24px_rgba(16,124,16,0.45)]'
+                          : 'rounded-full bg-white text-black hover:bg-white/90 shadow-[0_8px_24px_rgba(255,255,255,0.2)]'
+                      }`}
                     >
-                      Vitro Store
+                      <Play className="w-4 h-4 fill-current" />
+                      <span>Play</span>
                     </button>
-                  )}
 
-                  <button
-                    type="button"
-                    data-ps5-control="true"
-                    onClick={handleRestartBoot}
-                    title="Reboot PlayDation 5"
-                    className="h-10 sm:h-11 w-10 sm:w-11 rounded-full bg-white/[0.08] hover:bg-white/[0.16] border border-white/15 text-white/80 hover:text-white inline-flex items-center justify-center transition-colors cursor-pointer"
-                  >
-                    <Power className="w-4 h-4" />
-                  </button>
+                    {isDbox && (
+                      <button
+                        type="button"
+                        data-ps5-control="true"
+                        onClick={() => {
+                          playPs5Chime('hover');
+                          setDboxTab('apps');
+                        }}
+                        className="h-10 sm:h-11 px-4 rounded-[6px] bg-white/[0.1] hover:bg-white/[0.18] border border-white/15 text-xs sm:text-sm font-medium text-white transition-colors cursor-pointer"
+                      >
+                        My games &amp; apps
+                      </button>
+                    )}
+
+                    {onOpenStore && (
+                      <button
+                        type="button"
+                        data-ps5-control="true"
+                        onClick={() => {
+                          if (expandedFullscreen) {
+                            handleExitFullscreenOrConsole();
+                          }
+                          onOpenStore();
+                        }}
+                        className={`h-10 sm:h-11 px-5 bg-white/[0.1] hover:bg-white/[0.18] border border-white/15 text-xs sm:text-sm font-medium text-white transition-colors cursor-pointer ${
+                          isDbox ? 'rounded-[6px]' : 'rounded-full'
+                        }`}
+                      >
+                        Vitro Store
+                      </button>
+                    )}
+
+                    <button
+                      type="button"
+                      data-ps5-control="true"
+                      onClick={handleRestartBoot}
+                      title={`Reboot ${consoleName}`}
+                      className={`h-10 sm:h-11 w-10 sm:w-11 bg-white/[0.08] hover:bg-white/[0.16] border border-white/15 text-white/80 hover:text-white inline-flex items-center justify-center transition-colors cursor-pointer ${
+                        isDbox ? 'rounded-[6px]' : 'rounded-full'
+                      }`}
+                    >
+                      <Power className="w-4 h-4" />
+                    </button>
+                  </div>
                 </div>
               </div>
-            </div>
+            )}
 
-            {/* PS5 Bottom Control Prompt */}
+            {/* Bottom Control Prompt */}
             <div className="flex items-center justify-between text-[11px] sm:text-xs text-white/65">
               <div className="flex items-center gap-4">
                 <span className="inline-flex items-center gap-1.5">
-                  <span className="w-5 h-5 rounded-full border border-white/55 flex items-center justify-center text-white">
-                    <PlayStationGlyph kind="cross" className="w-2.5 h-2.5" />
-                  </span>
+                  {isDbox ? (
+                    <XboxButtonGlyph kind="A" className="w-5 h-5 text-[11px]" />
+                  ) : (
+                    <span className="w-5 h-5 rounded-full border border-white/55 flex items-center justify-center text-white">
+                      <PlayStationGlyph kind="cross" className="w-2.5 h-2.5" />
+                    </span>
+                  )}
                   <span className="font-light">Start Game</span>
                 </span>
+                {isDbox && (
+                  <span className="hidden md:inline font-light text-white/55">
+                    LB / RB Switch Tabs
+                  </span>
+                )}
                 <span className="hidden sm:inline font-light text-white/50">
                   ← → Browse {PLAYDATION_GAMES.length} Games
                 </span>
@@ -1494,7 +2096,13 @@ export function PlayDation5View({
         {phase === 'GAME_BOOTING' && (
           <div className="relative z-10 w-full h-full flex flex-col items-center justify-center px-6 text-center">
             <div className="flex flex-col items-center gap-5">
-              <div className="w-28 h-28 sm:w-36 sm:h-36 rounded-3xl overflow-hidden ring-2 ring-white/80 shadow-[0_20px_60px_rgba(0,0,0,0.85)]">
+              <div
+                className={`w-28 h-28 sm:w-36 sm:h-36 overflow-hidden shadow-[0_20px_60px_rgba(0,0,0,0.85)] ${
+                  isDbox
+                    ? 'rounded-xl ring-2 ring-[#5dc21e]'
+                    : 'rounded-3xl ring-2 ring-white/80'
+                }`}
+              >
                 <GameCoverTile
                   game={selectedGame}
                   imgClass="w-16 h-16 sm:w-20 sm:h-20"
@@ -1506,38 +2114,60 @@ export function PlayDation5View({
                   {selectedGame.title}
                 </div>
                 <div className="text-xs sm:text-sm font-light text-white/65">
-                  Starting software...
+                  {isDbox ? 'Getting your game ready...' : 'Starting software...'}
                 </div>
               </div>
 
               <div className="flex items-center gap-4 pt-1" aria-label="Booting game">
-                {(['triangle', 'circle', 'cross', 'square'] as const).map(
-                  (sym, idx) => {
-                    const active = activeSymbolIdx === idx;
-                    return (
-                      <span
-                        key={sym}
-                        className={`transition-all duration-200 ${
-                          active
-                            ? 'text-white scale-125 drop-shadow-[0_0_10px_rgba(255,255,255,0.85)]'
-                            : 'text-white/30 scale-100'
-                        }`}
-                      >
-                        <PlayStationGlyph kind={sym} className="w-4 h-4 sm:w-5 sm:h-5" />
-                      </span>
-                    );
-                  },
-                )}
+                {isDbox
+                  ? (['Y', 'B', 'A', 'X'] as const).map((btn, idx) => {
+                      const active = activeSymbolIdx === idx;
+                      return (
+                        <span
+                          key={btn}
+                          className={`transition-all duration-200 ${
+                            active
+                              ? 'scale-125 opacity-100 drop-shadow-[0_0_10px_rgba(93,194,30,0.85)]'
+                              : 'scale-95 opacity-35'
+                          }`}
+                        >
+                          <XboxButtonGlyph kind={btn} className="w-5 h-5 text-[11px]" />
+                        </span>
+                      );
+                    })
+                  : (['triangle', 'circle', 'cross', 'square'] as const).map(
+                      (sym, idx) => {
+                        const active = activeSymbolIdx === idx;
+                        return (
+                          <span
+                            key={sym}
+                            className={`transition-all duration-200 ${
+                              active
+                                ? 'text-white scale-125 drop-shadow-[0_0_10px_rgba(255,255,255,0.85)]'
+                                : 'text-white/30 scale-100'
+                            }`}
+                          >
+                            <PlayStationGlyph kind={sym} className="w-4 h-4 sm:w-5 sm:h-5" />
+                          </span>
+                        );
+                      },
+                    )}
               </div>
             </div>
           </div>
         )}
 
-        {/* PHASE 6: ACTIVE PLAYABLE GAME INSIDE PLAYDATION 5 */}
+        {/* PHASE 6: ACTIVE PLAYABLE GAME INSIDE CONSOLE */}
         {phase === 'PLAYING_GAME' && (
           <div className="relative z-10 w-full h-full flex flex-col bg-transparent">
-            {/* Slim PS5 Quick-Action Header */}
-            <div className="shrink-0 h-12 px-3 sm:px-5 border-b border-white/10 bg-black/45 backdrop-blur-md flex items-center justify-between gap-2">
+            {/* Slim Quick-Action Console Header */}
+            <div
+              className={`shrink-0 h-12 px-3 sm:px-5 border-b backdrop-blur-md flex items-center justify-between gap-2 ${
+                isDbox
+                  ? 'border-[#5dc21e]/25 bg-[#0b120b]/85'
+                  : 'border-white/10 bg-black/45'
+              }`}
+            >
               <div className="flex items-center gap-2.5 min-w-0">
                 <button
                   type="button"
@@ -1545,10 +2175,18 @@ export function PlayDation5View({
                     playPs5Chime('hover');
                     setPhase('HOME');
                   }}
-                  className="h-8 px-3 rounded-full bg-white/[0.1] hover:bg-white/[0.2] border border-white/15 text-xs font-medium text-white inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  className={`h-8 px-3 border text-xs font-medium text-white inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                    isDbox
+                      ? 'rounded-md bg-[#107C10]/80 hover:bg-[#107C10] border-[#5dc21e]/50'
+                      : 'rounded-full bg-white/[0.1] hover:bg-white/[0.2] border-white/15'
+                  }`}
                 >
-                  <ArrowLeft className="w-3.5 h-3.5" />
-                  <span>PS5 Home</span>
+                  {isDbox ? (
+                    <DBoxEmblem className="w-4 h-4" variant="white" />
+                  ) : (
+                    <ArrowLeft className="w-3.5 h-3.5" />
+                  )}
+                  <span>{isDbox ? 'DBox Home' : 'PS5 Home'}</span>
                 </button>
                 <span className="text-xs sm:text-sm font-semibold text-white truncate">
                   {selectedGame.title}
@@ -1574,7 +2212,9 @@ export function PlayDation5View({
                   {muted ? (
                     <VolumeX className="w-3.5 h-3.5" />
                   ) : (
-                    <Volume2 className="w-3.5 h-3.5 text-sky-300" />
+                    <Volume2
+                      className={`w-3.5 h-3.5 ${isDbox ? 'text-[#5dc21e]' : 'text-sky-300'}`}
+                    />
                   )}
                 </button>
 
@@ -1598,7 +2238,9 @@ export function PlayDation5View({
                 className={`shrink-0 mx-4 mt-3 rounded-xl border px-4 py-2 text-xs font-medium flex items-center justify-center gap-2 ${
                   bannerMsg.isError
                     ? 'bg-rose-500/15 border-rose-400/30 text-rose-100'
-                    : 'bg-amber-500/10 border-amber-400/25 text-amber-100'
+                    : isDbox
+                      ? 'bg-[#107C10]/20 border-[#5dc21e]/40 text-emerald-100'
+                      : 'bg-amber-500/10 border-amber-400/25 text-amber-100'
                 }`}
               >
                 {!bannerMsg.isError && (
@@ -1612,10 +2254,14 @@ export function PlayDation5View({
               </div>
             )}
 
-            {/* Game Stage centered over live PlayDation 5 background */}
+            {/* Game Stage centered over live Console background */}
             <div className="flex-1 min-h-0 overflow-y-auto p-3 sm:p-5 flex flex-col">
               <div
-                className={`my-auto w-full mx-auto rounded-3xl border border-white/10 shadow-[0_24px_80px_rgba(0,0,0,0.45)] ${
+                className={`my-auto w-full mx-auto border shadow-[0_24px_80px_rgba(0,0,0,0.45)] ${
+                  isDbox
+                    ? 'rounded-2xl border-[#5dc21e]/25'
+                    : 'rounded-3xl border-white/10'
+                } ${
                   selectedGame.id === 'backrooms'
                     ? 'max-w-5xl bg-black/55 p-3 sm:p-4'
                     : 'max-w-4xl bg-black/35 backdrop-blur-sm p-4 sm:p-6'

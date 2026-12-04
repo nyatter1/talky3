@@ -20,7 +20,11 @@ import { VitroMarketplaceView } from './VitroMarketplaceView';
 import { AdventCalendarView } from './AdventCalendarView';
 import { DailyRewardsView } from './DailyRewardsView';
 import { TalkyLeaderboardsView } from './TalkyLeaderboardsView';
-import { PlayDationEmblem, PlayDation5View } from './PlayDation5View';
+import {
+  DBoxEmblem,
+  PlayDation5View,
+  PlayDationEmblem,
+} from './PlayDation5View';
 
 export type TalkyHubSection =
   | 'menu'
@@ -28,7 +32,8 @@ export type TalkyHubSection =
   | 'store'
   | 'leaderboards'
   | 'advent'
-  | 'playdation5';
+  | 'playdation5'
+  | 'dbox';
 
 interface TalkyHubViewProps {
   section: TalkyHubSection;
@@ -146,37 +151,50 @@ export function TalkyHubView({
       icon: Gamepad2,
       iconColor: 'text-sky-300',
     },
+    {
+      id: 'dbox' as const,
+      title: 'DBox',
+      kicker: 'Xbox One Theme · All 14 Games',
+      description:
+        'Click the DBox logo to boot full screen in the Xbox One dashboard theme and play all 14 games.',
+      meta: '14 Games Ready',
+      cta: 'Boot DBox',
+      accentBg:
+        'from-[#107C10]/35 via-[#091a09]/90 to-[#030803] border-[#5dc21e]/50',
+      icon: Gamepad2,
+      iconColor: 'text-[#5dc21e]',
+    },
   ];
 
   const activeDest = destinations[cycleIndex] ?? destinations[0];
 
-  const launchPlayDation = useCallback(
-    (fullscreen: boolean) => {
+  const launchConsole = useCallback(
+    (consoleId: 'playdation5' | 'dbox', fullscreen: boolean) => {
       if (fullscreen && typeof document !== 'undefined') {
         try {
           if (!document.fullscreenElement) {
             void document.documentElement.requestFullscreen?.().catch(() => {});
           }
         } catch {
-          // Overlay fullscreen inside PlayDation5View still engages cleanly
+          // Overlay fullscreen inside console view still engages cleanly
         }
       }
       setPd5InitialFullscreen(fullscreen);
       setPd5LaunchNonce((n) => n + 1);
-      onChangeSection('playdation5');
+      onChangeSection(consoleId);
     },
     [onChangeSection],
   );
 
   const openDestination = useCallback(
     (destId: (typeof destinations)[number]['id']) => {
-      if (destId === 'playdation5') {
-        launchPlayDation(true);
+      if (destId === 'playdation5' || destId === 'dbox') {
+        launchConsole(destId, true);
       } else {
         onChangeSection(destId);
       }
     },
-    [launchPlayDation, onChangeSection],
+    [launchConsole, onChangeSection],
   );
 
   // Keyboard arrow cycling on Talky Hub main menu
@@ -217,9 +235,11 @@ export function TalkyHubView({
           ? 'Leaderboards'
           : section === 'playdation5'
             ? 'PlayDation 5'
-            : section === 'advent'
-              ? 'Advent Calendar'
-              : 'Talky Hub';
+            : section === 'dbox'
+              ? 'DBox'
+              : section === 'advent'
+                ? 'Advent Calendar'
+                : 'Talky Hub';
 
   return (
     <div className="flex-1 min-h-0 flex flex-col overflow-x-hidden">
@@ -260,14 +280,24 @@ export function TalkyHubView({
               {sectionTitle}
             </span>
           ) : (
-            <button
-              type="button"
-              onClick={() => launchPlayDation(true)}
-              className="h-8 px-3 rounded-lg bg-[#0070d1]/25 hover:bg-[#0070d1]/40 border border-[#4da6ff]/40 text-xs font-semibold text-white inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              <Gamepad2 className="w-3.5 h-3.5 text-sky-300" />
-              <span>PlayDation 5</span>
-            </button>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => launchConsole('playdation5', true)}
+                className="h-8 px-2.5 sm:px-3 rounded-lg bg-[#0070d1]/25 hover:bg-[#0070d1]/40 border border-[#4da6ff]/40 text-xs font-semibold text-white inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <Gamepad2 className="w-3.5 h-3.5 text-sky-300" />
+                <span>PlayDation 5</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => launchConsole('dbox', true)}
+                className="h-8 px-2.5 sm:px-3 rounded-lg bg-[#107C10]/30 hover:bg-[#107C10]/50 border border-[#5dc21e]/50 text-xs font-semibold text-white inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <DBoxEmblem className="w-3.5 h-3.5" variant="orb" />
+                <span>DBox</span>
+              </button>
+            </div>
           )}
 
           {/* Desktop Section Switcher */}
@@ -343,7 +373,7 @@ export function TalkyHubView({
 
               <button
                 type="button"
-                onClick={() => launchPlayDation(false)}
+                onClick={() => launchConsole('playdation5', false)}
                 className={`h-7 px-2.5 rounded-md text-xs font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   section === 'playdation5'
                     ? 'bg-white text-black font-semibold'
@@ -353,13 +383,26 @@ export function TalkyHubView({
                 <Gamepad2 className="w-3.5 h-3.5 shrink-0" />
                 <span>PlayDation 5</span>
               </button>
+
+              <button
+                type="button"
+                onClick={() => launchConsole('dbox', false)}
+                className={`h-7 px-2.5 rounded-md text-xs font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  section === 'dbox'
+                    ? 'bg-[#107C10] text-white font-semibold'
+                    : 'text-white/65 hover:text-white hover:bg-white/[0.06]'
+                }`}
+              >
+                <DBoxEmblem className="w-3.5 h-3.5 shrink-0" variant="orb" />
+                <span>DBox</span>
+              </button>
             </div>
           )}
         </div>
 
         {/* Mobile Section Switcher */}
         {section !== 'menu' && (
-          <div className="md:hidden px-3 pb-2.5 pt-1 border-t border-white/[0.06] grid grid-cols-5 gap-1">
+          <div className="md:hidden px-3 pb-2.5 pt-1 border-t border-white/[0.06] grid grid-cols-3 sm:grid-cols-6 gap-1">
             <button
               type="button"
               onClick={() => onChangeSection('daily')}
@@ -414,7 +457,7 @@ export function TalkyHubView({
 
             <button
               type="button"
-              onClick={() => launchPlayDation(false)}
+              onClick={() => launchConsole('playdation5', false)}
               className={`h-9 px-1.5 rounded-lg text-[11px] font-medium inline-flex items-center justify-center gap-1 transition-colors cursor-pointer ${
                 section === 'playdation5'
                   ? 'bg-white text-black font-semibold'
@@ -423,6 +466,19 @@ export function TalkyHubView({
             >
               <Gamepad2 className="w-3.5 h-3.5 shrink-0" />
               <span className="truncate">PD5</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => launchConsole('dbox', false)}
+              className={`h-9 px-1.5 rounded-lg text-[11px] font-medium inline-flex items-center justify-center gap-1 transition-colors cursor-pointer ${
+                section === 'dbox'
+                  ? 'bg-[#107C10] text-white font-semibold'
+                  : 'bg-white/[0.04] border border-white/[0.07] text-white/70 hover:text-white'
+              }`}
+            >
+              <DBoxEmblem className="w-3.5 h-3.5 shrink-0" variant="orb" />
+              <span className="truncate">DBox</span>
             </button>
           </div>
         )}
@@ -441,7 +497,7 @@ export function TalkyHubView({
                   Talky Hub
                 </h1>
                 <p className="text-sm text-white/55">
-                  Cycle through what you want to do, or boot straight into PlayDation 5.
+                  Cycle through what you want to do, or boot into PlayDation 5 or DBox.
                 </p>
               </div>
               <span className="text-xs font-medium text-white/45 tabular-nums shrink-0">
@@ -468,7 +524,7 @@ export function TalkyHubView({
                 /* PlayDation 5 Spotlight Logo Card -> Click to Boot Full Screen */
                 <button
                   type="button"
-                  onClick={() => launchPlayDation(true)}
+                  onClick={() => launchConsole('playdation5', true)}
                   className="group relative flex-1 min-h-[290px] sm:min-h-[340px] rounded-3xl border border-[#4da6ff]/45 bg-gradient-to-br from-[#07183c] via-[#03091a] to-black hover:border-white/80 p-6 sm:p-10 text-center flex flex-col items-center justify-center gap-5 overflow-hidden shadow-[0_20px_60px_rgba(0,40,120,0.4)] transition-all duration-300 cursor-pointer"
                 >
                   <div
@@ -493,6 +549,45 @@ export function TalkyHubView({
                   </p>
 
                   <span className="h-10 px-6 rounded-full bg-white text-black text-xs sm:text-sm font-semibold inline-flex items-center gap-2 group-hover:scale-105 transition-transform shadow-lg">
+                    <span>Click Logo to Boot Full Screen</span>
+                    <ChevronRight className="w-4 h-4" />
+                  </span>
+                </button>
+              ) : activeDest.id === 'dbox' ? (
+                /* DBox (Xbox One Theme) Spotlight Logo Card -> Click to Boot Full Screen */
+                <button
+                  type="button"
+                  onClick={() => launchConsole('dbox', true)}
+                  className="group relative flex-1 min-h-[290px] sm:min-h-[340px] rounded-2xl border border-[#5dc21e]/55 bg-gradient-to-br from-[#0e360e] via-[#091409] to-black hover:border-[#8de855] p-6 sm:p-10 text-center flex flex-col items-center justify-center gap-5 overflow-hidden shadow-[0_20px_60px_rgba(16,124,16,0.38)] transition-all duration-300 cursor-pointer"
+                >
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute -top-24 right-0 w-72 h-72 rounded-full bg-[#5dc21e]/20 blur-3xl group-hover:bg-[#5dc21e]/30 transition-colors"
+                  />
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute -bottom-24 left-0 w-72 h-72 rounded-full bg-[#107C10]/30 blur-3xl"
+                  />
+
+                  <div className="relative flex flex-col items-center gap-3">
+                    <DBoxEmblem
+                      className="w-24 h-24 sm:w-28 sm:h-28 drop-shadow-[0_0_28px_rgba(93,194,30,0.55)] group-hover:scale-105 transition-transform duration-300"
+                      variant="orb"
+                    />
+                    <div className="text-2xl sm:text-4xl font-semibold tracking-[0.26em] text-white uppercase">
+                      DBox
+                    </div>
+                    <div className="text-[11px] font-medium tracking-[0.26em] text-[#8de855]/85 uppercase">
+                      Xbox One Experience
+                    </div>
+                    <div className="h-[2px] w-44 bg-gradient-to-r from-transparent via-[#5dc21e] to-transparent" />
+                  </div>
+
+                  <p className="text-xs sm:text-sm text-white/75 max-w-md leading-relaxed">
+                    Click to power on full screen and play all 14 games inside the Xbox One dashboard theme.
+                  </p>
+
+                  <span className="h-10 px-6 rounded-md bg-[#107C10] text-white text-xs sm:text-sm font-semibold inline-flex items-center gap-2 group-hover:scale-105 group-hover:bg-[#149614] transition-all shadow-lg">
                     <span>Click Logo to Boot Full Screen</span>
                     <ChevronRight className="w-4 h-4" />
                   </span>
@@ -536,7 +631,7 @@ export function TalkyHubView({
                       <ChevronRight className="w-3.5 h-3.5" />
                     </span>
                     <span className="text-xs text-white/50 hidden sm:inline">
-                      Keep cycling for PlayDation 5
+                      Keep cycling for PlayDation 5 &amp; DBox
                     </span>
                   </div>
                 </button>
@@ -555,7 +650,7 @@ export function TalkyHubView({
             </div>
 
             {/* Segmented Quick-Jump & Cycle Strip */}
-            <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
               {destinations.map((dest, idx) => {
                 const isSelected = idx === cycleIndex;
                 const Icon = dest.icon;
@@ -574,11 +669,17 @@ export function TalkyHubView({
                       isSelected
                         ? dest.id === 'playdation5'
                           ? 'border-[#4da6ff]/70 bg-[#0070d1]/20 text-white'
-                          : 'border-white/50 bg-white/[0.11] text-white'
+                          : dest.id === 'dbox'
+                            ? 'border-[#5dc21e]/80 bg-[#107C10]/30 text-white'
+                            : 'border-white/50 bg-white/[0.11] text-white'
                         : 'border-white/10 bg-white/[0.03] text-white/65 hover:text-white hover:bg-white/[0.07]'
                     }`}
                   >
-                    <Icon className={`w-4 h-4 shrink-0 ${dest.iconColor}`} />
+                    {dest.id === 'dbox' ? (
+                      <DBoxEmblem className="w-4 h-4 shrink-0" variant="orb" />
+                    ) : (
+                      <Icon className={`w-4 h-4 shrink-0 ${dest.iconColor}`} />
+                    )}
                     <span className="text-xs font-medium truncate">
                       {dest.title}
                     </span>
@@ -616,9 +717,11 @@ export function TalkyHubView({
               onInspectProfile={onInspectProfile}
             />
           </div>
-        ) : section === 'playdation5' ? (
+        ) : section === 'playdation5' || section === 'dbox' ? (
           <div className="max-w-5xl mx-auto">
             <PlayDation5View
+              key={section}
+              consoleTheme={section === 'dbox' ? 'dbox' : 'ps5'}
               user={user}
               onUserUpdated={onUserUpdated}
               onOpenStore={() => onChangeSection('store')}

@@ -1,6 +1,5 @@
 import { initializeApp, getApps, getApp, type FirebaseApp } from 'firebase/app';
 import { getDatabase, type Database } from 'firebase/database';
-import { getAnalytics, isSupported } from 'firebase/analytics';
 
 interface OptionalFirebaseAppletConfig {
   apiKey?: string;
@@ -83,20 +82,3 @@ export const firebaseApp: FirebaseApp | null = isFirebaseConfigured
 export const rtdb: Database | null = firebaseApp
   ? getDatabase(firebaseApp, resolvedDatabaseUrl || undefined)
   : null;
-
-if (
-  typeof window !== 'undefined' &&
-  firebaseApp &&
-  firebaseConfig.measurementId &&
-  firebaseConfig.apiKey
-) {
-  isSupported()
-    .then((supported) => {
-      if (supported) {
-        getAnalytics(firebaseApp);
-      }
-    })
-    .catch(() => {
-      // Ignore analytics errors in restricted contexts
-    });
-}

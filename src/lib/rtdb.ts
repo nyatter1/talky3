@@ -32,6 +32,14 @@ interface SharedFirebaseChannel {
 
 const sharedFirebaseChannels = new Map<string, SharedFirebaseChannel>();
 const firebaseRefPaths = new WeakMap<object, string>();
+const firebaseConstraintMeta = new WeakMap<
+  object,
+  { type: 'orderByChild' | 'limitToLast'; value: string | number }
+>();
+const firebaseQueryMeta = new WeakMap<
+  object,
+  { path: string; orderByField?: string; limitLast?: number }
+>();
 
 function normalizeFirebasePath(path = ''): string {
   return path.split('/').filter(Boolean).join('/');
@@ -83,17 +91,23 @@ function extractFirebaseRefPath(target: RtdbRef | RtdbQuery): string | null {
   return null;
 }
 
-function buildRtdbRestUrl(path: string): string {
+function buildRtdbRestUrl(
+  path: string,
+  queryOpts?: { orderByField?: string; limitLast?: number },
+): string {
   const base = firebaseDatabaseUrl.replace(/\/+$/, '');
   const clean = normalizeFirebasePath(path);
-  if (!clean) {
-    return `${base}/.json`;
+  const pathUrl = !clean
+    ? `${base}/.json`
+    : `${base}/${clean
+        .split('/')
+        .map((seg) => encodeURIComponent(seg))
+        .join('/')}.json`;
+  if (queryOpts?.limitLast && queryOpts.limitLast > 0) {
+    const orderBy = JSON.stringify(queryOpts.orderByField || '$key');
+    return `${pathUrl}?orderBy=${encodeURIComponent(orderBy)}&limitToLast=${Math.floor(queryOpts.limitLast)}`;
   }
-  const encoded = clean
-    .split('/')
-    .map((seg) => encodeURIComponent(seg))
-    .join('/');
-  return `${base}/${encoded}.json`;
+  return pathUrl;
 }
 
 function makeRestSnapshot(val: unknown): LocalDataSnapshot {
@@ -107,26 +121,95 @@ function makeRestSnapshot(val: unknown): LocalDataSnapshot {
   };
 }
 
-async function fetchRtdbRestJson(
+let preferRestUntil = 0;
+let preferSameOriginProxyUntil = 0;
+
+async function fetchViaSameOriginProxy(
   path: string,
   init?: RequestInit,
   timeoutMs = 6000,
+  queryOpts?: { orderByField?: string; limitLast?: number },
 ): Promise<unknown> {
-  if (!firebaseDatabaseUrl) {
-    throw new Error('Firebase database URL is missing.');
+  const method = (init?.method || 'GET').toUpperCase();
+  const cleanPath = normalizeFirebasePath(path);
+  if (method === 'GET') {
+    const params = new URLSearchParams();
+    if (cleanPath) params.set('path', cleanPath);
+    if (queryOpts?.limitLast && queryOpts.limitLast > 0) {
+      params.set('limitToLast', String(Math.floor(queryOpts.limitLast)));
+      if (queryOpts.orderByField) params.set('orderBy', queryOpts.orderByField);
+    }
+    const qs = params.toString();
+    const res = await fetch(`/api/rtdb${qs ? `?${qs}` : ''}`, {
+      cache: 'no-store',
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    if (!res.ok) {
+      throw new Error(`Database proxy read failed (${res.status}).`);
+    }
+    return res.json();
   }
-  const res = await fetch(buildRtdbRestUrl(path), {
-    ...init,
+
+  let parsedPayload: unknown = null;
+  if (typeof init?.body === 'string') {
+    try {
+      parsedPayload = JSON.parse(init.body);
+    } catch {
+      parsedPayload = null;
+    }
+  }
+  const res = await fetch('/api/rtdb', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      method,
+      path: cleanPath,
+      payload: parsedPayload,
+    }),
     cache: 'no-store',
     signal: AbortSignal.timeout(timeoutMs),
   });
   if (!res.ok) {
-    throw new Error(`Database request failed (${res.status}).`);
+    throw new Error(`Database proxy write failed (${res.status}).`);
   }
   return res.json();
 }
 
-let preferRestUntil = 0;
+async function fetchRtdbRestJson(
+  path: string,
+  init?: RequestInit,
+  timeoutMs = 6000,
+  queryOpts?: { orderByField?: string; limitLast?: number },
+): Promise<unknown> {
+  if (!firebaseDatabaseUrl) {
+    throw new Error('Firebase database URL is missing.');
+  }
+  const canUseSameOrigin =
+    typeof window !== 'undefined' &&
+    window.location?.protocol?.startsWith('http');
+
+  if (canUseSameOrigin && Date.now() < preferSameOriginProxyUntil) {
+    return fetchViaSameOriginProxy(path, init, timeoutMs, queryOpts);
+  }
+
+  try {
+    const res = await fetch(buildRtdbRestUrl(path, queryOpts), {
+      ...init,
+      cache: 'no-store',
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    if (!res.ok) {
+      throw new Error(`Database request failed (${res.status}).`);
+    }
+    return res.json();
+  } catch (err) {
+    if (canUseSameOrigin) {
+      preferSameOriginProxyUntil = Date.now() + 120_000;
+      return fetchViaSameOriginProxy(path, init, timeoutMs, queryOpts);
+    }
+    throw err;
+  }
+}
 
 function withTimeoutFallback<T>(
   promise: Promise<T>,
@@ -154,6 +237,7 @@ function withTimeoutFallback<T>(
         if (settled) return;
         settled = true;
         clearTimeout(timer);
+        preferRestUntil = Date.now() + 60_000;
         onFallback().then(resolve, () => reject(err));
       },
     );
@@ -640,16 +724,44 @@ export async function dbRunTransaction(
   updater: (currentValue: unknown) => unknown,
 ): Promise<{ committed: boolean; value: unknown }> {
   if (isFirebaseConfigured) {
-    const res = await fbRunTransaction(target as DatabaseReference, (current) => {
+    const path = extractFirebaseRefPath(target);
+    const runViaRest = async () => {
+      if (path === null) {
+        throw new Error('Timed out updating database.');
+      }
+      const current = await fetchRtdbRestJson(path);
+      const next = updater(current ?? null);
+      if (next === undefined) {
+        return { committed: false, value: current ?? null };
+      }
+      const cleaned = sanitizeForFirebase(next);
+      const payload = resolveTimestamps(cleaned === undefined ? null : cleaned);
+      await fetchRtdbRestJson(path, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload === undefined ? null : payload),
+      });
+      return { committed: true, value: payload ?? null };
+    };
+
+    if (path !== null && firebaseDatabaseUrl && Date.now() < preferRestUntil) {
+      return runViaRest();
+    }
+
+    const txPromise = fbRunTransaction(target as DatabaseReference, (current) => {
       const next = updater(current);
       if (next === undefined) return undefined;
       const cleaned = sanitizeForFirebase(next);
       return cleaned === undefined ? null : cleaned;
-    });
-    return {
+    }).then((res) => ({
       committed: res.committed,
       value: res.snapshot.val(),
-    };
+    }));
+
+    if (path !== null && firebaseDatabaseUrl) {
+      return withTimeoutFallback(txPromise, 3500, runViaRest);
+    }
+    return txPromise;
   }
   const localTarget = target as LocalRef;
   const tree = loadLocalTree();
@@ -669,7 +781,15 @@ export async function dbRunTransaction(
 
 export function dbPush(target: RtdbRef): RtdbRef {
   if (isFirebaseConfigured) {
-    return fbPush(target as DatabaseReference);
+    const pushed = fbPush(target as DatabaseReference);
+    const parentPath = extractFirebaseRefPath(target);
+    if (parentPath !== null && pushed.key) {
+      firebaseRefPaths.set(
+        pushed,
+        parentPath ? `${parentPath}/${pushed.key}` : pushed.key,
+      );
+    }
+    return pushed;
   }
   const localTarget = target as LocalRef;
   pushCounter = (pushCounter + 1) % 10000;
@@ -685,21 +805,37 @@ export function dbPush(target: RtdbRef): RtdbRef {
 
 export function dbOrderByChild(field: string): RtdbConstraint {
   if (isFirebaseConfigured) {
-    return fbOrderByChild(field);
+    const constraint = fbOrderByChild(field);
+    firebaseConstraintMeta.set(constraint, { type: 'orderByChild', value: field });
+    return constraint;
   }
   return { type: 'orderByChild', value: field };
 }
 
 export function dbLimitToLast(limit: number): RtdbConstraint {
   if (isFirebaseConfigured) {
-    return fbLimitToLast(limit);
+    const constraint = fbLimitToLast(limit);
+    firebaseConstraintMeta.set(constraint, { type: 'limitToLast', value: limit });
+    return constraint;
   }
   return { type: 'limitToLast', value: limit };
 }
 
 export function dbQuery(target: RtdbRef, ...constraints: RtdbConstraint[]): RtdbQuery {
   if (isFirebaseConfigured) {
-    return fbQuery(target as Query, ...(constraints as QueryConstraint[]));
+    const q = fbQuery(target as Query, ...(constraints as QueryConstraint[]));
+    const path = extractFirebaseRefPath(target);
+    if (path !== null) {
+      let orderByField: string | undefined;
+      let limitLast: number | undefined;
+      for (const c of constraints) {
+        const meta = firebaseConstraintMeta.get(c as object);
+        if (meta?.type === 'orderByChild') orderByField = String(meta.value);
+        if (meta?.type === 'limitToLast') limitLast = Number(meta.value);
+      }
+      firebaseQueryMeta.set(q, { path, orderByField, limitLast });
+    }
+    return q;
   }
   const localRef = target as LocalRef;
   const q: LocalQuery = {
@@ -827,14 +963,53 @@ export function dbOnValue(
       };
     }
 
-    return fbOnValue(
+    const qMeta = firebaseQueryMeta.get(target as object);
+    let receivedInitialQuerySnap = false;
+    let queryBootstrapTimer: number | null = null;
+    if (qMeta && firebaseDatabaseUrl && typeof window !== 'undefined') {
+      const delayMs = Date.now() < preferRestUntil ? 250 : 2000;
+      queryBootstrapTimer = window.setTimeout(() => {
+        queryBootstrapTimer = null;
+        if (receivedInitialQuerySnap) return;
+        fetchRtdbRestJson(qMeta.path, undefined, 6000, {
+          orderByField: qMeta.orderByField,
+          limitLast: qMeta.limitLast,
+        })
+          .then((val) => {
+            if (receivedInitialQuerySnap) return;
+            (callback as (snap: DataSnapshot) => void)(
+              makeRestSnapshot(val) as unknown as DataSnapshot,
+            );
+          })
+          .catch(() => {
+            // Keep waiting for live socket query
+          });
+      }, delayMs);
+    }
+
+    const rawQueryUnsub = fbOnValue(
       target as Query,
-      callback as (snap: DataSnapshot) => void,
+      (snap) => {
+        receivedInitialQuerySnap = true;
+        if (queryBootstrapTimer !== null) {
+          window.clearTimeout(queryBootstrapTimer);
+          queryBootstrapTimer = null;
+        }
+        (callback as (snap: DataSnapshot) => void)(snap);
+      },
       (error) => {
         console.warn('[RTDB] Listener error:', error.message);
         onError?.(error);
       },
     );
+
+    return () => {
+      if (queryBootstrapTimer !== null) {
+        window.clearTimeout(queryBootstrapTimer);
+        queryBootstrapTimer = null;
+      }
+      rawQueryUnsub();
+    };
   }
   const entry: ListenerEntry = {
     target: target as LocalRef | LocalQuery,

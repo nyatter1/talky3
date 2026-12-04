@@ -449,6 +449,9 @@ export function BackroomsPsxGame({
       (typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0)),
   );
   const [touchSprintOn, setTouchSprintOn] = useState(false);
+  const [isXboxBrowser] = useState(() =>
+    typeof navigator !== 'undefined' && /\bXbox\b/i.test(navigator.userAgent),
+  );
   const [gamepadConnected, setGamepadConnected] = useState(false);
   const [pickupBanner, setPickupBanner] = useState<string | null>(null);
   const [webglError, setWebglError] = useState<string | null>(null);
@@ -573,6 +576,11 @@ export function BackroomsPsxGame({
     renderer.domElement.tabIndex = 0;
 
     container.appendChild(renderer.domElement);
+    try {
+      renderer.domElement.focus({ preventScroll: true });
+    } catch {
+      // Ignore focus restriction
+    }
 
     const onContextLost = (e: Event) => {
       e.preventDefault();
@@ -1249,7 +1257,11 @@ export function BackroomsPsxGame({
       setNearFlashlight(false);
       syncFlashlightPower(true);
       playFx('flashlightGrab');
-      setPickupBanner('Flashlight equipped · Press F to toggle beam');
+      setPickupBanner(
+        lastGamepadConnected || isXboxBrowser
+          ? 'Flashlight equipped · Press X or RT to toggle beam'
+          : 'Flashlight equipped · Press F to toggle beam',
+      );
     };
 
     grabFlashlightRef.current = equipFlashlight;
@@ -1259,7 +1271,7 @@ export function BackroomsPsxGame({
           crateX - playerState.pos.x,
           crateZ - playerState.pos.z,
         );
-        if (dist <= 2.9) {
+        if (dist <= 3.8) {
           equipFlashlight();
         }
         return;
@@ -1287,6 +1299,15 @@ export function BackroomsPsxGame({
       ) {
         return;
       }
+      if (
+        e.code === 'ArrowUp' ||
+        e.code === 'ArrowDown' ||
+        e.code === 'ArrowLeft' ||
+        e.code === 'ArrowRight' ||
+        e.code === 'Space'
+      ) {
+        e.preventDefault();
+      }
       keysDown.add(e.code);
 
       if (e.code === 'KeyF') {
@@ -1297,7 +1318,7 @@ export function BackroomsPsxGame({
           crateX - playerState.pos.x,
           crateZ - playerState.pos.z,
         );
-        if (dist <= 3.1) {
+        if (dist <= 3.8) {
           e.preventDefault();
           equipFlashlight();
         }
@@ -1411,14 +1432,35 @@ export function BackroomsPsxGame({
       setPointerLocked(document.pointerLockElement === renderer.domElement);
     };
 
+    let preferredGamepadIdx = -1;
+    const isGamepadBusy = (pad: Gamepad): boolean => {
+      for (let i = 0; i < Math.min(pad.axes.length, 4); i += 1) {
+        if (Math.abs(pad.axes[i] ?? 0) > 0.14) return true;
+      }
+      for (let i = 0; i < pad.buttons.length; i += 1) {
+        if (pad.buttons[i]?.pressed || (pad.buttons[i]?.value ?? 0) > 0.25) {
+          return true;
+        }
+      }
+      return false;
+    };
+
     const checkConnectedGamepad = (): Gamepad | null => {
       const pads = navigator.getGamepads?.();
       if (!pads) return null;
+      let firstConnected: Gamepad | null = null;
+      let preferredPad: Gamepad | null = null;
       for (let i = 0; i < pads.length; i += 1) {
         const pad = pads[i];
-        if (pad && pad.connected) return pad;
+        if (!pad || !pad.connected) continue;
+        if (!firstConnected) firstConnected = pad;
+        if (pad.index === preferredGamepadIdx) preferredPad = pad;
+        if (isGamepadBusy(pad)) {
+          preferredGamepadIdx = pad.index;
+          return pad;
+        }
       }
-      return null;
+      return preferredPad || firstConnected;
     };
 
     let lastGamepadConnected = Boolean(checkConnectedGamepad());
@@ -1426,7 +1468,8 @@ export function BackroomsPsxGame({
       setGamepadConnected(true);
     }
 
-    const onGamepadConnected = () => {
+    const onGamepadConnected = (e: GamepadEvent) => {
+      preferredGamepadIdx = e.gamepad.index;
       if (!lastGamepadConnected) {
         lastGamepadConnected = true;
         setGamepadConnected(true);
@@ -1498,7 +1541,7 @@ export function BackroomsPsxGame({
     const _fwd = new THREE.Vector3();
     const _right = new THREE.Vector3();
     const _move = new THREE.Vector3();
-    const prevGpButtons = new Uint8Array(20);
+    const prevGpButtons = new Uint8Array(24);
     let lastResizePsx = psxFilterRef.current;
 
     const applyDeadzone = (v: number, dz: number): number => {
@@ -1538,7 +1581,7 @@ export function BackroomsPsxGame({
         );
       }
 
-      // Poll Xbox / Standard Gamepad API
+      // Poll Xbox / Xbox Edge / Standard Gamepad API across all slots
       let gpMoveFwd = 0;
       let gpMoveStrafe = 0;
       let gpLookYaw = 0;
@@ -1562,26 +1605,34 @@ export function BackroomsPsxGame({
 
         gpMoveStrafe = lx + (dpadRight ? 1 : 0) - (dpadLeft ? 1 : 0);
         gpMoveFwd = -ly + (dpadUp ? 1 : 0) - (dpadDown ? 1 : 0);
-        // Smooth response curve on right stick look
-        gpLookYaw = Math.sign(rx) * Math.pow(Math.abs(rx), 1.35);
-        gpLookPitch = Math.sign(ry) * Math.pow(Math.abs(ry), 1.35);
+        // Smooth precision response curve on right thumbstick look
+        gpLookYaw = Math.sign(rx) * Math.pow(Math.abs(rx), 1.32);
+        gpLookPitch = Math.sign(ry) * Math.pow(Math.abs(ry), 1.32);
 
         gpSprint =
           Boolean(gp.buttons[10]?.pressed) ||
           Boolean(gp.buttons[4]?.pressed) ||
+          Boolean(gp.buttons[6]?.pressed) ||
           (gp.buttons[6]?.value ?? 0) > 0.35;
 
         const btnLen = Math.min(prevGpButtons.length, gp.buttons.length);
         let anyNewPress = false;
         for (let i = 0; i < btnLen; i += 1) {
-          const pressed = Boolean(gp.buttons[i]?.pressed);
+          const btn = gp.buttons[i];
+          const pressed =
+            Boolean(btn?.pressed) ||
+            ((i === 6 || i === 7) && (btn?.value ?? 0) > 0.35);
           const rising = pressed && prevGpButtons[i] === 0;
           prevGpButtons[i] = pressed ? 1 : 0;
           if (!rising) continue;
           anyNewPress = true;
-          // A (0), X (2), or RB (5): grab flashlight when near or toggle beam
-          if (i === 0 || i === 2 || i === 5) {
+          // X (2): Pick up flashlight when near crate, or toggle flashlight once picked up
+          // A (0), RB (5), RT (7): Also pick up / toggle flashlight cleanly
+          if (i === 2 || i === 0 || i === 5 || i === 7) {
             toggleFlashlightRef.current();
+          } else if (i === 11) {
+            // R3: Level look pitch back to horizon
+            playerState.pitch = 0;
           } else if (i === 3 || i === 8) {
             // Y (3) or View/Back (8): toggle PSX CRT filter
             setPsxFilterOn((prev) => {
@@ -1594,19 +1645,25 @@ export function BackroomsPsxGame({
             setHudExpanded((prev) => !prev);
           }
         }
-        if (anyNewPress || Math.abs(lx) > 0.25 || Math.abs(ly) > 0.25) {
+        if (
+          anyNewPress ||
+          Math.abs(lx) > 0.2 ||
+          Math.abs(ly) > 0.2 ||
+          Math.abs(rx) > 0.2 ||
+          Math.abs(ry) > 0.2
+        ) {
           ensureAudio();
         }
       }
 
       // Apply Right-Stick Xbox Look
       if (gpLookYaw !== 0) {
-        playerState.yaw -= gpLookYaw * 2.45 * dt;
+        playerState.yaw -= gpLookYaw * 2.55 * dt;
       }
       if (gpLookPitch !== 0) {
         playerState.pitch = Math.max(
           -1.25,
-          Math.min(1.25, playerState.pitch - gpLookPitch * 1.75 * dt),
+          Math.min(1.25, playerState.pitch - gpLookPitch * 1.85 * dt),
         );
       }
 
@@ -1697,13 +1754,13 @@ export function BackroomsPsxGame({
           crateX - playerState.pos.x,
           crateZ - playerState.pos.z,
         );
-        const isNear = crateDist <= 3.1;
+        const isNear = crateDist <= 3.8;
         if (isNear !== lastNearCheck) {
           lastNearCheck = isNear;
           setNearFlashlight(isNear);
         }
-        // Auto-grab if player walks right up to the crate
-        if (crateDist <= 1.55) {
+        // Auto-grab only when stepping right up against the flashlight
+        if (crateDist <= 1.15) {
           equipFlashlight();
         }
       }
@@ -1889,19 +1946,26 @@ export function BackroomsPsxGame({
 
         <div className="text-[11px] font-medium text-white/60 px-1">
           {!hasFlashlight
-            ? 'Find the flashlight ahead on the crate (+100 Shards per key)'
+            ? gamepadConnected || isXboxBrowser
+              ? 'Walk to the crate and press X to pick up the flashlight (+100 Shards/key)'
+              : 'Find the flashlight ahead on the crate (+100 Shards per key)'
             : '3 keys active · Collecting one spawns a new random key (+100 Shards)'}
         </div>
+        {isXboxBrowser && !gamepadConnected && (
+          <div className="text-[10px] font-medium text-emerald-300/85 bg-[#09090b]/85 border border-emerald-400/30 rounded-md px-2 py-0.5 max-w-fit">
+            Xbox Edge: Press Menu (☰) → Use game controls if sticks move cursor
+          </div>
+        )}
       </div>
 
       {/* Top-Right Compact Mode / Input Status */}
       <div className="absolute top-3 right-3 flex items-center gap-1.5 sm:gap-2">
-        {gamepadConnected && (
+        {(gamepadConnected || isXboxBrowser) && (
           <span
-            title="Xbox Controller Connected: L Move · R Look · A/X Light · LT/LB Sprint · Y PSX"
+            title="Xbox Controller: LS Move · RS Look · X Pick Up / Light · RT/A Light · LT/L3 Sprint · Y PSX"
             className="px-2 py-1 rounded-lg border border-emerald-400/45 bg-emerald-500/20 text-[11px] font-semibold text-emerald-200 select-none"
           >
-            Xbox Pad
+            {gamepadConnected ? 'Xbox Pad' : 'Xbox Edge'}
           </span>
         )}
         <button
@@ -1937,13 +2001,20 @@ export function BackroomsPsxGame({
           <button
             type="button"
             onClick={() => grabFlashlightRef.current()}
-            className="pointer-events-auto px-4 py-2 rounded-lg bg-[#09090b]/90 border border-amber-300/60 text-xs font-semibold text-amber-200 hover:bg-amber-400/20 transition-colors cursor-pointer shadow-lg"
+            className="pointer-events-auto px-4 py-2 rounded-lg bg-[#09090b]/95 border border-amber-300/60 text-xs font-semibold text-amber-200 hover:bg-amber-400/20 transition-colors cursor-pointer shadow-lg inline-flex items-center gap-2"
           >
-            {gamepadConnected
-              ? 'Press A / E or Tap to Grab Flashlight'
-              : isTouchDevice
-                ? 'Tap to Grab Flashlight'
-                : 'Press E or Click to Grab Flashlight'}
+            {(gamepadConnected || isXboxBrowser) ? (
+              <>
+                <span className="w-5 h-5 rounded-full bg-[#1d7ff2] text-white font-black text-[11px] inline-flex items-center justify-center shadow">
+                  X
+                </span>
+                <span>Press X to Pick Up Flashlight</span>
+              </>
+            ) : isTouchDevice ? (
+              <span>Tap to Grab Flashlight</span>
+            ) : (
+              <span>Press E or Click to Grab Flashlight</span>
+            )}
           </button>
         </div>
       )}
@@ -2107,8 +2178,8 @@ export function BackroomsPsxGame({
             </button>
 
             <span className="hidden sm:inline text-white/65">
-              {gamepadConnected
-                ? 'L Move · R Look · A/X Light · LB/LT Sprint · Y PSX'
+              {gamepadConnected || isXboxBrowser
+                ? 'LS Move · RS Look · X Pick Up/Light · RT/A Light · LT/L3 Sprint · Y PSX'
                 : pointerLocked
                   ? 'WASD Move · Mouse Look · ESC Release'
                   : touchPadOpen && isTouchDevice
