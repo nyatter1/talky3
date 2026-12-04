@@ -16,31 +16,14 @@ import {
   type MinigameRunMeta,
   type RecordMinigameRunResult,
 } from '../lib/minigames';
-
-interface McItem {
-  id: number;
-  name: string;
-  displayName: string;
-  iconUrl: string;
-}
-
-interface McRecipe {
-  resultId: number;
-  count: number;
-  inShape?: Array<Array<number | null>>;
-  ingredients?: number[];
-}
-
-interface McPuzzlePayload {
-  target: McItem;
-  targetVariants: Array<Array<number | null>>;
-  filledCount: number;
-  distinctCount: number;
-  itemsById?: Record<number, McItem>;
-  recipes?: McRecipe[];
-  totalItemsCount?: number;
-  totalRecipesCount?: number;
-}
+import {
+  fetchMinecraftPuzzle,
+  getMinecraftIconCandidates,
+  searchMinecraftItems,
+  type McItem,
+  type McPuzzlePayload,
+  type McRecipe,
+} from '../lib/minecraftData';
 
 type SlotEval = 'empty' | 'correct' | 'present' | 'absent';
 type RoundStatus = 'PLAYING' | 'WON' | 'LOST';
@@ -216,13 +199,14 @@ function McItemIcon({
   item: McItem;
   size?: number;
 }) {
-  const [failed, setFailed] = useState(false);
+  const candidates = useMemo(() => getMinecraftIconCandidates(item), [item]);
+  const [candidateIdx, setCandidateIdx] = useState(0);
 
   useEffect(() => {
-    setFailed(false);
-  }, [item.iconUrl]);
+    setCandidateIdx(0);
+  }, [item.id, item.iconUrl]);
 
-  if (failed) {
+  if (candidateIdx >= candidates.length) {
     const initials = item.displayName
       .split(/\s+/)
       .slice(0, 2)
@@ -240,12 +224,13 @@ function McItemIcon({
 
   return (
     <img
-      src={item.iconUrl}
+      src={candidates[candidateIdx]}
       alt={item.displayName}
       width={size}
       height={size}
       loading="lazy"
-      onError={() => setFailed(true)}
+      referrerPolicy="no-referrer"
+      onError={() => setCandidateIdx((prev) => prev + 1)}
       style={{ width: size, height: size }}
       className="object-contain [image-rendering:pixelated] shrink-0 select-none pointer-events-none"
     />
@@ -326,15 +311,7 @@ export function MinecraftWordleGame({
       setLoadError(null);
       try {
         const hasCatalog = Object.keys(itemsById).length > 0 && recipes.length > 0;
-        const params = new URLSearchParams();
-        if (excludeId) params.set('excludeId', String(excludeId));
-        if (hasCatalog) params.set('meta', '0');
-
-        const res = await fetch(`/api/minecraft/puzzle?${params.toString()}`);
-        if (!res.ok) {
-          throw new Error('Could not load online Minecraft crafting data.');
-        }
-        const data = (await res.json()) as McPuzzlePayload;
+        const data = await fetchMinecraftPuzzle(excludeId, !hasCatalog);
         if (data.itemsById) setItemsById(data.itemsById);
         if (data.recipes) setRecipes(data.recipes);
         if (data.totalItemsCount) setTotalItemsCount(data.totalItemsCount);
@@ -381,11 +358,10 @@ export function MinecraftWordleGame({
     let cancelled = false;
     setSearching(true);
     const timer = window.setTimeout(() => {
-      fetch(`/api/minecraft/search?q=${encodeURIComponent(q)}&limit=36`)
-        .then((r) => (r.ok ? r.json() : Promise.reject(new Error('Search failed'))))
-        .then((json: { results?: McItem[] }) => {
+      searchMinecraftItems(q, 36)
+        .then((results) => {
           if (!cancelled) {
-            setSearchResults(Array.isArray(json.results) ? json.results : []);
+            setSearchResults(results);
           }
         })
         .catch(() => {

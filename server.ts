@@ -806,23 +806,42 @@ async function startServer() {
 
     mcDatasetPromise = (async () => {
       try {
-        const [itemsRes, recipesRes] = await Promise.all([
-          fetch(
-            'https://raw.githubusercontent.com/PrismarineJS/minecraft-data/master/data/pc/1.21.4/items.json',
-            { signal: AbortSignal.timeout(12_000) },
-          ),
-          fetch(
-            'https://raw.githubusercontent.com/PrismarineJS/minecraft-data/master/data/pc/1.21.4/recipes.json',
-            { signal: AbortSignal.timeout(12_000) },
-          ),
-        ]);
+        const mirrors = [
+          {
+            items:
+              'https://raw.githubusercontent.com/PrismarineJS/minecraft-data/master/data/pc/1.21.4/items.json',
+            recipes:
+              'https://raw.githubusercontent.com/PrismarineJS/minecraft-data/master/data/pc/1.21.4/recipes.json',
+          },
+          {
+            items:
+              'https://unpkg.com/minecraft-data/minecraft-data/data/pc/1.21.4/items.json',
+            recipes:
+              'https://unpkg.com/minecraft-data/minecraft-data/data/pc/1.21.4/recipes.json',
+          },
+        ];
 
-        if (!itemsRes.ok || !recipesRes.ok) {
-          throw new Error('Failed to fetch online Minecraft dataset.');
+        let rawItems: McItemRaw[] | null = null;
+        let rawRecipes: Record<string, McRecipeRaw[]> | null = null;
+        for (const mirror of mirrors) {
+          try {
+            const [itemsRes, recipesRes] = await Promise.all([
+              fetch(mirror.items, { signal: AbortSignal.timeout(12_000) }),
+              fetch(mirror.recipes, { signal: AbortSignal.timeout(12_000) }),
+            ]);
+            if (itemsRes.ok && recipesRes.ok) {
+              rawItems = (await itemsRes.json()) as McItemRaw[];
+              rawRecipes = (await recipesRes.json()) as Record<string, McRecipeRaw[]>;
+              break;
+            }
+          } catch {
+            // Try next mirror
+          }
         }
 
-        const rawItems = (await itemsRes.json()) as McItemRaw[];
-        const rawRecipes = (await recipesRes.json()) as Record<string, McRecipeRaw[]>;
+        if (!rawItems || !rawRecipes) {
+          throw new Error('Failed to fetch online Minecraft dataset.');
+        }
 
         const items: McCompactItem[] = [];
         const itemsById: Record<number, McCompactItem> = {};
