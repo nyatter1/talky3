@@ -5,7 +5,9 @@ import {
   Grid2x2,
   Hash,
   Layers,
+  Pickaxe,
   Sparkles,
+  Timer,
   Type,
   Volume2,
   VolumeX,
@@ -16,17 +18,21 @@ import {
   BREAKOUT_POINTS_PER_STAR,
   EMPTY_MINIGAME_STATS,
   FLAPPY_PB_BONUS_STARS,
+  FLAPPY_REVIVE_COST_STARS,
   FLAPPY_STARS_PER_PIPE,
   G2048_POINTS_PER_STAR,
   GD_CLEAR_BONUS_STARS,
   GD_STARS_PER_COIN,
   HANGMAN_WIN_BASE_STARS,
+  MCWORDLE_WIN_BASE_STARS,
   MINIGAME_DISPLAY_NAMES,
   PACMAN_POINTS_PER_STAR,
   SNAKE_PB_BONUS_STARS,
   SNAKE_STARS_PER_APPLE,
+  STOP_TIMER_EXACT_STARS,
   TETRIS_POINTS_PER_STAR,
   WORDLE_WIN_BASE_STARS,
+  payFlappyBirdRevive,
   recordMinigameRun,
   subscribeToUserMinigameStats,
   type MinigameId,
@@ -46,6 +52,8 @@ import { MinesweeperGame } from './MinesweeperGame';
 import { Game2048 } from './Game2048';
 import { BreakoutGame } from './BreakoutGame';
 import { WordleGame } from './WordleGame';
+import { StopTimerGame } from './StopTimerGame';
+import { MinecraftWordleGame } from './MinecraftWordleGame';
 
 interface MinigamesHubViewProps {
   user: UserProfile;
@@ -138,6 +146,19 @@ export function MinigamesHubView({
     [onUserUpdated, user],
   );
 
+  const handleFlappyRevive = useCallback(async () => {
+    const res = await payFlappyBirdRevive(user, FLAPPY_REVIVE_COST_STARS);
+    if (res.ok && res.user) {
+      onUserUpdated(res.user);
+      setBannerMsg({
+        text: `Revived in Flappy Bird! ${FLAPPY_REVIVE_COST_STARS} Stars sent to developer@gmail.com.`,
+      });
+    } else if (!res.ok && res.error) {
+      setBannerMsg({ text: res.error, isError: true });
+    }
+    return { ok: res.ok, error: res.error };
+  }, [onUserUpdated, user]);
+
   return (
     <div className="space-y-5 pb-8">
       {/* Header Row */}
@@ -150,7 +171,7 @@ export function MinigamesHubView({
             Minigames Arcade
           </h1>
           <p className="text-xs sm:text-sm text-white/60">
-            Play 11 arcade &amp; puzzle games to earn Stars and XP · Total
+            Play 13 arcade &amp; puzzle games to earn Stars and XP · Total
             earned:{' '}
             <span className="text-amber-200 font-semibold tabular-nums">
               {stats.totalStarsEarned.toLocaleString()}
@@ -504,6 +525,62 @@ export function MinigamesHubView({
             </p>
           </div>
         </button>
+
+        {/* Stop the Timer */}
+        <button
+          type="button"
+          onClick={() => setActiveGame('stoptimer')}
+          className={`rounded-2xl border p-3.5 text-left flex items-center gap-3 transition-all cursor-pointer ${
+            activeGame === 'stoptimer'
+              ? 'border-amber-400/55 bg-amber-500/[0.12] shadow-lg'
+              : 'border-white/12 bg-white/[0.03] hover:bg-white/[0.06] hover:border-white/25'
+          }`}
+        >
+          <div className="w-11 h-11 rounded-xl bg-amber-500/20 border border-amber-400/30 flex items-center justify-center shrink-0">
+            <Timer className="w-5 h-5 text-amber-300" />
+          </div>
+          <div className="min-w-0 flex-1 space-y-0.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-sm font-bold text-white truncate">
+                Stop the Timer
+              </span>
+              <span className="text-[11px] font-semibold text-amber-200 tabular-nums shrink-0">
+                {stats.stopTimerExactHits} exact
+              </span>
+            </div>
+            <p className="text-[11px] text-white/60 truncate">
+              Hit exact target time · +{STOP_TIMER_EXACT_STARS} ⭐ · Blind Mode
+            </p>
+          </div>
+        </button>
+
+        {/* Minecraft Wordle */}
+        <button
+          type="button"
+          onClick={() => setActiveGame('mcwordle')}
+          className={`rounded-2xl border p-3.5 text-left flex items-center gap-3 transition-all cursor-pointer ${
+            activeGame === 'mcwordle'
+              ? 'border-emerald-400/55 bg-emerald-500/[0.12] shadow-lg'
+              : 'border-white/12 bg-white/[0.03] hover:bg-white/[0.06] hover:border-white/25'
+          }`}
+        >
+          <div className="w-11 h-11 rounded-xl bg-emerald-500/20 border border-emerald-400/30 flex items-center justify-center shrink-0">
+            <Pickaxe className="w-5 h-5 text-emerald-300" />
+          </div>
+          <div className="min-w-0 flex-1 space-y-0.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-sm font-bold text-white truncate">
+                Minecraft Wordle
+              </span>
+              <span className="text-[11px] font-semibold text-amber-200 tabular-nums shrink-0">
+                Streak {stats.mcWordleBestStreak}
+              </span>
+            </div>
+            <p className="text-[11px] text-white/60 truncate">
+              Craft the mystery block · 5 tries · +{MCWORDLE_WIN_BASE_STARS}+ ⭐
+            </p>
+          </div>
+        </button>
       </div>
 
       {bannerMsg && (
@@ -608,9 +685,29 @@ export function MinigamesHubView({
         ) : activeGame === 'flappybird' ? (
           <FlappyBirdGame
             bestScore={stats.flappyBestScore}
+            userStars={userStars}
             muted={muted}
-            onRunComplete={(score, runId) =>
-              handleRunComplete('flappybird', score, runId)
+            onRunComplete={(score, runId, meta) =>
+              handleRunComplete('flappybird', score, runId, meta)
+            }
+            onReviveWithStars={handleFlappyRevive}
+          />
+        ) : activeGame === 'stoptimer' ? (
+          <StopTimerGame
+            bestScore={stats.stopTimerBestScore}
+            exactHits={stats.stopTimerExactHits}
+            muted={muted}
+            onRunComplete={(score, runId, meta) =>
+              handleRunComplete('stoptimer', score, runId, meta)
+            }
+          />
+        ) : activeGame === 'mcwordle' ? (
+          <MinecraftWordleGame
+            bestStreak={stats.mcWordleBestStreak}
+            totalWins={stats.mcWordleWins}
+            muted={muted}
+            onRunComplete={(score, runId, meta) =>
+              handleRunComplete('mcwordle', score, runId, meta)
             }
           />
         ) : (

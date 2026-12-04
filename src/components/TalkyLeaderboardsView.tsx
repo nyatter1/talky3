@@ -39,6 +39,8 @@ const MINIGAME_BOARD_ORDER: MinigameId[] = [
   'breakout',
   'flappybird',
   'snake',
+  'stoptimer',
+  'mcwordle',
   'wordle',
   'hangman',
   'minesweeper',
@@ -113,6 +115,18 @@ function getMinigameMetric(
         primary: stats.basketballBestScore,
         unitLabel: 'pts',
         secondaryLabel: `${stats.basketballBestStreak} best streak · ${stats.basketballRuns} run${stats.basketballRuns === 1 ? '' : 's'} · ${stats.basketballStarsEarned} ⭐`,
+      };
+    case 'stoptimer':
+      return {
+        primary: stats.stopTimerBestScore,
+        unitLabel: 'acc',
+        secondaryLabel: `${stats.stopTimerExactHits} exact · ${stats.stopTimerRuns} run${stats.stopTimerRuns === 1 ? '' : 's'} · ${stats.stopTimerStarsEarned} ⭐`,
+      };
+    case 'mcwordle':
+      return {
+        primary: stats.mcWordleBestStreak,
+        unitLabel: 'streak',
+        secondaryLabel: `${stats.mcWordleWins} win${stats.mcWordleWins === 1 ? '' : 's'} · ${stats.mcWordleStarsEarned} ⭐`,
       };
     case 'minesweeper':
       return {

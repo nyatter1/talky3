@@ -195,7 +195,7 @@ const SAVED_ACCOUNTS_KEY = 'talky_v3_saved_accounts_v1';
 let memorySavedAccounts: UserProfile[] | null = null;
 let memoryCurrentUser: UserProfile | null | undefined = undefined;
 
-function toSafeRtdbKey(value: unknown): string {
+export function toSafeRtdbKey(value: unknown): string {
   return String(value ?? '')
     .trim()
     .toLowerCase()

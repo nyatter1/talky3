@@ -3,8 +3,10 @@ import {
   DEFAULT_STARTING_STARS,
   normalizeUserProfile,
   syncUserProfileLocalCache,
+  toSafeRtdbKey,
   type UserProfile,
 } from './storage';
+import { dbPush, dbSet } from './rtdb';
 import {
   computeLevelProgress,
   computeLevelUpBonusStars,
@@ -21,7 +23,9 @@ export type MinigameId =
   | 'g2048'
   | 'breakout'
   | 'wordle'
-  | 'basketball';
+  | 'basketball'
+  | 'stoptimer'
+  | 'mcwordle';
 
 export interface UserMinigameStats {
   gdBestPercent: number;
@@ -63,6 +67,14 @@ export interface UserMinigameStats {
   basketballBestStreak: number;
   basketballRuns: number;
   basketballStarsEarned: number;
+  stopTimerBestScore: number;
+  stopTimerExactHits: number;
+  stopTimerRuns: number;
+  stopTimerStarsEarned: number;
+  mcWordleWins: number;
+  mcWordleBestStreak: number;
+  mcWordleRuns: number;
+  mcWordleStarsEarned: number;
   totalStarsEarned: number;
   lastPlayedAt: number;
 }
@@ -107,6 +119,14 @@ export const EMPTY_MINIGAME_STATS: UserMinigameStats = {
   basketballBestStreak: 0,
   basketballRuns: 0,
   basketballStarsEarned: 0,
+  stopTimerBestScore: 0,
+  stopTimerExactHits: 0,
+  stopTimerRuns: 0,
+  stopTimerStarsEarned: 0,
+  mcWordleWins: 0,
+  mcWordleBestStreak: 0,
+  mcWordleRuns: 0,
+  mcWordleStarsEarned: 0,
   totalStarsEarned: 0,
   lastPlayedAt: 0,
 };
@@ -114,6 +134,8 @@ export const EMPTY_MINIGAME_STATS: UserMinigameStats = {
 export const FLAPPY_STARS_PER_PIPE = 5;
 export const FLAPPY_PB_BONUS_STARS = 20;
 export const FLAPPY_PB_MIN_SCORE = 3;
+export const FLAPPY_REVIVE_COST_STARS = 100;
+export const FLAPPY_REVIVE_RECIPIENT_EMAIL = 'developer@gmail.com';
 
 export const SNAKE_STARS_PER_APPLE = 3;
 export const SNAKE_PB_BONUS_STARS = 15;
@@ -152,6 +174,12 @@ export const BASKETBALL_POINTS_PER_STAR = 2;
 export const BASKETBALL_PB_BONUS_STARS = 20;
 export const BASKETBALL_PB_MIN_SCORE = 8;
 
+export const STOP_TIMER_EXACT_STARS = 50;
+export const STOP_TIMER_PB_BONUS_STARS = 15;
+
+export const MCWORDLE_WIN_BASE_STARS = 22;
+export const MCWORDLE_PB_BONUS_STARS = 18;
+
 export const MAX_STARS_PER_RUN = 1000;
 
 export const MINIGAME_DISPLAY_NAMES: Record<MinigameId, string> = {
@@ -166,6 +194,8 @@ export const MINIGAME_DISPLAY_NAMES: Record<MinigameId, string> = {
   breakout: 'Breakout',
   wordle: 'Wordle',
   basketball: 'Basketball Shootout',
+  stoptimer: 'Stop the Timer',
+  mcwordle: 'Minecraft Wordle',
 };
 
 export interface StarBreakdown {
@@ -197,6 +227,8 @@ export function normalizeMinigameStats(raw: unknown): UserMinigameStats {
   const breakoutStarsEarned = clampNonNegativeInt(obj.breakoutStarsEarned);
   const wordleStarsEarned = clampNonNegativeInt(obj.wordleStarsEarned);
   const basketballStarsEarned = clampNonNegativeInt(obj.basketballStarsEarned);
+  const stopTimerStarsEarned = clampNonNegativeInt(obj.stopTimerStarsEarned);
+  const mcWordleStarsEarned = clampNonNegativeInt(obj.mcWordleStarsEarned);
 
   const summedStars =
     gdStarsEarned +
@@ -209,7 +241,9 @@ export function normalizeMinigameStats(raw: unknown): UserMinigameStats {
     g2048StarsEarned +
     breakoutStarsEarned +
     wordleStarsEarned +
-    basketballStarsEarned;
+    basketballStarsEarned +
+    stopTimerStarsEarned +
+    mcWordleStarsEarned;
 
   const totalStarsEarned = Math.max(
     clampNonNegativeInt(obj.totalStarsEarned),
@@ -256,6 +290,14 @@ export function normalizeMinigameStats(raw: unknown): UserMinigameStats {
     basketballBestStreak: clampNonNegativeInt(obj.basketballBestStreak),
     basketballRuns: clampNonNegativeInt(obj.basketballRuns),
     basketballStarsEarned,
+    stopTimerBestScore: Math.min(1000, clampNonNegativeInt(obj.stopTimerBestScore)),
+    stopTimerExactHits: clampNonNegativeInt(obj.stopTimerExactHits),
+    stopTimerRuns: clampNonNegativeInt(obj.stopTimerRuns),
+    stopTimerStarsEarned,
+    mcWordleWins: clampNonNegativeInt(obj.mcWordleWins),
+    mcWordleBestStreak: clampNonNegativeInt(obj.mcWordleBestStreak),
+    mcWordleRuns: clampNonNegativeInt(obj.mcWordleRuns),
+    mcWordleStarsEarned,
     totalStarsEarned,
     lastPlayedAt: clampNonNegativeInt(obj.lastPlayedAt),
   };
@@ -445,6 +487,52 @@ export function calculateBasketballStars(
   return { baseStars, newBestBonus, starsEarned, isNewBest };
 }
 
+export function calculateStopTimerStars(
+  rawDiffMs: number,
+  blindMode: boolean,
+  previousBestScore: number,
+): StarBreakdown {
+  const diffMs = Math.max(0, Math.round(rawDiffMs));
+  const accuracyScore = Math.max(0, 1000 - diffMs);
+  let baseStars = 0;
+  if (diffMs <= 9) baseStars = STOP_TIMER_EXACT_STARS;
+  else if (diffMs <= 25) baseStars = 30;
+  else if (diffMs <= 55) baseStars = 20;
+  else if (diffMs <= 110) baseStars = 12;
+  else if (diffMs <= 250) baseStars = 6;
+  else if (diffMs <= 500) baseStars = 2;
+
+  if (blindMode && baseStars > 0) {
+    baseStars = Math.round(baseStars * 1.5);
+  }
+  const isNewBest = accuracyScore > previousBestScore;
+  const newBestBonus =
+    isNewBest && accuracyScore >= 950 ? STOP_TIMER_PB_BONUS_STARS : 0;
+  const starsEarned = Math.min(MAX_STARS_PER_RUN, baseStars + newBestBonus);
+  return { baseStars, newBestBonus, starsEarned, isNewBest };
+}
+
+export function calculateMcWordleStars(
+  won: boolean,
+  guessesUsed: number,
+  currentStreak: number,
+  previousBestStreak: number,
+): StarBreakdown {
+  if (!won) {
+    return { baseStars: 0, newBestBonus: 0, starsEarned: 0, isNewBest: false };
+  }
+  const cleanGuesses = Math.max(1, Math.min(5, Math.floor(guessesUsed)));
+  const cleanStreak = Math.max(1, Math.floor(currentStreak));
+  const speedBonus = (5 - cleanGuesses) * 5;
+  const baseStars =
+    MCWORDLE_WIN_BASE_STARS + speedBonus + Math.min(25, (cleanStreak - 1) * 4);
+  const isNewBest = cleanStreak > previousBestStreak;
+  const newBestBonus =
+    isNewBest && cleanStreak >= 2 ? MCWORDLE_PB_BONUS_STARS : 0;
+  const starsEarned = Math.min(MAX_STARS_PER_RUN, baseStars + newBestBonus);
+  return { baseStars, newBestBonus, starsEarned, isNewBest };
+}
+
 export async function fetchUserMinigameStats(
   userId: string,
 ): Promise<UserMinigameStats> {
@@ -504,6 +592,11 @@ export interface MinigameRunMeta {
   maxStreak?: number;
   difficulty?: 'beginner' | 'intermediate' | 'expert';
   elapsedSec?: number;
+  alreadyCreditedPipes?: number;
+  pbBonusClaimed?: boolean;
+  isReviveContinuation?: boolean;
+  diffMs?: number;
+  blindMode?: boolean;
 }
 
 export interface RecordMinigameRunParams {
@@ -610,12 +703,31 @@ export async function recordMinigameRun({
             lastPlayedAt: now,
           };
         } else if (game === 'flappybird') {
-          const breakdown = calculateFlappyStars(cleanScore, curr.flappyBestScore);
+          const alreadyCredited = Math.max(
+            0,
+            Math.floor(meta?.alreadyCreditedPipes ?? 0),
+          );
+          const pbAlreadyClaimed = Boolean(meta?.pbBonusClaimed);
+          const isReviveCont = Boolean(meta?.isReviveContinuation);
+          const deltaPipes = Math.max(0, cleanScore - alreadyCredited);
+          const baseStars = deltaPipes * FLAPPY_STARS_PER_PIPE;
+          const isNewBest = cleanScore > curr.flappyBestScore;
+          const newBestBonus =
+            !pbAlreadyClaimed && isNewBest && cleanScore >= FLAPPY_PB_MIN_SCORE
+              ? FLAPPY_PB_BONUS_STARS
+              : 0;
+          const starsEarned = Math.min(MAX_STARS_PER_RUN, baseStars + newBestBonus);
+          const breakdown: StarBreakdown = {
+            baseStars,
+            newBestBonus,
+            starsEarned,
+            isNewBest,
+          };
           computedBreakdown = breakdown;
           nextStats = {
             ...curr,
             flappyBestScore: Math.max(curr.flappyBestScore, cleanScore),
-            flappyRuns: curr.flappyRuns + 1,
+            flappyRuns: curr.flappyRuns + (isReviveCont ? 0 : 1),
             flappyStarsEarned: curr.flappyStarsEarned + breakdown.starsEarned,
             totalStarsEarned: curr.totalStarsEarned + breakdown.starsEarned,
             lastPlayedAt: now,
@@ -730,6 +842,45 @@ export async function recordMinigameRun({
             totalStarsEarned: curr.totalStarsEarned + breakdown.starsEarned,
             lastPlayedAt: now,
           };
+        } else if (game === 'stoptimer') {
+          const diffMs = Math.max(0, Math.round(meta?.diffMs ?? Math.max(0, 1000 - cleanScore)));
+          const blindMode = Boolean(meta?.blindMode);
+          const accuracyScore = Math.max(0, 1000 - diffMs);
+          const isExact = diffMs <= 9;
+          const breakdown = calculateStopTimerStars(
+            diffMs,
+            blindMode,
+            curr.stopTimerBestScore,
+          );
+          computedBreakdown = breakdown;
+          nextStats = {
+            ...curr,
+            stopTimerBestScore: Math.max(curr.stopTimerBestScore, accuracyScore),
+            stopTimerExactHits: curr.stopTimerExactHits + (isExact ? 1 : 0),
+            stopTimerRuns: curr.stopTimerRuns + 1,
+            stopTimerStarsEarned: curr.stopTimerStarsEarned + breakdown.starsEarned,
+            totalStarsEarned: curr.totalStarsEarned + breakdown.starsEarned,
+            lastPlayedAt: now,
+          };
+        } else if (game === 'mcwordle') {
+          const won = Boolean(meta?.won);
+          const streak = won ? Math.max(1, meta?.streak ?? 1) : 0;
+          const breakdown = calculateMcWordleStars(
+            won,
+            meta?.guessesUsed ?? 5,
+            streak,
+            curr.mcWordleBestStreak,
+          );
+          computedBreakdown = breakdown;
+          nextStats = {
+            ...curr,
+            mcWordleWins: curr.mcWordleWins + (won ? 1 : 0),
+            mcWordleBestStreak: Math.max(curr.mcWordleBestStreak, streak),
+            mcWordleRuns: curr.mcWordleRuns + 1,
+            mcWordleStarsEarned: curr.mcWordleStarsEarned + breakdown.starsEarned,
+            totalStarsEarned: curr.totalStarsEarned + breakdown.starsEarned,
+            lastPlayedAt: now,
+          };
         } else {
           // Minesweeper
           const won = Boolean(meta?.won);
@@ -788,7 +939,11 @@ export async function recordMinigameRun({
                         ? nextStats.wordleBestStreak
                         : game === 'basketball'
                           ? nextStats.basketballBestScore
-                          : nextStats.minesweeperBestTimeSec;
+                          : game === 'stoptimer'
+                            ? nextStats.stopTimerBestScore
+                            : game === 'mcwordle'
+                              ? nextStats.mcWordleBestStreak
+                              : nextStats.minesweeperBestTimeSec;
 
     const xpToAdd =
       cleanScore > 0 || Boolean(meta?.won)
@@ -882,6 +1037,219 @@ export async function recordMinigameRun({
       ...computedBreakdown,
       updatedBestScore: cleanScore,
       error: msg,
+    };
+  }
+}
+
+async function resolveUserIdByEmail(targetEmail: string): Promise<string | null> {
+  const cleanEmail = targetEmail.trim().toLowerCase();
+  if (!cleanEmail) return null;
+
+  try {
+    const emailSnap = await dbGet(dbRef(`index/byEmail/${toSafeRtdbKey(cleanEmail)}`));
+    if (emailSnap.exists()) {
+      const uid = String(emailSnap.val() || '').trim();
+      if (uid) return uid;
+    }
+  } catch {
+    // Fallback to scanning users
+  }
+
+  try {
+    const usersSnap = await dbGet(dbRef('users'));
+    if (usersSnap.exists()) {
+      const users = usersSnap.val() as Record<string, Partial<UserProfile> | undefined>;
+      for (const [uid, rec] of Object.entries(users)) {
+        if (rec?.email && rec.email.trim().toLowerCase() === cleanEmail) {
+          return uid;
+        }
+      }
+    }
+  } catch {
+    // Ignore scan failure
+  }
+
+  return null;
+}
+
+export async function payFlappyBirdRevive(
+  actingUser: UserProfile,
+  cost = FLAPPY_REVIVE_COST_STARS,
+): Promise<{
+  ok: boolean;
+  user?: UserProfile;
+  developerCredited?: boolean;
+  error?: string;
+}> {
+  const reviveCost = Math.max(1, Math.floor(cost));
+  if (!actingUser?.id) {
+    return { ok: false, error: 'You must be signed in to revive.' };
+  }
+
+  let debited = false;
+  let updatedSender: UserProfile | undefined;
+
+  try {
+    await dbGet(dbRef(`users/${actingUser.id}`)).catch(() => null);
+    let insufficient = false;
+
+    const debitTx = await dbRunTransaction(dbRef(`users/${actingUser.id}`), (raw) => {
+      const baseObj =
+        raw && typeof raw === 'object' ? (raw as Partial<UserProfile>) : actingUser;
+      const currStars =
+        typeof baseObj.stars === 'number' && Number.isFinite(baseObj.stars)
+          ? Math.max(0, Math.floor(baseObj.stars))
+          : DEFAULT_STARTING_STARS;
+      if (currStars < reviveCost) {
+        insufficient = true;
+        return undefined;
+      }
+      return {
+        ...baseObj,
+        stars: currStars - reviveCost,
+        updatedAt: Date.now(),
+      };
+    });
+
+    if (insufficient || !debitTx.committed) {
+      return {
+        ok: false,
+        error: insufficient
+          ? `You need at least ${reviveCost} Stars to revive.`
+          : 'Could not process Flappy Bird revive right now.',
+      };
+    }
+
+    debited = true;
+    const committedRaw =
+      debitTx.value && typeof debitTx.value === 'object'
+        ? (debitTx.value as Partial<UserProfile>)
+        : {};
+    updatedSender = normalizeUserProfile({
+      ...actingUser,
+      ...committedRaw,
+      id: actingUser.id,
+      stars:
+        typeof committedRaw.stars === 'number'
+          ? committedRaw.stars
+          : Math.max(0, (actingUser.stars ?? DEFAULT_STARTING_STARS) - reviveCost),
+    });
+    syncUserProfileLocalCache(updatedSender);
+
+    const devUserId = await resolveUserIdByEmail(FLAPPY_REVIVE_RECIPIENT_EMAIL);
+    const now = Date.now();
+    let developerCredited = false;
+
+    if (devUserId) {
+      await dbGet(dbRef(`users/${devUserId}`)).catch(() => null);
+      const devTx = await dbRunTransaction(dbRef(`users/${devUserId}`), (raw) => {
+        if (!raw || typeof raw !== 'object') {
+          return {
+            id: devUserId,
+            email: FLAPPY_REVIVE_RECIPIENT_EMAIL,
+            stars: DEFAULT_STARTING_STARS + reviveCost,
+            updatedAt: now,
+          };
+        }
+        const baseObj = raw as Partial<UserProfile>;
+        const currStars =
+          typeof baseObj.stars === 'number' && Number.isFinite(baseObj.stars)
+            ? Math.max(0, Math.floor(baseObj.stars))
+            : DEFAULT_STARTING_STARS;
+        return {
+          ...baseObj,
+          stars: currStars + reviveCost,
+          updatedAt: now,
+        };
+      });
+
+      developerCredited = Boolean(devTx.committed);
+
+      if (developerCredited && devUserId === actingUser.id && devTx.value && typeof devTx.value === 'object') {
+        const selfUpdated = normalizeUserProfile({
+          ...updatedSender,
+          ...(devTx.value as Partial<UserProfile>),
+          id: actingUser.id,
+        });
+        updatedSender = selfUpdated;
+        syncUserProfileLocalCache(selfUpdated);
+      }
+
+      if (developerCredited && devUserId !== actingUser.id) {
+        const inboxRef = dbPush(dbRef(`starTips/inbox/${devUserId}`));
+        const tipId =
+          inboxRef.key || `revive_${now}_${Math.random().toString(36).slice(2, 6)}`;
+        await dbSet(dbRef(`starTips/inbox/${devUserId}/${tipId}`), {
+          id: tipId,
+          senderId: actingUser.id,
+          senderName: actingUser.displayName || actingUser.username,
+          senderAvatarUrl: actingUser.avatarUrl ?? null,
+          amount: reviveCost,
+          preview: 'Flappy Bird Revive',
+          createdAt: now,
+        }).catch(() => {});
+      }
+    } else {
+      await dbRunTransaction(
+        dbRef('flappyRevives/unclaimedDeveloperStars'),
+        (curr) => {
+          const prev =
+            typeof curr === 'number' && Number.isFinite(curr)
+              ? Math.max(0, Math.floor(curr))
+              : 0;
+          return prev + reviveCost;
+        },
+      ).catch(() => {});
+    }
+
+    const logRef = dbPush(dbRef('flappyRevives/history'));
+    const logId = logRef.key || `rev_${now}`;
+    await dbSet(dbRef(`flappyRevives/history/${logId}`), {
+      id: logId,
+      userId: actingUser.id,
+      username: actingUser.username,
+      recipientEmail: FLAPPY_REVIVE_RECIPIENT_EMAIL,
+      recipientUserId: devUserId ?? null,
+      amount: reviveCost,
+      createdAt: now,
+    }).catch(() => {});
+
+    return {
+      ok: true,
+      user: updatedSender,
+      developerCredited,
+    };
+  } catch (err) {
+    if (debited) {
+      await dbRunTransaction(dbRef(`users/${actingUser.id}`), (raw) => {
+        const baseObj =
+          raw && typeof raw === 'object' ? (raw as Partial<UserProfile>) : actingUser;
+        const currStars =
+          typeof baseObj.stars === 'number' && Number.isFinite(baseObj.stars)
+            ? Math.max(0, Math.floor(baseObj.stars))
+            : DEFAULT_STARTING_STARS;
+        return {
+          ...baseObj,
+          stars: currStars + reviveCost,
+          updatedAt: Date.now(),
+        };
+      })
+        .then((tx) => {
+          if (tx.committed && tx.value && typeof tx.value === 'object') {
+            syncUserProfileLocalCache(
+              normalizeUserProfile({
+                ...actingUser,
+                ...(tx.value as Partial<UserProfile>),
+                id: actingUser.id,
+              }),
+            );
+          }
+        })
+        .catch(() => {});
+    }
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : 'Could not complete revive.',
     };
   }
 }

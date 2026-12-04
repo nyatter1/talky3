@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Moon, Pause, Play, RotateCcw, Sun } from 'lucide-react';
-import type { RecordMinigameRunResult } from '../lib/minigames';
+import { Heart, Moon, Pause, Play, RotateCcw, Sun } from 'lucide-react';
+import {
+  FLAPPY_REVIVE_COST_STARS,
+  type MinigameRunMeta,
+  type RecordMinigameRunResult,
+} from '../lib/minigames';
 
 type GamePhase = 'TITLE_MENU' | 'PLAYING' | 'PAUSED' | 'GAME_OVER';
 type BirdColor = 'yellow' | 'blue' | 'red';
@@ -14,11 +18,14 @@ interface PipePair {
 
 interface FlappyBirdGameProps {
   bestScore: number;
+  userStars: number;
   muted: boolean;
   onRunComplete: (
     score: number,
     runId: string,
+    meta?: MinigameRunMeta,
   ) => Promise<RecordMinigameRunResult | null>;
+  onReviveWithStars: () => Promise<{ ok: boolean; error?: string }>;
 }
 
 const CANVAS_W = 288;
@@ -79,8 +86,10 @@ function makeRunId(): string {
 
 export function FlappyBirdGame({
   bestScore,
+  userStars,
   muted,
   onRunComplete,
+  onReviveWithStars,
 }: FlappyBirdGameProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [phase, setPhase] = useState<GamePhase>('TITLE_MENU');
@@ -91,6 +100,8 @@ export function FlappyBirdGame({
     null,
   );
   const [savingReward, setSavingReward] = useState(false);
+  const [reviving, setReviving] = useState(false);
+  const [reviveError, setReviveError] = useState<string | null>(null);
 
   const phaseRef = useRef<GamePhase>('TITLE_MENU');
   const birdColorRef = useRef<BirdColor>('yellow');
@@ -129,6 +140,11 @@ export function FlappyBirdGame({
     dying: false,
     runId: makeRunId(),
     reportedGameOver: false,
+    segmentIndex: 0,
+    creditedPipes: 0,
+    pbBonusClaimed: false,
+    invincibleUntil: 0,
+    revivesUsed: 0,
   });
 
   const setPhaseSync = useCallback((next: GamePhase) => {
@@ -137,11 +153,27 @@ export function FlappyBirdGame({
   }, []);
 
   const finishRun = useCallback((finalScore: number, runId: string) => {
+    const sim = simRef.current;
+    const segRunId = `${runId}_s${sim.segmentIndex}`;
+    const alreadyCreditedPipes = sim.creditedPipes;
+    const pbBonusClaimed = sim.pbBonusClaimed;
+    const isReviveContinuation = sim.segmentIndex > 0;
+    sim.creditedPipes = finalScore;
+
     setSavingReward(true);
     void onRunCompleteRef
-      .current(finalScore, runId)
+      .current(finalScore, segRunId, {
+        alreadyCreditedPipes,
+        pbBonusClaimed,
+        isReviveContinuation,
+      })
       .then((res) => {
-        if (res) setLastResult(res);
+        if (res) {
+          setLastResult(res);
+          if (res.newBestBonus > 0) {
+            sim.pbBonusClaimed = true;
+          }
+        }
       })
       .finally(() => {
         setSavingReward(false);
@@ -161,10 +193,17 @@ export function FlappyBirdGame({
       dying: false,
       runId: makeRunId(),
       reportedGameOver: false,
+      segmentIndex: 0,
+      creditedPipes: 0,
+      pbBonusClaimed: false,
+      invincibleUntil: 0,
+      revivesUsed: 0,
     };
     setScore(0);
     setLastResult(null);
     setSavingReward(false);
+    setReviving(false);
+    setReviveError(null);
     setPhaseSync('TITLE_MENU');
     playSound('swoosh');
   }, [playSound, setPhaseSync]);
@@ -188,13 +227,61 @@ export function FlappyBirdGame({
       dying: false,
       runId: makeRunId(),
       reportedGameOver: false,
+      segmentIndex: 0,
+      creditedPipes: 0,
+      pbBonusClaimed: false,
+      invincibleUntil: 0,
+      revivesUsed: 0,
     };
     setScore(0);
     setLastResult(null);
     setSavingReward(false);
+    setReviving(false);
+    setReviveError(null);
     setPhaseSync('PLAYING');
     playSound('wing');
   }, [playSound, setPhaseSync]);
+
+  const handleRevive = useCallback(async () => {
+    if (reviving || phaseRef.current !== 'GAME_OVER') return;
+    if (userStars < FLAPPY_REVIVE_COST_STARS) {
+      setReviveError(`Need ${FLAPPY_REVIVE_COST_STARS} Stars to revive.`);
+      return;
+    }
+    setReviving(true);
+    setReviveError(null);
+    try {
+      const res = await onReviveWithStars();
+      if (!res.ok) {
+        setReviveError(res.error || 'Could not revive right now.');
+        return;
+      }
+      const sim = simRef.current;
+      sim.pipes = sim.pipes.filter((p) => p.x > BIRD_X + 150);
+      if (sim.pipes.length === 0) {
+        sim.pipes.push({
+          x: CANVAS_W + 60,
+          gapTop: 92 + Math.random() * (GROUND_Y - PIPE_GAP - 165),
+          scored: false,
+        });
+      }
+      sim.birdY = 195;
+      sim.birdVy = FLAP_VELOCITY * 0.72;
+      sim.birdRot = -18;
+      sim.dying = false;
+      sim.reportedGameOver = false;
+      sim.segmentIndex += 1;
+      sim.revivesUsed += 1;
+      sim.invincibleUntil = performance.now() + 1600;
+      setLastResult(null);
+      setReviveError(null);
+      setPhaseSync('PLAYING');
+      playSound('swoosh');
+      playSound('wing');
+    } finally {
+      setReviving(false);
+    }
+  }, [onReviveWithStars, playSound, reviving, setPhaseSync, userStars]);
 
   const triggerFlap = useCallback(() => {
     const current = phaseRef.current;
@@ -368,22 +455,24 @@ export function FlappyBirdGame({
             });
           }
 
-          // Check pipe collisions (forgiving 3px inset)
-          const bx1 = BIRD_X + 4;
-          const by1 = sim.birdY + 3;
-          const bx2 = BIRD_X + BIRD_W - 4;
-          const by2 = sim.birdY + BIRD_H - 3;
+          // Check pipe collisions (forgiving 3px inset; skipped during revive shield)
+          if (now >= sim.invincibleUntil) {
+            const bx1 = BIRD_X + 4;
+            const by1 = sim.birdY + 3;
+            const bx2 = BIRD_X + BIRD_W - 4;
+            const by2 = sim.birdY + BIRD_H - 3;
 
-          for (const pipe of sim.pipes) {
-            const px1 = pipe.x + 2;
-            const px2 = pipe.x + PIPE_W - 2;
-            if (bx2 > px1 && bx1 < px2) {
-              if (by1 < pipe.gapTop || by2 > pipe.gapTop + PIPE_GAP) {
-                sim.dying = true;
-                sim.birdVy = Math.max(0, sim.birdVy);
-                playSound('hit');
-                setTimeout(() => playSound('die'), 140);
-                break;
+            for (const pipe of sim.pipes) {
+              const px1 = pipe.x + 2;
+              const px2 = pipe.x + PIPE_W - 2;
+              if (bx2 > px1 && bx1 < px2) {
+                if (by1 < pipe.gapTop || by2 > pipe.gapTop + PIPE_GAP) {
+                  sim.dying = true;
+                  sim.birdVy = Math.max(0, sim.birdVy);
+                  playSound('hit');
+                  setTimeout(() => playSound('die'), 140);
+                  break;
+                }
               }
             }
           }
@@ -469,8 +558,17 @@ export function FlappyBirdGame({
             : frameSeq[Math.floor(sim.wingTick) % frameSeq.length];
         const birdImg = imagesRef.current[birdFrames[frameIdx]];
 
+        const isShielded = curPhase === 'PLAYING' && now < sim.invincibleUntil;
         ctx.save();
         ctx.translate(BIRD_X + BIRD_W / 2, sim.birdY + BIRD_H / 2);
+        if (isShielded) {
+          const pulse = 0.45 + 0.35 * Math.sin(now * 0.02);
+          ctx.beginPath();
+          ctx.arc(0, 0, 22, 0, Math.PI * 2);
+          ctx.strokeStyle = `rgba(250, 204, 21, ${pulse.toFixed(2)})`;
+          ctx.lineWidth = 2.5;
+          ctx.stroke();
+        }
         ctx.rotate((sim.birdRot * Math.PI) / 180);
         if (birdImg && birdImg.complete && birdImg.naturalWidth > 0) {
           ctx.drawImage(birdImg, -BIRD_W / 2, -BIRD_H / 2, BIRD_W, BIRD_H);
@@ -693,6 +791,36 @@ export function FlappyBirdGame({
                 </span>
               )}
             </div>
+
+            <button
+              type="button"
+              onClick={() => void handleRevive()}
+              disabled={reviving || userStars < FLAPPY_REVIVE_COST_STARS}
+              className={`w-full h-10 rounded-xl border text-xs font-bold inline-flex items-center justify-center gap-2 transition-all whitespace-nowrap ${
+                userStars >= FLAPPY_REVIVE_COST_STARS
+                  ? 'bg-gradient-to-r from-amber-400 to-yellow-300 text-black border-amber-200 hover:brightness-105 cursor-pointer shadow-lg'
+                  : 'bg-white/[0.04] text-white/40 border-white/10 cursor-not-allowed'
+              }`}
+            >
+              <Heart className="w-3.5 h-3.5 fill-current" />
+              <span>
+                {reviving
+                  ? 'Reviving...'
+                  : `Revive for ${FLAPPY_REVIVE_COST_STARS} Stars`}
+              </span>
+            </button>
+
+            <p className="text-[10px] text-white/50">
+              {reviveError ? (
+                <span className="text-rose-300">{reviveError}</span>
+              ) : userStars >= FLAPPY_REVIVE_COST_STARS ? (
+                <span>100 ⭐ revive fee goes to developer@gmail.com</span>
+              ) : (
+                <span>
+                  Need {FLAPPY_REVIVE_COST_STARS - userStars} more ⭐ to revive
+                </span>
+              )}
+            </p>
 
             <div className="flex items-center gap-2">
               <button
