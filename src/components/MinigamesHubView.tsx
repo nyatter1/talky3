@@ -54,6 +54,8 @@ import { BreakoutGame } from './BreakoutGame';
 import { WordleGame } from './WordleGame';
 import { StopTimerGame } from './StopTimerGame';
 import { MinecraftWordleGame } from './MinecraftWordleGame';
+import { CheatTokenUnlockOverlay } from './CheatTokenUnlockOverlay';
+import { useCheatTokenUnlock } from '../lib/useCheatTokenTrigger';
 
 interface MinigamesHubViewProps {
   user: UserProfile;
@@ -101,6 +103,22 @@ export function MinigamesHubView({
     typeof user.stars === 'number' && Number.isFinite(user.stars)
       ? Math.max(0, Math.floor(user.stars))
       : DEFAULT_STARTING_STARS;
+  const userCheatTokens =
+    typeof user.cheatTokens === 'number' && Number.isFinite(user.cheatTokens)
+      ? Math.max(0, Math.floor(user.cheatTokens))
+      : 0;
+
+  const {
+    overlayState: cheatOverlay,
+    triggerCheatTokenCinematic,
+    closeCheatTokenCinematic,
+    rollEarlyRoundDeath,
+  } = useCheatTokenUnlock({
+    user,
+    activeGame,
+    keyboardActive: true,
+    onUserUpdated,
+  });
 
   const handleRunComplete = useCallback(
     async (
@@ -123,6 +141,9 @@ export function MinigamesHubView({
 
       if (res.ok && res.user) {
         onUserUpdated(res.user);
+        if (res.cheatTokenAwarded) {
+          triggerCheatTokenCinematic(res.user.cheatTokens ?? 1);
+        }
         const xpNote = res.xpEarned ? ` · +${res.xpEarned} XP` : '';
         const lvlNote = res.leveledUp ? ` · Level Up! Lv ${res.newLevel}` : '';
         if (res.starsEarned > 0) {
@@ -143,7 +164,7 @@ export function MinigamesHubView({
 
       return res;
     },
-    [onUserUpdated, user],
+    [onUserUpdated, triggerCheatTokenCinematic, user],
   );
 
   const handleFlappyRevive = useCallback(async () => {
@@ -180,6 +201,16 @@ export function MinigamesHubView({
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
+          {userCheatTokens > 0 && (
+            <div
+              title="Cheat Token"
+              className="h-9 px-3 rounded-xl bg-amber-500/15 border border-amber-400/35 inline-flex items-center gap-2 text-xs font-bold text-amber-200 tabular-nums"
+            >
+              <Sparkles className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+              <span>Cheat Token ×{userCheatTokens.toLocaleString()}</span>
+            </div>
+          )}
+
           <div className="h-9 px-3 rounded-xl bg-white/[0.05] border border-white/12 inline-flex items-center gap-2 text-xs font-semibold text-amber-200 tabular-nums">
             <img
               src="/stars.png"
@@ -613,6 +644,7 @@ export function MinigamesHubView({
             onRunComplete={(score, runId, meta) =>
               handleRunComplete('geometrydash', score, runId, meta)
             }
+            onEarlyDeathRoll={rollEarlyRoundDeath}
           />
         ) : activeGame === 'basketball' ? (
           <BasketballGame
@@ -720,6 +752,13 @@ export function MinigamesHubView({
           />
         )}
       </div>
+
+      <CheatTokenUnlockOverlay
+        open={cheatOverlay.open}
+        totalTokens={cheatOverlay.totalTokens}
+        muted={muted}
+        onComplete={closeCheatTokenCinematic}
+      />
     </div>
   );
 }

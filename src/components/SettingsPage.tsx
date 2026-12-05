@@ -92,10 +92,13 @@ import { usePWAInstall } from '../lib/usePWAInstall';
 import {
   getUserAssignedBadges,
   isAdminUser,
+  isSuperAdmin,
   MAX_EQUIPPED_BADGES,
   subscribeToAllBadgeApplications,
   type GlobalBadge,
 } from '../lib/badges';
+import { hasActiveCheatToken } from '../lib/cheatMenu';
+import { CheatMenuTab } from './CheatMenuTab';
 import { UPDATE_LOG } from '../data/updateLog';
 import {
   AdminBadgesTab,
@@ -204,7 +207,8 @@ export type SettingsTab =
   | 'admin-ranks'
   | 'admin-badges'
   | 'admin-verification'
-  | 'admin-staff-apps';
+  | 'admin-staff-apps'
+  | 'admin-cheat-menu';
 
 type UserMediaKind = 'avatar' | 'banner' | 'profile-bg';
 
@@ -231,6 +235,8 @@ export function SettingsPage({
   onClose,
 }: SettingsPageProps) {
   const isAdmin = isAdminUser(user);
+  const isDeveloper = isSuperAdmin(user);
+  const hasCheatTokenAccess = hasActiveCheatToken(user);
   const resolvedGlobalRanks = globalRanks ?? getCachedGlobalRanks();
   const canReviewAccessories = isStaffOrAdminForAccessories(user, resolvedGlobalRanks);
   const [fallbackCustomAccessories, setFallbackCustomAccessories] = useState<
@@ -1139,6 +1145,7 @@ export function SettingsPage({
     'admin-badges': 'Badges',
     'admin-verification': 'Verification',
     'admin-staff-apps': 'Staff Applications',
+    'admin-cheat-menu': 'Cheat Menu',
   };
 
   function syncEquippedAccessoryInDraft(kind: CustomAccessoryKind, id: string | null) {
@@ -1382,48 +1389,75 @@ export function SettingsPage({
     }
 
     if (isAdmin) {
+      const adminItems: NavItem[] = [
+        ...(isDeveloper
+          ? [
+              {
+                id: 'admin-cheat-menu' as const,
+                label: 'Cheat Menu',
+                keywords: 'cheat shards stars minigame token leaderboard',
+                badge: 'DEV',
+                badgeTone: 'amber' as const,
+              },
+            ]
+          : []),
+        { id: 'admin-logs', label: 'Admin Logs' },
+        { id: 'admin-access', label: 'Admin Access' },
+        { id: 'admin-users', label: 'User Data' },
+        { id: 'admin-ranks', label: 'Staff Ranks' },
+        {
+          id: 'staff-accessory-approvals',
+          label: 'Accessory Approvals',
+          badge: pendingAccessoriesCount > 0 ? pendingAccessoriesCount : null,
+          badgeTone: 'amber',
+        },
+        {
+          id: 'admin-badges',
+          label: 'Badges',
+          badge: pendingBadgeAppsCount > 0 ? pendingBadgeAppsCount : null,
+          badgeTone: 'amber',
+        },
+        {
+          id: 'admin-verification',
+          label: 'Verification',
+          badge: pendingVerificationCount > 0 ? pendingVerificationCount : null,
+          badgeTone: 'sky',
+        },
+        {
+          id: 'admin-staff-apps',
+          label: 'Staff Applications',
+          badge: pendingStaffAppsCount > 0 ? pendingStaffAppsCount : null,
+          badgeTone: 'neutral',
+        },
+        {
+          id: 'review-suggestions',
+          label: 'Suggestions Inbox',
+          badge: pendingSuggestionsCount > 0 ? pendingSuggestionsCount : null,
+          badgeTone: 'amber',
+        },
+        {
+          id: 'review-bugs',
+          label: 'Bug Reports Inbox',
+          badge: pendingBugReportsCount > 0 ? pendingBugReportsCount : null,
+          badgeTone: 'rose',
+        },
+      ];
       sections.push({
         title: 'Admin',
+        items: adminItems,
+      });
+    }
+
+    if (!isDeveloper && hasCheatTokenAccess) {
+      sections.push({
+        title: 'Cheat Token',
         items: [
-          { id: 'admin-logs', label: 'Admin Logs' },
-          { id: 'admin-access', label: 'Admin Access' },
-          { id: 'admin-users', label: 'User Data' },
-          { id: 'admin-ranks', label: 'Staff Ranks' },
           {
-            id: 'staff-accessory-approvals',
-            label: 'Accessory Approvals',
-            badge: pendingAccessoriesCount > 0 ? pendingAccessoriesCount : null,
+            id: 'admin-cheat-menu',
+            label: 'Cheat Menu',
+            keywords: 'cheat token shards stars',
+            badge: '3D',
             badgeTone: 'amber',
-          },
-          {
-            id: 'admin-badges',
-            label: 'Badges',
-            badge: pendingBadgeAppsCount > 0 ? pendingBadgeAppsCount : null,
-            badgeTone: 'amber',
-          },
-          {
-            id: 'admin-verification',
-            label: 'Verification',
-            badge: pendingVerificationCount > 0 ? pendingVerificationCount : null,
-            badgeTone: 'sky',
-          },
-          {
-            id: 'admin-staff-apps',
-            label: 'Staff Applications',
-            badge: pendingStaffAppsCount > 0 ? pendingStaffAppsCount : null,
-            badgeTone: 'neutral',
-          },
-          {
-            id: 'review-suggestions',
-            label: 'Suggestions Inbox',
-            badge: pendingSuggestionsCount > 0 ? pendingSuggestionsCount : null,
-            badgeTone: 'amber',
-          },
-          {
-            id: 'review-bugs',
-            label: 'Bug Reports Inbox',
-            badge: pendingBugReportsCount > 0 ? pendingBugReportsCount : null,
-            badgeTone: 'rose',
           },
         ],
       });
@@ -1440,6 +1474,8 @@ export function SettingsPage({
     pendingAccessoriesCount,
     canReviewAccessories,
     isAdmin,
+    isDeveloper,
+    hasCheatTokenAccess,
     canReviewSuggestions,
     canReviewBugs,
     pendingSuggestionsCount,
@@ -5056,6 +5092,11 @@ export function SettingsPage({
                 onOpenRanksTab={() => selectTab('admin-ranks')}
               />
             )}
+
+            {activeTab === 'admin-cheat-menu' &&
+              (isDeveloper || hasCheatTokenAccess) && (
+                <CheatMenuTab user={user} onUserUpdated={onUserUpdated} />
+              )}
               </motion.div>
             </AnimatePresence>
           </div>

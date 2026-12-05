@@ -1,0 +1,570 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>THE CHEAT TOKEN</title>
+    <!-- Google Fonts for a sharp, cinematic, futuristic display -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=Orbitron:wght@600;900&display=swap" rel="stylesheet">
+    <style>
+        /* Reset & Pure Black Void */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            user-select: none;
+        }
+
+        html, body {
+            width: 100vw;
+            height: 100vh;
+            background-color: #000000;
+            overflow: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-family: 'Orbitron', sans-serif;
+        }
+
+        /* Main Stage Container for Screen Shake */
+        #stage {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            background-color: #000000;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            will-change: transform;
+        }
+
+        /* Canvas for Volumetric Light Rays, Cracks, and Embers */
+        #fx-canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 2;
+            pointer-events: none;
+        }
+
+        /* Central Core Glow */
+        #core-glow {
+            position: absolute;
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: radial-gradient(circle, rgba(255,255,255,1) 0%, rgba(255,215,100,0.85) 25%, rgba(0,240,255,0.4) 55%, rgba(0,0,0,0) 75%);
+            transform: scale(0);
+            opacity: 0;
+            z-index: 1;
+            pointer-events: none;
+            mix-blend-mode: screen;
+            will-change: transform, opacity;
+        }
+
+        /* Blinding Flash Overlay */
+        #flash-overlay {
+            position: absolute;
+            inset: 0;
+            background: #ffffff;
+            opacity: 0;
+            z-index: 10;
+            pointer-events: none;
+            will-change: opacity;
+        }
+
+        /* Final Reveal Typography Container */
+        #reveal-container {
+            position: relative;
+            z-index: 5;
+            text-align: center;
+            opacity: 0;
+            transform: scale(0.85);
+            pointer-events: none;
+            padding: 2rem;
+            will-change: transform, opacity, filter;
+        }
+
+        .subtitle {
+            font-family: 'Orbitron', sans-serif;
+            font-size: clamp(0.9rem, 2.2vw, 1.5rem);
+            font-weight: 600;
+            letter-spacing: 0.55em;
+            color: #d4e4ff;
+            text-transform: uppercase;
+            margin-bottom: 1.1rem;
+            text-shadow: 0 0 12px rgba(130, 200, 255, 0.8);
+            opacity: 0;
+            transform: translateY(12px);
+        }
+
+        .main-title {
+            font-family: 'Cinzel', serif;
+            font-size: clamp(2rem, 6.2vw, 5.2rem);
+            font-weight: 900;
+            letter-spacing: 0.14em;
+            line-height: 1.15;
+            text-transform: uppercase;
+            background: linear-gradient(180deg, #ffffff 0%, #fff4cc 35%, #ffd25a 70%, #b87a14 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            filter: drop-shadow(0 0 25px rgba(255, 205, 80, 0.85)) drop-shadow(0 0 60px rgba(255, 160, 20, 0.45));
+            opacity: 0;
+            transform: scale(1.18);
+        }
+
+        /* Subtle Chromatic Aberration Glitch on Impact */
+        .chromatic-hit {
+            animation: chromaticSnap 0.45s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+
+        @keyframes chromaticSnap {
+            0% {
+                filter: drop-shadow(-14px 0 0 rgba(255, 0, 85, 0.9)) drop-shadow(14px 0 0 rgba(0, 240, 255, 0.9)) brightness(2.5);
+                transform: scale(1.28);
+            }
+            35% {
+                filter: drop-shadow(6px 0 0 rgba(255, 0, 85, 0.6)) drop-shadow(-6px 0 0 rgba(0, 240, 255, 0.6)) brightness(1.5);
+                transform: scale(0.97);
+            }
+            100% {
+                filter: drop-shadow(0 0 25px rgba(255, 205, 80, 0.85)) drop-shadow(0 0 60px rgba(255, 160, 20, 0.45)) brightness(1);
+                transform: scale(1);
+            }
+        }
+
+        /* Ambient breathing glow after reveal settles */
+        .settled-glow {
+            animation: pulseText 3.5s ease-in-out infinite alternate;
+        }
+
+        @keyframes pulseText {
+            0% {
+                filter: drop-shadow(0 0 18px rgba(255, 205, 80, 0.65)) drop-shadow(0 0 45px rgba(255, 150, 20, 0.35));
+            }
+            100% {
+                filter: drop-shadow(0 0 32px rgba(255, 225, 120, 0.95)) drop-shadow(0 0 80px rgba(255, 175, 40, 0.65));
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="stage">
+        <div id="core-glow"></div>
+        <canvas id="fx-canvas"></canvas>
+        
+        <div id="reveal-container">
+            <div class="subtitle" id="sub-text">YOU HAVE FOUND:</div>
+            <div class="main-title" id="main-text">THE CHEAT TOKEN</div>
+        </div>
+
+        <div id="flash-overlay"></div>
+    </div>
+
+    <script>
+        /**
+         * Pure Black Screen -> Press 'F' -> Screen Shake -> Energy Glow -> Burst of Light -> Reality Cracks -> Reveal
+         * Zero UI clutter. Zero audio. Pure visual spectacle.
+         */
+        (function () {
+            const stage = document.getElementById('stage');
+            const canvas = document.getElementById('fx-canvas');
+            const ctx = canvas.getContext('2d');
+            const coreGlow = document.getElementById('core-glow');
+            const flashOverlay = document.getElementById('flash-overlay');
+            const revealContainer = document.getElementById('reveal-container');
+            const subText = document.getElementById('sub-text');
+            const mainText = document.getElementById('main-text');
+
+            let width = window.innerWidth;
+            let height = window.innerHeight;
+            let dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+            let hasTriggered = false;
+            let startTime = null;
+            let cracks = [];
+            let rays = [];
+            let particles = [];
+            let shockwaves = [];
+
+            // Resize canvas cleanly
+            function resize() {
+                width = window.innerWidth;
+                height = window.innerHeight;
+                dpr = Math.min(window.devicePixelRatio || 1, 2);
+                canvas.width = width * dpr;
+                canvas.height = height * dpr;
+                ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            }
+
+            window.addEventListener('resize', resize);
+            resize();
+
+            /**
+             * Procedural Jagged Crack Generator radiating from the center of the screen
+             */
+            function generateCracks() {
+                cracks = [];
+                const cx = width / 2;
+                const cy = height / 2;
+                const maxRadius = Math.hypot(cx, cy) * 1.15;
+                const primaryCount = 16;
+
+                for (let i = 0; i < primaryCount; i++) {
+                    const baseAngle = (Math.PI * 2 * i) / primaryCount + (Math.random() - 0.5) * 0.25;
+                    createCrackBranch(cx, cy, baseAngle, maxRadius * (0.65 + Math.random() * 0.45), 3.2, 0);
+                }
+            }
+
+            function createCrackBranch(startX, startY, angle, maxLen, thickness, depth) {
+                const points = [{ x: startX, y: startY }];
+                let currX = startX;
+                let currY = startY;
+                let currAngle = angle;
+                let traveled = 0;
+                const stepSize = 18 + Math.random() * 22;
+
+                while (traveled < maxLen) {
+                    currAngle += (Math.random() - 0.5) * 0.42;
+                    const step = stepSize * (0.7 + Math.random() * 0.6);
+                    currX += Math.cos(currAngle) * step;
+                    currY += Math.sin(currAngle) * step;
+                    traveled += step;
+                    points.push({ x: currX, y: currY });
+
+                    // Spawn secondary/tertiary fracture branches
+                    if (depth < 2 && traveled > maxLen * 0.22 && Math.random() < 0.26) {
+                        const branchDir = currAngle + (Math.random() < 0.5 ? 1 : -1) * (0.35 + Math.random() * 0.55);
+                        createCrackBranch(
+                            currX,
+                            currY,
+                            branchDir,
+                            (maxLen - traveled) * (0.45 + Math.random() * 0.35),
+                            thickness * 0.55,
+                            depth + 1
+                        );
+                    }
+                }
+
+                cracks.push({
+                    points,
+                    thickness,
+                    depth,
+                    delay: depth * 0.04 + Math.random() * 0.05
+                });
+            }
+
+            /**
+             * Procedural God-Rays bursting from the epicenter
+             */
+            function generateRays() {
+                rays = [];
+                const rayCount = 36;
+                for (let i = 0; i < rayCount; i++) {
+                    rays.push({
+                        angle: (Math.PI * 2 * i) / rayCount + (Math.random() - 0.5) * 0.12,
+                        spread: 0.015 + Math.random() * 0.055,
+                        lengthMult: 0.6 + Math.random() * 0.7,
+                        speed: (Math.random() - 0.5) * 0.12,
+                        alpha: 0.15 + Math.random() * 0.45,
+                        isGold: Math.random() > 0.35
+                    });
+                }
+            }
+
+            /**
+             * Floating golden/white energy dust & glass shards
+             */
+            function spawnBurstParticles() {
+                particles = [];
+                const cx = width / 2;
+                const cy = height / 2;
+
+                // High-velocity burst sparks & shards
+                for (let i = 0; i < 140; i++) {
+                    const angle = Math.random() * Math.PI * 2;
+                    const speed = 2 + Math.pow(Math.random(), 1.6) * 24;
+                    const isShard = Math.random() > 0.65;
+                    particles.push({
+                        x: cx,
+                        y: cy,
+                        vx: Math.cos(angle) * speed,
+                        vy: Math.sin(angle) * speed,
+                        size: isShard ? (3 + Math.random() * 6) : (1.2 + Math.random() * 3.2),
+                        alpha: 0.8 + Math.random() * 0.2,
+                        decay: 0.004 + Math.random() * 0.012,
+                        drag: 0.94 + Math.random() * 0.04,
+                        isShard,
+                        rotation: Math.random() * Math.PI * 2,
+                        vRot: (Math.random() - 0.5) * 0.25,
+                        color: Math.random() > 0.3 ? '#ffe699' : '#ffffff'
+                    });
+                }
+            }
+
+            /**
+             * Master Animation Loop
+             */
+            function animate(timestamp) {
+                if (!startTime) startTime = timestamp;
+                const elapsed = (timestamp - startTime) / 1000; // Seconds since 'F' pressed
+
+                ctx.clearRect(0, 0, width, height);
+                const cx = width / 2;
+                const cy = height / 2;
+                const maxDim = Math.hypot(cx, cy);
+
+                // ---------------------------------------------------------
+                // PHASE 1: ENERGY CHARGE & ESCALATING SCREEN SHAKE (0.0s - 1.15s)
+                // ---------------------------------------------------------
+                if (elapsed < 1.15) {
+                    const chargeProgress = elapsed / 1.15; // 0 -> 1
+                    const easeIn = Math.pow(chargeProgress, 2.4);
+
+                    // Escalating violent tremor
+                    const shakeIntensity = easeIn * 28;
+                    const sx = (Math.random() - 0.5) * 2 * shakeIntensity;
+                    const sy = (Math.random() - 0.5) * 2 * shakeIntensity;
+                    const rot = (Math.random() - 0.5) * easeIn * 2.2;
+                    stage.style.transform = `translate3d(${sx}px, ${sy}px, 0) rotate(${rot}deg)`;
+
+                    // Expanding glowing core
+                    const glowScale = 2 + easeIn * 75;
+                    coreGlow.style.opacity = Math.min(1, chargeProgress * 1.4);
+                    coreGlow.style.transform = `scale(${glowScale})`;
+
+                    // Pre-burst energy veins pulling inward
+                    ctx.save();
+                    ctx.globalCompositeOperation = 'lighter';
+                    const veinCount = 12;
+                    for (let i = 0; i < veinCount; i++) {
+                        const a = (i / veinCount) * Math.PI * 2 + elapsed * 2.5;
+                        const rOuter = (1 - easeIn * 0.7) * maxDim * 0.45;
+                        const grad = ctx.createLinearGradient(
+                            cx + Math.cos(a) * rOuter,
+                            cy + Math.sin(a) * rOuter,
+                            cx,
+                            cy
+                        );
+                        grad.addColorStop(0, 'rgba(0, 220, 255, 0)');
+                        grad.addColorStop(1, `rgba(255, 240, 180, ${easeIn * 0.6})`);
+                        ctx.strokeStyle = grad;
+                        ctx.lineWidth = 1.5 + easeIn * 3;
+                        ctx.beginPath();
+                        ctx.moveTo(cx + Math.cos(a) * rOuter, cy + Math.sin(a) * rOuter);
+                        ctx.lineTo(cx, cy);
+                        ctx.stroke();
+                    }
+                    ctx.restore();
+                }
+
+                // ---------------------------------------------------------
+                // PHASE 2: THE DETONATION, LIGHT BURST & SCREEN CRACK (1.15s+)
+                // ---------------------------------------------------------
+                if (elapsed >= 1.15) {
+                    const burstTime = elapsed - 1.15;
+
+                    // Trigger one-time burst elements at exact detonation moment
+                    if (shockwaves.length === 0) {
+                        shockwaves.push({ radius: 10, maxRadius: maxDim * 1.4, alpha: 1, width: 35 });
+                        shockwaves.push({ radius: 5, maxRadius: maxDim * 1.1, alpha: 0.85, width: 14 });
+                        spawnBurstParticles();
+                    }
+
+                    // 1. Massive Post-Impact Screen Shake decaying over 0.9s
+                    if (burstTime < 0.95) {
+                        const decay = Math.pow(1 - burstTime / 0.95, 2.2);
+                        const impactShake = decay * 42;
+                        const sx = (Math.random() - 0.5) * 2 * impactShake;
+                        const sy = (Math.random() - 0.5) * 2 * impactShake;
+                        const rot = (Math.random() - 0.5) * decay * 3.0;
+                        stage.style.transform = `translate3d(${sx}px, ${sy}px, 0) rotate(${rot}deg)`;
+                    } else {
+                        stage.style.transform = 'translate3d(0px, 0px, 0) rotate(0deg)';
+                    }
+
+                    // 2. Blinding White-Gold Flash fading out
+                    if (burstTime < 0.85) {
+                        const flashAlpha = Math.pow(1 - burstTime / 0.85, 2.6);
+                        flashOverlay.style.opacity = flashAlpha;
+                    } else {
+                        flashOverlay.style.opacity = 0;
+                    }
+
+                    // 3. Ambient Persistent Core Glow behind text
+                    const ambientScale = 95 + Math.sin(burstTime * 2) * 8;
+                    coreGlow.style.opacity = Math.max(0.28, 0.95 - burstTime * 0.45);
+                    coreGlow.style.transform = `scale(${ambientScale})`;
+
+                    // 4. Volumetric Light Burst Rays
+                    ctx.save();
+                    ctx.globalCompositeOperation = 'lighter';
+                    const rayFade = Math.max(0.14, 1 - burstTime * 0.38);
+                    rays.forEach(ray => {
+                        const currentAngle = ray.angle + burstTime * ray.speed;
+                        const rayLen = maxDim * ray.lengthMult * Math.min(1, burstTime * 8);
+                        const grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, rayLen);
+                        if (ray.isGold) {
+                            grad.addColorStop(0, `rgba(255, 248, 220, ${ray.alpha * rayFade})`);
+                            grad.addColorStop(0.45, `rgba(255, 195, 65, ${ray.alpha * 0.45 * rayFade})`);
+                            grad.addColorStop(1, 'rgba(255, 160, 20, 0)');
+                        } else {
+                            grad.addColorStop(0, `rgba(255, 255, 255, ${ray.alpha * rayFade})`);
+                            grad.addColorStop(0.5, `rgba(140, 225, 255, ${ray.alpha * 0.35 * rayFade})`);
+                            grad.addColorStop(1, 'rgba(100, 200, 255, 0)');
+                        }
+
+                        ctx.fillStyle = grad;
+                        ctx.beginPath();
+                        ctx.moveTo(cx, cy);
+                        ctx.arc(cx, cy, rayLen, currentAngle - ray.spread, currentAngle + ray.spread);
+                        ctx.closePath();
+                        ctx.fill();
+                    });
+                    ctx.restore();
+
+                    // 5. Expanding Shockwave Rings
+                    shockwaves.forEach(sw => {
+                        sw.radius += (sw.maxRadius - sw.radius) * 0.14;
+                        sw.alpha *= 0.91;
+                        if (sw.alpha > 0.01) {
+                            ctx.save();
+                            ctx.globalCompositeOperation = 'lighter';
+                            ctx.strokeStyle = `rgba(255, 240, 190, ${sw.alpha})`;
+                            ctx.lineWidth = sw.width * sw.alpha;
+                            ctx.beginPath();
+                            ctx.arc(cx, cy, sw.radius, 0, Math.PI * 2);
+                            ctx.stroke();
+                            ctx.restore();
+                        }
+                    });
+
+                    // 6. Glowing Reality Cracks etched across the screen
+                    ctx.save();
+                    ctx.lineCap = 'round';
+                    ctx.lineJoin = 'round';
+
+                    cracks.forEach(crack => {
+                        const localT = Math.max(0, burstTime - crack.delay);
+                        if (localT <= 0) return;
+
+                        // Cracks propagate outward rapidly in 0.14s
+                        const drawRatio = Math.min(1, localT / 0.14);
+                        const maxIdx = Math.floor(crack.points.length * drawRatio);
+                        if (maxIdx < 2) return;
+
+                        // Outer energy glow inside the crack
+                        const crackGlowAlpha = Math.max(0.32, 1 - burstTime * 0.25);
+                        ctx.shadowColor = 'rgba(255, 210, 90, 0.95)';
+                        ctx.shadowBlur = 14;
+                        ctx.strokeStyle = `rgba(255, 245, 215, ${crackGlowAlpha})`;
+                        ctx.lineWidth = crack.thickness;
+
+                        ctx.beginPath();
+                        ctx.moveTo(crack.points[0].x, crack.points[0].y);
+                        for (let i = 1; i < maxIdx; i++) {
+                            ctx.lineTo(crack.points[i].x, crack.points[i].y);
+                        }
+                        ctx.stroke();
+
+                        // Razor-sharp white-hot core line inside primary cracks
+                        if (crack.depth === 0) {
+                            ctx.shadowBlur = 0;
+                            ctx.strokeStyle = `rgba(255, 255, 255, ${Math.min(1, crackGlowAlpha * 1.2)})`;
+                            ctx.lineWidth = crack.thickness * 0.42;
+                            ctx.stroke();
+                        }
+                    });
+                    ctx.restore();
+
+                    // 7. Burst Particles & Glass Shards
+                    ctx.save();
+                    ctx.globalCompositeOperation = 'lighter';
+                    particles.forEach(p => {
+                        p.x += p.vx;
+                        p.y += p.vy;
+                        p.vx *= p.drag;
+                        p.vy *= p.drag;
+                        p.vy += 0.03; // Subtle gravity drift
+                        p.rotation += p.vRot;
+                        p.alpha -= p.decay;
+
+                        if (p.alpha > 0) {
+                            ctx.save();
+                            ctx.translate(p.x, p.y);
+                            ctx.rotate(p.rotation);
+                            ctx.globalAlpha = Math.max(0, p.alpha);
+                            ctx.fillStyle = p.color;
+
+                            if (p.isShard) {
+                                // Sharp triangular crystal/glass shard
+                                ctx.beginPath();
+                                ctx.moveTo(0, -p.size);
+                                ctx.lineTo(p.size * 0.7, p.size * 0.8);
+                                ctx.lineTo(-p.size * 0.6, p.size * 0.5);
+                                ctx.closePath();
+                                ctx.fill();
+                            } else {
+                                // Glowing spark orb
+                                ctx.beginPath();
+                                ctx.arc(0, 0, p.size, 0, Math.PI * 2);
+                                ctx.fill();
+                            }
+                            ctx.restore();
+                        }
+                    });
+                    ctx.restore();
+
+                    // 8. Dramatic Typography Reveal in the Center
+                    if (burstTime > 0.12 && revealContainer.style.opacity !== '1') {
+                        revealContainer.style.opacity = '1';
+                        revealContainer.style.transform = 'scale(1)';
+
+                        // Animate "YOU HAVE FOUND:"
+                        subText.style.transition = 'opacity 0.55s ease-out, transform 0.55s cubic-bezier(0.16, 1, 0.3, 1)';
+                        subText.style.opacity = '1';
+                        subText.style.transform = 'translateY(0)';
+
+                        // Slam in "THE CHEAT TOKEN" with chromatic aberration snap
+                        setTimeout(() => {
+                            mainText.style.opacity = '1';
+                            mainText.classList.add('chromatic-hit');
+                            setTimeout(() => {
+                                mainText.classList.remove('chromatic-hit');
+                                mainText.style.transform = 'scale(1)';
+                                mainText.classList.add('settled-glow');
+                            }, 460);
+                        }, 160);
+                    }
+                }
+
+                requestAnimationFrame(animate);
+            }
+
+            /**
+             * Trigger Sequence on 'F' Keydown
+             */
+            function triggerSequence() {
+                if (hasTriggered) return;
+                hasTriggered = true;
+
+                generateCracks();
+                generateRays();
+                requestAnimationFrame(animate);
+            }
+
+            window.addEventListener('keydown', (e) => {
+                if (e.key === 'f' || e.key === 'F') {
+                    triggerSequence();
+                }
+            });
+        })();
+    </script>
+</body>
+</html>

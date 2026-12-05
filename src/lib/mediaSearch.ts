@@ -426,8 +426,7 @@ function normalizeKlipyItems(items: KlipyApiGif[]): GifSearchItem[] {
   return out;
 }
 
-const DEFAULT_PUBLIC_KLIPY_KEY =
-  '72tAOVTNmdalf8wTDPnAkevGIKYDJnGGxY5jmqXHWRnNo6aMNbEYb9ep86fWf62R';
+const DEFAULT_PUBLIC_KLIPY_KEY = '';
 
 function readClientKlipyKey(): string {
   const viteVal = (import.meta.env.VITE_KLIPY_API_KEY || '').trim();

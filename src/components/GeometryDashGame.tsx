@@ -170,6 +170,7 @@ interface GeometryDashGameProps {
     runId: string,
     meta?: { won?: boolean; coins?: number },
   ) => Promise<RecordMinigameRunResult | null>;
+  onEarlyDeathRoll?: () => void;
 }
 
 const CANVAS_W = 1138;
@@ -530,6 +531,7 @@ export function GeometryDashGame({
   clears,
   muted,
   onRunComplete,
+  onEarlyDeathRoll,
 }: GeometryDashGameProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [phase, setPhase] = useState<GamePhase>('TITLE_MENU');
@@ -563,6 +565,7 @@ export function GeometryDashGame({
   const presetRef = useRef<IconColorPreset>(ICON_PRESETS[0]);
   const showHitboxesRef = useRef(showHitboxes);
   const onRunCompleteRef = useRef(onRunComplete);
+  const onEarlyDeathRollRef = useRef(onEarlyDeathRoll);
   const localBestRef = useRef(localBestPercent);
 
   mutedRef.current = muted;
@@ -570,6 +573,7 @@ export function GeometryDashGame({
     ICON_PRESETS.find((p) => p.id === presetId) ?? ICON_PRESETS[0];
   showHitboxesRef.current = showHitboxes;
   onRunCompleteRef.current = onRunComplete;
+  onEarlyDeathRollRef.current = onEarlyDeathRoll;
   localBestRef.current = localBestPercent;
 
   // Audio refs
@@ -1595,6 +1599,9 @@ export function GeometryDashGame({
           won: false,
           coins: coinsNum,
         });
+      } else if (!s.runSubmitted) {
+        s.runSubmitted = true;
+        onEarlyDeathRollRef.current?.();
       }
     };
 

@@ -5070,6 +5070,7 @@ export function AppShellPage({
             dailyStreak={dailyRewardStatus.effectiveStreak}
             onUserUpdated={(updated) => onUserUpdated?.(updated)}
             onOpenMyAccessories={() => onOpenSettings('profile-accessories')}
+            onOpenCheatMenu={() => onOpenSettings('admin-cheat-menu')}
             onInspectProfile={(pid) => setSelectedMemberId(pid)}
             onOpenMobileNav={() => setMobilePanel('browse')}
           />

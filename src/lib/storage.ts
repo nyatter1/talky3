@@ -153,6 +153,14 @@ export interface UserProfile {
   staffRankId?: string | null;
   isBot?: boolean;
   botOwnerId?: string | null;
+  cheatTokens?: number;
+  cheatTokenUnlockedAt?: number | null;
+  cheatTokenExpiresAt?: number | null;
+  cheatTokenCheatedShards?: number;
+  cheatTokenDailyDate?: string | null;
+  cheatTokenDailyUsed?: number;
+  cheatTokenLastClawbackAmount?: number;
+  cheatTokenLastClawbackAt?: number | null;
   createdAt?: number;
   updatedAt?: number;
 }
@@ -503,6 +511,44 @@ export function normalizeUserProfile(raw: Partial<UserProfile> & { id: string })
     botOwnerId:
       typeof raw.botOwnerId === 'string' && raw.botOwnerId.trim()
         ? raw.botOwnerId.trim()
+        : null,
+    cheatTokens:
+      typeof raw.cheatTokens === 'number' && Number.isFinite(raw.cheatTokens)
+        ? Math.max(0, Math.floor(raw.cheatTokens))
+        : 0,
+    cheatTokenUnlockedAt:
+      typeof raw.cheatTokenUnlockedAt === 'number' &&
+      Number.isFinite(raw.cheatTokenUnlockedAt)
+        ? raw.cheatTokenUnlockedAt
+        : null,
+    cheatTokenExpiresAt:
+      typeof raw.cheatTokenExpiresAt === 'number' &&
+      Number.isFinite(raw.cheatTokenExpiresAt)
+        ? raw.cheatTokenExpiresAt
+        : null,
+    cheatTokenCheatedShards:
+      typeof raw.cheatTokenCheatedShards === 'number' &&
+      Number.isFinite(raw.cheatTokenCheatedShards)
+        ? Math.max(0, Math.floor(raw.cheatTokenCheatedShards))
+        : 0,
+    cheatTokenDailyDate:
+      typeof raw.cheatTokenDailyDate === 'string' && raw.cheatTokenDailyDate.trim()
+        ? raw.cheatTokenDailyDate.trim()
+        : null,
+    cheatTokenDailyUsed:
+      typeof raw.cheatTokenDailyUsed === 'number' &&
+      Number.isFinite(raw.cheatTokenDailyUsed)
+        ? Math.max(0, Math.floor(raw.cheatTokenDailyUsed))
+        : 0,
+    cheatTokenLastClawbackAmount:
+      typeof raw.cheatTokenLastClawbackAmount === 'number' &&
+      Number.isFinite(raw.cheatTokenLastClawbackAmount)
+        ? Math.max(0, Math.floor(raw.cheatTokenLastClawbackAmount))
+        : 0,
+    cheatTokenLastClawbackAt:
+      typeof raw.cheatTokenLastClawbackAt === 'number' &&
+      Number.isFinite(raw.cheatTokenLastClawbackAt)
+        ? raw.cheatTokenLastClawbackAt
         : null,
     ...(typeof raw.createdAt === 'number' && Number.isFinite(raw.createdAt)
       ? { createdAt: raw.createdAt }
@@ -1005,6 +1051,14 @@ export async function createAccount(params: {
       profileLayoutMode: 'new',
       customProfileLayout: null,
       privacy: { ...DEFAULT_PRIVACY_SETTINGS },
+      cheatTokens: 0,
+      cheatTokenUnlockedAt: null,
+      cheatTokenExpiresAt: null,
+      cheatTokenCheatedShards: 0,
+      cheatTokenDailyDate: null,
+      cheatTokenDailyUsed: 0,
+      cheatTokenLastClawbackAmount: 0,
+      cheatTokenLastClawbackAt: null,
       createdAt: now,
       updatedAt: now,
     };
@@ -1276,6 +1330,30 @@ export async function updateUserProfile(
       verified: Boolean(previousUser.verified),
       verifiedAt: previousUser.verifiedAt ?? null,
       staffRankId: previousUser.staffRankId ?? null,
+      cheatTokens:
+        typeof previousUser.cheatTokens === 'number' &&
+        Number.isFinite(previousUser.cheatTokens)
+          ? Math.max(0, Math.floor(previousUser.cheatTokens))
+          : 0,
+      cheatTokenUnlockedAt: previousUser.cheatTokenUnlockedAt ?? null,
+      cheatTokenExpiresAt: previousUser.cheatTokenExpiresAt ?? null,
+      cheatTokenCheatedShards:
+        typeof previousUser.cheatTokenCheatedShards === 'number' &&
+        Number.isFinite(previousUser.cheatTokenCheatedShards)
+          ? Math.max(0, Math.floor(previousUser.cheatTokenCheatedShards))
+          : 0,
+      cheatTokenDailyDate: previousUser.cheatTokenDailyDate ?? null,
+      cheatTokenDailyUsed:
+        typeof previousUser.cheatTokenDailyUsed === 'number' &&
+        Number.isFinite(previousUser.cheatTokenDailyUsed)
+          ? Math.max(0, Math.floor(previousUser.cheatTokenDailyUsed))
+          : 0,
+      cheatTokenLastClawbackAmount:
+        typeof previousUser.cheatTokenLastClawbackAmount === 'number' &&
+        Number.isFinite(previousUser.cheatTokenLastClawbackAmount)
+          ? Math.max(0, Math.floor(previousUser.cheatTokenLastClawbackAmount))
+          : 0,
+      cheatTokenLastClawbackAt: previousUser.cheatTokenLastClawbackAt ?? null,
       updatedAt: now,
     };
     if (typeof finalUser.createdAt !== 'number' || !Number.isFinite(finalUser.createdAt)) {

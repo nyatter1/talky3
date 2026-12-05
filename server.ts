@@ -644,16 +644,7 @@ async function startServer() {
   });
 
   app.get('/api/health', (_req, res) => {
-    const firebaseConfigured = Boolean(
-      (process.env.VITE_FIREBASE_API_KEY || process.env.FIREBASE_API_KEY || '').trim() &&
-        (
-          process.env.VITE_FIREBASE_DATABASE_URL ||
-          process.env.FIREBASE_DATABASE_URL ||
-          process.env.VITE_FIREBASE_PROJECT_ID ||
-          process.env.FIREBASE_PROJECT_ID ||
-          ''
-        ).trim(),
-    );
+    const firebaseConfigured = Boolean(configuredRtdbBaseUrl);
     res.json({
       ok: true,
       firebaseConfigured,
@@ -816,7 +807,7 @@ async function startServer() {
     const apiKey = (
       process.env.KLIPY_API_KEY ||
       process.env.VITE_KLIPY_API_KEY ||
-      '72tAOVTNmdalf8wTDPnAkevGIKYDJnGGxY5jmqXHWRnNo6aMNbEYb9ep86fWf62R'
+      ''
     ).trim();
 
     if (!apiKey) {
@@ -864,7 +855,7 @@ async function startServer() {
     const apiKey = (
       process.env.KLIPY_API_KEY ||
       process.env.VITE_KLIPY_API_KEY ||
-      '72tAOVTNmdalf8wTDPnAkevGIKYDJnGGxY5jmqXHWRnNo6aMNbEYb9ep86fWf62R'
+      ''
     ).trim();
     if (!apiKey) {
       res.status(503).json({

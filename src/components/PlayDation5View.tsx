@@ -8,6 +8,7 @@ import {
   Play,
   Power,
   RotateCcw,
+  Sparkles,
   Volume2,
   VolumeX,
 } from 'lucide-react';
@@ -45,6 +46,8 @@ import { WordleGame } from './WordleGame';
 import { StopTimerGame } from './StopTimerGame';
 import { MinecraftWordleGame } from './MinecraftWordleGame';
 import { BackroomsPsxGame } from './BackroomsPsxGame';
+import { CheatTokenUnlockOverlay } from './CheatTokenUnlockOverlay';
+import { useCheatTokenUnlock } from '../lib/useCheatTokenTrigger';
 
 type Ps5Phase =
   | 'BOOT_LOGO'
@@ -69,6 +72,7 @@ interface PlayDation5ViewProps {
   user: UserProfile;
   onUserUpdated: (updated: UserProfile) => void;
   onOpenStore?: () => void;
+  onOpenCheatMenu?: () => void;
   initialFullscreen?: boolean;
   launchNonce?: number;
   onExitConsole?: () => void;
@@ -742,6 +746,7 @@ export function PlayDation5View({
   user,
   onUserUpdated,
   onOpenStore,
+  onOpenCheatMenu,
   initialFullscreen = false,
   launchNonce = 0,
   onExitConsole,
@@ -777,11 +782,27 @@ export function PlayDation5View({
     typeof user.stars === 'number' && Number.isFinite(user.stars)
       ? Math.max(0, Math.floor(user.stars))
       : DEFAULT_STARTING_STARS;
+  const userCheatTokens =
+    typeof user.cheatTokens === 'number' && Number.isFinite(user.cheatTokens)
+      ? Math.max(0, Math.floor(user.cheatTokens))
+      : 0;
 
   const selectedGame = useMemo(
     () => PLAYDATION_GAMES[selectedIdx] ?? PLAYDATION_GAMES[0],
     [selectedIdx],
   );
+
+  const {
+    overlayState: cheatOverlay,
+    triggerCheatTokenCinematic,
+    closeCheatTokenCinematic,
+    rollEarlyRoundDeath,
+  } = useCheatTokenUnlock({
+    user,
+    activeGame: selectedGame.id,
+    keyboardActive: phase === 'PLAYING_GAME',
+    onUserUpdated,
+  });
 
   useEffect(() => {
     return subscribeToUserMinigameStats(user.id, setStats);
@@ -1239,6 +1260,9 @@ export function PlayDation5View({
 
       if (res.ok && res.user) {
         onUserUpdated(res.user);
+        if (res.cheatTokenAwarded) {
+          triggerCheatTokenCinematic(res.user.cheatTokens ?? 1);
+        }
         const xpNote = res.xpEarned ? ` · +${res.xpEarned} XP` : '';
         const lvlNote = res.leveledUp ? ` · Level Up! Lv ${res.newLevel}` : '';
         if (game === 'backrooms' && res.starsEarned > 0) {
@@ -1263,7 +1287,7 @@ export function PlayDation5View({
 
       return res;
     },
-    [onUserUpdated, user],
+    [onUserUpdated, triggerCheatTokenCinematic, user],
   );
 
   const handleFlappyRevive = useCallback(async () => {
@@ -2194,6 +2218,33 @@ export function PlayDation5View({
               </div>
 
               <div className="flex items-center gap-2 shrink-0">
+                {userCheatTokens > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (!onOpenCheatMenu) return;
+                      if (typeof document !== 'undefined' && document.fullscreenElement) {
+                        void document.exitFullscreen?.().catch(() => {});
+                      }
+                      setExpandedFullscreen(false);
+                      onOpenCheatMenu();
+                    }}
+                    title={
+                      onOpenCheatMenu
+                        ? 'Cheat Token — Open Cheat Menu'
+                        : 'Cheat Token'
+                    }
+                    className={`h-8 px-2.5 rounded-full bg-amber-500/15 border border-amber-400/35 inline-flex items-center gap-1.5 text-xs font-bold text-amber-200 tabular-nums ${
+                      onOpenCheatMenu
+                        ? 'hover:bg-amber-500/25 cursor-pointer transition-colors'
+                        : ''
+                    }`}
+                  >
+                    <Sparkles className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+                    <span>×{userCheatTokens.toLocaleString()}</span>
+                  </button>
+                )}
+
                 <span className="h-8 px-2.5 rounded-full bg-white/[0.06] border border-white/10 inline-flex items-center gap-1.5 text-xs font-semibold text-amber-200 tabular-nums">
                   <img
                     src="/stars.png"
@@ -2276,6 +2327,7 @@ export function PlayDation5View({
                     onRunComplete={(score, runId, meta) =>
                       handleRunComplete('geometrydash', score, runId, meta)
                     }
+                    onEarlyDeathRoll={rollEarlyRoundDeath}
                   />
                 ) : selectedGame.id === 'basketball' ? (
                   <BasketballGame
@@ -2396,6 +2448,13 @@ export function PlayDation5View({
           </div>
         )}
       </div>
+
+      <CheatTokenUnlockOverlay
+        open={cheatOverlay.open}
+        totalTokens={cheatOverlay.totalTokens}
+        muted={muted}
+        onComplete={closeCheatTokenCinematic}
+      />
     </div>
   );
 }

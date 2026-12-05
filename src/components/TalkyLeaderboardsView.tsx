@@ -55,6 +55,7 @@ function getMinigameMetric(
   unitLabel: string;
   secondaryLabel: string;
   ascending?: boolean;
+  secondarySort?: number;
 } {
   switch (game) {
     case 'geometrydash':
@@ -62,6 +63,7 @@ function getMinigameMetric(
         primary: stats.gdBestPercent,
         unitLabel: '%',
         secondaryLabel: `${stats.gdClears} clear${stats.gdClears === 1 ? '' : 's'} · ${stats.gdBestCoins}/3 coins · ${stats.gdStarsEarned} ⭐`,
+        secondarySort: stats.gdClears * 10 + stats.gdBestCoins,
       };
     case 'pacman':
       return {
@@ -122,6 +124,7 @@ function getMinigameMetric(
         primary: stats.stopTimerBestScore,
         unitLabel: 'acc',
         secondaryLabel: `${stats.stopTimerExactHits} exact · ${stats.stopTimerRuns} run${stats.stopTimerRuns === 1 ? '' : 's'} · ${stats.stopTimerStarsEarned} ⭐`,
+        secondarySort: stats.stopTimerExactHits,
       };
     case 'mcwordle':
       return {
@@ -141,6 +144,7 @@ function getMinigameMetric(
         unitLabel: 'sec best',
         secondaryLabel: `${stats.minesweeperWins} win${stats.minesweeperWins === 1 ? '' : 's'} · ${stats.minesweeperStarsEarned} ⭐`,
         ascending: true,
+        secondarySort: stats.minesweeperWins,
       };
   }
 }
@@ -271,6 +275,9 @@ export function TalkyLeaderboardsView({
       } else if (b.metric.primary !== a.metric.primary) {
         return b.metric.primary - a.metric.primary;
       }
+      const secA = a.metric.secondarySort ?? 0;
+      const secB = b.metric.secondarySort ?? 0;
+      if (secB !== secA) return secB - secA;
       return a.member.username.localeCompare(b.member.username);
     });
 

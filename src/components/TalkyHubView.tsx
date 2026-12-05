@@ -50,6 +50,7 @@ interface TalkyHubViewProps {
   dailyStreak?: number;
   onUserUpdated: (updated: UserProfile) => void;
   onOpenMyAccessories: () => void;
+  onOpenCheatMenu?: () => void;
   onInspectProfile: (userId: string) => void;
   onOpenMobileNav: () => void;
 }
@@ -69,6 +70,7 @@ export function TalkyHubView({
   dailyStreak = 0,
   onUserUpdated,
   onOpenMyAccessories,
+  onOpenCheatMenu,
   onInspectProfile,
   onOpenMobileNav,
 }: TalkyHubViewProps) {
@@ -725,6 +727,7 @@ export function TalkyHubView({
               user={user}
               onUserUpdated={onUserUpdated}
               onOpenStore={() => onChangeSection('store')}
+              onOpenCheatMenu={onOpenCheatMenu}
               initialFullscreen={pd5InitialFullscreen}
               launchNonce={pd5LaunchNonce}
               onExitConsole={() => onChangeSection('menu')}

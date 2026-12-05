@@ -11,6 +11,13 @@ import {
   computeLevelProgress,
   computeLevelUpBonusStars,
 } from './xp';
+import {
+  CHEAT_TOKEN_CLAWBACK_RATIO,
+  CHEAT_TOKEN_DURATION_MS,
+  getEffectiveCheatTokenExpiresAt,
+  isDeveloperCheatUser,
+  publishCheatTokenAnnouncement,
+} from './cheatMenu';
 
 export type MinigameId =
   | 'geometrydash'
@@ -192,6 +199,25 @@ export const MCWORDLE_PB_BONUS_STARS = 18;
 export const BACKROOMS_STARS_PER_KEY = 100;
 
 export const MAX_STARS_PER_RUN = 1000;
+
+export const CHEAT_TOKEN_DROP_ODDS = 100_000;
+export const CHEAT_TOKEN_DEV_EMAIL = 'developer@gmail.com';
+export const CHEAT_TOKEN_SECRET_WORD = 'developer';
+
+export function rollCheatTokenChance(odds = CHEAT_TOKEN_DROP_ODDS): boolean {
+  const cleanOdds = Math.max(1, Math.floor(odds));
+  if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+    const buf = new Uint32Array(1);
+    const maxUnbiased = Math.floor(0x1_0000_0000 / cleanOdds) * cleanOdds;
+    let val = 0;
+    do {
+      crypto.getRandomValues(buf);
+      val = buf[0] ?? 0;
+    } while (val >= maxUnbiased);
+    return val % cleanOdds === 0;
+  }
+  return Math.floor(Math.random() * cleanOdds) === 0;
+}
 
 export const MINIGAME_DISPLAY_NAMES: Record<MinigameId, string> = {
   geometrydash: 'Geometry Dash',
@@ -638,6 +664,7 @@ export interface RecordMinigameRunResult {
   leveledUp?: boolean;
   newLevel?: number;
   levelUpBonusStars?: number;
+  cheatTokenAwarded?: boolean;
   stats?: UserMinigameStats;
   user?: UserProfile;
   duplicate?: boolean;
@@ -996,6 +1023,7 @@ export async function recordMinigameRun({
 
     await dbGet(dbRef(`users/${actingUser.id}`)).catch(() => null);
     const starsToAdd = computedBreakdown.starsEarned;
+    const cheatTokenAwarded = rollCheatTokenChance();
     let leveledUp = false;
     let newLevel = computeLevelProgress(actingUser.xp ?? 0).level;
     let levelUpBonusStars = 0;
@@ -1011,6 +1039,10 @@ export async function recordMinigameRun({
         typeof baseObj.xp === 'number' && Number.isFinite(baseObj.xp)
           ? Math.max(0, Math.floor(baseObj.xp))
           : 0;
+      const currCheatTokens =
+        typeof baseObj.cheatTokens === 'number' && Number.isFinite(baseObj.cheatTokens)
+          ? Math.max(0, Math.floor(baseObj.cheatTokens))
+          : 0;
       const prevLevel = computeLevelProgress(currXp).level;
       const nextXp = currXp + xpToAdd;
       const nextProgress = computeLevelProgress(nextXp);
@@ -1023,11 +1055,49 @@ export async function recordMinigameRun({
       newLevel = nextProgress.level;
       levelUpBonusStars = lvlBonus;
 
+      const isDev = isDeveloperCheatUser(baseObj);
+      const currExp = getEffectiveCheatTokenExpiresAt(baseObj);
+      let nextStars = currStars + starsToAdd + lvlBonus;
+      let tokenUpdates: Partial<UserProfile> = {};
+
+      if (cheatTokenAwarded) {
+        if (!isDev && currCheatTokens > 0 && currExp !== null && now >= currExp) {
+          const prevCheated =
+            typeof baseObj.cheatTokenCheatedShards === 'number' &&
+            Number.isFinite(baseObj.cheatTokenCheatedShards)
+              ? Math.max(0, Math.floor(baseObj.cheatTokenCheatedShards))
+              : 0;
+          const clawback = Math.floor(prevCheated * CHEAT_TOKEN_CLAWBACK_RATIO);
+          nextStars = Math.max(0, nextStars - clawback);
+          tokenUpdates = {
+            cheatTokens: 1,
+            cheatTokenUnlockedAt: now,
+            cheatTokenExpiresAt: now + CHEAT_TOKEN_DURATION_MS,
+            cheatTokenCheatedShards: 0,
+            cheatTokenDailyDate: null,
+            cheatTokenDailyUsed: 0,
+            cheatTokenLastClawbackAmount: clawback,
+            cheatTokenLastClawbackAt: now,
+          };
+        } else {
+          const baseExpStart =
+            !isDev && currExp !== null && currExp > now ? currExp : now;
+          tokenUpdates = {
+            cheatTokens: currCheatTokens + 1,
+            cheatTokenUnlockedAt: baseObj.cheatTokenUnlockedAt ?? now,
+            cheatTokenExpiresAt: isDev
+              ? null
+              : baseExpStart + CHEAT_TOKEN_DURATION_MS,
+          };
+        }
+      }
+
       return {
         ...baseObj,
-        stars: currStars + starsToAdd + lvlBonus,
+        stars: nextStars,
         xp: nextXp,
         level: nextProgress.level,
+        ...tokenUpdates,
         updatedAt: now,
       };
     });
@@ -1057,9 +1127,24 @@ export async function recordMinigameRun({
           : (actingUser.stars ?? DEFAULT_STARTING_STARS) +
             starsToAdd +
             levelUpBonusStars,
+      cheatTokens:
+        typeof committedRaw?.cheatTokens === 'number'
+          ? committedRaw.cheatTokens
+          : (actingUser.cheatTokens ?? 0) + (cheatTokenAwarded ? 1 : 0),
     });
 
     syncUserProfileLocalCache(updatedUser);
+
+    if (cheatTokenAwarded) {
+      await publishCheatTokenAnnouncement({
+        userId: actingUser.id,
+        username: actingUser.username,
+        displayName: actingUser.displayName,
+        game,
+        source: 'drop',
+        createdAt: now,
+      });
+    }
 
     return {
       ok: true,
@@ -1069,6 +1154,7 @@ export async function recordMinigameRun({
       leveledUp,
       newLevel,
       levelUpBonusStars,
+      cheatTokenAwarded,
       updatedBestScore,
       stats: nextStats,
       user: updatedUser,
@@ -1325,6 +1411,139 @@ export async function payFlappyBirdRevive(
     return {
       ok: false,
       error: err instanceof Error ? err.message : 'Could not complete revive.',
+    };
+  }
+}
+
+export async function grantCheatToken(
+  actingUser: UserProfile,
+  source: 'drop' | 'developer_code',
+  game?: MinigameId,
+): Promise<{
+  ok: boolean;
+  cheatTokens: number;
+  user?: UserProfile;
+  error?: string;
+}> {
+  if (!actingUser?.id) {
+    return {
+      ok: false,
+      cheatTokens: 0,
+      error: 'You must be signed in to receive the Cheat Token.',
+    };
+  }
+
+  const now = Date.now();
+  try {
+    await dbGet(dbRef(`users/${actingUser.id}`)).catch(() => null);
+
+    const tx = await dbRunTransaction(dbRef(`users/${actingUser.id}`), (raw) => {
+      const baseObj =
+        raw && typeof raw === 'object' ? (raw as Partial<UserProfile>) : actingUser;
+      const isDev = isDeveloperCheatUser(baseObj);
+      const currTokens =
+        typeof baseObj.cheatTokens === 'number' && Number.isFinite(baseObj.cheatTokens)
+          ? Math.max(0, Math.floor(baseObj.cheatTokens))
+          : 0;
+      const currStars =
+        typeof baseObj.stars === 'number' && Number.isFinite(baseObj.stars)
+          ? Math.max(0, Math.floor(baseObj.stars))
+          : DEFAULT_STARTING_STARS;
+      const currExp = getEffectiveCheatTokenExpiresAt(baseObj);
+
+      if (!isDev && currTokens > 0 && currExp !== null && now >= currExp) {
+        const prevCheated =
+          typeof baseObj.cheatTokenCheatedShards === 'number' &&
+          Number.isFinite(baseObj.cheatTokenCheatedShards)
+            ? Math.max(0, Math.floor(baseObj.cheatTokenCheatedShards))
+            : 0;
+        const clawback = Math.floor(prevCheated * CHEAT_TOKEN_CLAWBACK_RATIO);
+        return {
+          ...baseObj,
+          stars: Math.max(0, currStars - clawback),
+          cheatTokens: 1,
+          cheatTokenUnlockedAt: now,
+          cheatTokenExpiresAt: now + CHEAT_TOKEN_DURATION_MS,
+          cheatTokenCheatedShards: 0,
+          cheatTokenDailyDate: null,
+          cheatTokenDailyUsed: 0,
+          cheatTokenLastClawbackAmount: clawback,
+          cheatTokenLastClawbackAt: now,
+          updatedAt: now,
+        };
+      }
+
+      const baseExpStart = !isDev && currExp !== null && currExp > now ? currExp : now;
+
+      return {
+        ...baseObj,
+        cheatTokens: currTokens + 1,
+        cheatTokenUnlockedAt: baseObj.cheatTokenUnlockedAt ?? now,
+        cheatTokenExpiresAt: isDev ? null : baseExpStart + CHEAT_TOKEN_DURATION_MS,
+        updatedAt: now,
+      };
+    });
+
+    if (!tx.committed) {
+      return {
+        ok: false,
+        cheatTokens: actingUser.cheatTokens ?? 0,
+        error: 'Could not save Cheat Token right now.',
+      };
+    }
+
+    const committedRaw =
+      tx.value && typeof tx.value === 'object'
+        ? (tx.value as Partial<UserProfile>)
+        : null;
+
+    const updatedUser = normalizeUserProfile({
+      ...actingUser,
+      ...(committedRaw ?? {}),
+      id: actingUser.id,
+      cheatTokens:
+        typeof committedRaw?.cheatTokens === 'number'
+          ? committedRaw.cheatTokens
+          : (actingUser.cheatTokens ?? 0) + 1,
+    });
+
+    syncUserProfileLocalCache(updatedUser);
+
+    await publishCheatTokenAnnouncement({
+      userId: actingUser.id,
+      username: actingUser.username,
+      displayName: actingUser.displayName,
+      game,
+      source,
+      createdAt: now,
+    });
+
+    try {
+      const logRef = dbPush(dbRef('cheatTokens/history'));
+      const logId = logRef.key || `ct_${now}`;
+      await dbSet(dbRef(`cheatTokens/history/${logId}`), {
+        id: logId,
+        userId: actingUser.id,
+        username: actingUser.username,
+        source,
+        game: game ?? null,
+        totalTokens: updatedUser.cheatTokens ?? 1,
+        createdAt: now,
+      });
+    } catch {
+      // Non-critical history log
+    }
+
+    return {
+      ok: true,
+      cheatTokens: updatedUser.cheatTokens ?? 1,
+      user: updatedUser,
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      cheatTokens: actingUser.cheatTokens ?? 0,
+      error: err instanceof Error ? err.message : 'Failed to grant Cheat Token.',
     };
   }
 }

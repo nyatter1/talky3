@@ -10,6 +10,8 @@ import { HeroTitle } from './components/HeroTitle';
 import type { AuthMode } from './components/DiscordAuthPage';
 import { SnowfallOverlay } from './components/SnowfallOverlay';
 import { OfflineIndicator } from './components/PWAInstallModal';
+import { GlobalCheatTokenBanner } from './components/GlobalCheatTokenBanner';
+import { settleExpiredCheatTokenIfNeeded } from './lib/cheatMenu';
 
 import type { ServerSettingsTab } from './components/ServerSettingsPage';
 import type { SettingsTab } from './components/SettingsPage';
@@ -173,6 +175,12 @@ export default function App() {
         return incoming;
       });
       setSavedAccounts(getSavedAccounts());
+
+      void settleExpiredCheatTokenIfNeeded(incoming).then((res) => {
+        if (!active || !res.settled) return;
+        setCurrentUser(res.user);
+        setSavedAccounts(getSavedAccounts());
+      });
     };
 
     fetchUserById(sessionId)
@@ -200,6 +208,16 @@ export default function App() {
         applyLiveUser(liveUser);
       }
     });
+
+    const cheatExpiryCheckTimer = window.setInterval(() => {
+      const latest = devUserRef.current;
+      if (!latest || latest.id !== sessionId) return;
+      void settleExpiredCheatTokenIfNeeded(latest).then((res) => {
+        if (!active || !res.settled) return;
+        setCurrentUser(res.user);
+        setSavedAccounts(getSavedAccounts());
+      });
+    }, 60_000);
 
     ensureDefaultServerAndMembership(sessionId).catch((err) => {
       console.warn('[Server] Failed to sync Talky HQ membership:', err);
@@ -233,6 +251,7 @@ export default function App() {
 
     return () => {
       active = false;
+      window.clearInterval(cheatExpiryCheckTimer);
       unsubUser();
       unsubServers();
       unsubPresence();
@@ -731,6 +750,7 @@ export default function App() {
           </main>
         )}
 
+        {currentUser && <GlobalCheatTokenBanner />}
         <OfflineIndicator />
       </div>
     </MotionConfig>
