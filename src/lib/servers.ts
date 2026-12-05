@@ -28,6 +28,7 @@ import {
   canAssignSpecificRole,
   canKickMembers,
   canManageAutoMod,
+  canManageBots,
   canManageChannels,
   canManageEmojis,
   canManageOnboarding,
@@ -1025,6 +1026,7 @@ export async function syncAllUsersToServer(
 
   for (const uid of allUserIds) {
     if (!uid) continue;
+    if (usersObj[uid]?.isBot) continue;
     if (!existingMembers[uid]) {
       updates[`servers/${serverId}/members/${uid}`] = {
         userId: uid,
@@ -2040,10 +2042,14 @@ export async function kickServerMember(
   server: ServerProfile,
   targetMember: UserProfile,
 ): Promise<{ ok: boolean; error?: string }> {
-  if (isTalkyHqServer(server)) {
+  const isTargetBot = Boolean(targetMember.isBot);
+  if (isTalkyHqServer(server) && !(isTargetBot && isAdminUser(actingUser))) {
     return { ok: false, error: 'Members cannot be kicked from Talky HQ.' };
   }
-  if (!canKickMembers(actingUser, server)) {
+  const canKickTarget = isTargetBot
+    ? canKickMembers(actingUser, server) || canManageBots(actingUser, server)
+    : canKickMembers(actingUser, server);
+  if (!canKickTarget) {
     return { ok: false, error: 'You do not have permission to kick members.' };
   }
   if (targetMember.id === actingUser.id) {
@@ -2052,8 +2058,9 @@ export async function kickServerMember(
   const hasGlobalAuthority =
     isAdminUser(actingUser) || getUserGlobalHierarchyLevel(actingUser) > 0;
   if (
-    (!hasGlobalAuthority && checkIsOwner(targetMember, server)) ||
-    !canActOnMemberHierarchy(actingUser, server, targetMember.id, targetMember)
+    !isTargetBot &&
+    ((!hasGlobalAuthority && checkIsOwner(targetMember, server)) ||
+      !canActOnMemberHierarchy(actingUser, server, targetMember.id, targetMember))
   ) {
     return {
       ok: false,
@@ -2065,6 +2072,8 @@ export async function kickServerMember(
     await dbUpdate(dbRef(`servers/${server.id}`), {
       [`members/${targetMember.id}`]: null,
       [`memberRoles/${targetMember.id}`]: null,
+      [`memberNicknames/${targetMember.id}`]: null,
+      [`memberTimeouts/${targetMember.id}`]: null,
       updatedAt: Date.now(),
     });
     await recordAdminLog({

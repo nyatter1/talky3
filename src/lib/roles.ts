@@ -913,39 +913,91 @@ export function canActOnMemberHierarchy(
   return actorPos < targetPos;
 }
 
+export const STAFF_ROLE_PERMISSION_KEYS: (keyof ServerRolePermissions)[] = [
+  'administrator',
+  'manageServer',
+  'manageServerTheme',
+  'manageRoles',
+  'manageAutoMod',
+  'manageChannels',
+  'manageChannelLocks',
+  'createTempChannels',
+  'manageEmojis',
+  'manageBots',
+  'manageWebhooksAndIntegrations',
+  'manageMessages',
+  'pruneMessages',
+  'pinMessages',
+  'sendInLocked',
+  'assignRoles',
+  'kickMembers',
+  'banMembers',
+  'timeoutMembers',
+  'manageNicknames',
+  'manageOnboarding',
+  'viewAuditLogs',
+  'viewServerInsights',
+  'bypassAutoMod',
+  'bypassSlowmode',
+  'mentionEveryone',
+  'prioritySpeaker',
+  'muteVoiceMembers',
+  'deafenVoiceMembers',
+  'disconnectVoiceMembers',
+  'moveVoiceMembers',
+];
+
+export const RESERVED_STAFF_ROLE_NAMES = new Set([
+  'owner',
+  'co-owner',
+  'coowner',
+  'co owner',
+  'founder',
+  'admin',
+  'administrator',
+  'super admin',
+  'superadmin',
+  'staff',
+  'moderator',
+  'mod',
+  'sr mod',
+  'head mod',
+  'head admin',
+  'trial mod',
+  'helper',
+]);
+
+export function isReservedStaffRoleName(name: string | null | undefined): boolean {
+  if (!name) return false;
+  const clean = name.trim().toLowerCase().replace(/\s+/g, ' ');
+  return RESERVED_STAFF_ROLE_NAMES.has(clean);
+}
+
 /**
- * Roles containing moderation/admin privileges cannot be self-assigned via Onboarding.
+ * Roles containing moderation/admin privileges cannot be self-assigned via Onboarding or granted by Bots.
  */
 export function isPrivilegedStaffRole(role: ServerRole | null | undefined): boolean {
   if (!role) return false;
   const p = role.permissions;
-  return Boolean(
-    p.administrator ||
-      p.manageServer ||
-      p.manageServerTheme ||
-      p.manageRoles ||
-      p.manageAutoMod ||
-      p.manageChannels ||
-      p.manageChannelLocks ||
-      p.manageEmojis ||
-      p.manageBots ||
-      p.manageWebhooksAndIntegrations ||
-      p.manageMessages ||
-      p.pruneMessages ||
-      p.pinMessages ||
-      p.sendInLocked ||
-      p.assignRoles ||
-      p.kickMembers ||
-      p.banMembers ||
-      p.timeoutMembers ||
-      p.manageNicknames ||
-      p.manageOnboarding ||
-      p.viewAuditLogs ||
-      p.muteVoiceMembers ||
-      p.deafenVoiceMembers ||
-      p.disconnectVoiceMembers ||
-      p.moveVoiceMembers,
-  );
+  return STAFF_ROLE_PERMISSION_KEYS.some((key) => Boolean(p?.[key]));
+}
+
+export function isBotRestrictedStaffRole(role: ServerRole | null | undefined): boolean {
+  if (!role) return false;
+  return isPrivilegedStaffRole(role) || isReservedStaffRoleName(role.name);
+}
+
+export function sanitizeBotCreatedRolePermissions(
+  raw?: Partial<ServerRolePermissions> | null,
+): ServerRolePermissions {
+  const merged: ServerRolePermissions = {
+    ...DEFAULT_ROLE_PERMISSIONS,
+    ...(raw || {}),
+  };
+  for (const key of STAFF_ROLE_PERMISSION_KEYS) {
+    merged[key] = false;
+  }
+  return merged;
 }
 
 export function getUserServerPermissions(
@@ -1730,6 +1782,7 @@ export function canAccessServerSettings(
     p.manageRoles ||
     p.manageChannels ||
     p.manageEmojis ||
+    p.manageBots ||
     p.manageOnboarding ||
     p.manageAutoMod
   );

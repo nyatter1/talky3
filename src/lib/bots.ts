@@ -1,7 +1,6 @@
 import {
   dbGet,
   dbOnValue,
-  dbRemove,
   dbSet,
   dbUpdate,
   dbRef,
@@ -15,11 +14,14 @@ import {
   type UserProfile,
 } from './storage';
 import {
+  isLegacyUnownedTalkyHq,
   isServerOwner,
+  isTalkyHqServer,
   normalizeServerProfile,
   type ServerProfile,
 } from './servers';
-import { getUserServerPermissions } from './roles';
+import { canKickMembers, canManageBots } from './roles';
+import { isAdminUser } from './badges';
 import { removeMediaFromRegistryAndCloudinary } from './cloudinary';
 
 export function canInviteBotToServer(
@@ -27,9 +29,16 @@ export function canInviteBotToServer(
   server: ServerProfile | null | undefined,
 ): boolean {
   if (!user || !server || !server.id) return false;
-  if (isServerOwner(user, server)) return true;
-  const perms = getUserServerPermissions(user, server);
-  return Boolean(perms.administrator);
+  return isServerOwner(user, server);
+}
+
+export function canKickOrManageServerBot(
+  user: UserProfile | null | undefined,
+  server: ServerProfile | null | undefined,
+): boolean {
+  if (!user || !server || !server.id) return false;
+  if (isServerOwner(user, server) || isAdminUser(user)) return true;
+  return canManageBots(user, server) || canKickMembers(user, server);
 }
 
 function toSafeRtdbKey(value: string): string {
@@ -199,7 +208,7 @@ export async function createBotAccount(params: {
       if (!canInviteBotToServer(params.owner, srv)) {
         return {
           ok: false,
-          error: `You cannot invite a bot to "${srv.name}". You must be the server owner or have Administrator permission.`,
+          error: `You can only add bots to servers you own ("${srv.name}" is not owned by you).`,
         };
       }
 
@@ -303,7 +312,7 @@ export async function inviteBotToServer(params: {
     if (!canInviteBotToServer(params.owner, srv)) {
       return {
         ok: false,
-        error: `You cannot invite a bot to "${srv.name}". Only the server owner or a member with Administrator permission can invite bots.`,
+        error: `You can only add bots to servers you own ("${srv.name}" is not owned by you).`,
       };
     }
 
@@ -346,8 +355,9 @@ export async function removeBotFromServer(params: {
   serverId: string;
 }): Promise<{ ok: boolean; error?: string }> {
   const isBotOwner = Boolean(params.bot.isBot && params.bot.botOwnerId === params.owner.id);
+  const isPlatformAdmin = isAdminUser(params.owner);
   try {
-    if (!isBotOwner) {
+    if (!isBotOwner && !isPlatformAdmin) {
       const serverSnap = await dbGet(dbRef(`servers/${params.serverId}`));
       if (!serverSnap.exists()) {
         return { ok: false, error: 'Server not found.' };
@@ -356,14 +366,20 @@ export async function removeBotFromServer(params: {
         { ...(serverSnap.val() as Partial<ServerProfile>), id: params.serverId },
         params.serverId,
       );
-      if (!canInviteBotToServer(params.owner, srv)) {
+      if (!canKickOrManageServerBot(params.owner, srv)) {
         return {
           ok: false,
-          error: 'Only the bot owner or a server Administrator can remove this bot.',
+          error: 'Only the bot owner, a server moderator/manager, or Administrator can kick this bot.',
         };
       }
     }
-    await dbRemove(dbRef(`servers/${params.serverId}/members/${params.bot.id}`));
+    await dbUpdate(dbRef(`servers/${params.serverId}`), {
+      [`members/${params.bot.id}`]: null,
+      [`memberRoles/${params.bot.id}`]: null,
+      [`memberNicknames/${params.bot.id}`]: null,
+      [`memberTimeouts/${params.bot.id}`]: null,
+      updatedAt: Date.now(),
+    });
     return { ok: true };
   } catch (err) {
     return {
@@ -376,10 +392,12 @@ export async function removeBotFromServer(params: {
 export async function deleteBotAccount(params: {
   owner: UserProfile;
   bot: UserProfile;
-  servers: ServerProfile[];
+  servers?: ServerProfile[];
 }): Promise<{ ok: boolean; error?: string }> {
-  if (!params.bot.isBot || params.bot.botOwnerId !== params.owner.id) {
-    return { ok: false, error: 'You do not own this bot.' };
+  const isBotOwner = Boolean(params.bot.isBot && params.bot.botOwnerId === params.owner.id);
+  const isPlatformAdmin = isAdminUser(params.owner);
+  if (!params.bot.isBot || (!isBotOwner && !isPlatformAdmin)) {
+    return { ok: false, error: 'You do not have permission to delete this bot.' };
   }
   try {
     const usernameKey = toSafeRtdbKey(params.bot.username);
@@ -392,8 +410,34 @@ export async function deleteBotAccount(params: {
       [`botStorage/${params.bot.id}`]: null,
       [`botLocks/${params.bot.id}`]: null,
     };
-    for (const srv of params.servers) {
-      updates[`servers/${srv.id}/members/${params.bot.id}`] = null;
+    const allServersSnap = await dbGet(dbRef('servers')).catch(() => null);
+    const serverIds = new Set<string>((params.servers || []).map((s) => s.id));
+    if (allServersSnap?.exists()) {
+      const rawMap = allServersSnap.val() as Record<string, unknown>;
+      for (const sid of Object.keys(rawMap || {})) {
+        serverIds.add(sid);
+      }
+    }
+    for (const sid of serverIds) {
+      updates[`servers/${sid}/members/${params.bot.id}`] = null;
+      updates[`servers/${sid}/memberRoles/${params.bot.id}`] = null;
+      updates[`servers/${sid}/memberNicknames/${params.bot.id}`] = null;
+      updates[`servers/${sid}/memberTimeouts/${params.bot.id}`] = null;
+    }
+    const botInteractionsSnap = await dbGet(dbRef('botInteractions')).catch(() => null);
+    if (botInteractionsSnap?.exists()) {
+      const biMap = botInteractionsSnap.val() as Record<
+        string,
+        Record<string, { botId?: string }>
+      >;
+      for (const [sid, intMap] of Object.entries(biMap)) {
+        if (!intMap || typeof intMap !== 'object') continue;
+        for (const [intId, rec] of Object.entries(intMap)) {
+          if (rec?.botId === params.bot.id) {
+            updates[`botInteractions/${sid}/${intId}`] = null;
+          }
+        }
+      }
     }
     await dbUpdate(dbRef(), updates);
     if (params.bot.avatarUrl) {
@@ -410,3 +454,281 @@ export async function deleteBotAccount(params: {
     };
   }
 }
+
+async function applyChunkedBotUpdates(
+  updates: Record<string, unknown>,
+  chunkSize = 350,
+): Promise<void> {
+  const entries = Object.entries(updates);
+  if (entries.length === 0) return;
+  if (entries.length <= chunkSize) {
+    await dbUpdate(dbRef(), updates);
+    return;
+  }
+  for (let i = 0; i < entries.length; i += chunkSize) {
+    const sliceObj: Record<string, unknown> = {};
+    for (const [k, v] of entries.slice(i, i + chunkSize)) {
+      sliceObj[k] = v;
+    }
+    await dbUpdate(dbRef(), sliceObj);
+  }
+}
+
+export interface EnforceOwnedServerBotsResult {
+  movedCount: number;
+  wipedCount: number;
+  movedBotIds: string[];
+  wipedBotIds: string[];
+}
+
+let enforceBotsInFlight: Promise<EnforceOwnedServerBotsResult> | null = null;
+let lastEnforceBotsAt = 0;
+
+/**
+ * Enforces the owned-server-only bot policy across RTDB:
+ * - Any bot present in a server not owned by its botOwnerId is removed from all non-owned servers.
+ * - If that bot's owner owns at least one server, the bot is moved into one of their owned servers (if not already in one).
+ * - If that bot's owner does not own any server (or no longer exists), the bot and all of its data are wiped from the database.
+ */
+export async function enforceOwnedServerBotsPolicy(options?: {
+  force?: boolean;
+}): Promise<EnforceOwnedServerBotsResult> {
+  const emptyResult: EnforceOwnedServerBotsResult = {
+    movedCount: 0,
+    wipedCount: 0,
+    movedBotIds: [],
+    wipedBotIds: [],
+  };
+  if (enforceBotsInFlight) return enforceBotsInFlight;
+  const now = Date.now();
+  if (!options?.force && lastEnforceBotsAt > 0 && now - lastEnforceBotsAt < 10_000) {
+    return emptyResult;
+  }
+
+  enforceBotsInFlight = (async () => {
+    try {
+      const [usersSnap, serversSnap] = await Promise.all([
+        dbGet(dbRef('users')).catch(() => null),
+        dbGet(dbRef('servers')).catch(() => null),
+      ]);
+      if (!usersSnap?.exists() || !serversSnap?.exists()) {
+        lastEnforceBotsAt = Date.now();
+        return emptyResult;
+      }
+
+      const rawUsers = usersSnap.val() as Record<string, Partial<UserProfile> | undefined>;
+      const rawServers = serversSnap.val() as Record<
+        string,
+        | (Partial<ServerProfile> & {
+            members?: Record<string, unknown>;
+            memberNicknames?: Record<string, unknown>;
+          })
+        | undefined
+      >;
+
+      const humanUsersById = new Map<string, UserProfile>();
+      const bots: UserProfile[] = [];
+      for (const [uid, raw] of Object.entries(rawUsers || {})) {
+        if (!raw || typeof raw !== 'object') continue;
+        const normalized = normalizeUserProfile({ ...raw, id: uid });
+        if (normalized.isBot) {
+          bots.push(normalized);
+        } else {
+          humanUsersById.set(uid, normalized);
+        }
+      }
+
+      if (bots.length === 0) {
+        lastEnforceBotsAt = Date.now();
+        return emptyResult;
+      }
+
+      interface ParsedServerEntry {
+        server: ServerProfile;
+        memberIds: Set<string>;
+        hasBotTrace: (botId: string) => boolean;
+      }
+
+      const allServerIds = Object.keys(rawServers || {});
+      const parsedServers: ParsedServerEntry[] = [];
+      const ownedServersByOwnerId = new Map<string, ServerProfile[]>();
+
+      for (const [srvId, rawSrv] of Object.entries(rawServers || {})) {
+        if (!rawSrv || typeof rawSrv !== 'object') continue;
+        if (!rawSrv.name || !rawSrv.name.trim()) continue;
+        if (isLegacyUnownedTalkyHq(srvId, rawSrv)) continue;
+
+        const normalizedSrv = normalizeServerProfile(
+          { ...rawSrv, id: srvId },
+          srvId,
+        );
+        const membersObj =
+          rawSrv.members && typeof rawSrv.members === 'object' ? rawSrv.members : {};
+        const nicknamesObj =
+          rawSrv.memberNicknames && typeof rawSrv.memberNicknames === 'object'
+            ? rawSrv.memberNicknames
+            : {};
+        const memberIds = new Set(Object.keys(membersObj));
+
+        parsedServers.push({
+          server: normalizedSrv,
+          memberIds,
+          hasBotTrace: (botId: string) =>
+            memberIds.has(botId) ||
+            Boolean(normalizedSrv.memberRoles[botId]?.length) ||
+            Boolean(normalizedSrv.memberTimeouts?.[botId]) ||
+            botId in nicknamesObj,
+        });
+
+        for (const [uid, humanUser] of humanUsersById.entries()) {
+          if (isServerOwner(humanUser, normalizedSrv)) {
+            const existingList = ownedServersByOwnerId.get(uid) || [];
+            existingList.push(normalizedSrv);
+            ownedServersByOwnerId.set(uid, existingList);
+          }
+        }
+      }
+
+      for (const [uid, list] of ownedServersByOwnerId.entries()) {
+        list.sort((a, b) => {
+          const aHq = isTalkyHqServer(a);
+          const bHq = isTalkyHqServer(b);
+          if (aHq !== bHq) return aHq ? 1 : -1;
+          const timeDiff = (a.createdAt || 0) - (b.createdAt || 0);
+          return timeDiff !== 0 ? timeDiff : a.id.localeCompare(b.id);
+        });
+        ownedServersByOwnerId.set(uid, list);
+      }
+
+      const updates: Record<string, unknown> = {};
+      const movedBotIds: string[] = [];
+      const wipedBotIds: string[] = [];
+      const wipedBotIdSet = new Set<string>();
+      const mediaUrlsToClean = new Set<string>();
+      const ts = Date.now();
+
+      for (const bot of bots) {
+        const ownerId = (bot.botOwnerId || '').trim();
+        const ownedServers = ownerId ? ownedServersByOwnerId.get(ownerId) || [] : [];
+        const ownedServerIdSet = new Set(ownedServers.map((s) => s.id));
+
+        const inOwnedServerIds: string[] = [];
+        const inOtherServerEntries: ParsedServerEntry[] = [];
+
+        for (const entry of parsedServers) {
+          if (!entry.hasBotTrace(bot.id)) continue;
+          if (ownedServerIdSet.has(entry.server.id)) {
+            if (entry.memberIds.has(bot.id)) {
+              inOwnedServerIds.push(entry.server.id);
+            }
+          } else {
+            inOtherServerEntries.push(entry);
+          }
+        }
+
+        if (inOtherServerEntries.length === 0) continue;
+
+        if (ownedServers.length > 0) {
+          for (const other of inOtherServerEntries) {
+            updates[`servers/${other.server.id}/members/${bot.id}`] = null;
+            updates[`servers/${other.server.id}/memberRoles/${bot.id}`] = null;
+            updates[`servers/${other.server.id}/memberNicknames/${bot.id}`] = null;
+            updates[`servers/${other.server.id}/memberTimeouts/${bot.id}`] = null;
+          }
+
+          if (inOwnedServerIds.length === 0) {
+            const targetSrv = ownedServers[0];
+            updates[`servers/${targetSrv.id}/members/${bot.id}`] = {
+              userId: bot.id,
+              joinedAt: ts,
+              isBot: true,
+            };
+            const autoRoleIds = targetSrv.roles
+              .filter((r) => r.autoAssignOnJoin)
+              .map((r) => r.id);
+            if (autoRoleIds.length > 0) {
+              const currentRoles = targetSrv.memberRoles[bot.id] || [];
+              updates[`servers/${targetSrv.id}/memberRoles/${bot.id}`] = Array.from(
+                new Set([...currentRoles, ...autoRoleIds]),
+              );
+            }
+            updates[`presence/${bot.id}`] = {
+              userId: bot.id,
+              online: true,
+              status: 'online',
+              customStatusText: 'Online 24/7',
+              updatedAt: ts,
+            };
+          }
+
+          movedBotIds.push(bot.id);
+        } else {
+          wipedBotIds.push(bot.id);
+          wipedBotIdSet.add(bot.id);
+          const usernameKey = toSafeRtdbKey(bot.username);
+          updates[`users/${bot.id}`] = null;
+          updates[`presence/${bot.id}`] = null;
+          if (usernameKey) {
+            updates[`index/byUsername/${usernameKey}`] = null;
+          }
+          updates[`botScripts/${bot.id}`] = null;
+          updates[`botReactionRoles/${bot.id}`] = null;
+          updates[`botStorage/${bot.id}`] = null;
+          updates[`botLocks/${bot.id}`] = null;
+          updates[`profileViews/${bot.id}`] = null;
+          updates[`guestbook/${bot.id}`] = null;
+
+          for (const sid of allServerIds) {
+            updates[`servers/${sid}/members/${bot.id}`] = null;
+            updates[`servers/${sid}/memberRoles/${bot.id}`] = null;
+            updates[`servers/${sid}/memberNicknames/${bot.id}`] = null;
+            updates[`servers/${sid}/memberTimeouts/${bot.id}`] = null;
+          }
+
+          if (bot.avatarUrl) mediaUrlsToClean.add(bot.avatarUrl);
+          if (bot.bannerUrl) mediaUrlsToClean.add(bot.bannerUrl);
+        }
+      }
+
+      if (wipedBotIdSet.size > 0) {
+        const botInteractionsSnap = await dbGet(dbRef('botInteractions')).catch(() => null);
+        if (botInteractionsSnap?.exists()) {
+          const biMap = botInteractionsSnap.val() as Record<
+            string,
+            Record<string, { botId?: string }>
+          >;
+          for (const [sid, intMap] of Object.entries(biMap)) {
+            if (!intMap || typeof intMap !== 'object') continue;
+            for (const [intId, rec] of Object.entries(intMap)) {
+              if (rec?.botId && wipedBotIdSet.has(rec.botId)) {
+                updates[`botInteractions/${sid}/${intId}`] = null;
+              }
+            }
+          }
+        }
+      }
+
+      if (Object.keys(updates).length > 0) {
+        await applyChunkedBotUpdates(updates);
+        for (const url of mediaUrlsToClean) {
+          removeMediaFromRegistryAndCloudinary(url).catch(() => {});
+        }
+      }
+
+      lastEnforceBotsAt = Date.now();
+      return {
+        movedCount: movedBotIds.length,
+        wipedCount: wipedBotIds.length,
+        movedBotIds,
+        wipedBotIds,
+      };
+    } catch {
+      return emptyResult;
+    } finally {
+      enforceBotsInFlight = null;
+    }
+  })();
+
+  return enforceBotsInFlight;
+}
+

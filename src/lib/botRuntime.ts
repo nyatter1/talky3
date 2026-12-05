@@ -13,6 +13,7 @@ import { normalizeUserProfile, type UserProfile } from './storage';
 import {
   createDefaultChannelItem,
   createDefaultDividerItem,
+  isServerOwner,
   isTalkyHqName,
   normalizeServerProfile,
   type PresenceRecord,
@@ -20,12 +21,19 @@ import {
 } from './servers';
 import {
   DEFAULT_ROLE_PERMISSIONS,
+  STAFF_ROLE_PERMISSION_KEYS,
   checkIsOwner,
   createDefaultRole,
+  isBotRestrictedStaffRole,
+  isReservedStaffRoleName,
   isTempChannelExpired,
+  sanitizeBotCreatedRolePermissions,
   type ServerRole,
+  type ServerRolePermissions,
 } from './roles';
 import {
+  type ChannelKind,
+  type ChannelPermissionKey,
   type ChannelPermissionOverwrite,
   type ServerChannelItem,
   type ServerDividerItem,
@@ -233,7 +241,8 @@ export interface BotTempChannelInput {
   tempSeconds?: number;
   expiresIn?: number | string;
   expiresAt?: number;
-  kind?: 'text' | 'voice' | 'announcement' | 'media';
+  kind?: ChannelKind;
+  type?: ChannelKind;
   topic?: string;
   welcomeMessage?: string;
   private?: boolean;
@@ -248,6 +257,7 @@ export interface BotTempChannelInput {
   badgeText?: string;
   badgeColor?: string;
   afterSection?: string;
+  categoryName?: string;
   slowmodeSeconds?: number;
   locked?: boolean;
   initialMessage?: string | BotMessageSendOptions;
@@ -261,6 +271,23 @@ export interface BotChannelAccessInput {
   deniedRoles?: Array<string | ServerRole>;
   roleOverwrites?: Record<string, ChannelPermissionOverwrite>;
   userOverwrites?: Record<string, ChannelPermissionOverwrite>;
+}
+
+export interface BotChannelPermsInput {
+  channel?: string;
+  role?: string | ServerRole;
+  user?: string | UserProfile;
+  everyone?: boolean;
+  permissions: ChannelPermissionOverwrite;
+  merge?: boolean;
+}
+
+export interface BotRolePatchInput
+  extends Omit<Partial<ServerRole>, 'permissions'> {
+  color?: string;
+  permissions?: Partial<ServerRolePermissions>;
+  perms?: Partial<ServerRolePermissions>;
+  mergePermissions?: boolean;
 }
 
 export interface BotContext {
@@ -367,7 +394,29 @@ export interface BotContext {
   toggleRole: (roleIdOrName: string, targetUser?: string | UserProfile) => Promise<{ ok: boolean; added?: boolean; role?: ServerRole; error?: string }>;
   hasRole: (roleIdOrName: string, targetUser?: string | UserProfile) => Promise<boolean>;
   getMemberRoles: (targetUser?: string | UserProfile) => Promise<ServerRole[]>;
-  createRole: (input: Partial<ServerRole> & { name: string; color?: string }) => Promise<{ ok: boolean; role?: ServerRole; error?: string }>;
+  createRole: (
+    input: BotRolePatchInput & { name: string },
+  ) => Promise<{ ok: boolean; role?: ServerRole; error?: string }>;
+  updateRole: (
+    roleIdOrName: string,
+    patch: BotRolePatchInput,
+  ) => Promise<{ ok: boolean; role?: ServerRole; error?: string }>;
+  editRole: (
+    roleIdOrName: string,
+    patch: BotRolePatchInput,
+  ) => Promise<{ ok: boolean; role?: ServerRole; error?: string }>;
+  setRolePerms: (
+    roleIdOrName: string,
+    permissions: Partial<ServerRolePermissions>,
+    opts?: { merge?: boolean },
+  ) => Promise<{ ok: boolean; role?: ServerRole; error?: string }>;
+  setRolePermissions: (
+    roleIdOrName: string,
+    permissions: Partial<ServerRolePermissions>,
+    opts?: { merge?: boolean },
+  ) => Promise<{ ok: boolean; role?: ServerRole; error?: string }>;
+  deleteRole: (roleIdOrName: string) => Promise<{ ok: boolean; error?: string }>;
+  getRolePerms: (roleIdOrName: string) => ServerRolePermissions | null;
   kick: (targetUser?: string | UserProfile) => Promise<{ ok: boolean; error?: string }>;
   ban: (targetUser?: string | UserProfile, reason?: string) => Promise<{ ok: boolean; error?: string }>;
   unban: (userIdOrUsername: string) => Promise<{ ok: boolean; error?: string }>;
@@ -376,7 +425,19 @@ export interface BotContext {
   giveStars: (amount: number, targetUser?: string | UserProfile, reason?: string) => Promise<{ ok: boolean; balance?: number; error?: string }>;
   giveXp: (amount: number, targetUser?: string | UserProfile) => Promise<{ ok: boolean; xp?: number; error?: string }>;
   createChannel: (
-    nameOrOpts: string | (Partial<ServerChannelItem> & { name: string } & BotTempChannelInput),
+    nameOrOpts: string | (Omit<Partial<ServerChannelItem>, 'type'> & { name: string } & BotTempChannelInput),
+  ) => Promise<{ ok: boolean; channel?: ServerChannelItem; error?: string }>;
+  createVoiceChannel: (
+    nameOrOpts: string | (Omit<Partial<ServerChannelItem>, 'type'> & { name: string } & BotTempChannelInput),
+  ) => Promise<{ ok: boolean; channel?: ServerChannelItem; error?: string }>;
+  createTextChannel: (
+    nameOrOpts: string | (Omit<Partial<ServerChannelItem>, 'type'> & { name: string } & BotTempChannelInput),
+  ) => Promise<{ ok: boolean; channel?: ServerChannelItem; error?: string }>;
+  createAnnouncementChannel: (
+    nameOrOpts: string | (Omit<Partial<ServerChannelItem>, 'type'> & { name: string } & BotTempChannelInput),
+  ) => Promise<{ ok: boolean; channel?: ServerChannelItem; error?: string }>;
+  createMediaChannel: (
+    nameOrOpts: string | (Omit<Partial<ServerChannelItem>, 'type'> & { name: string } & BotTempChannelInput),
   ) => Promise<{ ok: boolean; channel?: ServerChannelItem; error?: string }>;
   createTempChannel: (
     opts: BotTempChannelInput | string,
@@ -393,6 +454,34 @@ export interface BotContext {
     channelIdOrName: string | BotChannelAccessInput,
     access?: BotChannelAccessInput,
   ) => Promise<{ ok: boolean; channel?: ServerChannelItem; error?: string }>;
+  setChannelPerms: (
+    targetOrChannelOrOpts: string | ServerRole | UserProfile | BotChannelPermsInput,
+    permsOrTarget?: ChannelPermissionOverwrite | string | ServerRole | UserProfile,
+    channelOrPerms?: string | ChannelPermissionOverwrite,
+    opts?: { merge?: boolean },
+  ) => Promise<{ ok: boolean; channel?: ServerChannelItem; error?: string }>;
+  setChannelPermissions: (
+    targetOrChannelOrOpts: string | ServerRole | UserProfile | BotChannelPermsInput,
+    permsOrTarget?: ChannelPermissionOverwrite | string | ServerRole | UserProfile,
+    channelOrPerms?: string | ChannelPermissionOverwrite,
+    opts?: { merge?: boolean },
+  ) => Promise<{ ok: boolean; channel?: ServerChannelItem; error?: string }>;
+  clearChannelPerms: (
+    targetOrOpts: string | ServerRole | UserProfile | { channel?: string; role?: string | ServerRole; user?: string | UserProfile },
+    channelIdOrName?: string,
+  ) => Promise<{ ok: boolean; channel?: ServerChannelItem; error?: string }>;
+  getChannelPerms: (
+    channelIdOrName?: string,
+  ) => {
+    isPrivate: boolean;
+    locked: boolean;
+    slowmodeSeconds: number;
+    allowedRoleIds: string[];
+    allowedUserIds: string[];
+    deniedRoleIds: string[];
+    roleOverwrites: Record<string, ChannelPermissionOverwrite>;
+    userOverwrites: Record<string, ChannelPermissionOverwrite>;
+  } | null;
   grantChannelAccess: (
     targets: {
       users?: Array<string | UserProfile>;
@@ -737,6 +826,97 @@ bot.button('room_plus15', async (ctx) => {
 
 bot.button('room_close', async (ctx) => {
   await ctx.deleteChannel();
+});
+`,
+  },
+  {
+    id: 'channels-voices-roles',
+    name: 'Channels, Voice & Role Perms Builder',
+    badge: 'Setup',
+    description: 'Create text/voice channels, custom non-staff roles, role permissions, and per-channel overwrites.',
+    code: `// Channels, Voice Channels, Roles & Permissions Builder
+bot.prefix('!');
+
+bot.command('setupvip', {
+  description: 'Create a VIP role, VIP text channel, and private VIP voice channel',
+  options: [
+    { name: 'role_name', type: 'string', default: 'VIP Lounge', description: 'Role name to create' },
+    { name: 'color', type: 'string', default: '#f59e0b', description: 'Hex role color' },
+  ],
+}, async (ctx) => {
+  const roleName = ctx.getString('role_name', 'VIP Lounge');
+  const color = ctx.getString('color', '#f59e0b');
+
+  // 1. Create a non-staff role with safe custom permissions
+  const roleRes = await ctx.createRole({
+    name: roleName,
+    color,
+    hoist: true,
+    showTag: true,
+    permissions: {
+      sendMessages: true,
+      attachFiles: true,
+      sendGifsAndStickers: true,
+      connectVoice: true,
+      speakVoice: true,
+      videoVoice: true,
+      screenShareVoice: true,
+      useSoundboard: true,
+    },
+  });
+  if (!roleRes.ok || !roleRes.role) return ctx.reply('❌ ' + (roleRes.error || 'Role failed.'));
+
+  // 2. Fine-tune role permissions anytime
+  await ctx.setRolePerms(roleRes.role.id, {
+    useExternalEmojis: true,
+    createPolls: true,
+  });
+
+  // 3. Create a private text channel + voice channel for that role
+  const txt = await ctx.createTextChannel({
+    name: 'vip-chat',
+    private: true,
+    allowedRoles: [roleRes.role.id],
+    topic: 'Exclusive text chat for ' + roleRes.role.name,
+  });
+
+  const vc = await ctx.createVoiceChannel({
+    name: 'VIP Voice Stage',
+    private: true,
+    allowedRoles: [roleRes.role.id],
+    roleOverwrites: {
+      [roleRes.role.name]: {
+        viewChannel: true,
+        connectVoice: true,
+        speakVoice: true,
+        screenShareVoice: true,
+      },
+    },
+  });
+
+  // 4. Grant caller the new role (non-staff) & confirm
+  await ctx.addRole(roleRes.role.id, ctx.user);
+  await ctx.reply(
+    \`✅ Setup complete! Created role **\${roleRes.role.name}**, text #\${txt.channel?.name || 'vip-chat'}, and voice 🔊 \${vc.channel?.name || 'VIP Voice Stage'}.\`,
+  );
+});
+
+bot.command('lockroom', {
+  description: 'Deny @everyone from sending in this channel while keeping a role allowed',
+  options: [
+    { name: 'role', type: 'role', required: false, description: 'Role allowed to speak' },
+  ],
+}, async (ctx) => {
+  const allowRole = ctx.getRole('role');
+  await ctx.setChannelPerms('@everyone', { sendMessages: false });
+  if (allowRole) {
+    await ctx.setChannelPerms(allowRole.id, { sendMessages: true, attachFiles: true });
+  }
+  await ctx.reply(
+    allowRole
+      ? \`🔒 Channel locked for @everyone; **\${allowRole.name}** can still talk.\`
+      : '🔒 Channel locked for @everyone.',
+  );
 });
 `,
   },
@@ -1969,11 +2149,20 @@ async function ensureRoleInServer(params: {
 }): Promise<{ role: ServerRole | null; server: ServerProfile }> {
   let srv = (await fetchLatestServer(params.server.id)) || params.server;
   const existing = resolveRoleFromServer(srv, params.roleIdOrName);
-  if (existing || !params.createIfMissing) {
+  if (existing) {
+    if (isBotRestrictedStaffRole(existing)) {
+      return { role: null, server: srv };
+    }
     return { role: existing, server: srv };
+  }
+  if (!params.createIfMissing) {
+    return { role: null, server: srv };
   }
 
   const cleanName = params.roleIdOrName.trim().replace(/^@/, '').slice(0, 32) || 'New Role';
+  if (isReservedStaffRoleName(cleanName)) {
+    return { role: null, server: srv };
+  }
   let createdRole: ServerRole | null = null;
   await dbRunTransaction(dbRef(`servers/${srv.id}/roles`), (cur) => {
     const map: Record<string, ServerRole> =
@@ -2128,6 +2317,22 @@ export async function postReactionRolePanel(params: {
 
     for (const rule of cleanRules) {
       const emojiKey = resolveReactionEmojiKey(workingServer, rule.emoji);
+      const existingRole = resolveRoleFromServer(
+        workingServer,
+        rule.roleId || rule.roleName,
+      );
+      if (existingRole && isBotRestrictedStaffRole(existingRole)) {
+        return {
+          ok: false,
+          error: `Bots cannot grant staff or privileged role "${existingRole.name}".`,
+        };
+      }
+      if (!existingRole && isReservedStaffRoleName(rule.roleName)) {
+        return {
+          ok: false,
+          error: `Bots cannot create or grant staff role "${rule.roleName}".`,
+        };
+      }
       const ensured = await ensureRoleInServer({
         server: workingServer,
         roleIdOrName: rule.roleId || rule.roleName,
@@ -2135,6 +2340,12 @@ export async function postReactionRolePanel(params: {
       });
       workingServer = ensured.server;
       const role = ensured.role;
+      if (!role || isBotRestrictedStaffRole(role)) {
+        return {
+          ok: false,
+          error: `Bots cannot assign staff or privileged role "${role?.name || rule.roleName}".`,
+        };
+      }
       const resolvedRule: BotReactionRoleRule = {
         id: rule.id,
         emoji: emojiKey,
@@ -2372,6 +2583,50 @@ export async function createBotContext(params: {
       }
     }
     return Array.from(ids);
+  };
+
+  const sanitizeChannelOverwrite = (
+    raw?: ChannelPermissionOverwrite | Record<string, unknown> | null,
+  ): ChannelPermissionOverwrite => {
+    const clean: ChannelPermissionOverwrite = {};
+    if (!raw || typeof raw !== 'object') return clean;
+    for (const [k, v] of Object.entries(raw)) {
+      if (typeof v === 'boolean') {
+        clean[k as ChannelPermissionKey] = v;
+      }
+    }
+    return clean;
+  };
+
+  const resolveRoleOverwritesMap = (
+    srv: ServerProfile,
+    rawMap?: Record<string, ChannelPermissionOverwrite> | null,
+  ): Record<string, ChannelPermissionOverwrite> | undefined => {
+    if (!rawMap || typeof rawMap !== 'object') return undefined;
+    const out: Record<string, ChannelPermissionOverwrite> = {};
+    for (const [rawKey, perms] of Object.entries(rawMap)) {
+      const cleanPerms = sanitizeChannelOverwrite(perms);
+      if (Object.keys(cleanPerms).length === 0) continue;
+      const role = resolveRoleFromServer(srv, rawKey);
+      const rid = role?.id || rawKey.trim();
+      if (rid) out[rid] = { ...(out[rid] || {}), ...cleanPerms };
+    }
+    return out;
+  };
+
+  const resolveUserOverwritesMap = async (
+    rawMap?: Record<string, ChannelPermissionOverwrite> | null,
+  ): Promise<Record<string, ChannelPermissionOverwrite> | undefined> => {
+    if (!rawMap || typeof rawMap !== 'object') return undefined;
+    const out: Record<string, ChannelPermissionOverwrite> = {};
+    for (const [rawKey, perms] of Object.entries(rawMap)) {
+      const cleanPerms = sanitizeChannelOverwrite(perms);
+      if (Object.keys(cleanPerms).length === 0) continue;
+      const found = await resolveMemberTarget(rawKey);
+      const uid = found?.id || rawKey.trim();
+      if (uid) out[uid] = { ...(out[uid] || {}), ...cleanPerms };
+    }
+    return out;
   };
 
   const resolveRoleIds = (
@@ -2904,6 +3159,17 @@ export async function createBotContext(params: {
       if (!srv || !target) return { ok: false, error: 'Server or member not found.' };
       const role = resolveRoleFromServer(srv, roleIdOrName);
       if (!role) return { ok: false, error: `Role "${roleIdOrName}" not found.` };
+      if (isBotRestrictedStaffRole(role)) {
+        emitBotLog(
+          bot.id,
+          'warn',
+          `Blocked addRole("${role.name}"): bots cannot grant staff or privileged roles.`,
+        );
+        return {
+          ok: false,
+          error: `Bots cannot assign staff or privileged role "${role.name}".`,
+        };
+      }
       const res = await applyMemberRoleChange({
         serverId: srv.id,
         targetUserId: target.id,
@@ -2924,6 +3190,17 @@ export async function createBotContext(params: {
       if (!srv || !target) return { ok: false, error: 'Server or member not found.' };
       const role = resolveRoleFromServer(srv, roleIdOrName);
       if (!role) return { ok: false, error: `Role "${roleIdOrName}" not found.` };
+      if (isBotRestrictedStaffRole(role)) {
+        emitBotLog(
+          bot.id,
+          'warn',
+          `Blocked removeRole("${role.name}"): bots cannot modify staff or privileged roles.`,
+        );
+        return {
+          ok: false,
+          error: `Bots cannot remove staff or privileged role "${role.name}".`,
+        };
+      }
       const res = await applyMemberRoleChange({
         serverId: srv.id,
         targetUserId: target.id,
@@ -2969,6 +3246,35 @@ export async function createBotContext(params: {
       const srv = await refreshServer();
       if (!srv) return { ok: false, error: 'Server not found.' };
       const cleanName = input.name.trim().slice(0, 32) || 'New Role';
+      if (isReservedStaffRoleName(cleanName)) {
+        emitBotLog(
+          bot.id,
+          'warn',
+          `Blocked createRole("${cleanName}"): bots cannot create staff role names.`,
+        );
+        return {
+          ok: false,
+          error: `Bots cannot create staff role "${cleanName}".`,
+        };
+      }
+      const requestedPerms = {
+        ...(input.permissions || {}),
+        ...(input.perms || {}),
+      };
+      const attemptedStaffKeys = STAFF_ROLE_PERMISSION_KEYS.filter(
+        (k) => requestedPerms[k] === true,
+      );
+      if (attemptedStaffKeys.length > 0) {
+        emitBotLog(
+          bot.id,
+          'warn',
+          `Stripped staff permissions (${attemptedStaffKeys.join(', ')}) from createRole("${cleanName}").`,
+        );
+      }
+      const safePermissions = sanitizeBotCreatedRolePermissions({
+        ...DEFAULT_ROLE_PERMISSIONS,
+        ...requestedPerms,
+      });
       let createdRole: ServerRole | null = null;
       await dbRunTransaction(dbRef(`servers/${srv.id}/roles`), (cur) => {
         const map: Record<string, ServerRole> =
@@ -2982,16 +3288,15 @@ export async function createBotContext(params: {
             }
           });
         }
-        const newRole = createDefaultRole(Object.keys(map).length, {
+        const existingPositions = Object.values(map).map((r) => Number(r?.position) || 0);
+        const bottomPosition = existingPositions.length > 0 ? Math.max(...existingPositions) + 1 : 0;
+        const newRole = createDefaultRole(bottomPosition, {
           ...input,
           id: input.id || `role_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
           ...(input.color ? { colorStart: input.color, colorEnd: input.color } : {}),
           name: cleanName,
-          position: Object.keys(map).length,
-          permissions: {
-            ...DEFAULT_ROLE_PERMISSIONS,
-            ...(input.permissions || {}),
-          },
+          position: bottomPosition,
+          permissions: safePermissions,
         });
         createdRole = newRole;
         map[newRole.id] = newRole;
@@ -3006,6 +3311,135 @@ export async function createBotContext(params: {
           createdRole ||
           undefined,
       };
+    },
+
+    async updateRole(roleIdOrName, patch) {
+      const srv = await refreshServer();
+      if (!srv) return { ok: false, error: 'Server not found.' };
+      const existing = resolveRoleFromServer(srv, roleIdOrName);
+      if (!existing) {
+        return { ok: false, error: `Role "${roleIdOrName}" not found.` };
+      }
+      if (isBotRestrictedStaffRole(existing)) {
+        emitBotLog(
+          bot.id,
+          'warn',
+          `Blocked updateRole("${existing.name}"): bots cannot modify staff or privileged roles.`,
+        );
+        return {
+          ok: false,
+          error: `Bots cannot modify staff or privileged role "${existing.name}".`,
+        };
+      }
+      const nextName =
+        typeof patch.name === 'string' && patch.name.trim()
+          ? patch.name.trim().slice(0, 32)
+          : existing.name;
+      if (isReservedStaffRoleName(nextName)) {
+        return {
+          ok: false,
+          error: `Bots cannot rename a role to reserved staff name "${nextName}".`,
+        };
+      }
+      const requestedPerms = {
+        ...(patch.permissions || {}),
+        ...(patch.perms || {}),
+      };
+      const blockedStaffKeys = STAFF_ROLE_PERMISSION_KEYS.filter(
+        (k) => requestedPerms[k] === true,
+      );
+      if (blockedStaffKeys.length > 0) {
+        emitBotLog(
+          bot.id,
+          'warn',
+          `Blocked staff permissions (${blockedStaffKeys.join(', ')}) in updateRole("${existing.name}").`,
+        );
+        return {
+          ok: false,
+          error: `Bots cannot grant staff permissions (${blockedStaffKeys.join(', ')}) on role "${existing.name}".`,
+        };
+      }
+      const hasPermPatch =
+        Object.keys(patch.permissions || {}).length > 0 ||
+        Object.keys(patch.perms || {}).length > 0;
+      const basePerms =
+        patch.mergePermissions === false ? DEFAULT_ROLE_PERMISSIONS : existing.permissions;
+      const safePermissions = hasPermPatch
+        ? sanitizeBotCreatedRolePermissions({ ...basePerms, ...requestedPerms })
+        : sanitizeBotCreatedRolePermissions(existing.permissions);
+
+      const updatedRole = createDefaultRole(existing.position, {
+        ...existing,
+        ...patch,
+        id: existing.id,
+        position: existing.position,
+        name: nextName,
+        ...(patch.color
+          ? {
+              colorStart: patch.color,
+              colorEnd: patch.colorEnd ?? patch.color,
+            }
+          : {}),
+        permissions: safePermissions,
+      });
+
+      await dbSet(dbRef(`servers/${srv.id}/roles/${existing.id}`), updatedRole);
+      await dbUpdate(dbRef(`servers/${srv.id}`), { updatedAt: Date.now() }).catch(() => {});
+      await refreshServer();
+      return { ok: true, role: updatedRole };
+    },
+
+    async editRole(roleIdOrName, patch) {
+      return ctxObj.updateRole(roleIdOrName, patch);
+    },
+
+    async setRolePerms(roleIdOrName, permissions, opts) {
+      return ctxObj.updateRole(roleIdOrName, {
+        permissions,
+        mergePermissions: opts?.merge !== false,
+      });
+    },
+
+    async setRolePermissions(roleIdOrName, permissions, opts) {
+      return ctxObj.setRolePerms(roleIdOrName, permissions, opts);
+    },
+
+    async deleteRole(roleIdOrName) {
+      const srv = await refreshServer();
+      if (!srv) return { ok: false, error: 'Server not found.' };
+      const existing = resolveRoleFromServer(srv, roleIdOrName);
+      if (!existing) {
+        return { ok: false, error: `Role "${roleIdOrName}" not found.` };
+      }
+      if (isBotRestrictedStaffRole(existing)) {
+        emitBotLog(
+          bot.id,
+          'warn',
+          `Blocked deleteRole("${existing.name}"): bots cannot delete staff or privileged roles.`,
+        );
+        return {
+          ok: false,
+          error: `Bots cannot delete staff or privileged role "${existing.name}".`,
+        };
+      }
+      const updates: Record<string, unknown> = {
+        [`roles/${existing.id}`]: null,
+        updatedAt: Date.now(),
+      };
+      for (const [uid, rIds] of Object.entries(srv.memberRoles || {})) {
+        if (Array.isArray(rIds) && rIds.includes(existing.id)) {
+          const remaining = rIds.filter((id) => id !== existing.id);
+          updates[`memberRoles/${uid}`] = remaining.length > 0 ? remaining : null;
+        }
+      }
+      await dbUpdate(dbRef(`servers/${srv.id}`), updates);
+      await refreshServer();
+      return { ok: true };
+    },
+
+    getRolePerms(roleIdOrName) {
+      const role = resolveRoleFromServer(currentServer, roleIdOrName);
+      return role ? { ...role.permissions } : null;
     },
 
     async kick(targetUser) {
@@ -3135,9 +3569,10 @@ export async function createBotContext(params: {
     async createChannel(nameOrOpts) {
       const srv = await refreshServer();
       if (!srv) return { ok: false, error: 'Server not found.' };
-      const opts: Partial<ServerChannelItem> & BotTempChannelInput =
+      const opts: Omit<Partial<ServerChannelItem>, 'type'> & BotTempChannelInput =
         typeof nameOrOpts === 'string' ? { name: nameOrOpts } : nameOrOpts;
       const isPriv = opts.private ?? opts.isPrivate;
+      const channelKind: ChannelKind = opts.kind ?? opts.type ?? 'text';
       const allowedUserIds = opts.allowedUsers
         ? await resolveAllowedUserIds(opts.allowedUsers, opts.includeInvokingUser !== false)
         : isPriv
@@ -3145,6 +3580,8 @@ export async function createBotContext(params: {
           : undefined;
       const allowedRoleIds = opts.allowedRoles ? resolveRoleIds(srv, opts.allowedRoles) : undefined;
       const deniedRoleIds = opts.deniedRoles ? resolveRoleIds(srv, opts.deniedRoles) : undefined;
+      const resolvedRoleOverwrites = resolveRoleOverwritesMap(srv, opts.roleOverwrites);
+      const resolvedUserOverwrites = await resolveUserOverwritesMap(opts.userOverwrites);
 
       const ttlRaw = opts.ttlSeconds ?? opts.tempSeconds ?? opts.expiresIn ?? opts.duration;
       const hasDuration = ttlRaw !== undefined || typeof opts.expiresAt === 'number';
@@ -3158,10 +3595,14 @@ export async function createBotContext(params: {
 
       const ch = createDefaultChannelItem(srv.items.length, {
         ...opts,
+        type: 'channel',
+        kind: channelKind,
         ...(typeof isPriv === 'boolean' ? { isPrivate: isPriv } : {}),
         ...(allowedUserIds ? { allowedUserIds } : {}),
         ...(allowedRoleIds ? { allowedRoleIds } : {}),
         ...(deniedRoleIds ? { deniedRoleIds } : {}),
+        ...(resolvedRoleOverwrites ? { roleOverwrites: resolvedRoleOverwrites } : {}),
+        ...(resolvedUserOverwrites ? { userOverwrites: resolvedUserOverwrites } : {}),
         ...(hasDuration
           ? {
               isTemporary: true,
@@ -3174,12 +3615,13 @@ export async function createBotContext(params: {
           : {}),
       });
 
+      const sectionTarget = opts.afterSection || opts.categoryName;
       const nextItems = [...srv.items];
-      if (opts.afterSection) {
-        const secNeedle = opts.afterSection.trim().toLowerCase();
+      if (sectionTarget) {
+        const secNeedle = sectionTarget.trim().toLowerCase();
         const divIdx = nextItems.findIndex(
           (it) =>
-            it.id === opts.afterSection ||
+            it.id === sectionTarget ||
             (it.type === 'divider' && it.label.trim().toLowerCase() === secNeedle),
         );
         if (divIdx >= 0) {
@@ -3196,10 +3638,30 @@ export async function createBotContext(params: {
       }
 
       await saveServerItemsMap(srv, nextItems);
-      if (opts.initialMessage) {
+      if (opts.initialMessage && channelKind !== 'voice') {
         await sendToChannelInternal(srv.id, ch.id, opts.initialMessage, false);
       }
       return { ok: true, channel: ch };
+    },
+
+    async createVoiceChannel(nameOrOpts) {
+      const base = typeof nameOrOpts === 'string' ? { name: nameOrOpts } : nameOrOpts;
+      return ctxObj.createChannel({ ...base, kind: 'voice' });
+    },
+
+    async createTextChannel(nameOrOpts) {
+      const base = typeof nameOrOpts === 'string' ? { name: nameOrOpts } : nameOrOpts;
+      return ctxObj.createChannel({ ...base, kind: 'text' });
+    },
+
+    async createAnnouncementChannel(nameOrOpts) {
+      const base = typeof nameOrOpts === 'string' ? { name: nameOrOpts } : nameOrOpts;
+      return ctxObj.createChannel({ ...base, kind: 'announcement' });
+    },
+
+    async createMediaChannel(nameOrOpts) {
+      const base = typeof nameOrOpts === 'string' ? { name: nameOrOpts } : nameOrOpts;
+      return ctxObj.createChannel({ ...base, kind: 'media' });
     },
 
     async createTempChannel(opts, durationOrSec) {
@@ -3270,6 +3732,12 @@ export async function createBotContext(params: {
       const nextDeniedRoles = access.deniedRoles
         ? resolveRoleIds(srv, access.deniedRoles)
         : ch.deniedRoleIds;
+      const resolvedRoleOverwrites = access.roleOverwrites
+        ? resolveRoleOverwritesMap(srv, access.roleOverwrites)
+        : undefined;
+      const resolvedUserOverwrites = access.userOverwrites
+        ? await resolveUserOverwritesMap(access.userOverwrites)
+        : undefined;
 
       let updatedCh: ServerChannelItem | undefined;
       const nextItems = srv.items.map((item) => {
@@ -3280,8 +3748,8 @@ export async function createBotContext(params: {
             allowedUserIds: nextAllowedUsers,
             allowedRoleIds: nextAllowedRoles,
             deniedRoleIds: nextDeniedRoles,
-            ...(access.roleOverwrites ? { roleOverwrites: access.roleOverwrites } : {}),
-            ...(access.userOverwrites ? { userOverwrites: access.userOverwrites } : {}),
+            ...(resolvedRoleOverwrites ? { roleOverwrites: resolvedRoleOverwrites } : {}),
+            ...(resolvedUserOverwrites ? { userOverwrites: resolvedUserOverwrites } : {}),
           };
           return updatedCh;
         }
@@ -3289,6 +3757,291 @@ export async function createBotContext(params: {
       });
       await saveServerItemsMap(srv, nextItems);
       return { ok: true, channel: updatedCh };
+    },
+
+    async setChannelPerms(
+      targetOrChannelOrOpts,
+      permsOrTarget,
+      channelOrPerms,
+      opts,
+    ) {
+      const srv = await refreshServer();
+      if (!srv) return { ok: false, error: 'Server not found.' };
+
+      let channelRef: string | undefined;
+      let roleRef: string | ServerRole | undefined;
+      let userRef: string | UserProfile | undefined;
+      let isEveryone = false;
+      let permissionsInput: ChannelPermissionOverwrite | undefined;
+      let merge = opts?.merge !== false;
+
+      const isRoleObj = (v: unknown): v is ServerRole =>
+        Boolean(v && typeof v === 'object' && 'position' in v && 'permissions' in v);
+      const isUserObj = (v: unknown): v is UserProfile =>
+        Boolean(v && typeof v === 'object' && 'username' in v);
+
+      if (
+        typeof targetOrChannelOrOpts === 'object' &&
+        targetOrChannelOrOpts !== null &&
+        'permissions' in targetOrChannelOrOpts &&
+        !('position' in targetOrChannelOrOpts)
+      ) {
+        const cfg = targetOrChannelOrOpts as BotChannelPermsInput;
+        channelRef = cfg.channel;
+        roleRef = cfg.role;
+        userRef = cfg.user;
+        isEveryone = Boolean(cfg.everyone);
+        permissionsInput = cfg.permissions;
+        merge = cfg.merge !== false;
+      } else if (
+        typeof channelOrPerms === 'object' &&
+        channelOrPerms !== null &&
+        typeof targetOrChannelOrOpts === 'string'
+      ) {
+        // 3-arg style: (channelIdOrName, targetRoleOrUser, permissions)
+        channelRef = targetOrChannelOrOpts;
+        const target = permsOrTarget as string | ServerRole | UserProfile;
+        if (typeof target === 'string' && /^@?everyone$/i.test(target.trim())) {
+          isEveryone = true;
+        } else if (isRoleObj(target)) {
+          roleRef = target;
+        } else if (isUserObj(target)) {
+          userRef = target;
+        } else if (typeof target === 'string') {
+          const maybeRole = resolveRoleFromServer(srv, target);
+          if (maybeRole) roleRef = maybeRole;
+          else userRef = target;
+        }
+        permissionsInput = channelOrPerms;
+      } else {
+        // 2/3-arg style: (targetRoleOrUser, permissions, channelIdOrName?)
+        channelRef = typeof channelOrPerms === 'string' ? channelOrPerms : undefined;
+        permissionsInput = permsOrTarget as ChannelPermissionOverwrite;
+        if (
+          typeof targetOrChannelOrOpts === 'string' &&
+          /^@?everyone$/i.test(targetOrChannelOrOpts.trim())
+        ) {
+          isEveryone = true;
+        } else if (isRoleObj(targetOrChannelOrOpts)) {
+          roleRef = targetOrChannelOrOpts;
+        } else if (isUserObj(targetOrChannelOrOpts)) {
+          userRef = targetOrChannelOrOpts;
+        } else if (typeof targetOrChannelOrOpts === 'string') {
+          const maybeRole = resolveRoleFromServer(srv, targetOrChannelOrOpts);
+          if (maybeRole) roleRef = maybeRole;
+          else userRef = targetOrChannelOrOpts;
+        }
+      }
+
+      const ch = channelRef
+        ? resolveChannelFromServer(srv, channelRef)
+        : params.channel;
+      if (!ch) return { ok: false, error: `Channel "${channelRef || ''}" not found.` };
+
+      const cleanPerms = sanitizeChannelOverwrite(permissionsInput);
+      if (Object.keys(cleanPerms).length === 0) {
+        return { ok: false, error: 'Provide at least one boolean permission key.' };
+      }
+
+      if (isEveryone) {
+        let updatedCh: ServerChannelItem | undefined;
+        const nextItems = srv.items.map((item) => {
+          if (item.type === 'channel' && item.id === ch.id) {
+            updatedCh = {
+              ...item,
+              ...(typeof cleanPerms.viewChannel === 'boolean'
+                ? { isPrivate: !cleanPerms.viewChannel }
+                : {}),
+              ...(typeof cleanPerms.sendMessages === 'boolean'
+                ? { locked: !cleanPerms.sendMessages }
+                : {}),
+            };
+            return updatedCh;
+          }
+          return item;
+        });
+        await saveServerItemsMap(srv, nextItems);
+        return { ok: true, channel: updatedCh };
+      }
+
+      if (roleRef) {
+        const role =
+          typeof roleRef === 'object' ? roleRef : resolveRoleFromServer(srv, roleRef);
+        if (!role) return { ok: false, error: 'Target role not found.' };
+        const nextRoleOv = { ...(ch.roleOverwrites || {}) };
+        nextRoleOv[role.id] = merge
+          ? { ...(nextRoleOv[role.id] || {}), ...cleanPerms }
+          : { ...cleanPerms };
+
+        let nextAllowedRoles = [...(ch.allowedRoleIds || [])];
+        let nextDeniedRoles = [...(ch.deniedRoleIds || [])];
+        if (cleanPerms.viewChannel === true) {
+          nextDeniedRoles = nextDeniedRoles.filter((id) => id !== role.id);
+          if (!nextAllowedRoles.includes(role.id)) nextAllowedRoles.push(role.id);
+        } else if (cleanPerms.viewChannel === false) {
+          nextAllowedRoles = nextAllowedRoles.filter((id) => id !== role.id);
+          if (!nextDeniedRoles.includes(role.id)) nextDeniedRoles.push(role.id);
+        }
+
+        let updatedCh: ServerChannelItem | undefined;
+        const nextItems = srv.items.map((item) => {
+          if (item.type === 'channel' && item.id === ch.id) {
+            updatedCh = {
+              ...item,
+              allowedRoleIds: nextAllowedRoles,
+              deniedRoleIds: nextDeniedRoles,
+              roleOverwrites: nextRoleOv,
+            };
+            return updatedCh;
+          }
+          return item;
+        });
+        await saveServerItemsMap(srv, nextItems);
+        return { ok: true, channel: updatedCh };
+      }
+
+      if (userRef) {
+        const targetUser = await resolveMemberTarget(userRef);
+        if (!targetUser) return { ok: false, error: 'Target user not found.' };
+        const nextUserOv = { ...(ch.userOverwrites || {}) };
+        nextUserOv[targetUser.id] = merge
+          ? { ...(nextUserOv[targetUser.id] || {}), ...cleanPerms }
+          : { ...cleanPerms };
+
+        let nextAllowedUsers = [...(ch.allowedUserIds || [])];
+        if (cleanPerms.viewChannel === true && !nextAllowedUsers.includes(targetUser.id)) {
+          nextAllowedUsers.push(targetUser.id);
+        } else if (cleanPerms.viewChannel === false) {
+          nextAllowedUsers = nextAllowedUsers.filter((id) => id !== targetUser.id);
+        }
+
+        let updatedCh: ServerChannelItem | undefined;
+        const nextItems = srv.items.map((item) => {
+          if (item.type === 'channel' && item.id === ch.id) {
+            updatedCh = {
+              ...item,
+              allowedUserIds: nextAllowedUsers,
+              userOverwrites: nextUserOv,
+            };
+            return updatedCh;
+          }
+          return item;
+        });
+        await saveServerItemsMap(srv, nextItems);
+        return { ok: true, channel: updatedCh };
+      }
+
+      return { ok: false, error: 'Specify a role, user, or "@everyone" target.' };
+    },
+
+    async setChannelPermissions(
+      targetOrChannelOrOpts,
+      permsOrTarget,
+      channelOrPerms,
+      opts,
+    ) {
+      return ctxObj.setChannelPerms(
+        targetOrChannelOrOpts,
+        permsOrTarget,
+        channelOrPerms,
+        opts,
+      );
+    },
+
+    async clearChannelPerms(targetOrOpts, channelIdOrName) {
+      const srv = await refreshServer();
+      if (!srv) return { ok: false, error: 'Server not found.' };
+      let channelRef = channelIdOrName;
+      let roleRef: string | ServerRole | undefined;
+      let userRef: string | UserProfile | undefined;
+
+      if (
+        typeof targetOrOpts === 'object' &&
+        targetOrOpts !== null &&
+        ('role' in targetOrOpts || 'user' in targetOrOpts || 'channel' in targetOrOpts)
+      ) {
+        channelRef = targetOrOpts.channel || channelIdOrName;
+        roleRef = targetOrOpts.role;
+        userRef = targetOrOpts.user;
+      } else if (
+        typeof targetOrOpts === 'object' &&
+        targetOrOpts !== null &&
+        'position' in targetOrOpts &&
+        'permissions' in targetOrOpts
+      ) {
+        roleRef = targetOrOpts as ServerRole;
+      } else if (
+        typeof targetOrOpts === 'object' &&
+        targetOrOpts !== null &&
+        'username' in targetOrOpts
+      ) {
+        userRef = targetOrOpts as UserProfile;
+      } else if (typeof targetOrOpts === 'string') {
+        const maybeRole = resolveRoleFromServer(srv, targetOrOpts);
+        if (maybeRole) roleRef = maybeRole;
+        else userRef = targetOrOpts;
+      }
+
+      const ch = channelRef
+        ? resolveChannelFromServer(srv, channelRef)
+        : params.channel;
+      if (!ch) return { ok: false, error: 'Channel not found.' };
+
+      const nextRoleOv = { ...(ch.roleOverwrites || {}) };
+      const nextUserOv = { ...(ch.userOverwrites || {}) };
+      let nextAllowedRoles = [...(ch.allowedRoleIds || [])];
+      let nextDeniedRoles = [...(ch.deniedRoleIds || [])];
+      let nextAllowedUsers = [...(ch.allowedUserIds || [])];
+
+      if (roleRef) {
+        const role =
+          typeof roleRef === 'object' ? roleRef : resolveRoleFromServer(srv, roleRef);
+        if (!role) return { ok: false, error: 'Target role not found.' };
+        delete nextRoleOv[role.id];
+        nextAllowedRoles = nextAllowedRoles.filter((id) => id !== role.id);
+        nextDeniedRoles = nextDeniedRoles.filter((id) => id !== role.id);
+      }
+      if (userRef) {
+        const u = await resolveMemberTarget(userRef);
+        if (!u) return { ok: false, error: 'Target user not found.' };
+        delete nextUserOv[u.id];
+        nextAllowedUsers = nextAllowedUsers.filter((id) => id !== u.id);
+      }
+
+      let updatedCh: ServerChannelItem | undefined;
+      const nextItems = srv.items.map((item) => {
+        if (item.type === 'channel' && item.id === ch.id) {
+          updatedCh = {
+            ...item,
+            roleOverwrites: nextRoleOv,
+            userOverwrites: nextUserOv,
+            allowedRoleIds: nextAllowedRoles,
+            deniedRoleIds: nextDeniedRoles,
+            allowedUserIds: nextAllowedUsers,
+          };
+          return updatedCh;
+        }
+        return item;
+      });
+      await saveServerItemsMap(srv, nextItems);
+      return { ok: true, channel: updatedCh };
+    },
+
+    getChannelPerms(channelIdOrName) {
+      const ch = channelIdOrName
+        ? resolveChannelFromServer(currentServer, channelIdOrName)
+        : params.channel;
+      if (!ch) return null;
+      return {
+        isPrivate: Boolean(ch.isPrivate),
+        locked: Boolean(ch.locked),
+        slowmodeSeconds: ch.slowmodeSeconds ?? 0,
+        allowedRoleIds: [...(ch.allowedRoleIds || [])],
+        allowedUserIds: [...(ch.allowedUserIds || [])],
+        deniedRoleIds: [...(ch.deniedRoleIds || [])],
+        roleOverwrites: { ...(ch.roleOverwrites || {}) },
+        userOverwrites: { ...(ch.userOverwrites || {}) },
+      };
     },
 
     async grantChannelAccess(targets, channelIdOrName) {
@@ -3931,8 +4684,9 @@ export function startBotRuntimeEngine(initialOptions: BotRuntimeEngineOptions): 
     program: CompiledBotProgram | null;
     reactionConfig: BotReactionRoleConfig | null;
   }> {
+    const srv = servers.find((s) => s.id === serverId) ?? null;
     const memberSet = serverMembersByServerId.get(serverId);
-    if (!memberSet) return [];
+    if (!srv || !memberSet) return [];
     const list: Array<{
       bot: UserProfile;
       script: BotScriptRecord | null;
@@ -3942,6 +4696,13 @@ export function startBotRuntimeEngine(initialOptions: BotRuntimeEngineOptions): 
     for (const botId of memberSet) {
       const bot = botsById.get(botId);
       if (!bot) continue;
+      const ownerId = (bot.botOwnerId || '').trim();
+      if (!ownerId) continue;
+      const ownerUser = userCache.get(ownerId);
+      const ownerMatches = ownerUser
+        ? isServerOwner(ownerUser, srv)
+        : Boolean(srv.ownerId && srv.ownerId === ownerId);
+      if (!ownerMatches) continue;
       const script = scriptsByBotId.get(botId) ?? null;
       const reactionConfig = reactionRolesByBotId.get(botId) ?? null;
 
@@ -4200,6 +4961,14 @@ export function startBotRuntimeEngine(initialOptions: BotRuntimeEngineOptions): 
           bot.id,
           'warn',
           `Reaction role "${rule.roleName}" not found in ${latestSrv.name}.`,
+        );
+        continue;
+      }
+      if (isBotRestrictedStaffRole(targetRole)) {
+        emitBotLog(
+          bot.id,
+          'warn',
+          `Blocked reaction role "${targetRole.name}": bots cannot grant or remove staff roles.`,
         );
         continue;
       }

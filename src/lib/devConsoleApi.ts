@@ -2215,9 +2215,9 @@ Emojis & Logs:
         resolveServer(idOrName),
         resolveUser(userIdOrUsername),
       ]);
-      if (target.isBot && !canInviteBotToServer(user, srv)) {
+      if (target.isBot && (!canInviteBotToServer(user, srv) || target.botOwnerId !== user.id)) {
         throw new Error(
-          `You cannot add a bot to "${srv.name}". Only the server owner or a member with Administrator permission can invite bots.`,
+          `You can only add your own bots to servers you own ("${srv.name}" is not owned by you or you do not own this bot).`,
         );
       }
       await dbUpdate(dbRef(`servers/${srv.id}`), {
@@ -2354,7 +2354,7 @@ Emojis & Logs:
         const srv = await resolveServer(ref);
         if (!canInviteBotToServer(user, srv)) {
           throw new Error(
-            `You cannot invite bots to "${srv.name}". You must be the server owner or have Administrator permission.`,
+            `You can only add bots to servers you own ("${srv.name}" is not owned by you).`,
           );
         }
         resolvedIds.push(srv.id);

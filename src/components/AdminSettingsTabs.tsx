@@ -62,7 +62,8 @@ import {
 } from '../lib/staffApplications';
 import { compressBadgeImage, compressGifFromUrl } from '../lib/mediaCompression';
 import { uploadMediaToCloudinary } from '../lib/cloudinary';
-import { RankBadgeInline, VerifiedBadgeInline } from './BadgeStrip';
+import { adminInstantDeleteAccountAndData } from '../lib/adminDelete';
+import { BotBadgeInline, RankBadgeInline, VerifiedBadgeInline } from './BadgeStrip';
 import { AvatarMedia } from './ProfileMedia';
 
 interface AdminUsersTabProps {
@@ -88,9 +89,25 @@ export function AdminUsersTab({
   const [passwordDrafts, setPasswordDrafts] = useState<Record<string, string>>({});
   const [passwordVisible, setPasswordVisible] = useState<Record<string, boolean>>({});
   const [updatingPasswordId, setUpdatingPasswordId] = useState<string | null>(null);
+  const [deletingUserId, setDeletingUserId] = useState<string | null>(null);
   const [passwordFeedback, setPasswordFeedback] = useState<
     Record<string, { ok: boolean; msg: string }>
   >({});
+
+  async function handleInstantDeleteUser(targetUser: UserProfile) {
+    if (!isAdminUser(actingUser) || deletingUserId) return;
+    if (targetUser.id === actingUser.id || isSuperAdmin(targetUser)) return;
+    setError('');
+    setDeletingUserId(targetUser.id);
+    const res = await adminInstantDeleteAccountAndData(actingUser, targetUser);
+    setDeletingUserId(null);
+    if (!res.ok) {
+      setError(res.error || 'Could not delete account and data.');
+      return;
+    }
+    const wiped = new Set(res.wipedIds || [targetUser.id]);
+    setRecords((prev) => prev.filter((r) => !wiped.has(r.user.id)));
+  }
 
   async function handleUpdatePassword(targetUser: UserProfile) {
     if (!canManagePasswords || updatingPasswordId) return;
@@ -295,6 +312,7 @@ export function AdminUsersTab({
                         <h2 className="text-sm font-bold text-white truncate">
                           {user.displayName || user.username}
                         </h2>
+                        <BotBadgeInline isBot={user.isBot} />
                         <VerifiedBadgeInline verified={user.verified} size="xs" />
                         <RankBadgeInline
                           rank={(globalRanks ?? getCachedGlobalRanks()).find(
@@ -317,21 +335,39 @@ export function AdminUsersTab({
                     </div>
                   </div>
 
-                  <div className="text-right text-[11px] text-white/45 space-y-0.5 tabular-nums">
-                    <p>
-                      Created:{' '}
-                      {user.createdAt
-                        ? new Date(user.createdAt).toLocaleString()
-                        : auth?.createdAt
-                          ? new Date(auth.createdAt).toLocaleString()
+                  <div className="flex items-center gap-3">
+                    <div className="text-right text-[11px] text-white/45 space-y-0.5 tabular-nums">
+                      <p>
+                        Created:{' '}
+                        {user.createdAt
+                          ? new Date(user.createdAt).toLocaleString()
+                          : auth?.createdAt
+                            ? new Date(auth.createdAt).toLocaleString()
+                            : '—'}
+                      </p>
+                      <p>
+                        Updated:{' '}
+                        {user.updatedAt
+                          ? new Date(user.updatedAt).toLocaleString()
                           : '—'}
-                    </p>
-                    <p>
-                      Updated:{' '}
-                      {user.updatedAt
-                        ? new Date(user.updatedAt).toLocaleString()
-                        : '—'}
-                    </p>
+                      </p>
+                    </div>
+                    {isAdminUser(actingUser) &&
+                      user.id !== actingUser.id &&
+                      !isSuperAdmin(user) && (
+                        <button
+                          type="button"
+                          disabled={Boolean(deletingUserId)}
+                          onClick={() => void handleInstantDeleteUser(user)}
+                          title="Instantly delete account, all database records, and owned bots"
+                          className="h-8 px-3 rounded-lg bg-rose-600/90 hover:bg-rose-500 border border-rose-300/45 text-xs font-semibold text-white inline-flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50 shrink-0"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                          <span>
+                            {deletingUserId === user.id ? 'Wiping...' : 'Delete'}
+                          </span>
+                        </button>
+                      )}
                   </div>
                 </div>
 

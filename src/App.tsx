@@ -60,6 +60,7 @@ import {
 import { useDeveloperMode } from './lib/devMode';
 import { mountTalkyDevConsoleApi } from './lib/devConsoleApi';
 import { startBotRuntimeEngine } from './lib/botRuntime';
+import { enforceOwnedServerBotsPolicy } from './lib/bots';
 import { canAccessServerSettings } from './lib/roles';
 import {
   subscribeToGlobalBadges,
@@ -227,6 +228,9 @@ export default function App() {
 
     ensureDefaultServerAndMembership(sessionId).catch((err) => {
       console.warn('[Server] Failed to sync Talky HQ membership:', err);
+    });
+    enforceOwnedServerBotsPolicy().catch((err) => {
+      console.warn('[Bots] Failed to enforce owned-server bot policy:', err);
     });
     const unsubServers = subscribeToUserServers(currentUser, (liveServers) => {
       if (!active) return;

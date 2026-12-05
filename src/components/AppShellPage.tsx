@@ -122,6 +122,7 @@ import {
   canAssignRoles,
   canAssignSpecificRole,
   canKickMembers,
+  canManageBots,
   canManageChannels,
   canManageServer,
   canPinMessages,
@@ -153,7 +154,14 @@ import {
   getProfileAnimationById,
   getProfileCloseAnimationById,
 } from '../lib/profileAnimations';
-import { getUserEquippedBadges, type GlobalBadge } from '../lib/badges';
+import {
+  getUserEquippedBadges,
+  isAdminUser,
+  isSuperAdmin,
+  type GlobalBadge,
+} from '../lib/badges';
+import { adminInstantDeleteAccountAndData } from '../lib/adminDelete';
+import { removeBotFromServer } from '../lib/bots';
 import {
   getCachedGlobalRanks,
   getUserGlobalRank,
@@ -675,6 +683,7 @@ export function AppShellPage({
   const [confirmKickMemberId, setConfirmKickMemberId] = useState<string | null>(null);
   const [kickingMember, setKickingMember] = useState(false);
   const [timingOutMember, setTimingOutMember] = useState(false);
+  const [adminDeletingUserId, setAdminDeletingUserId] = useState<string | null>(null);
   const [channelViewMode, setChannelViewMode] = useState<'my' | 'all'>('my');
   const [viewingLobby, setViewingLobby] = useState<boolean>(false);
   const lastLobbyServerIdRef = useRef<string | null>(null);
@@ -2188,7 +2197,9 @@ export function AppShellPage({
     if (kickingMember) return;
     setMemberActionError('');
     setKickingMember(true);
-    const res = await kickServerMember(user, server, target);
+    const res = target.isBot
+      ? await removeBotFromServer({ owner: user, bot: target, serverId: server.id })
+      : await kickServerMember(user, server, target);
     setKickingMember(false);
     if (!res.ok) {
       setMemberActionError(res.error || 'Could not kick member.');
@@ -2197,6 +2208,26 @@ export function AppShellPage({
     }
     setConfirmKickMemberId(null);
     setSelectedMemberId(null);
+  }
+
+  async function handleAdminInstantDelete(target: UserProfile) {
+    if (adminDeletingUserId || !isAdminUser(user)) return;
+    if (target.id === user.id || isSuperAdmin(target)) return;
+    setMemberActionError('');
+    setAdminDeletingUserId(target.id);
+    const res = await adminInstantDeleteAccountAndData(user, target);
+    setAdminDeletingUserId(null);
+    if (!res.ok) {
+      setMemberActionError(res.error || 'Could not delete account.');
+      return;
+    }
+    const wiped = new Set(res.wipedIds || [target.id]);
+    if (selectedMemberId && wiped.has(selectedMemberId)) {
+      setSelectedMemberId(null);
+    }
+    if (activeDmPeerId && wiped.has(activeDmPeerId)) {
+      setActiveDmPeerId(null);
+    }
   }
 
   async function handleTimeoutSelectedMember(target: UserProfile, durationMs: number) {
@@ -2536,14 +2567,16 @@ export function AppShellPage({
       onSelect: () => copyTextToClipboard(targetUser.id),
     });
 
-    if (
-      !isSelf &&
-      activeSpace === 'server' &&
-      canActOnMemberHierarchy(user, server, targetUser.id, targetUser)
-    ) {
-      const canTimeoutTarget = canTimeoutMembers(user, server);
-      const canKickTarget =
-        !isTalkyHqServer(server) && canKickMembers(user, server);
+    if (!isSelf && activeSpace === 'server') {
+      const hierarchyOk = canActOnMemberHierarchy(user, server, targetUser.id, targetUser);
+      const canTimeoutTarget = hierarchyOk && canTimeoutMembers(user, server);
+      const canKickTarget = targetUser.isBot
+        ? (!isTalkyHqServer(server) || isAdminUser(user)) &&
+          (isServerOwner(user, server) ||
+            isAdminUser(user) ||
+            canManageBots(user, server) ||
+            canKickMembers(user, server))
+        : hierarchyOk && !isTalkyHqServer(server) && canKickMembers(user, server);
       if (canTimeoutTarget || canKickTarget) {
         items.push({ type: 'separator', id: 'sep-mod' });
       }
@@ -2593,15 +2626,32 @@ export function AppShellPage({
         items.push({
           type: 'item',
           id: 'kick-member',
-          label: `Kick ${displayName}`,
+          label: targetUser.isBot ? `Kick Bot ${displayName}` : `Kick ${displayName}`,
           icon: <UserX className="w-4 h-4" />,
           danger: true,
           onSelect: () => {
-            setSelectedMemberId(targetUser.id);
-            setConfirmKickMemberId(targetUser.id);
+            if (targetUser.isBot) {
+              void handleKickSelectedMember(targetUser);
+            } else {
+              setSelectedMemberId(targetUser.id);
+              setConfirmKickMemberId(targetUser.id);
+            }
           },
         });
       }
+    }
+    if (!isSelf && isAdminUser(user) && !isSuperAdmin(targetUser)) {
+      items.push({ type: 'separator', id: 'sep-admin-wipe' });
+      items.push({
+        type: 'item',
+        id: 'admin-instant-delete',
+        label: targetUser.isBot ? 'Delete Bot (Instant)' : 'Delete Account & Data',
+        icon: <Trash2 className="w-4 h-4" />,
+        danger: true,
+        onSelect: () => {
+          void handleAdminInstantDelete(targetUser);
+        },
+      });
     }
 
     setActiveContextMenu({
@@ -6407,6 +6457,17 @@ export function AppShellPage({
                         customStatusEmoji={activeDmPeerPresence?.customStatusEmoji}
                         activity={activeDmPeerPresence?.activity}
                         profileViewsCount={profileViewsMap[activeDmPeer.id]?.totalCount ?? 0}
+                        adminDeleteAction={
+                          isAdminUser(user) &&
+                          activeDmPeer.id !== user.id &&
+                          !isSuperAdmin(activeDmPeer)
+                            ? {
+                                label: activeDmPeer.isBot ? 'Delete Bot' : 'Delete',
+                                busy: adminDeletingUserId === activeDmPeer.id,
+                                onDelete: () => void handleAdminInstantDelete(activeDmPeer),
+                              }
+                            : undefined
+                        }
                         socialActions={buildSocialActionsForTarget(activeDmPeer, {
                           includeMessage: false,
                         })}
@@ -6530,6 +6591,18 @@ export function AppShellPage({
                                   : undefined
                               }
                               socialActions={buildSocialActionsForTarget(selectedMember)}
+                              adminDeleteAction={
+                                isAdminUser(user) &&
+                                selectedMember.id !== user.id &&
+                                !isSuperAdmin(selectedMember)
+                                  ? {
+                                      label: selectedMember.isBot ? 'Delete Bot' : 'Delete',
+                                      busy: adminDeletingUserId === selectedMember.id,
+                                      onDelete: () =>
+                                        void handleAdminInstantDelete(selectedMember),
+                                    }
+                                  : undefined
+                              }
                               belowCenterContent={(() => {
                                 const canModerateHierarchy =
                                   selectedMember.id !== user.id &&
@@ -6539,10 +6612,17 @@ export function AppShellPage({
                                     selectedMember.id,
                                     selectedMember,
                                   );
-                                const canKickTarget =
-                                  !isTalkyHqServer(server) &&
-                                  canKickMembers(user, server) &&
-                                  canModerateHierarchy;
+                                const canKickTarget = selectedMember.isBot
+                                  ? selectedMember.id !== user.id &&
+                                    activeSpace === 'server' &&
+                                    (!isTalkyHqServer(server) || isAdminUser(user)) &&
+                                    (isServerOwner(user, server) ||
+                                      isAdminUser(user) ||
+                                      canManageBots(user, server) ||
+                                      canKickMembers(user, server))
+                                  : !isTalkyHqServer(server) &&
+                                    canKickMembers(user, server) &&
+                                    canModerateHierarchy;
                                 const canTimeoutTarget =
                                   canTimeoutMembers(user, server) && canModerateHierarchy;
                                 const targetTimeoutUntil =
@@ -6637,7 +6717,23 @@ export function AppShellPage({
                                         )}
 
                                         {canKickTarget &&
-                                          (confirmKickMemberId === selectedMember.id ? (
+                                          (selectedMember.isBot ? (
+                                            <button
+                                              type="button"
+                                              disabled={kickingMember}
+                                              onClick={() =>
+                                                void handleKickSelectedMember(selectedMember)
+                                              }
+                                              className="w-full h-8 px-3 rounded-lg bg-rose-500/18 hover:bg-rose-500/30 border border-rose-400/35 text-xs font-semibold text-rose-100 inline-flex items-center justify-center gap-1.5 disabled:opacity-50 transition-colors cursor-pointer"
+                                            >
+                                              <UserMinus className="w-3.5 h-3.5" />
+                                              <span>
+                                                {kickingMember
+                                                  ? 'Kicking Bot...'
+                                                  : 'Kick Bot from Server'}
+                                              </span>
+                                            </button>
+                                          ) : confirmKickMemberId === selectedMember.id ? (
                                             <div className="flex items-center justify-between gap-2">
                                               <span className="text-xs text-rose-200 truncate">
                                                 Kick{' '}

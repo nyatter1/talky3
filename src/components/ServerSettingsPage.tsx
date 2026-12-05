@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'motion/react';
-import { Camera, ChevronDown, ChevronLeft, ChevronRight, Globe, Plus, Sparkles, X } from 'lucide-react';
+import { Camera, ChevronDown, ChevronLeft, ChevronRight, Globe, Plus, Sparkles, Trash2, UserX, X } from 'lucide-react';
 import { DEFAULT_CROP, type UserProfile } from '../lib/storage';
 import {
   removeMediaFromRegistryAndCloudinary,
@@ -21,14 +21,20 @@ import {
 } from '../lib/servers';
 import {
   canAccessServerSettings,
+  canKickMembers,
   canManageAutoMod,
+  canManageBots,
   canManageChannels,
   canManageEmojis,
   canManageOnboarding,
   canManageRoles,
   canManageServer,
   canManageServerTheme,
+  getMemberRoles,
 } from '../lib/roles';
+import { deleteBotAccount, removeBotFromServer } from '../lib/bots';
+import { isAdminUser } from '../lib/badges';
+import { AvatarMedia } from './ProfileMedia';
 import {
   buildServerNameTextPresentation,
   DEFAULT_SERVER_TEXT_STYLE,
@@ -75,7 +81,7 @@ import {
   sanitizeGuildTagText,
   type ServerGuildTag,
 } from '../lib/guildTags';
-import { GuildTagInline } from './BadgeStrip';
+import { GuildTagInline, BotBadgeInline } from './BadgeStrip';
 import { LobbySettingsTab } from './LobbySettingsTab';
 import { normalizeServerLobby } from '../lib/lobby';
 
@@ -100,6 +106,7 @@ export type ServerSettingsTab =
   | 'channels'
   | 'emojis'
   | 'roles'
+  | 'bots'
   | 'onboarding'
   | 'automod';
 
@@ -165,10 +172,30 @@ export function ServerSettingsPage({
   const canEditChannels = canManageChannels(user, server);
   const canEditEmojis = owner || canManageEmojis(user, server);
   const canEditRoles = canManageRoles(user, server);
+  const canEditBots =
+    owner ||
+    isAdminUser(user) ||
+    canManageBots(user, server) ||
+    canKickMembers(user, server);
   const canEditOnboarding = canManageOnboarding(user, server);
   const canEditAutoMod = canManageAutoMod(user, server);
   const canEditServer = canAccessServerSettings(user, server);
   const [previewOnboardingOpen, setPreviewOnboardingOpen] = useState(false);
+  const [botActionBusyId, setBotActionBusyId] = useState<string | null>(null);
+  const [botActionStatus, setBotActionStatus] = useState<{
+    ok: boolean;
+    msg: string;
+  } | null>(null);
+
+  const serverBots = useMemo(
+    () =>
+      members
+        .filter((m) => Boolean(m.isBot))
+        .sort((a, b) =>
+          (a.displayName || a.username).localeCompare(b.displayName || b.username),
+        ),
+    [members],
+  );
 
   const allowedTabs = useMemo<ServerSettingsTab[]>(() => {
     const tabs: ServerSettingsTab[] = [];
@@ -178,10 +205,11 @@ export function ServerSettingsPage({
     if (canEditChannels) tabs.push('channels');
     if (canEditEmojis) tabs.push('emojis');
     if (canEditRoles) tabs.push('roles');
+    if (canEditBots) tabs.push('bots');
     if (canEditOnboarding) tabs.push('onboarding');
     if (canEditAutoMod) tabs.push('automod');
     return tabs;
-  }, [canEditOverview, canEditTheme, canEditServer, canEditChannels, canEditEmojis, canEditRoles, canEditOnboarding, canEditAutoMod]);
+  }, [canEditOverview, canEditTheme, canEditServer, canEditChannels, canEditEmojis, canEditRoles, canEditBots, canEditOnboarding, canEditAutoMod]);
 
   useEffect(() => {
     if (initialTab && allowedTabs.includes(initialTab)) {
@@ -818,6 +846,7 @@ export function ServerSettingsPage({
     channels: 'Channels & Dividers',
     emojis: 'Server Emojis',
     roles: 'Roles',
+    bots: 'Bots',
     onboarding: 'Onboarding',
     automod: 'AutoMod',
   };
@@ -1092,12 +1121,33 @@ export function ServerSettingsPage({
             </div>
           )}
 
-          {(canEditOnboarding || canEditAutoMod) && (
+          {(canEditOnboarding || canEditAutoMod || canEditBots) && (
             <div className={(canEditOverview || canEditChannels || canEditRoles || owner) ? 'md:border-t md:border-white/[0.08] md:pt-3 md:mt-3 space-y-1.5 md:space-y-0.5 pb-8 md:pb-0' : 'space-y-1.5 md:space-y-0.5 pb-8 md:pb-0'}>
               <p className="px-1 md:px-2.5 pb-1 md:pb-1.5 text-[11px] font-bold uppercase tracking-wider text-white/45">
                 Community &amp; Moderation
               </p>
               <div className="rounded-2xl md:rounded-none border border-white/[0.08] md:border-0 bg-white/[0.025] md:bg-transparent divide-y divide-white/[0.06] md:divide-y-0 overflow-hidden md:overflow-visible md:space-y-0.5">
+                {canEditBots && (
+                  <button
+                    type="button"
+                    onClick={() => selectServerTab('bots')}
+                    className={`w-full text-left min-h-[48px] md:min-h-0 px-3.5 py-2.5 md:px-2.5 md:py-1.5 rounded-none md:rounded-[6px] text-[15px] md:text-[14px] flex items-center justify-between transition-colors cursor-pointer ${
+                      activeTab === 'bots'
+                        ? 'font-semibold text-white bg-white/[0.11] md:bg-white/[0.13] md:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
+                        : 'font-medium text-white/75 md:text-white/60 hover:text-white/95 hover:bg-white/[0.06]'
+                    }`}
+                  >
+                    <span className="flex items-center gap-2">
+                      <span>Bots</span>
+                      {serverBots.length > 0 && (
+                        <span className="text-[11px] font-mono text-white/50 tabular-nums">
+                          {serverBots.length}
+                        </span>
+                      )}
+                    </span>
+                    <ChevronRight className="w-4 h-4 text-white/35 md:hidden" />
+                  </button>
+                )}
                 {canEditOnboarding && (
                   <button
                     type="button"
@@ -3153,6 +3203,157 @@ export function ServerSettingsPage({
                   }))
                 }
               />
+            ) : activeTab === 'bots' ? (
+              <div className="space-y-6">
+                <div>
+                  <h1
+                    className="text-[18px] font-bold uppercase tracking-wide text-white"
+                    style={{ fontFamily: 'var(--font-display)' }}
+                  >
+                    Server Bots
+                  </h1>
+                  <p className="mt-1 text-xs text-white/60">
+                    Manage bots connected to <span className="text-white/85 font-semibold">{draft.name || server.name}</span>. Kick bots from this server or delete bots you own. Bots are restricted from assigning or creating staff roles.
+                  </p>
+                </div>
+
+                {botActionStatus && (
+                  <div
+                    className={`rounded-xl px-4 py-2.5 text-xs font-medium border ${
+                      botActionStatus.ok
+                        ? 'bg-emerald-500/15 border-emerald-400/35 text-emerald-200'
+                        : 'bg-rose-500/15 border-rose-400/35 text-rose-200'
+                    }`}
+                  >
+                    {botActionStatus.msg}
+                  </div>
+                )}
+
+                {serverBots.length === 0 ? (
+                  <div className="mac-glass rounded-xl p-6 text-center space-y-1.5">
+                    <p className="text-sm font-semibold text-white/85">No bots in this server</p>
+                    <p className="text-xs text-white/50">
+                      Server owners can add their own bots from User Settings &rarr; Bot Studio.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="space-y-2.5">
+                    {serverBots.map((bot) => {
+                      const botRoles = getMemberRoles(draft, bot.id);
+                      const canDeleteBot =
+                        bot.botOwnerId === user.id || isAdminUser(user);
+                      const busy = botActionBusyId === bot.id;
+
+                      return (
+                        <div
+                          key={bot.id}
+                          className="mac-glass rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border border-white/10"
+                        >
+                          <div className="flex items-center gap-3 min-w-0">
+                            <AvatarMedia
+                              avatarUrl={bot.avatarUrl}
+                              avatarColor={bot.avatarColor}
+                              avatarCrop={bot.avatarCrop}
+                              sizeClass="w-10 h-10 shrink-0"
+                              logoClass="w-6 h-6"
+                            />
+                            <div className="min-w-0 space-y-0.5">
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                <span className="text-sm font-bold text-white truncate">
+                                  {bot.displayName || bot.username}
+                                </span>
+                                <BotBadgeInline isBot />
+                              </div>
+                              <p className="text-xs text-white/50 truncate">
+                                @{bot.username}
+                              </p>
+                              {botRoles.length > 0 && (
+                                <div className="flex flex-wrap gap-1 pt-1">
+                                  {botRoles.map((role) => (
+                                    <span
+                                      key={role.id}
+                                      className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-white/[0.06] border border-white/12 text-white/80"
+                                    >
+                                      <span
+                                        className="w-1.5 h-1.5 rounded-full shrink-0"
+                                        style={{ backgroundColor: role.colorStart || '#a1a1aa' }}
+                                      />
+                                      {role.name}
+                                    </span>
+                                  ))}
+                                </div>
+                              )}
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-2 shrink-0 flex-wrap justify-end">
+                            <button
+                              type="button"
+                              disabled={Boolean(botActionBusyId)}
+                              onClick={async () => {
+                                setBotActionStatus(null);
+                                setBotActionBusyId(bot.id);
+                                const res = await removeBotFromServer({
+                                  owner: user,
+                                  bot,
+                                  serverId: server.id,
+                                });
+                                setBotActionBusyId(null);
+                                if (!res.ok) {
+                                  setBotActionStatus({
+                                    ok: false,
+                                    msg: res.error || 'Could not kick bot from server.',
+                                  });
+                                  return;
+                                }
+                                setBotActionStatus({
+                                  ok: true,
+                                  msg: `Kicked ${bot.displayName || bot.username} from the server.`,
+                                });
+                              }}
+                              className="h-8 px-3 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/35 text-xs font-semibold text-amber-200 inline-flex items-center gap-1.5 transition-colors disabled:opacity-50 cursor-pointer"
+                            >
+                              <UserX className="w-3.5 h-3.5" />
+                              <span>{busy ? 'Working...' : 'Kick Bot'}</span>
+                            </button>
+
+                            {canDeleteBot && (
+                              <button
+                                type="button"
+                                disabled={Boolean(botActionBusyId)}
+                                onClick={async () => {
+                                  setBotActionStatus(null);
+                                  setBotActionBusyId(bot.id);
+                                  const res = await deleteBotAccount({
+                                    owner: user,
+                                    bot,
+                                  });
+                                  setBotActionBusyId(null);
+                                  if (!res.ok) {
+                                    setBotActionStatus({
+                                      ok: false,
+                                      msg: res.error || 'Could not delete bot.',
+                                    });
+                                    return;
+                                  }
+                                  setBotActionStatus({
+                                    ok: true,
+                                    msg: `Deleted bot ${bot.displayName || bot.username} completely.`,
+                                  });
+                                }}
+                                className="h-8 px-3 rounded-lg bg-rose-500/18 hover:bg-rose-600 border border-rose-400/40 text-xs font-semibold text-rose-100 inline-flex items-center gap-1.5 transition-colors disabled:opacity-50 cursor-pointer"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                                <span>{busy ? 'Deleting...' : 'Delete Bot'}</span>
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
             ) : activeTab === 'onboarding' ? (
               <OnboardingSettingsTab
                 serverName={draft.name || server.name}

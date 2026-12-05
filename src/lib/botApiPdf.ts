@@ -187,9 +187,9 @@ class PdfDocWriter {
     this.drawText(
       MARGIN_L + 16,
       boxY + 14,
-      'Slash Field Boxes  |  Embeds, Buttons & Dropdowns  |  Expiring Private Channels  |  GIFs & Web Images',
+      'Channels & Voice  |  Roles & Perms  |  Slash Field Boxes  |  Embeds & Buttons  |  Temp Rooms  |  GIFs & Images',
       'F1',
-      8.2,
+      8.0,
       [0.62, 0.72, 0.98],
     );
     this.current.y = boxY - 16;
@@ -502,36 +502,54 @@ export function buildBotApiReferencePdfBytes(botName?: string): Uint8Array {
 
   doc.addSection(
     '4',
-    'Temporary & Private Channels (Role & Multi-User Access)',
-    'Bots can dynamically spin up locked channels visible ONLY to specific users and/or roles (like Developers, Moderators, or Squads), with automatic expiration timers.',
+    'Channels, Voice Channels, Channel Perms & Temp Rooms',
+    'Bots can create standard text, announcement, media, voice, or auto-expiring temporary private channels and configure fine-grained per-role and per-user channel permission overwrites.',
+  );
+  doc.addSubheading('Creating Channels & Voice Channels');
+  doc.addApiItem(
+    'await ctx.createChannel({ name, kind, topic, private, allowedUsers, allowedRoles, deniedRoles, roleOverwrites, userOverwrites, afterSection, slowmodeSeconds, locked })',
+    'Creates any channel type ("text" | "voice" | "announcement" | "media"; alias type accepted for kind). Supports passing role names or IDs in roleOverwrites and usernames or IDs in userOverwrites.',
   );
   doc.addApiItem(
-    'await ctx.createTempChannel({ name, type, durationSeconds, allowedUsers, allowedRoles, reason, topic, categoryName, slowmodeSeconds })',
-    'Creates an auto-expiring channel (default private: true). Accepts durationSeconds (or durationMinutes) and arrays of user IDs/usernames and role IDs/names.',
+    'await ctx.createVoiceChannel(nameOrOpts)  |  await ctx.createTextChannel(nameOrOpts)',
+    'Dedicated helpers to create Voice Channels (kind: "voice") or Text Channels directly from a string or full options object (private, allowedRoles, roleOverwrites, afterSection, duration).',
   );
   doc.addApiItem(
-    'await ctx.createPrivateChannel({ name, allowedUsers, allowedRoles, topic, durationSeconds })',
-    'Alias to create a private channel restricted solely to the listed users and roles (plus Server Owner). Omit durationSeconds for permanent private rooms.',
+    'await ctx.createAnnouncementChannel(nameOrOpts)  |  await ctx.createMediaChannel(nameOrOpts)  |  await ctx.createDivider(label, opts?)',
+    'Creates announcement/media channels or sidebar category dividers.',
   );
   doc.addApiItem(
-    'await ctx.extendTempChannel(channelRef, addSeconds)',
-    'Adds time (in seconds) to an existing temporary channel before it auto-deletes.',
+    'await ctx.createTempChannel({ name, kind, durationSeconds, allowedUsers, allowedRoles, reason, topic, categoryName, slowmodeSeconds })',
+    'Creates an auto-expiring channel (default private: true). Accepts durationSeconds (or duration: "30m") and kind: "text" | "voice".',
   );
   doc.addApiItem(
-    'await ctx.setChannelAccess(channelRef, { isPrivate, allowedUsers, allowedRoles })',
-    'Replaces the visibility and access allowlist on any channel.',
+    'await ctx.createPrivateChannel({ name, kind, allowedUsers, allowedRoles, topic, durationSeconds })  |  await ctx.extendTempChannel(durationOrSec, channelRef?)',
+    'Creates a private text or voice room restricted to listed users and roles, or extends a temp channel timer.',
+  );
+  doc.addSubheading('Channel Permissions & Access Overwrites');
+  doc.addApiItem(
+    'await ctx.setChannelPerms(targetRoleOrUser, permissions, channelRef?)  |  await ctx.setChannelPermissions(...)',
+    'Sets boolean channel overwrites for any role name/ID, @username/ID, or "@everyone" (also accepts object form: { channel, role, user, everyone, permissions, merge }). Merges cleanly by default.',
   );
   doc.addApiItem(
-    'await ctx.grantChannelAccess(channelRef, { users, roles })  |  await ctx.revokeChannelAccess(channelRef, { users, roles })',
-    'Adds or removes individual users or roles from a channel allowlist without overwriting existing members.',
+    'await ctx.clearChannelPerms(targetRoleOrUser, channelRef?)  |  ctx.getChannelPerms(channelRef?)',
+    'Removes a role or user overwrite from a channel, or inspects current isPrivate, locked, roleOverwrites, and userOverwrites.',
   );
   doc.addApiItem(
-    'await ctx.renameChannel(channelRef, newName)  |  await ctx.setChannelTopic(channelRef, topic)  |  await ctx.deleteChannel(channelRef)',
-    'Updates metadata or deletes temporary/existing channels cleanly.',
+    'await ctx.setChannelAccess(channelRef, { isPrivate, allowedUsers, allowedRoles, deniedRoles, roleOverwrites, userOverwrites })',
+    'Replaces visibility, role/user allowlists, and channel permission overwrites in one call.',
   );
   doc.addApiItem(
-    'await ctx.lockChannel(channelRef?)  |  await ctx.unlockChannel(channelRef?)  |  await ctx.setSlowmode(seconds, channelRef?)',
-    'Toggles @everyone send permissions or applies slowmode cooldowns on any channel.',
+    'await ctx.grantChannelAccess({ users, roles, permissions }, channelRef?)  |  await ctx.revokeChannelAccess({ users, roles }, channelRef?)',
+    'Quickly grants or revokes channel access (plus optional permission overwrites) without overwriting other members.',
+  );
+  doc.addApiItem(
+    'await ctx.renameChannel(newName, channelRef?)  |  await ctx.setChannelTopic(topic, channelRef?)  |  await ctx.deleteChannel(channelRef?)',
+    'Updates channel name/topic or deletes a channel cleanly.',
+  );
+  doc.addApiItem(
+    'await ctx.lockChannel(locked, channelRef?)  |  await ctx.setSlowmode(seconds, channelRef?)',
+    'Locks/unlocks channel messaging for @everyone or applies slowmode cooldowns (0-300s).',
   );
 
   doc.addSection(
@@ -574,19 +592,37 @@ export function buildBotApiReferencePdfBytes(botName?: string): Uint8Array {
 
   doc.addSection(
     '6',
-    'Roles, Moderation, Economy & Persistent Storage',
-    'Automate role management, member moderation, Stars/XP rewards, and key-value persistence.',
+    'Roles, Role Permissions, Moderation & Persistent Storage',
+    'Create and customize non-staff roles, configure role permissions, assign roles, moderate members, and persist data.',
+  );
+  doc.addSubheading('Creating & Configuring Roles + Role Permissions');
+  doc.addApiItem(
+    'await ctx.createRole({ name, color, hoist, showTag, autoAssignOnJoin, permissions })',
+    'Creates a new non-staff role at the safe bottom rank with custom styling and permissions. Staff/privileged role names & permissions are automatically blocked/stripped.',
+  );
+  doc.addApiItem(
+    'await ctx.setRolePerms(roleRef, permissions, { merge? })  |  await ctx.setRolePermissions(...)',
+    'Updates permissions on any non-staff role (merges by default). Blocks modifying existing staff roles or enabling staff/moderation permissions.',
+  );
+  doc.addApiItem(
+    'await ctx.updateRole(roleRef, patch)  |  await ctx.editRole(roleRef, patch)  |  await ctx.deleteRole(roleRef)  |  ctx.getRolePerms(roleRef)',
+    'Edits name, color, gradient, hoist, tag, or permissions on non-staff roles, deletes non-staff roles, or reads a role permission object.',
   );
   doc.addApiItem(
     'await ctx.addRole(roleRef, memberRef?)  |  await ctx.removeRole(roleRef, memberRef?)  |  await ctx.toggleRole(roleRef, memberRef?)',
-    'Assigns, removes, or toggles roles by role name or ID. Use ctx.createRole({ name, color, permissions }) to create roles dynamically.',
+    'Assigns, removes, or toggles non-staff roles by name or ID. Staff/privileged roles (Administrator, Manage Roles, Kick/Ban, Mod/Admin/Staff/Owner) cannot be assigned by bots.',
   );
   doc.addApiItem(
-    'await ctx.kick(memberRef, reason?)  |  await ctx.ban(memberRef, reason?)  |  await ctx.unban(userId)  |  await ctx.timeout(memberRef, seconds, reason?)',
+    'await ctx.hasRole(roleRef, memberRef?)  |  await ctx.getMemberRoles(memberRef?)  |  ctx.listRoles()',
+    'Checks role membership or lists server roles.',
+  );
+  doc.addSubheading('Moderation, Economy & Bot Database');
+  doc.addApiItem(
+    'await ctx.kick(memberRef, reason?)  |  await ctx.ban(memberRef, reason?)  |  await ctx.unban(userId)  |  await ctx.timeout(seconds, memberRef?)',
     'Moderation helpers supporting kick, ban, unban, and timed mutes.',
   );
   doc.addApiItem(
-    'await ctx.setNickname(memberRef, nickname)  |  await ctx.giveStars(memberRef, amount)  |  await ctx.giveXp(memberRef, amount)',
+    'await ctx.setNickname(nickname, memberRef?)  |  await ctx.giveStars(amount, memberRef?)  |  await ctx.giveXp(amount, memberRef?)',
     'Updates member server nicknames or rewards users with Talky Stars & XP.',
   );
   doc.addApiItem(
@@ -596,17 +632,17 @@ export function buildBotApiReferencePdfBytes(botName?: string): Uint8Array {
 
   doc.addSection(
     '7',
-    'Server & Channel Permissions Reference',
-    'Admins and bots can configure granular overwrites per role or user across text, media, voice, and moderation scopes.',
+    'Channel & Role Permission Keys Reference',
+    'Use these boolean keys inside ctx.setChannelPerms(...) and non-staff ctx.createRole / ctx.setRolePerms calls.',
   );
   doc.addParagraph(
-    'Text & Media Permissions: viewChannel, sendMessages, sendMedia, embedLinks, sendGifs, sendStickers, sendEmojis, sendVoiceMessages, attachFiles, mentionEveryone, addReactions, createPolls, startDuels, useBotCommands, useBotComponents, useRichFormatting, readMessageHistory, manageMessages, pinMessages, deleteOwnMessages, bypassSlowmode, manageThreads, manageChannel.',
+    'Channel Overwrite Keys (ctx.setChannelPerms / roleOverwrites / userOverwrites): viewChannel, readMessageHistory, sendMessages, replyMessages, editOwnMessages, deleteOwnMessages, addReactions, useExternalEmojis, attachFiles, sendGifsAndStickers, sendVoiceMessages, embedLinks, useRichFormatting, createPolls, useSlashCommands, useBotComponents, startDuels, mentionEveryone, mentionRoles, sendInLocked, manageMessages, pinMessages, manageChannel, connectVoice, speakVoice, videoVoice, screenShareVoice, useSoundboard, prioritySpeaker, muteVoiceMembers, deafenVoiceMembers, disconnectVoiceMembers, moveVoiceMembers.',
   );
   doc.addParagraph(
-    'Voice Permissions: connectVoice, speakVoice, muteMembers, deafenMembers, moveMembers, screenShare, useSoundboard, prioritySpeaker, manageVoiceRooms.',
+    'Safe Non-Staff Role Permissions (ctx.createRole / ctx.setRolePerms): viewChannels, readMessageHistory, sendMessages, replyMessages, editOwnMessages, deleteOwnMessages, addReactions, useExternalEmojis, attachFiles, sendGifsAndStickers, sendVoiceMessages, embedLinks, useRichFormatting, createPolls, useSlashCommands, useBotComponents, startDuels, giftStars, mentionRoles, createInvites, changeOwnNickname, connectVoice, speakVoice, videoVoice, screenShareVoice, useSoundboard.',
   );
   doc.addParagraph(
-    'Server-Wide Permissions: administrator, manageServer, manageChannels, manageRoles, kickMembers, banMembers, timeoutMembers, manageNicknames, viewAuditLog, manageEvents, manageWebhooks, manageBots, manageEmojis, manageServerTheme.',
+    'Blocked Staff Role Permissions (reserved for Server Owners & Admins): administrator, manageServer, manageServerTheme, manageRoles, manageAutoMod, manageChannels, manageChannelLocks, createTempChannels, manageEmojis, manageBots, manageWebhooksAndIntegrations, manageMessages, pruneMessages, pinMessages, sendInLocked, assignRoles, kickMembers, banMembers, timeoutMembers, manageNicknames, manageOnboarding, viewAuditLogs, viewServerInsights, bypassAutoMod, bypassSlowmode, mentionEveryone, prioritySpeaker, muteVoiceMembers, deafenVoiceMembers, disconnectVoiceMembers, moveVoiceMembers.',
   );
 
   doc.addSection(
@@ -675,6 +711,44 @@ bot.button('ticket_close', async (ctx) => {
     )],
   });
   await ctx.deleteChannel(ctx.channel.id);
+});`
+  );
+
+  doc.addSection(
+    '9',
+    'Full Working Example: Voice Room, Role & Channel Perms',
+    'Creates a custom non-staff role with role permissions, spins up a private Voice Channel, and sets channel permission overwrites.',
+  );
+  doc.addCodeBlock(
+`bot.command('createvip', {
+  description: 'Create a VIP role + private voice room with custom perms',
+  options: [{ name: 'name', type: 'string', default: 'VIP Lounge' }],
+}, async (ctx) => {
+  const roleRes = await ctx.createRole({
+    name: ctx.getString('name', 'VIP Lounge'),
+    color: '#f59e0b',
+    hoist: true,
+    permissions: { sendMessages: true, connectVoice: true, speakVoice: true, screenShareVoice: true },
+  });
+  if (!roleRes.ok || !roleRes.role) return ctx.reply(roleRes.error || 'Role error');
+
+  await ctx.setRolePerms(roleRes.role.id, { useSoundboard: true, attachFiles: true });
+
+  const vc = await ctx.createVoiceChannel({
+    name: 'VIP Voice',
+    private: true,
+    allowedRoles: [roleRes.role.id],
+  });
+  if (vc.channel) {
+    await ctx.setChannelPerms(roleRes.role.id, {
+      viewChannel: true,
+      connectVoice: true,
+      speakVoice: true,
+      videoVoice: true,
+    }, vc.channel.id);
+  }
+  await ctx.addRole(roleRes.role.id, ctx.user);
+  await ctx.reply('Created role ' + roleRes.role.name + ' & Voice Channel ' + (vc.channel?.name || ''));
 });`
   );
 

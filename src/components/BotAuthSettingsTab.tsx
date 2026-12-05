@@ -31,6 +31,7 @@ import {
   canInviteBotToServer,
   createBotAccount,
   deleteBotAccount,
+  enforceOwnedServerBotsPolicy,
   inviteBotToServer,
   removeBotFromServer,
   subscribeToOwnerBots,
@@ -65,6 +66,7 @@ import {
 import { buildCustomReactionKey, parseCustomReactionKey } from '../lib/emojis';
 import type { ServerChannelItem } from '../lib/serverStyles';
 import { downloadBotApiDocumentationPdf } from '../lib/botApiPdf';
+import { isBotRestrictedStaffRole, isReservedStaffRoleName } from '../lib/roles';
 
 interface BotAuthSettingsTabProps {
   user: UserProfile;
@@ -165,6 +167,10 @@ export function BotAuthSettingsTab({ user, servers }: BotAuthSettingsTabProps) {
   const [rrCustomNewRoleIds, setRrCustomNewRoleIds] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
+    void enforceOwnedServerBotsPolicy();
+  }, [user.id]);
+
+  useEffect(() => {
     return subscribeToOwnerBots(user.id, setBots);
   }, [user.id]);
 
@@ -195,9 +201,17 @@ export function BotAuthSettingsTab({ user, servers }: BotAuthSettingsTabProps) {
     [scriptCode, editingBot],
   );
 
+  const invitableServers = useMemo(
+    () => servers.filter((srv) => canInviteBotToServer(user, srv)),
+    [servers, user],
+  );
+
   const selectedRrServer = useMemo(
-    () => servers.find((s) => s.id === rrServerId) || servers[0] || null,
-    [servers, rrServerId],
+    () =>
+      invitableServers.find((s) => s.id === rrServerId) ||
+      invitableServers[0] ||
+      null,
+    [invitableServers, rrServerId],
   );
 
   const selectedRrChannels = useMemo(
@@ -220,11 +234,6 @@ export function BotAuthSettingsTab({ user, servers }: BotAuthSettingsTabProps) {
     if ((mode !== 'edit-code' && mode !== 'reaction-roles') || !editingBotId) return;
     return subscribeToBotLogs(editingBotId, setBotLogs);
   }, [mode, editingBotId]);
-
-  const invitableServers = useMemo(
-    () => servers.filter((srv) => canInviteBotToServer(user, srv)),
-    [servers, user],
-  );
 
   function startCreateFlow() {
     setErrorMsg('');
@@ -268,10 +277,10 @@ export function BotAuthSettingsTab({ user, servers }: BotAuthSettingsTabProps) {
     setRrEmojiPickerRuleId(null);
     setMode('edit-code');
     setLoadingScript(true);
-    const botServers = servers.filter((s) =>
+    const botServers = invitableServers.filter((s) =>
       (serverMemberIdsMap[s.id] || []).includes(bot.id),
     );
-    setTestServerId(botServers[0]?.id || servers[0]?.id || '');
+    setTestServerId(botServers[0]?.id || invitableServers[0]?.id || '');
     void fetchBotScript(bot.id)
       .then((rec) => {
         if (rec) {
@@ -307,10 +316,10 @@ export function BotAuthSettingsTab({ user, servers }: BotAuthSettingsTabProps) {
     setMode('reaction-roles');
     setRrLoading(true);
 
-    const botServers = servers.filter((s) =>
+    const botServers = invitableServers.filter((s) =>
       (serverMemberIdsMap[s.id] || []).includes(bot.id),
     );
-    const defaultSrv = botServers[0] || invitableServers[0] || servers[0] || null;
+    const defaultSrv = botServers[0] || invitableServers[0] || null;
     const defaultCh =
       defaultSrv?.items.find(
         (i): i is ServerChannelItem => i.type === 'channel' && i.kind !== 'voice',
@@ -344,6 +353,22 @@ export function BotAuthSettingsTab({ user, servers }: BotAuthSettingsTabProps) {
     const enabledVal = nextEnabled !== undefined ? nextEnabled : rrEnabled;
     if (nextEnabled !== undefined) setRrEnabled(nextEnabled);
     if (nextPanelIds !== undefined) setRrPanelMessageIds(nextPanelIds);
+
+    for (const rule of rrRules) {
+      if (!rule.emoji.trim() || (!rule.roleId && !rule.roleName.trim())) continue;
+      const matched = selectedRrServer?.roles.find(
+        (r) =>
+          (rule.roleId && r.id === rule.roleId) ||
+          (rule.roleName &&
+            r.name.trim().toLowerCase() === rule.roleName.trim().toLowerCase()),
+      );
+      if ((matched && isBotRestrictedStaffRole(matched)) || isReservedStaffRoleName(rule.roleName)) {
+        setErrorMsg(
+          `Bots cannot assign staff or privileged role "${matched?.name || rule.roleName}".`,
+        );
+        return;
+      }
+    }
 
     setRrSaving(true);
     setErrorMsg('');
@@ -477,7 +502,8 @@ export function BotAuthSettingsTab({ user, servers }: BotAuthSettingsTabProps) {
     setRunningTest(true);
     setErrorMsg('');
     try {
-      const targetSrv = servers.find((s) => s.id === testServerId) || servers[0] || null;
+      const targetSrv =
+        invitableServers.find((s) => s.id === testServerId) || invitableServers[0] || null;
       const targetCh =
         targetSrv?.items.find(
           (i): i is ServerChannelItem => i.type === 'channel' && i.kind !== 'voice',
@@ -721,7 +747,7 @@ export function BotAuthSettingsTab({ user, servers }: BotAuthSettingsTabProps) {
             Bots
           </h1>
           <p className="mt-0.5 text-xs text-white/55">
-            Create bots, add them to servers, and write simple commands.
+            Create bots, add them to servers you own, and write simple commands.
           </p>
         </div>
 
@@ -1007,11 +1033,15 @@ export function BotAuthSettingsTab({ user, servers }: BotAuthSettingsTabProps) {
               />
             </div>
 
-            {invitableServers.length > 0 && (
-              <div className="space-y-2 pt-2 border-t border-white/[0.08]">
-                <span className="block text-xs font-medium text-white/75">
-                  Add to servers
-                </span>
+            <div className="space-y-2 pt-2 border-t border-white/[0.08]">
+              <span className="block text-xs font-medium text-white/75">
+                Add to your servers
+              </span>
+              {invitableServers.length === 0 ? (
+                <p className="text-xs text-white/50">
+                  You can only add bots to servers you own. Create a server first to add this bot.
+                </p>
+              ) : (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   {invitableServers.map((srv) => {
                     const checked = draftForm.inviteServerIds.includes(srv.id);
@@ -1047,8 +1077,8 @@ export function BotAuthSettingsTab({ user, servers }: BotAuthSettingsTabProps) {
                     );
                   })}
                 </div>
-              </div>
-            )}
+              )}
+            </div>
 
             <div className="pt-1">
               <button
@@ -1345,7 +1375,7 @@ export function BotAuthSettingsTab({ user, servers }: BotAuthSettingsTabProps) {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 {invitableServers.length === 0 ? (
                   <p className="col-span-full text-xs text-white/50">
-                    You need Administrator permission or ownership to invite bots.
+                    You can only add bots to servers you own. Create a server first to add this bot.
                   </p>
                 ) : (
                   invitableServers.map((srv) => {
@@ -1570,23 +1600,23 @@ export function BotAuthSettingsTab({ user, servers }: BotAuthSettingsTabProps) {
 
                 <div className="space-y-1 rounded-lg bg-white/[0.03] border border-white/[0.06] p-2.5">
                   <div className="text-amber-200 font-semibold font-sans text-xs mb-1">
-                    3. Temporary &amp; Private Channels
+                    3. Channels, Voice Rooms &amp; Channel Perms
                   </div>
-                  <div>await ctx.createTempChannel(&#123; name, durationSeconds, allowedUsers, allowedRoles &#125;)</div>
-                  <div>await ctx.createPrivateChannel(&#123; name, allowedUsers, allowedRoles &#125;)</div>
-                  <div>await ctx.extendTempChannel(chId, 600)</div>
-                  <div>await ctx.grantChannelAccess(chId, &#123; users, roles &#125;)</div>
-                  <div>await ctx.revokeChannelAccess(...) / ctx.deleteChannel(chId)</div>
+                  <div>await ctx.createChannel(&#123; name, kind: &apos;text&apos;|&apos;voice&apos;|&apos;media&apos;, private, allowedRoles &#125;)</div>
+                  <div>await ctx.createVoiceChannel(&#123; name, private, allowedRoles, roleOverwrites &#125;)</div>
+                  <div>await ctx.createTempChannel(&#123; name, kind, durationSeconds, allowedUsers, allowedRoles &#125;)</div>
+                  <div>await ctx.setChannelPerms(roleOrUserOrEveryone, &#123; viewChannel, sendMessages, connectVoice &#125;, chId?)</div>
+                  <div>await ctx.clearChannelPerms(target, chId?) / ctx.getChannelPerms(chId?) / ctx.deleteChannel(chId)</div>
                 </div>
 
                 <div className="space-y-1 rounded-lg bg-white/[0.03] border border-white/[0.06] p-2.5">
                   <div className="text-sky-200 font-semibold font-sans text-xs mb-1">
-                    4. GIFs, Web Images, Moderation &amp; DB
+                    4. Roles, Role Perms, Media &amp; DB
                   </div>
-                  <div>await ctx.sendGif(&apos;celebrate&apos;, &apos;Nice!&apos;) / ctx.searchGifs(q)</div>
-                  <div>await ctx.sendWebImage(&apos;cyberpunk city&apos;) / ctx.sendImage(url)</div>
-                  <div>await ctx.bulkDelete(10) / ctx.ban(u) / ctx.timeout(u, 60)</div>
-                  <div>await ctx.giveStars(u, 25) / ctx.giveXp(u, 50)</div>
+                  <div>await ctx.createRole(&#123; name, color, hoist, permissions &#125;) / ctx.deleteRole(role)</div>
+                  <div>await ctx.setRolePerms(role, &#123; sendMessages, connectVoice, screenShareVoice &#125;) / ctx.updateRole(...)</div>
+                  <div>await ctx.sendGif(&apos;celebrate&apos;, &apos;Nice!&apos;) / await ctx.sendWebImage(&apos;neon city&apos;)</div>
+                  <div>await ctx.bulkDelete(10) / ctx.ban(u) / ctx.timeout(60, u)</div>
                   <div>await ctx.db.get/set/incr/has/keys/push/deletePrefix(...)</div>
                 </div>
               </div>
@@ -1642,11 +1672,17 @@ export function BotAuthSettingsTab({ user, servers }: BotAuthSettingsTabProps) {
                 aria-label="Target server for bot test"
                 className="h-10 sm:h-9 px-2.5 rounded-lg discord-glass-input text-[16px] sm:text-xs text-white focus:outline-none sm:w-44"
               >
-                {servers.map((srv) => (
-                  <option key={srv.id} value={srv.id} className="bg-[#111]">
-                    {srv.name}
+                {invitableServers.length === 0 ? (
+                  <option value="" className="bg-[#111]">
+                    No owned servers
                   </option>
-                ))}
+                ) : (
+                  invitableServers.map((srv) => (
+                    <option key={srv.id} value={srv.id} className="bg-[#111]">
+                      {srv.name}
+                    </option>
+                  ))
+                )}
               </select>
               <input
                 type="text"
@@ -1803,7 +1839,8 @@ export function BotAuthSettingsTab({ user, servers }: BotAuthSettingsTabProps) {
                     id="rr-server-select"
                     value={selectedRrServer?.id || ''}
                     onChange={(e) => {
-                      const nextSrv = servers.find((s) => s.id === e.target.value) || null;
+                      const nextSrv =
+                        invitableServers.find((s) => s.id === e.target.value) || null;
                       setRrServerId(e.target.value);
                       const firstCh =
                         nextSrv?.items.find(
@@ -1814,12 +1851,12 @@ export function BotAuthSettingsTab({ user, servers }: BotAuthSettingsTabProps) {
                     }}
                     className="w-full h-11 sm:h-9 px-2.5 rounded-lg discord-glass-input text-[16px] sm:text-xs text-white focus:outline-none cursor-pointer"
                   >
-                    {servers.length === 0 ? (
+                    {invitableServers.length === 0 ? (
                       <option value="" className="bg-[#111]">
-                        No servers available
+                        No owned servers
                       </option>
                     ) : (
-                      servers.map((srv) => (
+                      invitableServers.map((srv) => (
                         <option key={srv.id} value={srv.id} className="bg-[#111]">
                           {srv.name}
                         </option>
@@ -2004,11 +2041,13 @@ export function BotAuthSettingsTab({ user, servers }: BotAuthSettingsTabProps) {
                             <option value="" className="bg-[#111]">
                               Choose role...
                             </option>
-                            {(selectedRrServer?.roles || []).map((role) => (
-                              <option key={role.id} value={role.id} className="bg-[#111]">
-                                {role.name}
-                              </option>
-                            ))}
+                            {(selectedRrServer?.roles || [])
+                              .filter((role) => !isBotRestrictedStaffRole(role))
+                              .map((role) => (
+                                <option key={role.id} value={role.id} className="bg-[#111]">
+                                  {role.name}
+                                </option>
+                              ))}
                             <option value="__new__" className="bg-[#111]">
                               + Create new role...
                             </option>
@@ -2183,7 +2222,7 @@ export function BotAuthSettingsTab({ user, servers }: BotAuthSettingsTabProps) {
                         Invite {inviteModalBot.displayName}
                       </h2>
                       <p className="text-xs text-white/50 mt-0.5">
-                        Choose which servers to add this bot to.
+                        Choose which of your own servers to add this bot to.
                       </p>
                     </div>
                     <button
@@ -2199,7 +2238,7 @@ export function BotAuthSettingsTab({ user, servers }: BotAuthSettingsTabProps) {
                   <div className="space-y-2 max-h-72 overflow-y-auto pr-1">
                     {invitableServers.length === 0 ? (
                       <p className="text-xs text-white/55 py-2">
-                        You need Administrator permission or ownership to invite bots.
+                        You can only add bots to servers you own. Create a server first to add this bot.
                       </p>
                     ) : (
                       invitableServers.map((srv) => {
