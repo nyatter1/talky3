@@ -273,7 +273,7 @@ bot.command('help', { description: 'Show all available commands' }, async (ctx) 
     '• \`/ping\` — Check latency',
     '• \`/roll [sides]\` — Roll a dice (default 6)',
     '• \`/8ball <question>\` — Ask the magic 8-ball',
-    '• \`/gif [search]\` — Send a real GIPHY GIF',
+    '• \`/gif [search]\` — Send a real KLIPY GIF',
     '• \`/poll Question | Option A | Option B\` — Create a live poll',
     '• \`/userinfo [@user]\` — Inspect member info & roles',
   ];
@@ -303,7 +303,7 @@ bot.command('8ball', { description: 'Ask the magic 8-ball a question', usage: '/
   await ctx.reply(\`🎱 **\${answer}**\`);
 });
 
-bot.command('gif', { description: 'Search & post a real GIPHY GIF', usage: '/gif hype' }, async (ctx) => {
+bot.command('gif', { description: 'Search & post a real KLIPY GIF', usage: '/gif hype' }, async (ctx) => {
   await ctx.sendGif(ctx.rawArgs || 'excited', undefined, { reply: true });
 });
 
@@ -1617,7 +1617,7 @@ export async function createBotContext(params: {
         const cleanQ = (query || '').trim();
         const results = await searchGifs(cleanQ, 12);
         if (results.length === 0) {
-          return { ok: false, error: `No GIPHY results found for "${cleanQ}".` };
+          return { ok: false, error: `No KLIPY results found for "${cleanQ}".` };
         }
         const chosen = results[Math.floor(Math.random() * Math.min(results.length, 6))];
         const res = await sendToChannelInternal(
@@ -1631,7 +1631,7 @@ export async function createBotContext(params: {
                 id: `gif_${chosen.id}_${Date.now()}`,
                 kind: 'image',
                 url: chosen.url,
-                fileName: `${chosen.title || 'giphy'}.gif`,
+                fileName: `${chosen.title || 'klipy'}.gif`,
                 mimeType: 'image/gif',
                 size: 0,
                 width: chosen.width,

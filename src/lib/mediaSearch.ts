@@ -69,38 +69,6 @@ async function safeJsonFetch<T>(url: string, timeoutMs = 15_000): Promise<SafeJs
   }
 }
 
-interface GiphyApiGif {
-  id: string;
-  title?: string;
-  images?: {
-    original?: { url?: string; width?: string; height?: string };
-    downsized?: { url?: string; width?: string; height?: string };
-    fixed_width?: { url?: string; width?: string; height?: string };
-    fixed_width_small?: { url?: string; width?: string; height?: string };
-  };
-}
-
-function normalizeGiphyApiItems(items: GiphyApiGif[]): GifSearchItem[] {
-  const out: GifSearchItem[] = [];
-  for (const item of items) {
-    const imgs = item.images;
-    const url = imgs?.downsized?.url || imgs?.original?.url || imgs?.fixed_width?.url;
-    const previewUrl = imgs?.fixed_width?.url || imgs?.fixed_width_small?.url || url;
-    if (!url || !previewUrl) continue;
-    const w = Number(imgs?.fixed_width?.width || imgs?.original?.width || 0) || undefined;
-    const h = Number(imgs?.fixed_width?.height || imgs?.original?.height || 0) || undefined;
-    out.push({
-      id: item.id,
-      title: (item.title || 'GIF').trim(),
-      url,
-      previewUrl,
-      width: w,
-      height: h,
-    });
-  }
-  return out;
-}
-
 export async function searchWebImages(query: string): Promise<WebImageSearchResult[]> {
   const clean = query.trim();
   if (!clean) return [];
@@ -216,10 +184,9 @@ export async function searchGifs(
   const clean = query.trim();
   const isTrending = !clean || clean.toLowerCase() === 'trending';
   const endpoint = isTrending
-    ? `/api/giphy/trending?limit=${limit}`
-    : `/api/giphy/search?q=${encodeURIComponent(clean)}&limit=${limit}`;
+    ? `/api/klipy/trending?limit=${limit}`
+    : `/api/klipy/search?q=${encodeURIComponent(clean)}&limit=${limit}`;
 
-  // 1. Call the app's Express GIPHY endpoint
   const apiRes = await safeJsonFetch<{
     results?: GifSearchItem[];
     error?: string;
@@ -227,28 +194,12 @@ export async function searchGifs(
 
   if (apiRes.isJson && apiRes.data) {
     if (!apiRes.ok) {
-      throw new Error(apiRes.data.error || 'Could not load GIFs from GIPHY.');
+      throw new Error(apiRes.data.error || 'Could not load GIFs from KLIPY.');
     }
     return apiRes.data.results || [];
   }
 
-  // 2. Static host fallback: call official GIPHY API directly if VITE_GIPHY_API_KEY is configured
-  const clientGiphyKey = (import.meta.env.VITE_GIPHY_API_KEY || '').trim();
-  if (clientGiphyKey) {
-    const giphyUrl = isTrending
-      ? `https://api.giphy.com/v1/gifs/trending?api_key=${encodeURIComponent(
-          clientGiphyKey,
-        )}&limit=${limit}&rating=pg-13`
-      : `https://api.giphy.com/v1/gifs/search?api_key=${encodeURIComponent(
-          clientGiphyKey,
-        )}&q=${encodeURIComponent(clean)}&limit=${limit}&rating=pg-13&lang=en`;
-    const gRes = await safeJsonFetch<{ data?: GiphyApiGif[] }>(giphyUrl, 10_000);
-    if (gRes.ok && gRes.data?.data) {
-      return normalizeGiphyApiItems(gRes.data.data);
-    }
-  }
-
   throw new Error(
-    'GIPHY search (/api/giphy) is unavailable on this static host. Open the full-stack app URL, redeploy with node server.ts, or set VITE_GIPHY_API_KEY.',
+    'KLIPY GIF search (/api/klipy) is unavailable on this host. Open the full-stack app URL or run with node server.ts.',
   );
 }

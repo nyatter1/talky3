@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Loader2, Search, Sparkles, X } from 'lucide-react';
 import { searchGifs } from '../lib/mediaSearch';
 
-export interface GiphyGifResult {
+export interface KlipyGifResult {
   id: string;
   title: string;
   url: string;
@@ -12,7 +12,7 @@ export interface GiphyGifResult {
 }
 
 interface GifPickerProps {
-  onSelectGif: (gif: GiphyGifResult) => void;
+  onSelectGif: (gif: KlipyGifResult) => void;
   onClose: () => void;
 }
 
@@ -28,7 +28,7 @@ const QUICK_CATEGORIES = [
 
 export function GifPicker({ onSelectGif, onClose }: GifPickerProps) {
   const [query, setQuery] = useState('');
-  const [gifs, setGifs] = useState<GiphyGifResult[]>([]);
+  const [gifs, setGifs] = useState<KlipyGifResult[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
@@ -88,8 +88,8 @@ export function GifPicker({ onSelectGif, onClose }: GifPickerProps) {
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search GIPHY..."
-              aria-label="Search GIPHY"
+              placeholder="Search KLIPY..."
+              aria-label="Search KLIPY"
               className="flex-1 min-w-0 bg-transparent text-[16px] sm:text-xs text-white placeholder:text-white/35 focus:outline-none"
             />
             {query && (
@@ -141,7 +141,7 @@ export function GifPicker({ onSelectGif, onClose }: GifPickerProps) {
         {loading ? (
           <div className="h-full flex flex-col items-center justify-center gap-2 text-white/55">
             <Loader2 className="w-5 h-5 animate-spin" />
-            <span className="text-xs">Loading GIFs from GIPHY...</span>
+            <span className="text-xs">Loading GIFs from KLIPY...</span>
           </div>
         ) : error ? (
           <div className="h-full flex flex-col items-center justify-center text-center p-4 gap-1.5">
@@ -183,7 +183,7 @@ export function GifPicker({ onSelectGif, onClose }: GifPickerProps) {
 
       {/* Footer Attribution */}
       <div className="px-3 py-1.5 border-t border-white/10 bg-black/40 flex items-center justify-between text-[10px] text-white/45 shrink-0">
-        <span>Powered by GIPHY</span>
+        <span>Powered by KLIPY</span>
         <span>Click any GIF to send</span>
       </div>
     </div>

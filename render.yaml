@@ -31,5 +31,5 @@ services:
         sync: false
       - key: VITE_CLOUDINARY_UPLOAD_PRESET
         sync: false
-      - key: GIPHY_API_KEY
+      - key: KLIPY_API_KEY
         sync: false

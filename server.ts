@@ -301,29 +301,75 @@ async function fetchWebImagesFallback(query: string): Promise<ImageSearchResult[
   return results;
 }
 
-interface GiphyApiGif {
-  id: string;
+interface KlipyMediaRendition {
+  url?: string;
+  width?: number;
+  height?: number;
+  size?: number;
+}
+
+interface KlipyMediaBucket {
+  gif?: KlipyMediaRendition;
+  webp?: KlipyMediaRendition;
+  jpg?: KlipyMediaRendition;
+  mp4?: KlipyMediaRendition;
+  webm?: KlipyMediaRendition;
+}
+
+interface KlipyApiGif {
+  id: string | number;
+  slug?: string;
   title?: string;
-  images?: {
-    original?: { url?: string; width?: string; height?: string };
-    downsized?: { url?: string; width?: string; height?: string };
-    fixed_width?: { url?: string; width?: string; height?: string };
-    fixed_width_small?: { url?: string; width?: string; height?: string };
+  type?: string;
+  file?: {
+    hd?: KlipyMediaBucket;
+    md?: KlipyMediaBucket;
+    sm?: KlipyMediaBucket;
+    xs?: KlipyMediaBucket;
+  };
+  media?: {
+    gif?: KlipyMediaRendition;
+    tinygif?: KlipyMediaRendition;
   };
 }
 
-function normalizeGiphyApiItems(items: GiphyApiGif[]): GifSearchResult[] {
+function normalizeKlipyApiItems(items: KlipyApiGif[]): GifSearchResult[] {
   const out: GifSearchResult[] = [];
   for (const item of items) {
-    const imgs = item.images;
-    const url = imgs?.downsized?.url || imgs?.original?.url || imgs?.fixed_width?.url;
-    const previewUrl = imgs?.fixed_width?.url || imgs?.fixed_width_small?.url || url;
+    if (!item || item.type === 'ad') continue;
+    const url =
+      item.file?.md?.gif?.url ||
+      item.file?.hd?.gif?.url ||
+      item.file?.sm?.gif?.url ||
+      item.file?.md?.webp?.url ||
+      item.media?.gif?.url;
+    const previewUrl =
+      item.file?.sm?.gif?.url ||
+      item.file?.sm?.webp?.url ||
+      item.file?.xs?.gif?.url ||
+      item.file?.md?.gif?.url ||
+      item.media?.tinygif?.url ||
+      url;
     if (!url || !previewUrl) continue;
-    const w = Number(imgs?.fixed_width?.width || imgs?.original?.width || 0) || undefined;
-    const h = Number(imgs?.fixed_width?.height || imgs?.original?.height || 0) || undefined;
+    const w =
+      Number(
+        item.file?.md?.gif?.width ||
+          item.file?.sm?.gif?.width ||
+          item.file?.hd?.gif?.width ||
+          item.media?.gif?.width ||
+          0,
+      ) || undefined;
+    const h =
+      Number(
+        item.file?.md?.gif?.height ||
+          item.file?.sm?.gif?.height ||
+          item.file?.hd?.gif?.height ||
+          item.media?.gif?.height ||
+          0,
+      ) || undefined;
     out.push({
-      id: item.id,
-      title: (item.title || 'GIF').trim(),
+      id: String(item.id),
+      title: (item.title || item.slug || 'GIF').trim(),
       url,
       previewUrl,
       width: w,
@@ -333,80 +379,19 @@ function normalizeGiphyApiItems(items: GiphyApiGif[]): GifSearchResult[] {
   return out;
 }
 
-async function scrapeGiphyPageIds(
-  targetUrl: string,
-  label: string,
-  seen: Set<string>,
-  limit = 28,
-): Promise<GifSearchResult[]> {
-  try {
-    const res = await fetch(targetUrl, {
-      headers: {
-        'User-Agent':
-          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
-        Accept: 'text/html,application/xhtml+xml',
-        'Accept-Language': 'en-US,en;q=0.9',
-      },
-      signal: AbortSignal.timeout(8_000),
-    });
-    if (!res.ok) return [];
-    const html = await res.text();
-    const out: GifSearchResult[] = [];
-    const mediaRegex =
-      /https:\/\/media\d*\.giphy\.com\/media\/(?:v1\.[^/"\\]+\/)?([a-zA-Z0-9]+)\//g;
-    let m: RegExpExecArray | null;
-    while ((m = mediaRegex.exec(html)) !== null && out.length < limit) {
-      const id = m[1];
-      if (!id || id.length < 5 || seen.has(id)) continue;
-      seen.add(id);
-      out.push({
-        id,
-        title: label,
-        url: `https://media.giphy.com/media/${id}/giphy.gif`,
-        previewUrl: `https://media.giphy.com/media/${id}/200w.gif`,
-      });
+function extractKlipyItems(payload: unknown): KlipyApiGif[] {
+  if (!payload || typeof payload !== 'object') return [];
+  const root = payload as { data?: unknown };
+  if (Array.isArray(root.data)) {
+    return root.data as KlipyApiGif[];
+  }
+  if (root.data && typeof root.data === 'object') {
+    const nested = (root.data as { data?: unknown }).data;
+    if (Array.isArray(nested)) {
+      return nested as KlipyApiGif[];
     }
-    return out;
-  } catch {
-    return [];
   }
-}
-
-async function fetchGiphyFallbackIds(query: string): Promise<GifSearchResult[]> {
-  const clean = query.trim();
-  const seen = new Set<string>();
-
-  if (clean) {
-    const slug = encodeURIComponent(clean.replace(/\s+/g, '-'));
-    const direct = await scrapeGiphyPageIds(
-      `https://giphy.com/search/${slug}`,
-      `${clean} GIF`,
-      seen,
-      28,
-    );
-    if (direct.length > 0) return direct;
-  } else {
-    const [trending, reaction] = await Promise.all([
-      scrapeGiphyPageIds('https://giphy.com/trending-gifs', 'Trending GIF', seen, 28),
-      scrapeGiphyPageIds('https://giphy.com/search/reaction', 'Trending Reaction GIF', seen, 24),
-    ]);
-    const combined = [...trending, ...reaction];
-    if (combined.length > 0) return combined.slice(0, 28);
-  }
-
-  const gifQuery = clean ? `${clean} gif giphy` : 'reaction gif giphy';
-  const webImgs = await fetchWebImagesFallback(gifQuery);
-  return webImgs
-    .filter((img) => /\.gif(\?|$)/i.test(img.url) || img.url.includes('giphy.com'))
-    .slice(0, 24)
-    .map((img, i) => ({
-      id: `giphy_fb_${i}_${Date.now()}`,
-      title: img.title,
-      url: img.url,
-      previewUrl: img.thumbnailUrl || img.url,
-      width: img.width,
-      height: img.height,
-    }));
+  return [];
 }
 
 async function fetchProxyImageBuffer(
@@ -517,6 +502,9 @@ async function startServer() {
     rawPath: string,
     opts?: { limitToLast?: number; orderBy?: string },
   ): string {
+    if (!configuredRtdbBaseUrl) {
+      throw new Error('Firebase database URL is not configured.');
+    }
     const cleanSegs = String(rawPath || '')
       .split('/')
       .map((s) => s.trim())
@@ -708,74 +696,82 @@ async function startServer() {
     }
   });
 
-  app.get('/api/giphy/trending', async (req, res) => {
-    const limit = Math.min(30, Math.max(1, Number(req.query.limit || 24)));
+  app.get('/api/klipy/trending', async (req, res) => {
+    const limit = Math.min(50, Math.max(1, Number(req.query.limit || 24)));
     const offset = Math.max(0, Number(req.query.offset || 0));
-    const apiKey = process.env.GIPHY_API_KEY?.trim();
+    const page = Math.max(1, Number(req.query.page || Math.floor(offset / limit) + 1));
+    const apiKey = process.env.KLIPY_API_KEY?.trim();
 
-    if (apiKey) {
-      try {
-        const gRes = await fetch(
-          `https://api.giphy.com/v1/gifs/trending?api_key=${encodeURIComponent(
-            apiKey,
-          )}&limit=${limit}&offset=${offset}&rating=pg-13`,
-          { signal: AbortSignal.timeout(8000) },
-        );
-        if (gRes.ok) {
-          const json = (await gRes.json()) as { data?: GiphyApiGif[] };
-          res.json({ results: normalizeGiphyApiItems(json.data || []) });
-          return;
-        }
-      } catch {
-        // Fall through to fallback
-      }
+    if (!apiKey) {
+      res.status(503).json({
+        error: 'KLIPY_API_KEY is not configured on the server.',
+        results: [],
+      });
+      return;
     }
 
     try {
-      const results = await fetchGiphyFallbackIds('');
-      res.json({ results: results.slice(0, limit) });
+      const kRes = await fetch(
+        `https://api.klipy.com/api/v1/${encodeURIComponent(
+          apiKey,
+        )}/gifs/trending?page=${page}&per_page=${limit}&locale=en_US`,
+        { signal: AbortSignal.timeout(8000) },
+      );
+      if (!kRes.ok) {
+        res.status(502).json({
+          error: `KLIPY returned status ${kRes.status}.`,
+          results: [],
+        });
+        return;
+      }
+      const json = (await kRes.json()) as unknown;
+      res.json({ results: normalizeKlipyApiItems(extractKlipyItems(json)).slice(0, limit) });
     } catch (err) {
       res.status(502).json({
-        error: err instanceof Error ? err.message : 'Failed to load trending GIFs.',
+        error: err instanceof Error ? err.message : 'Failed to load trending GIFs from KLIPY.',
         results: [],
       });
     }
   });
 
-  app.get('/api/giphy/search', async (req, res) => {
+  app.get('/api/klipy/search', async (req, res) => {
     const q = String(req.query.q || '').trim();
-    const limit = Math.min(30, Math.max(1, Number(req.query.limit || 24)));
+    const limit = Math.min(50, Math.max(1, Number(req.query.limit || 24)));
     const offset = Math.max(0, Number(req.query.offset || 0));
+    const page = Math.max(1, Number(req.query.page || Math.floor(offset / limit) + 1));
     if (!q) {
       res.status(400).json({ error: 'Search query is required.', results: [] });
       return;
     }
 
-    const apiKey = process.env.GIPHY_API_KEY?.trim();
-    if (apiKey) {
-      try {
-        const gRes = await fetch(
-          `https://api.giphy.com/v1/gifs/search?api_key=${encodeURIComponent(
-            apiKey,
-          )}&q=${encodeURIComponent(q)}&limit=${limit}&offset=${offset}&rating=pg-13&lang=en`,
-          { signal: AbortSignal.timeout(8000) },
-        );
-        if (gRes.ok) {
-          const json = (await gRes.json()) as { data?: GiphyApiGif[] };
-          res.json({ results: normalizeGiphyApiItems(json.data || []) });
-          return;
-        }
-      } catch {
-        // Fall through to fallback
-      }
+    const apiKey = process.env.KLIPY_API_KEY?.trim();
+    if (!apiKey) {
+      res.status(503).json({
+        error: 'KLIPY_API_KEY is not configured on the server.',
+        results: [],
+      });
+      return;
     }
 
     try {
-      const results = await fetchGiphyFallbackIds(q);
-      res.json({ results: results.slice(0, limit) });
+      const kRes = await fetch(
+        `https://api.klipy.com/api/v1/${encodeURIComponent(
+          apiKey,
+        )}/gifs/search?q=${encodeURIComponent(q)}&page=${page}&per_page=${limit}&locale=en_US`,
+        { signal: AbortSignal.timeout(8000) },
+      );
+      if (!kRes.ok) {
+        res.status(502).json({
+          error: `KLIPY returned status ${kRes.status}.`,
+          results: [],
+        });
+        return;
+      }
+      const json = (await kRes.json()) as unknown;
+      res.json({ results: normalizeKlipyApiItems(extractKlipyItems(json)).slice(0, limit) });
     } catch (err) {
       res.status(502).json({
-        error: err instanceof Error ? err.message : 'GIF search failed.',
+        error: err instanceof Error ? err.message : 'KLIPY GIF search failed.',
         results: [],
       });
     }

@@ -145,7 +145,7 @@ import { createDuel, type DuelGameType } from '../lib/duels';
 import { sendStarTip } from '../lib/starTips';
 import { AvatarMedia } from './ProfileMedia';
 import { BotBadgeInline, RankBadgeInline, VerifiedBadgeInline } from './BadgeStrip';
-import { GifPicker, type GiphyGifResult } from './GifPicker';
+import { GifPicker, type KlipyGifResult } from './GifPicker';
 import { ImageSearchModal } from './ImageSearchModal';
 import type { ResolvedGuildTag } from '../lib/guildTags';
 import { Tooltip } from './Tooltip';
@@ -1535,7 +1535,7 @@ export function ChannelChatView({
     }
   }
 
-  async function handleSendGif(gif: GiphyGifResult) {
+  async function handleSendGif(gif: KlipyGifResult) {
     if (!canSpeak || !canUploadMedia) {
       setSendError('You do not have permission to send GIFs in this channel.');
       return;
@@ -1561,7 +1561,7 @@ export function ChannelChatView({
       id: `gif_${gif.id}_${now}`,
       kind: 'image',
       url: gif.url,
-      fileName: `${(gif.title || 'giphy').replace(/[^a-zA-Z0-9_-]+/g, '_').slice(0, 40) || 'giphy'}.gif`,
+      fileName: `${(gif.title || 'klipy').replace(/[^a-zA-Z0-9_-]+/g, '_').slice(0, 40) || 'klipy'}.gif`,
       mimeType: 'image/gif',
       size: 0,
       ...(gif.width ? { width: gif.width } : {}),
@@ -3940,7 +3940,7 @@ export function ChannelChatView({
                           <Mic className="w-[18px] h-[18px]" />
                         </button>
                       </Tooltip>
-                      <Tooltip content="Send a GIF (GIPHY)" side="top">
+                      <Tooltip content="Send a GIF (KLIPY)" side="top">
                         <button
                           type="button"
                           data-composer-gif="true"
@@ -3950,7 +3950,7 @@ export function ChannelChatView({
                             setReactionPickerMsgId(null);
                             setComposerGifOpen((v) => !v);
                           }}
-                          aria-label="Open GIPHY GIF picker"
+                          aria-label="Open KLIPY GIF picker"
                           className={`hidden sm:flex h-8 px-1.5 rounded-lg items-center justify-center text-[11px] font-extrabold tracking-tight transition-colors shrink-0 cursor-pointer disabled:opacity-35 ${
                             composerGifOpen
                               ? 'text-white bg-white/[0.15]'
