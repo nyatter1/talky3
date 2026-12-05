@@ -65,6 +65,7 @@ import type { GlobalBadge } from '../lib/badges';
 import type { GlobalRank } from '../lib/ranks';
 import type { UserProfile } from '../lib/storage';
 import type { VoiceParticipantState } from '../lib/voice';
+import type { ServerCustomEmoji } from '../lib/emojis';
 import { AvatarMedia } from './ProfileMedia';
 import { PresenceDot, RoleIconGlyph } from './StatusIndicator';
 import { BotBadgeInline, GuildTagInline, PetInline, VerifiedBadgeInline } from './BadgeStrip';
@@ -84,6 +85,7 @@ interface ResolvedMemberEntry {
 export interface ServerLobbyViewProps {
   user: UserProfile;
   server: ServerProfile;
+  customEmojis?: ServerCustomEmoji[];
   lobbyOverride?: ServerLobbyConfig;
   members: UserProfile[];
   visibleChannels: ServerChannelItem[];
@@ -333,6 +335,7 @@ function CountdownWidgetBody({
 export function ServerLobbyView({
   user,
   server,
+  customEmojis,
   lobbyOverride,
   members,
   visibleChannels,
@@ -513,7 +516,7 @@ export function ServerLobbyView({
           </code>
         );
       }
-      return <TwemojiText key={idx} text={part} customEmojis={server.customEmojis} />;
+      return <TwemojiText key={idx} text={part} customEmojis={customEmojis ?? server.customEmojis} />;
     });
   }
 

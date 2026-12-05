@@ -22,6 +22,10 @@ import {
   type CustomProfileLayout,
   type ProfileLayoutMode,
 } from './profileLayout';
+import {
+  normalizeFavoriteGifs,
+  type FavoriteGifItem,
+} from './favoriteGifs';
 
 export type UserStatus = 'online' | 'idle' | 'dnd' | 'invisible';
 
@@ -141,6 +145,7 @@ export interface UserProfile {
   profileGallery?: ProfileGalleryItem[];
   profileLayoutMode?: ProfileLayoutMode;
   customProfileLayout?: CustomProfileLayout | null;
+  favoriteGifs?: FavoriteGifItem[];
   privacy?: UserPrivacySettings;
   isPlatformAdmin?: boolean;
   verified?: boolean;
@@ -482,6 +487,7 @@ export function normalizeUserProfile(raw: Partial<UserProfile> & { id: string })
     profileGallery: normalizeProfileGallery(raw.profileGallery),
     profileLayoutMode: normalizeProfileLayoutMode(raw.profileLayoutMode),
     customProfileLayout: normalizeCustomProfileLayout(raw.customProfileLayout),
+    favoriteGifs: normalizeFavoriteGifs(raw.favoriteGifs),
     privacy: normalizePrivacySettings(raw.privacy),
     isPlatformAdmin: Boolean(raw.isPlatformAdmin),
     verified: Boolean(raw.verified),
@@ -1259,6 +1265,11 @@ export async function updateUserProfile(
         updated.customProfileLayout !== undefined
           ? updated.customProfileLayout
           : previousUser.customProfileLayout,
+      ),
+      favoriteGifs: normalizeFavoriteGifs(
+        updated.favoriteGifs !== undefined
+          ? updated.favoriteGifs
+          : previousUser.favoriteGifs,
       ),
       privacy: normalizePrivacySettings(updated.privacy ?? previousUser.privacy),
       isPlatformAdmin: Boolean(previousUser.isPlatformAdmin),

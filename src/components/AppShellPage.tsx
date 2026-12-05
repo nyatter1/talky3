@@ -242,6 +242,7 @@ import {
 } from '../lib/serverFolders';
 import { Tooltip } from './Tooltip';
 import { TwemojiText } from './Twemoji';
+import { collectJoinedServerCustomEmojis } from '../lib/emojis';
 import {
   ContextMenu,
   hasRecentLongPress,
@@ -603,6 +604,14 @@ export function AppShellPage({
 }: AppShellPageProps) {
   const resolvedGlobalRanks = globalRanks ?? getCachedGlobalRanks();
   const [activeSpace, setActiveSpace] = useState<ActiveSpace>('server');
+  const joinedServerCustomEmojis = useMemo(
+    () =>
+      collectJoinedServerCustomEmojis(
+        servers,
+        activeSpace === 'server' ? server.id : undefined,
+      ),
+    [servers, activeSpace, server.id],
+  );
   const [mobilePanel, setMobilePanel] = useState<MobilePanel>('chat');
   const [directoryFilter, setDirectoryFilter] = useState<DirectoryFilter>('all');
   const [globalServers, setGlobalServers] = useState<GlobalServerEntry[]>([]);
@@ -5987,9 +5996,7 @@ export function AppShellPage({
                               <p className="text-xs text-white/85 whitespace-pre-wrap break-words line-clamp-4">
                                 <TwemojiText
                                   text={pm.content}
-                                  customEmojis={
-                                    activeSpace === 'dms' ? [] : server.customEmojis
-                                  }
+                                  customEmojis={joinedServerCustomEmojis}
                                 />
                               </p>
                             )}
@@ -6124,9 +6131,7 @@ export function AppShellPage({
                             </div>
                             <p className="text-xs text-white/80 line-clamp-2 break-words">
                               <TwemojiText
-                                customEmojis={
-                                  activeSpace === 'dms' ? [] : server.customEmojis
-                                }
+                                customEmojis={joinedServerCustomEmojis}
                                 text={
                                   resMsg.content ||
                                   (resMsg.poll
@@ -6151,6 +6156,7 @@ export function AppShellPage({
                   key={`${server.id}_lobby`}
                   user={user}
                   server={server}
+                  customEmojis={joinedServerCustomEmojis}
                   members={members}
                   visibleChannels={visibleChannels}
                   presenceMap={presence}
@@ -6179,6 +6185,7 @@ export function AppShellPage({
                     key={`${server.id}_${activeChannel.id}_voice`}
                     user={user}
                     server={server}
+                    availableCustomEmojis={joinedServerCustomEmojis}
                     channel={activeChannel}
                     members={members}
                     allUsersMap={allUsersMap}
@@ -6202,6 +6209,7 @@ export function AppShellPage({
                     key={`${server.id}_${activeChannel.id}`}
                     user={user}
                     server={server}
+                    availableCustomEmojis={joinedServerCustomEmojis}
                     channel={activeChannel}
                     members={members}
                     globalBadges={globalBadges}
@@ -6309,6 +6317,7 @@ export function AppShellPage({
                           key={activeGroupDm.groupId}
                           user={user}
                           server={dmVirtualServer}
+                          availableCustomEmojis={joinedServerCustomEmojis}
                           channel={dmVirtualChannel}
                           members={groupMembers}
                           globalBadges={globalBadges}
@@ -6435,6 +6444,7 @@ export function AppShellPage({
                           key={activeDmId}
                           user={user}
                           server={dmVirtualServer}
+                          availableCustomEmojis={joinedServerCustomEmojis}
                           channel={dmVirtualChannel}
                           members={[user, activeDmPeer]}
                           globalBadges={globalBadges}
@@ -7601,7 +7611,7 @@ export function AppShellPage({
                         <p className="text-xs text-white/85 line-clamp-2 mt-0.5 break-words">
                           <TwemojiText
                             text={toast.preview}
-                            customEmojis={toast.customEmojis}
+                            customEmojis={joinedServerCustomEmojis}
                           />
                         </p>
                         <p className="text-[10px] text-white/45 truncate mt-1">

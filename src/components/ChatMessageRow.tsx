@@ -289,6 +289,7 @@ export interface ChatMessageRowProps {
   authorGuildTag?: ResolvedGuildTag | null;
   currentUser: UserProfile;
   server: ServerProfile;
+  customEmojis?: ServerCustomEmoji[];
   channel?: ServerChannelItem | null;
   channelId: string;
   globalBadges: GlobalBadge[];
@@ -345,6 +346,7 @@ export const ChatMessageRow = memo(function ChatMessageRow({
   authorGuildTag,
   currentUser,
   server,
+  customEmojis,
   channel,
   channelId,
   globalBadges,
@@ -451,7 +453,7 @@ export const ChatMessageRow = memo(function ChatMessageRow({
     [msg.reactions, currentUser.id],
   );
 
-  const serverCustomEmojis = server.customEmojis;
+  const serverCustomEmojis = customEmojis ?? server.customEmojis;
   const hasAttachments = Boolean(msg.attachments && msg.attachments.length > 0);
   const jumbo = useMemo(
     () =>
@@ -1062,7 +1064,7 @@ export const ChatMessageRow = memo(function ChatMessageRow({
               ) : null}
 
               {msg.attachments && msg.attachments.length > 0 && (
-                <ChatMediaGallery attachments={msg.attachments} />
+                <ChatMediaGallery attachments={msg.attachments} userId={currentUser.id} />
               )}
 
               {msg.poll && (

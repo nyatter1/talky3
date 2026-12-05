@@ -26,6 +26,7 @@ import type { ServerChannelItem } from '../lib/serverStyles';
 import type { GlobalBadge } from '../lib/badges';
 import type { GlobalRank } from '../lib/ranks';
 import type { ChannelMessage } from '../lib/messages';
+import type { ServerCustomEmoji } from '../lib/emojis';
 import {
   canActOnMemberHierarchy,
   canUserConnectVoice,
@@ -51,6 +52,7 @@ import type { ContextMenuState } from './ContextMenu';
 interface VoiceChannelViewProps {
   user: UserProfile;
   server: ServerProfile;
+  availableCustomEmojis?: ServerCustomEmoji[];
   channel: ServerChannelItem;
   members: UserProfile[];
   allUsersMap: Map<string, UserProfile>;
@@ -154,6 +156,7 @@ const QUALITY_OPTIONS: StreamQualityPreset[] = ['4k60', '1440p60', '1080p60', '7
 export function VoiceChannelView({
   user,
   server,
+  availableCustomEmojis,
   channel,
   members,
   allUsersMap,
@@ -1255,6 +1258,7 @@ export function VoiceChannelView({
           key={`${server.id}_${channel.id}_voice_chat`}
           user={user}
           server={server}
+          availableCustomEmojis={availableCustomEmojis}
           channel={channel}
           members={members}
           globalBadges={globalBadges}

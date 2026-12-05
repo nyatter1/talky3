@@ -10,10 +10,19 @@ import {
   Music,
   Pause,
   Play,
+  Star,
   X,
   ZoomIn,
 } from 'lucide-react';
 import { optimizeCloudinaryUrlForDisplay } from '../lib/cloudinary';
+import {
+  gifAttachmentToFavoriteInput,
+  isGifAttachment,
+  isGifFavorited,
+  subscribeToFavoriteGifs,
+  toggleFavoriteGif,
+  type FavoriteGifItem,
+} from '../lib/favoriteGifs';
 import { type MessageAttachment } from '../lib/messages';
 
 function formatFileSize(bytes: number): string {
@@ -224,16 +233,25 @@ function VoiceAndAudioPlayerCard({ aud }: { aud: MessageAttachment }) {
 
 interface ChatMediaGalleryProps {
   attachments: MessageAttachment[];
+  userId?: string;
 }
 
 export const ChatMediaGallery = memo(function ChatMediaGallery({
   attachments,
+  userId,
 }: ChatMediaGalleryProps) {
   const [lightboxIdx, setLightboxIdx] = useState<number | null>(null);
+  const [favorites, setFavorites] = useState<FavoriteGifItem[]>([]);
 
   const images = attachments.filter((a) => a.kind === 'image');
   const videos = attachments.filter((a) => a.kind === 'video');
   const audio = attachments.filter((a) => a.kind === 'audio');
+  const hasGifs = useMemo(() => images.some((img) => isGifAttachment(img)), [images]);
+
+  useEffect(() => {
+    if (!hasGifs) return;
+    return subscribeToFavoriteGifs(userId, setFavorites);
+  }, [hasGifs, userId]);
 
   useEffect(() => {
     if (lightboxIdx === null) return;
@@ -266,37 +284,67 @@ export const ChatMediaGallery = memo(function ChatMediaGallery({
               : 'grid grid-cols-2 gap-1.5 max-w-[520px]'
           }
         >
-          {images.map((img, idx) => (
-            <button
-              key={img.id}
-              type="button"
-              onClick={() => setLightboxIdx(idx)}
-              className={`group/img relative overflow-hidden rounded-xl border border-white/15 bg-black/40 text-left cursor-pointer focus:outline-none focus:ring-2 focus:ring-white/60 ${
-                images.length === 1
-                  ? 'max-w-[440px] max-h-[340px]'
-                  : 'aspect-[4/3] w-full'
-              }`}
-            >
-              <img
-                src={optimizeCloudinaryUrlForDisplay(
-                  img.url,
-                  images.length === 1 ? 'chat-image' : 'gallery',
-                )}
-                alt={img.fileName}
-                referrerPolicy="no-referrer"
-                loading="lazy"
-                decoding="async"
-                className={
+          {images.map((img, idx) => {
+            const isGif = isGifAttachment(img);
+            const favorited = isGif && isGifFavorited(favorites, img.url);
+            return (
+              <div
+                key={img.id}
+                className={`group/img relative overflow-hidden rounded-xl border border-white/15 bg-black/40 ${
                   images.length === 1
-                    ? 'max-w-full max-h-[340px] w-auto h-auto object-contain block'
-                    : 'w-full h-full object-cover'
-                }
-              />
-              <span className="pointer-events-none absolute top-2 right-2 w-7 h-7 rounded-lg bg-black/70 border border-white/15 text-white opacity-0 group-hover/img:opacity-100 transition-opacity flex items-center justify-center">
-                <ZoomIn className="w-3.5 h-3.5" />
-              </span>
-            </button>
-          ))}
+                    ? 'max-w-[440px] max-h-[340px]'
+                    : 'aspect-[4/3] w-full'
+                }`}
+              >
+                <button
+                  type="button"
+                  onClick={() => setLightboxIdx(idx)}
+                  className={`text-left cursor-pointer focus:outline-none focus:ring-2 focus:ring-white/60 block ${
+                    images.length === 1 ? 'max-w-full max-h-[340px]' : 'w-full h-full'
+                  }`}
+                >
+                  <img
+                    src={optimizeCloudinaryUrlForDisplay(
+                      img.url,
+                      images.length === 1 ? 'chat-image' : 'gallery',
+                    )}
+                    alt={img.fileName}
+                    referrerPolicy="no-referrer"
+                    loading="lazy"
+                    decoding="async"
+                    className={
+                      images.length === 1
+                        ? 'max-w-full max-h-[340px] w-auto h-auto object-contain block'
+                        : 'w-full h-full object-cover'
+                    }
+                  />
+                </button>
+                {isGif && (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      void toggleFavoriteGif(userId, gifAttachmentToFavoriteInput(img));
+                    }}
+                    title={favorited ? 'Remove GIF from favorites' : 'Favorite GIF'}
+                    aria-label={favorited ? 'Remove GIF from favorites' : 'Favorite GIF'}
+                    className={`absolute top-2 left-2 w-7 h-7 rounded-lg border flex items-center justify-center transition-all cursor-pointer ${
+                      favorited
+                        ? 'opacity-100 bg-black/80 border-amber-300/50 text-amber-300 hover:bg-black'
+                        : 'opacity-85 sm:opacity-0 sm:group-hover/img:opacity-100 focus:opacity-100 bg-black/70 border-white/15 text-white/80 hover:text-amber-200'
+                    }`}
+                  >
+                    <Star
+                      className={`w-3.5 h-3.5 ${favorited ? 'fill-amber-300 text-amber-300' : ''}`}
+                    />
+                  </button>
+                )}
+                <span className="pointer-events-none absolute top-2 right-2 w-7 h-7 rounded-lg bg-black/70 border border-white/15 text-white opacity-0 group-hover/img:opacity-100 transition-opacity flex items-center justify-center">
+                  <ZoomIn className="w-3.5 h-3.5" />
+                </span>
+              </div>
+            );
+          })}
         </div>
       )}
 
@@ -355,6 +403,33 @@ export const ChatMediaGallery = memo(function ChatMediaGallery({
                 )}
               </div>
               <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+                {isGifAttachment(activeLightbox) && (() => {
+                  const favorited = isGifFavorited(favorites, activeLightbox.url);
+                  return (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void toggleFavoriteGif(
+                          userId,
+                          gifAttachmentToFavoriteInput(activeLightbox),
+                        )
+                      }
+                      aria-label={favorited ? 'Remove GIF from favorites' : 'Favorite GIF'}
+                      className={`h-9 px-3 rounded-lg border text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
+                        favorited
+                          ? 'bg-amber-400/20 border-amber-300/50 text-amber-200 hover:bg-amber-400/30'
+                          : 'bg-white/10 hover:bg-white/20 border-transparent text-white'
+                      }`}
+                    >
+                      <Star
+                        className={`w-3.5 h-3.5 ${favorited ? 'fill-amber-300 text-amber-300' : ''}`}
+                      />
+                      <span className="hidden sm:inline">
+                        {favorited ? 'Favorited' : 'Favorite'}
+                      </span>
+                    </button>
+                  );
+                })()}
                 <a
                   href={activeLightbox.url}
                   target="_blank"

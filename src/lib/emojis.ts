@@ -679,6 +679,48 @@ export interface ServerCustomEmoji {
   animated?: boolean;
   createdBy?: string;
   createdAt?: number;
+  serverId?: string;
+  serverName?: string;
+  serverIconUrl?: string | null;
+}
+
+export interface CustomEmojiSourceServer {
+  id: string;
+  name: string;
+  iconUrl?: string | null;
+  customEmojis?: ServerCustomEmoji[];
+}
+
+export function collectJoinedServerCustomEmojis(
+  servers: CustomEmojiSourceServer[],
+  activeServerId?: string | null,
+): ServerCustomEmoji[] {
+  if (!servers || servers.length === 0) return [];
+  const orderedServers =
+    activeServerId && servers.some((s) => s.id === activeServerId)
+      ? [
+          ...servers.filter((s) => s.id === activeServerId),
+          ...servers.filter((s) => s.id !== activeServerId),
+        ]
+      : servers;
+
+  const seenIds = new Set<string>();
+  const collected: ServerCustomEmoji[] = [];
+  for (const srv of orderedServers) {
+    const emojis = srv.customEmojis;
+    if (!emojis || emojis.length === 0) continue;
+    for (const ce of emojis) {
+      if (!ce?.id || !ce?.url || seenIds.has(ce.id)) continue;
+      seenIds.add(ce.id);
+      collected.push({
+        ...ce,
+        serverId: srv.id,
+        serverName: srv.name,
+        serverIconUrl: srv.iconUrl ?? null,
+      });
+    }
+  }
+  return collected;
 }
 
 export const CUSTOM_EMOJI_TOKEN_REGEX =

@@ -115,6 +115,7 @@ import {
   getEmojiByShortcode,
   getTwemojiUrlCandidates,
   loadRecentEmojis,
+  parseCustomEmojiToken,
   recordRecentEmoji,
   replaceEmojiShortcodes,
   searchCustomEmojis,
@@ -202,6 +203,7 @@ export interface DmChatContext {
 interface ChannelChatViewProps {
   user: UserProfile;
   server: ServerProfile;
+  availableCustomEmojis?: ServerCustomEmoji[];
   channel: ServerChannelItem;
   members: UserProfile[];
   globalBadges?: GlobalBadge[];
@@ -328,6 +330,15 @@ function composerDomNeedsRender(
 ): boolean {
   if (serializeComposerDom(root) !== targetText) return true;
   if (root.querySelector('div, p, span, font, b, i, u')) return true;
+  const allowedIds = new Set((customEmojis || []).map((ce) => ce.id));
+  const customImgs = root.querySelectorAll('img[data-emoji^="<:"]');
+  for (const imgEl of Array.from(customImgs)) {
+    const rawToken = (imgEl as HTMLElement).dataset.emoji || '';
+    const parsed = parseCustomEmojiToken(rawToken);
+    if (!parsed || !allowedIds.has(parsed.id)) {
+      return true;
+    }
+  }
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
   let curr = walker.nextNode();
   while (curr) {
@@ -502,6 +513,7 @@ function renderComposerDom(
 export function ChannelChatView({
   user,
   server,
+  availableCustomEmojis,
   channel,
   members,
   globalBadges = [],
@@ -624,8 +636,8 @@ export function ChannelChatView({
     [isDm, server],
   );
   const serverCustomEmojis = useMemo(
-    () => (isDm ? [] : server.customEmojis || []),
-    [isDm, server.customEmojis],
+    () => availableCustomEmojis ?? (isDm ? [] : server.customEmojis || []),
+    [availableCustomEmojis, isDm, server.customEmojis],
   );
   const canModerate = isDm ? false : canUserManageMessagesInChannel(user, server, channel);
   const canEditOwn = isDm ? true : canEditOwnMessages(user, server);
@@ -1155,7 +1167,7 @@ export function ChannelChatView({
 
   const customEmojiAutocompleteResults = useMemo<ServerCustomEmoji[]>(() => {
     if (!activeEmojiMatch || serverCustomEmojis.length === 0) return [];
-    return searchCustomEmojis(activeEmojiMatch.query, serverCustomEmojis, 5);
+    return searchCustomEmojis(activeEmojiMatch.query, serverCustomEmojis, 10);
   }, [activeEmojiMatch, serverCustomEmojis]);
 
   const emojiAutocompleteResults = useMemo<EmojiEntry[]>(() => {
@@ -2840,6 +2852,7 @@ export function ChannelChatView({
               authorGuildTag={authorGuildTag}
               currentUser={user}
               server={server}
+              customEmojis={serverCustomEmojis}
               channel={isDm ? null : channel}
               channelId={channel.id}
               globalBadges={globalBadges}
@@ -2921,6 +2934,7 @@ export function ChannelChatView({
       dmPeerReceipt.lastDeliveredAt,
       latestOwnDmMsgId,
       server,
+      serverCustomEmojis,
       channel,
       globalBadges,
       resolvedRanks,
@@ -3157,7 +3171,7 @@ export function ChannelChatView({
                 <EmojiBoard
                   title="Add a reaction"
                   customEmojis={serverCustomEmojis}
-                  serverName={server.name}
+                  serverName={isDm ? undefined : server.name}
                   onSelect={(emojiChar) => handleToggleReaction(targetMsg, emojiChar)}
                   onSelectCustomEmoji={(ce) =>
                     handleToggleReaction(targetMsg, buildCustomReactionKey(ce.id))
@@ -3166,7 +3180,7 @@ export function ChannelChatView({
               ) : (
                 <EmojiBoard
                   customEmojis={serverCustomEmojis}
-                  serverName={server.name}
+                  serverName={isDm ? undefined : server.name}
                   onSelect={(emojiChar) => {
                     insertEmojiIntoComposer(emojiChar);
                   }}
@@ -3182,6 +3196,7 @@ export function ChannelChatView({
         {composerGifOpen && (
           <div className="absolute right-2 sm:right-6 bottom-full mb-2 z-40 max-w-[calc(100vw-1rem)]">
             <GifPicker
+              userId={user.id}
               onSelectGif={(gif) => void handleSendGif(gif)}
               onClose={() => setComposerGifOpen(false)}
             />
