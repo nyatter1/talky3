@@ -32,6 +32,7 @@ import { NameStyleSettingsTab } from './NameStyleSettingsTab';
 import { BotAuthSettingsTab } from './BotAuthSettingsTab';
 import { KeybindsSettingsTab } from './KeybindsSettingsTab';
 import { DeveloperSettingsTab } from './DeveloperSettingsTab';
+import { DeveloperLiveEventTab } from './DeveloperLiveEventTab';
 import { useDeveloperMode } from '../lib/devMode';
 import { ImageSearchModal } from './ImageSearchModal';
 import {
@@ -209,7 +210,8 @@ export type SettingsTab =
   | 'admin-badges'
   | 'admin-verification'
   | 'admin-staff-apps'
-  | 'admin-cheat-menu';
+  | 'admin-cheat-menu'
+  | 'admin-live-event';
 
 type UserMediaKind = 'avatar' | 'banner' | 'profile-bg';
 
@@ -1148,6 +1150,7 @@ export function SettingsPage({
     'admin-verification': 'Verification',
     'admin-staff-apps': 'Staff Applications',
     'admin-cheat-menu': 'Cheat Menu',
+    'admin-live-event': 'Live Event Timer',
   };
 
   function syncEquippedAccessoryInDraft(kind: CustomAccessoryKind, id: string | null) {
@@ -1394,6 +1397,13 @@ export function SettingsPage({
       const adminItems: NavItem[] = [
         ...(isDeveloper
           ? [
+              {
+                id: 'admin-live-event' as const,
+                label: 'Live Event',
+                keywords: 'live event countdown timer cinema preshow developer',
+                badge: 'LIVE',
+                badgeTone: 'emerald' as const,
+              },
               {
                 id: 'admin-cheat-menu' as const,
                 label: 'Cheat Menu',
@@ -5088,6 +5098,10 @@ export function SettingsPage({
                 globalRanks={resolvedGlobalRanks}
                 onOpenRanksTab={() => selectTab('admin-ranks')}
               />
+            )}
+
+            {activeTab === 'admin-live-event' && isDeveloper && (
+              <DeveloperLiveEventTab user={user} onCloseSettings={onClose} />
             )}
 
             {activeTab === 'admin-cheat-menu' &&

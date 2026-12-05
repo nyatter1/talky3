@@ -11,7 +11,10 @@ import type { AuthMode } from './components/DiscordAuthPage';
 import { SnowfallOverlay } from './components/SnowfallOverlay';
 import { OfflineIndicator } from './components/PWAInstallModal';
 import { GlobalCheatTokenBanner } from './components/GlobalCheatTokenBanner';
+import { LiveEventHud } from './components/LiveEventHud';
+import { LiveEventOverlay } from './components/LiveEventOverlay';
 import { settleExpiredCheatTokenIfNeeded } from './lib/cheatMenu';
+import { useLiveEventState } from './lib/liveEvent';
 
 import type { ServerSettingsTab } from './components/ServerSettingsPage';
 import type { SettingsTab } from './components/SettingsPage';
@@ -100,6 +103,8 @@ export default function App() {
     useState<SettingsTab | null>(null);
   const [openDmStoreNonce, setOpenDmStoreNonce] = useState(0);
   const [openArtStudioNonce, setOpenArtStudioNonce] = useState(0);
+  const liveEventState = useLiveEventState();
+  const [liveEventMuted, setLiveEventMuted] = useState(false);
 
   const userServersCacheRef = useRef<Map<string, ServerProfile[]>>(new Map());
   const userActiveServerRef = useRef<Map<string, string>>(new Map());
@@ -561,6 +566,24 @@ export default function App() {
     [],
   );
 
+  // When the Live Event starts for a signed-in user, return them to the live server screen right before the crack
+  const prevEventPhaseRef = useRef(liveEventState.phase);
+  useEffect(() => {
+    const prev = prevEventPhaseRef.current;
+    prevEventPhaseRef.current = liveEventState.phase;
+    if (
+      prev !== 'live' &&
+      liveEventState.phase === 'live' &&
+      currentUser &&
+      (route === 'settings' || route === 'server-settings')
+    ) {
+      setSettingsInitialTab(null);
+      setServerSettingsInitialTab(null);
+      navigateTo('app', currentUser, activeServer);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [liveEventState.phase, currentUser?.id, route]);
+
   return (
     <MotionConfig reducedMotion="user">
       <div className="relative min-h-dvh bg-[#050505] text-white overflow-x-hidden">
@@ -758,6 +781,18 @@ export default function App() {
         )}
 
         {currentUser && <GlobalCheatTokenBanner />}
+        <LiveEventHud
+          liveState={liveEventState}
+          muted={liveEventMuted}
+          onToggleMute={() => setLiveEventMuted((v) => !v)}
+        />
+        <LiveEventOverlay
+          liveState={liveEventState}
+          currentUser={currentUser}
+          muted={liveEventMuted}
+          onToggleMute={() => setLiveEventMuted((v) => !v)}
+          onUnlockAudio={() => setLiveEventMuted(false)}
+        />
         <OfflineIndicator />
       </div>
     </MotionConfig>
