@@ -633,11 +633,10 @@ export async function dbSet(target: RtdbRef, value: unknown): Promise<void> {
     const writePromise = fbSet(target as DatabaseReference, payload);
     if (path !== null && firebaseDatabaseUrl) {
       await withTimeoutFallback(writePromise, 3500, async () => {
-        const restPayload = resolveTimestamps(payload);
         await fetchRtdbRestJson(path, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(restPayload === undefined ? null : restPayload),
+          body: JSON.stringify(payload === undefined ? null : payload),
         });
       });
       return;
@@ -670,11 +669,10 @@ export async function dbUpdate(
     const writePromise = fbUpdate(target as DatabaseReference, sanitizedUpdates);
     if (path !== null && firebaseDatabaseUrl) {
       await withTimeoutFallback(writePromise, 3500, async () => {
-        const restUpdates = resolveTimestamps(sanitizedUpdates);
         await fetchRtdbRestJson(path, {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(restUpdates),
+          body: JSON.stringify(sanitizedUpdates),
         });
       });
       return;
@@ -735,13 +733,12 @@ export async function dbRunTransaction(
         return { committed: false, value: current ?? null };
       }
       const cleaned = sanitizeForFirebase(next);
-      const payload = resolveTimestamps(cleaned === undefined ? null : cleaned);
-      await fetchRtdbRestJson(path, {
+      const saved = await fetchRtdbRestJson(path, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload === undefined ? null : payload),
+        body: JSON.stringify(cleaned === undefined ? null : cleaned),
       });
-      return { committed: true, value: payload ?? null };
+      return { committed: true, value: saved ?? null };
     };
 
     if (path !== null && firebaseDatabaseUrl && Date.now() < preferRestUntil) {

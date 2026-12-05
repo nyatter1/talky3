@@ -6,15 +6,20 @@ import {
   formatCountdownClock,
   type LiveEventSnapshot,
 } from '../lib/liveEvent';
+import { useLiveEventCast } from '../lib/liveEventCast';
+import { LiveMemberPortrait } from './LiveEventStoryCast';
+import type { UserProfile } from '../lib/storage';
 
 interface LiveEventHudProps {
   liveState: LiveEventSnapshot;
+  currentUser: UserProfile | null;
   muted: boolean;
   onToggleMute: () => void;
 }
 
 export function LiveEventHud({
   liveState,
+  currentUser,
   muted,
   onToggleMute,
 }: LiveEventHudProps) {
@@ -30,6 +35,7 @@ export function LiveEventHud({
     <>
       <LiveEventPreShowOverlay
         liveState={liveState}
+        currentUser={currentUser}
         muted={muted}
         onToggleMute={onToggleMute}
       />
@@ -70,6 +76,7 @@ export function LiveEventHud({
 
 function LiveEventPreShowOverlay({
   liveState,
+  currentUser,
   muted,
   onToggleMute,
 }: LiveEventHudProps) {
@@ -78,6 +85,11 @@ function LiveEventPreShowOverlay({
   const secLeft = Math.max(0, Math.ceil(remainingMs / 1000));
   const [projectorPulse, setProjectorPulse] = useState(0);
   const audioCtxRef = useRef<AudioContext | null>(null);
+  const cast = useLiveEventCast(
+    isPreShow,
+    currentUser,
+    liveState.config?.nonce ?? 'default',
+  );
 
   // Subtle warm cinema projector hum during pre-show
   useEffect(() => {
@@ -234,7 +246,7 @@ function LiveEventPreShowOverlay({
                     </p>
                   </div>
                   <p className="text-xs sm:text-sm text-white/85 max-w-lg mx-auto leading-relaxed">
-                    Suitable for everyone on Talky v3 — clean visuals, community celebration, and the complete story from our earliest prototypes to the future ahead.
+                    Suitable for everyone on Talky v3 — clean visuals, an interactive squad battle defending Talky HQ, and our celebration for the future ahead.
                   </p>
                   <div className="mt-5 flex items-center justify-center gap-4 text-[10px] font-mono uppercase tracking-[0.25em] text-white/70">
                     <span>Reel 01 · Sync Ready</span>
@@ -254,7 +266,7 @@ function LiveEventPreShowOverlay({
                 transition={{ duration: 0.45 }}
                 className="relative z-10 h-full w-full flex items-center justify-center p-6"
               >
-                <div className="w-full max-w-2xl rounded-2xl border border-white/20 bg-black/85 px-6 py-8 sm:px-10 sm:py-10 text-center shadow-[0_30px_100px_rgba(0,0,0,0.95)]">
+                <div className="w-full max-w-2xl rounded-2xl border border-white/20 bg-black/88 px-6 py-8 sm:px-10 sm:py-10 text-center shadow-[0_30px_100px_rgba(0,0,0,0.95)]">
                   <div className="inline-block border border-white/25 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.3em] text-white/80 mb-4">
                     Now Showing At The Talky Cinema
                   </div>
@@ -262,12 +274,31 @@ function LiveEventPreShowOverlay({
                     className="text-3xl sm:text-5xl font-black uppercase tracking-tight text-white leading-[1.04]"
                     style={{ fontFamily: 'var(--font-display)' }}
                   >
-                    THE STORY OF TALKY
+                    THE NIGHT THE SERVER CRACKED
                   </h2>
-                  <p className="mt-2 text-xs sm:text-sm uppercase tracking-[0.24em] text-white/60">
-                    Boblox → Yapcord → Talky 1 → v1.2 → Talky 2 → 2.5 → Talky 3
+                  <p className="mt-2.5 text-xs sm:text-sm uppercase tracking-[0.18em] text-white/65">
+                    Starring {cast.dev.displayName} · {cast.ally1.displayName} · {cast.ally2.displayName} · {cast.ally3.displayName} vs NULL_ROOT
                   </p>
-                  <div className="mt-6 pt-5 border-t border-white/12 grid grid-cols-3 gap-3 text-center">
+                  <div className="mt-4 flex flex-wrap items-center justify-center gap-2.5">
+                    {[cast.dev, cast.ally1, cast.ally2, cast.ally3].map((m) => (
+                      <div
+                        key={m.slot}
+                        className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.04] pl-1.5 pr-2.5 py-1"
+                      >
+                        <LiveMemberPortrait member={m} size={28} />
+                        <span className="text-[11px] font-bold text-white max-w-[90px] truncate">
+                          {m.displayName}
+                        </span>
+                        <span
+                          className="text-[9px] font-black uppercase tracking-wider"
+                          style={{ color: m.rankColor }}
+                        >
+                          {m.rankLabel}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="mt-5 pt-5 border-t border-white/12 grid grid-cols-3 gap-3 text-center">
                     <div>
                       <div className="text-[10px] uppercase tracking-widest text-white/45">
                         Rating
@@ -281,7 +312,7 @@ function LiveEventPreShowOverlay({
                         Runtime
                       </div>
                       <div className="text-sm font-bold text-white mt-0.5">
-                        ~3m 15s
+                        ~4m 15s
                       </div>
                     </div>
                     <div>
@@ -293,9 +324,20 @@ function LiveEventPreShowOverlay({
                       </div>
                     </div>
                   </div>
-                  <p className="mt-5 text-xs text-white/60">
-                    Stay on your server screen — curtains open in seconds.
-                  </p>
+                  <div className="mt-5 rounded-xl bg-white/[0.04] border border-white/10 px-4 py-2.5 text-left text-xs text-white/75 space-y-1">
+                    <div>
+                      <span className="font-bold text-sky-300">{cast.ally1.displayName}:</span>{' '}
+                      yo grab popcorn it&apos;s actually starting
+                    </div>
+                    <div>
+                      <span className="font-bold text-amber-300">{cast.ally3.displayName}:</span>{' '}
+                      watch {cast.dev.displayName} accidentally crash prod at 00:00 💀
+                    </div>
+                    <div>
+                      <span className="font-bold text-emerald-300">{cast.dev.displayName}:</span>{' '}
+                      BRO STOP JINXING IT
+                    </div>
+                  </div>
                 </div>
               </motion.div>
             )}

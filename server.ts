@@ -718,8 +718,41 @@ async function startServer() {
   });
 
   app.get('/api/time', (_req, res) => {
-    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
     res.json({ nowMs: Date.now() });
+  });
+
+  app.get('/api/live-event', async (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+    try {
+      const targetUrl = buildServerRtdbUrl('liveEvent/config');
+      const upstream = await fetch(targetUrl, {
+        headers: { Accept: 'application/json' },
+        signal: AbortSignal.timeout(5000),
+      });
+      const dateHeader = upstream.headers.get('date');
+      const parsedHeaderMs = dateHeader ? Date.parse(dateHeader) : NaN;
+      const serverNowMs =
+        Number.isFinite(parsedHeaderMs) && parsedHeaderMs > 0
+          ? parsedHeaderMs
+          : Date.now();
+      if (!upstream.ok) {
+        res.status(upstream.status).json({
+          config: null,
+          serverNowMs,
+          error: `Upstream DB error (${upstream.status})`,
+        });
+        return;
+      }
+      const config = await upstream.json();
+      res.json({ config, serverNowMs });
+    } catch (err) {
+      res.json({
+        config: null,
+        serverNowMs: Date.now(),
+        error: err instanceof Error ? err.message : 'Failed to load live event.',
+      });
+    }
   });
 
   app.get('/api/client-ip', (req, res) => {

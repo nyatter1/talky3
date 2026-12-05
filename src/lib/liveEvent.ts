@@ -1,5 +1,14 @@
 import { useEffect, useState } from 'react';
-import { dbGet, dbOnValue, dbRef, dbRunTransaction, dbSet } from './rtdb';
+import { onValue as fbOnValue, ref as fbRef } from 'firebase/database';
+import {
+  dbGet,
+  dbOnValue,
+  dbRef,
+  dbRunTransaction,
+  dbServerTimestamp,
+  dbSet,
+} from './rtdb';
+import { isFirebaseConfigured, rtdb } from './firebase';
 import { SUPER_ADMIN_EMAIL } from './badges';
 import { recordAdminLog } from './adminLogs';
 import type { UserProfile } from './storage';
@@ -7,15 +16,17 @@ import type { UserProfile } from './storage';
 export const LIVE_EVENT_SHATTER_IMAGE_URL =
   'https://static.vecteezy.com/system/resources/thumbnails/059/309/711/small/glass-shattered-on-a-black-background-cracked-pieces-of-shiny-material-cut-out-transparent-png.png';
 
-export const LIVE_EVENT_DEFAULT_COUNTDOWN_MS = 70 * 60 * 1000; // 1 hour 10 minutes
+export const LIVE_EVENT_DEFAULT_COUNTDOWN_MS = 10 * 60 * 1000; // 10 minutes
 export const LIVE_EVENT_PRESHOW_LEAD_SEC = 45; // Cinema rating + pre-show starts 45s before 0
-export const LIVE_EVENT_DURATION_SEC = 195; // 3m 15s full multi-act cinematic show
+export const LIVE_EVENT_DURATION_SEC = 255; // 4m 15s full multi-character storyline & finale
 
 const LIVE_EVENT_CONFIG_PATH = 'liveEvent/config';
 const LIVE_EVENT_COMPLETED_NONCE_KEY = 'talky_v3_live_event_completed_nonce';
 
 export interface LiveEventConfig {
   targetAtMs: number;
+  serverAnchorMs?: number;
+  durationMs?: number;
   preShowLeadSec: number;
   eventDurationSec: number;
   nonce: string;
@@ -42,29 +53,77 @@ export function isLiveEventDeveloper(
 }
 
 let cachedClockOffsetMs = 0;
+let hasAuthoritativeClock = false;
 let clockSyncStarted = false;
+const clockListeners = new Set<() => void>();
+const configListeners = new Set<(cfg: LiveEventConfig) => void>();
+
+function notifyClockListeners() {
+  for (const fn of Array.from(clockListeners)) {
+    fn();
+  }
+}
+
+function notifyConfigListeners(cfg: LiveEventConfig) {
+  for (const fn of Array.from(configListeners)) {
+    fn(cfg);
+  }
+}
 
 export function getSyncedNowMs(): number {
   return Date.now() + cachedClockOffsetMs;
+}
+
+function updateClockOffset(serverNowMs: number, rttMs = 0) {
+  if (!Number.isFinite(serverNowMs) || serverNowMs <= 0) return;
+  const estimatedOffset = Math.round(serverNowMs + rttMs / 2 - Date.now());
+  cachedClockOffsetMs = estimatedOffset;
+  hasAuthoritativeClock = true;
+  notifyClockListeners();
 }
 
 export async function syncServerClockOffset(): Promise<number> {
   if (typeof window === 'undefined') return 0;
   try {
     const reqStart = Date.now();
+    const res = await fetch('/api/live-event', {
+      cache: 'no-store',
+      signal: AbortSignal.timeout(4000),
+    });
+    const reqEnd = Date.now();
+    if (res.ok) {
+      const json = (await res.json()) as {
+        config?: unknown;
+        serverNowMs?: number;
+      };
+      if (typeof json.serverNowMs === 'number' && Number.isFinite(json.serverNowMs)) {
+        updateClockOffset(json.serverNowMs, Math.max(0, reqEnd - reqStart));
+      }
+      const parsedCfg = normalizeLiveEventConfig(json.config);
+      if (parsedCfg) {
+        notifyConfigListeners(parsedCfg);
+      }
+      return cachedClockOffsetMs;
+    }
+  } catch {
+    // Fallback to /api/time below
+  }
+
+  try {
+    const reqStart = Date.now();
     const res = await fetch('/api/time', {
       cache: 'no-store',
       signal: AbortSignal.timeout(3500),
     });
-    if (!res.ok) return cachedClockOffsetMs;
-    const json = (await res.json()) as { nowMs?: number };
     const reqEnd = Date.now();
-    if (typeof json.nowMs === 'number' && Number.isFinite(json.nowMs)) {
-      const midpoint = Math.round((reqStart + reqEnd) / 2);
-      cachedClockOffsetMs = json.nowMs - midpoint;
+    if (res.ok) {
+      const json = (await res.json()) as { nowMs?: number };
+      if (typeof json.nowMs === 'number' && Number.isFinite(json.nowMs)) {
+        updateClockOffset(json.nowMs, Math.max(0, reqEnd - reqStart));
+      }
     }
   } catch {
-    // Keep local clock offset if /api/time is unreachable
+    // Keep last known offset
   }
   return cachedClockOffsetMs;
 }
@@ -76,16 +135,38 @@ function makeNonce(prefix = 'evt'): string {
 function normalizeLiveEventConfig(raw: unknown): LiveEventConfig | null {
   if (!raw || typeof raw !== 'object') return null;
   const obj = raw as Partial<LiveEventConfig>;
-  const targetAtMs = Number(obj.targetAtMs);
+  const serverAnchorMs = Number(obj.serverAnchorMs);
+  const durationMs = Number(obj.durationMs);
+  const rawTargetAtMs = Number(obj.targetAtMs);
+
+  // Prefer serverAnchorMs + durationMs (both anchored in Firebase RTDB server time!)
+  // so client/dev local clock differences can NEVER cause 90d skew.
+  let targetAtMs = rawTargetAtMs;
+  if (
+    Number.isFinite(serverAnchorMs) &&
+    serverAnchorMs > 0 &&
+    Number.isFinite(durationMs) &&
+    durationMs >= 0
+  ) {
+    targetAtMs = Math.floor(serverAnchorMs + durationMs);
+  }
   if (!Number.isFinite(targetAtMs) || targetAtMs <= 0) return null;
+
   const preShowLeadSec = Number.isFinite(Number(obj.preShowLeadSec))
     ? Math.max(15, Math.min(120, Math.floor(Number(obj.preShowLeadSec))))
     : LIVE_EVENT_PRESHOW_LEAD_SEC;
   const eventDurationSec = Number.isFinite(Number(obj.eventDurationSec))
-    ? Math.max(120, Math.min(300, Math.floor(Number(obj.eventDurationSec))))
+    ? Math.max(LIVE_EVENT_DURATION_SEC, Math.min(360, Math.floor(Number(obj.eventDurationSec))))
     : LIVE_EVENT_DURATION_SEC;
+
   return {
     targetAtMs: Math.floor(targetAtMs),
+    ...(Number.isFinite(serverAnchorMs) && serverAnchorMs > 0
+      ? { serverAnchorMs: Math.floor(serverAnchorMs) }
+      : {}),
+    ...(Number.isFinite(durationMs) && durationMs >= 0
+      ? { durationMs: Math.floor(durationMs) }
+      : {}),
     preShowLeadSec,
     eventDurationSec,
     nonce:
@@ -109,12 +190,14 @@ export async function ensureGlobalLiveEventInitialized(): Promise<void> {
         return;
       }
       const now = getSyncedNowMs();
-      const defaultPayload: LiveEventConfig = {
+      const defaultPayload = {
+        serverAnchorMs: dbServerTimestamp(),
+        durationMs: LIVE_EVENT_DEFAULT_COUNTDOWN_MS,
         targetAtMs: now + LIVE_EVENT_DEFAULT_COUNTDOWN_MS,
         preShowLeadSec: LIVE_EVENT_PRESHOW_LEAD_SEC,
         eventDurationSec: LIVE_EVENT_DURATION_SEC,
         nonce: makeNonce('default'),
-        updatedAt: now,
+        updatedAt: dbServerTimestamp(),
         updatedBy: 'system',
       };
       await dbRunTransaction(dbRef(LIVE_EVENT_CONFIG_PATH), (current) => {
@@ -237,21 +320,58 @@ export function computeLiveEventPhase(
 
 export function useLiveEventState(): LiveEventSnapshot {
   const [config, setConfig] = useState<LiveEventConfig | null>(null);
+  const [clockReady, setClockReady] = useState<boolean>(() => hasAuthoritativeClock);
   const [tickNow, setTickNow] = useState<number>(() => getSyncedNowMs());
   const [completedNonce, setCompletedNonce] = useState<string | null>(() =>
     getCompletedLiveEventNonce(),
   );
 
   useEffect(() => {
+    const onClockUpdate = () => {
+      setClockReady(true);
+      setTickNow(getSyncedNowMs());
+    };
+    clockListeners.add(onClockUpdate);
+
+    const onConfigPush = (cfg: LiveEventConfig) => {
+      setConfig(cfg);
+      setTickNow(getSyncedNowMs());
+    };
+    configListeners.add(onConfigPush);
+
     if (!clockSyncStarted) {
       clockSyncStarted = true;
-      void syncServerClockOffset().then(() => {
-        setTickNow(getSyncedNowMs());
-      });
+      void syncServerClockOffset();
+    } else {
+      void syncServerClockOffset();
     }
     void ensureGlobalLiveEventInitialized();
 
-    const unsub = dbOnValue(dbRef(LIVE_EVENT_CONFIG_PATH), (snap) => {
+    // Safety guard: never wait >2s to render if offline
+    const readyTimeout = window.setTimeout(() => {
+      setClockReady(true);
+    }, 2000);
+
+    // Subscribe directly to Firebase RTDB's built-in .info/serverTimeOffset
+    // so every browser uses Firebase's exact server clock regardless of local PC clock
+    let unsubFbOffset: (() => void) | null = null;
+    if (isFirebaseConfigured && rtdb) {
+      try {
+        unsubFbOffset = fbOnValue(fbRef(rtdb, '.info/serverTimeOffset'), (snap) => {
+          const offsetVal = Number(snap.val());
+          if (Number.isFinite(offsetVal)) {
+            cachedClockOffsetMs = offsetVal;
+            hasAuthoritativeClock = true;
+            setClockReady(true);
+            setTickNow(getSyncedNowMs());
+          }
+        });
+      } catch {
+        // Rely on /api/live-event HTTP sync
+      }
+    }
+
+    const unsubConfig = dbOnValue(dbRef(LIVE_EVENT_CONFIG_PATH), (snap) => {
       if (!snap.exists()) return;
       const parsed = normalizeLiveEventConfig(snap.val());
       if (parsed) {
@@ -263,20 +383,41 @@ export function useLiveEventState(): LiveEventSnapshot {
     const onCompletedEvent = () => {
       setCompletedNonce(getCompletedLiveEventNonce());
     };
+    const onVisibilityOrFocus = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      void syncServerClockOffset();
+    };
     window.addEventListener('talky:live-event-completed', onCompletedEvent);
+    window.addEventListener('focus', onVisibilityOrFocus);
+    document.addEventListener('visibilitychange', onVisibilityOrFocus);
 
     return () => {
-      unsub();
+      window.clearTimeout(readyTimeout);
+      clockListeners.delete(onClockUpdate);
+      configListeners.delete(onConfigPush);
+      unsubFbOffset?.();
+      unsubConfig();
       window.removeEventListener('talky:live-event-completed', onCompletedEvent);
+      window.removeEventListener('focus', onVisibilityOrFocus);
+      document.removeEventListener('visibilitychange', onVisibilityOrFocus);
     };
   }, []);
 
-  // Tick every 200ms near transition/live/preshow, or 1000ms during standard countdown
-  const phasePreview = computeLiveEventPhase(config, tickNow, completedNonce);
+  const effectiveConfig = clockReady ? config : null;
+  const phasePreview = computeLiveEventPhase(effectiveConfig, tickNow, completedNonce);
   const fastTick =
     phasePreview.phase === 'preshow' ||
     phasePreview.phase === 'live' ||
     (phasePreview.remainingMs > 0 && phasePreview.remainingMs <= 120_000);
+
+  // Periodic REST sync fallback so even restricted networks with blocked WebSockets stay synced
+  useEffect(() => {
+    const syncPeriodMs = fastTick ? 3000 : 10000;
+    const id = window.setInterval(() => {
+      void syncServerClockOffset();
+    }, syncPeriodMs);
+    return () => window.clearInterval(id);
+  }, [fastTick]);
 
   useEffect(() => {
     const interval = window.setInterval(
@@ -288,9 +429,9 @@ export function useLiveEventState(): LiveEventSnapshot {
     return () => window.clearInterval(interval);
   }, [fastTick]);
 
-  const computed = computeLiveEventPhase(config, tickNow, completedNonce);
+  const computed = computeLiveEventPhase(effectiveConfig, tickNow, completedNonce);
   return {
-    config,
+    config: effectiveConfig,
     syncedNowMs: tickNow,
     ...computed,
   };
@@ -298,7 +439,8 @@ export function useLiveEventState(): LiveEventSnapshot {
 
 async function writeDeveloperLiveEventConfig(
   actingUser: UserProfile,
-  nextConfig: LiveEventConfig,
+  payload: Record<string, unknown>,
+  fallbackConfig: LiveEventConfig,
   logSummary: string,
 ): Promise<{ ok: boolean; config?: LiveEventConfig; error?: string }> {
   if (!isLiveEventDeveloper(actingUser)) {
@@ -309,15 +451,16 @@ async function writeDeveloperLiveEventConfig(
   }
   try {
     clearCompletedLiveEventNonce();
-    await dbSet(dbRef(LIVE_EVENT_CONFIG_PATH), nextConfig);
+    await dbSet(dbRef(LIVE_EVENT_CONFIG_PATH), payload);
+    await syncServerClockOffset();
     await recordAdminLog({
       category: 'admin',
       action: logSummary,
       actor: actingUser,
-      targetId: nextConfig.nonce,
+      targetId: fallbackConfig.nonce,
       targetName: 'Global Live Event',
     });
-    return { ok: true, config: nextConfig };
+    return { ok: true, config: fallbackConfig };
   } catch (err) {
     return {
       ok: false,
@@ -337,18 +480,35 @@ export async function devSetLiveEventDurationSeconds(
   }
   await syncServerClockOffset();
   const now = getSyncedNowMs();
-  const nextConfig: LiveEventConfig = {
-    targetAtMs: now + cleanSec * 1000,
-    preShowLeadSec: Math.max(15, Math.min(120, Math.floor(preShowLeadSec))),
+  const durationMs = cleanSec * 1000;
+  const cleanLead = Math.max(15, Math.min(120, Math.floor(preShowLeadSec)));
+  const nonce = makeNonce('evt');
+
+  const payload = {
+    serverAnchorMs: dbServerTimestamp(),
+    durationMs,
+    targetAtMs: now + durationMs,
+    preShowLeadSec: cleanLead,
     eventDurationSec: LIVE_EVENT_DURATION_SEC,
-    nonce: makeNonce('evt'),
+    nonce,
+    updatedAt: dbServerTimestamp(),
+    updatedBy: actingUser.email || SUPER_ADMIN_EMAIL,
+  };
+  const fallback: LiveEventConfig = {
+    targetAtMs: now + durationMs,
+    serverAnchorMs: now,
+    durationMs,
+    preShowLeadSec: cleanLead,
+    eventDurationSec: LIVE_EVENT_DURATION_SEC,
+    nonce,
     updatedAt: now,
     updatedBy: actingUser.email || SUPER_ADMIN_EMAIL,
   };
   return writeDeveloperLiveEventConfig(
     actingUser,
-    nextConfig,
-    `Set Live Event countdown to ${formatCountdownWords(cleanSec * 1000)}`,
+    payload,
+    fallback,
+    `Set Live Event countdown to ${formatCountdownWords(durationMs)}`,
   );
 }
 
@@ -361,18 +521,31 @@ export async function devSetLiveEventTargetAtMs(
   }
   await syncServerClockOffset();
   const now = getSyncedNowMs();
-  const nextConfig: LiveEventConfig = {
-    targetAtMs: Math.floor(targetAtMs),
+  const localDiff = targetAtMs - Date.now();
+  const serverTargetAtMs = Math.floor(now + localDiff);
+  const nonce = makeNonce('evt');
+
+  const payload = {
+    targetAtMs: serverTargetAtMs,
     preShowLeadSec: LIVE_EVENT_PRESHOW_LEAD_SEC,
     eventDurationSec: LIVE_EVENT_DURATION_SEC,
-    nonce: makeNonce('evt'),
+    nonce,
+    updatedAt: dbServerTimestamp(),
+    updatedBy: actingUser.email || SUPER_ADMIN_EMAIL,
+  };
+  const fallback: LiveEventConfig = {
+    targetAtMs: serverTargetAtMs,
+    preShowLeadSec: LIVE_EVENT_PRESHOW_LEAD_SEC,
+    eventDurationSec: LIVE_EVENT_DURATION_SEC,
+    nonce,
     updatedAt: now,
     updatedBy: actingUser.email || SUPER_ADMIN_EMAIL,
   };
   return writeDeveloperLiveEventConfig(
     actingUser,
-    nextConfig,
-    `Scheduled Live Event for ${new Date(nextConfig.targetAtMs).toLocaleString()}`,
+    payload,
+    fallback,
+    `Scheduled Live Event for ${new Date(serverTargetAtMs).toLocaleString()}`,
   );
 }
 
@@ -389,17 +562,32 @@ export async function devTriggerLiveEventNow(
 ): Promise<{ ok: boolean; config?: LiveEventConfig; error?: string }> {
   await syncServerClockOffset();
   const now = getSyncedNowMs();
-  const nextConfig: LiveEventConfig = {
+  const nonce = makeNonce('now');
+
+  const payload = {
+    serverAnchorMs: dbServerTimestamp(),
+    durationMs: 0,
     targetAtMs: now,
     preShowLeadSec: LIVE_EVENT_PRESHOW_LEAD_SEC,
     eventDurationSec: LIVE_EVENT_DURATION_SEC,
-    nonce: makeNonce('now'),
+    nonce,
+    updatedAt: dbServerTimestamp(),
+    updatedBy: actingUser.email || SUPER_ADMIN_EMAIL,
+  };
+  const fallback: LiveEventConfig = {
+    targetAtMs: now,
+    serverAnchorMs: now,
+    durationMs: 0,
+    preShowLeadSec: LIVE_EVENT_PRESHOW_LEAD_SEC,
+    eventDurationSec: LIVE_EVENT_DURATION_SEC,
+    nonce,
     updatedAt: now,
     updatedBy: actingUser.email || SUPER_ADMIN_EMAIL,
   };
   return writeDeveloperLiveEventConfig(
     actingUser,
-    nextConfig,
+    payload,
+    fallback,
     'Triggered Global Live Event immediately',
   );
 }

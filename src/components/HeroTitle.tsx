@@ -3,6 +3,7 @@ import { motion } from 'motion/react';
 import { ArrowRight } from 'lucide-react';
 import { BETA_MAX_ACCOUNTS } from '../lib/storage';
 import { getChristmasCountdown, triggerSnowBurst } from '../lib/snowfall';
+import { getSyncedNowMs } from '../lib/liveEvent';
 
 const TITLE_CHARS = Array.from('Talky v3!');
 
@@ -15,11 +16,11 @@ interface HeroTitleProps {
 }
 
 function LaunchCountdown() {
-  const [countdown, setCountdown] = useState(() => getChristmasCountdown());
+  const [countdown, setCountdown] = useState(() => getChristmasCountdown(getSyncedNowMs()));
 
   useEffect(() => {
     const id = window.setInterval(() => {
-      setCountdown(getChristmasCountdown());
+      setCountdown(getChristmasCountdown(getSyncedNowMs()));
     }, 1000);
     return () => window.clearInterval(id);
   }, []);

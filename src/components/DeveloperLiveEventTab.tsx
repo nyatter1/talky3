@@ -41,11 +41,11 @@ export function DeveloperLiveEventTab({
   const isDev = isLiveEventDeveloper(user);
   const liveState = useLiveEventState();
 
-  const [hoursInput, setHoursInput] = useState('1');
+  const [hoursInput, setHoursInput] = useState('0');
   const [minutesInput, setMinutesInput] = useState('10');
   const [secondsInput, setSecondsInput] = useState('0');
   const [dateTimeInput, setDateTimeInput] = useState(() =>
-    toLocalDateTimeInputValue(Date.now() + 70 * 60 * 1000),
+    toLocalDateTimeInputValue(Date.now() + 10 * 60 * 1000),
   );
   const [busyAction, setBusyAction] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<{
@@ -124,7 +124,7 @@ export function DeveloperLiveEventTab({
             </span>
           </div>
           <p className="text-xs text-white/55 mt-1 max-w-xl">
-            Controls the global synced bottom-right countdown visible to everyone across Talky v3, plus the Cinema Rating pre-show and 3-minute Live Event experience.
+            Controls the global synced bottom-right countdown visible to everyone across Talky v3, plus the Cinema Rating pre-show and 4-minute multi-character Live Event storyline.
           </p>
         </div>
 
@@ -144,7 +144,7 @@ export function DeveloperLiveEventTab({
           >
             {liveState.phase === 'live'
               ? `${Math.floor(liveState.elapsedSinceZeroSec)}s / ${
-                  liveState.config?.eventDurationSec ?? 195
+                  liveState.config?.eventDurationSec ?? 255
                 }s`
               : formatCountdownClock(liveState.remainingMs)}
           </div>
@@ -220,13 +220,13 @@ export function DeveloperLiveEventTab({
               runAction(
                 'reset',
                 () => devResetLiveEventDefault(user),
-                'Global countdown reset to 1 hour 10 minutes.',
+                'Global countdown reset to 10 minutes for everyone.',
               )
             }
             className="h-10 px-3.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.1] border border-white/12 text-xs font-medium text-white/85 inline-flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-50"
           >
             <RotateCcw className="w-3.5 h-3.5" />
-            <span>Reset to 1h 10m</span>
+            <span>Reset to 10m</span>
           </button>
         </div>
 
@@ -238,6 +238,7 @@ export function DeveloperLiveEventTab({
             { label: '15 sec', sec: 15 },
             { label: '1 min', sec: 60 },
             { label: '5 min', sec: 5 * 60 },
+            { label: '10 min', sec: 10 * 60 },
             { label: '15 min', sec: 15 * 60 },
             { label: '30 min', sec: 30 * 60 },
             { label: '1 hr 10 min', sec: 70 * 60 },

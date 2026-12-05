@@ -3,13 +3,13 @@ import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   FastForward,
-  Gamepad2,
   Hash,
+  Lock,
   Mic,
-  Palette,
-  Radio,
+  ShieldAlert,
+  ShieldCheck,
   Sparkles,
-  Users,
+  Terminal,
   Volume2,
   VolumeX,
   X,
@@ -21,7 +21,22 @@ import {
   markLiveEventNonceCompleted,
   type LiveEventSnapshot,
 } from '../lib/liveEvent';
+import {
+  useLiveEventCast,
+  type BattleCharacterSlot,
+  type ResolvedEventCast,
+  type ResolvedStoryMember,
+} from '../lib/liveEventCast';
 import { LiveEventThreeFinale } from './LiveEventThreeFinale';
+import { LiveEventBattleArena } from './LiveEventBattleArena';
+import {
+  LiveMemberPortrait,
+  buildBattleStoryScript,
+  getActiveStoryBeat,
+  useTypewriterText,
+  type BattleSceneId,
+  type StoryBeat,
+} from './LiveEventStoryCast';
 import type { UserProfile } from '../lib/storage';
 
 interface LiveEventOverlayProps {
@@ -49,12 +64,18 @@ interface FractureLine {
   width: number;
 }
 
+interface FloatingReaction {
+  id: string;
+  emoji: string;
+  leftPct: number;
+}
+
 function getActLabel(sec: number): string {
-  if (sec < 16) return 'ACT I · THE BREACH';
-  if (sec < 82) return 'ACT II · BEFORE ALL OF THIS';
-  if (sec < 132) return 'ACT III · LOOK AT THE SITE NOW';
-  if (sec < 184) return 'ACT IV · THE FUTURE OF TALKY 3';
-  return 'FINALE · THANK YOU';
+  if (sec < 24) return 'ACT I · THE BREACH';
+  if (sec < 78) return 'ACT II · HACKER INVASION';
+  if (sec < 164) return 'ACT III · BATTLE FOR TALKY HQ';
+  if (sec < 239) return 'ACT IV · RESTORED & THE FUTURE';
+  return 'VICTORY · THANK YOU';
 }
 
 export function LiveEventOverlay({
@@ -67,18 +88,22 @@ export function LiveEventOverlay({
   const isLive = liveState.phase === 'live';
   const isDev = isLiveEventDeveloper(currentUser);
   const totalSec = liveState.config?.eventDurationSec ?? LIVE_EVENT_DURATION_SEC;
+  const nonce = liveState.config?.nonce ?? 'default';
 
-  // Developer can preview/scrub offset locally during testing without shifting everyone else
+  const cast = useLiveEventCast(isLive, currentUser, nonce);
+  const script = useMemo(() => buildBattleStoryScript(cast), [cast]);
+
   const [devTimeOffsetSec, setDevTimeOffsetSec] = useState(0);
   useEffect(() => {
     setDevTimeOffsetSec(0);
-  }, [liveState.config?.nonce]);
+  }, [nonce]);
 
   const rawElapsed = liveState.elapsedSinceZeroSec;
   const elapsedSec = Math.min(totalSec, Math.max(0, rawElapsed + devTimeOffsetSec));
 
   const [audioBlocked, setAudioBlocked] = useState(false);
   const [shatterImgFailed, setShatterImgFailed] = useState(false);
+  const [floatingReactions, setFloatingReactions] = useState<FloatingReaction[]>([]);
 
   const stageRef = useRef<HTMLDivElement | null>(null);
   const fxCanvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -98,10 +123,9 @@ export function LiveEventOverlay({
     [],
   );
 
-  // Reset fired cues when a new event nonce begins
   useEffect(() => {
     firedCuesRef.current.clear();
-  }, [liveState.config?.nonce]);
+  }, [nonce]);
 
   const stopAllAudio = useCallback(() => {
     for (const el of activeAudioElsRef.current) {
@@ -157,19 +181,24 @@ export function LiveEventOverlay({
   }, []);
 
   const playSynthChord = useCallback(
-    (freqs: number[], durationSec = 4.2, gainPeak = 0.08, type: OscillatorType = 'triangle') => {
+    (
+      freqs: number[],
+      durationSec = 4.2,
+      gainPeak = 0.08,
+      type: OscillatorType = 'triangle',
+    ) => {
       const ctx = ensureAudioCtx();
       if (!ctx || ctx.state === 'suspended') return;
       try {
         const now = ctx.currentTime;
         const filter = ctx.createBiquadFilter();
         filter.type = 'lowpass';
-        filter.frequency.setValueAtTime(950, now);
-        filter.frequency.exponentialRampToValueAtTime(320, now + durationSec);
+        filter.frequency.setValueAtTime(980, now);
+        filter.frequency.exponentialRampToValueAtTime(280, now + durationSec);
 
         const master = ctx.createGain();
         master.gain.setValueAtTime(0.001, now);
-        master.gain.linearRampToValueAtTime(gainPeak, now + 0.65);
+        master.gain.linearRampToValueAtTime(gainPeak, now + 0.55);
         master.gain.exponentialRampToValueAtTime(0.0008, now + durationSec);
 
         filter.connect(master);
@@ -190,6 +219,73 @@ export function LiveEventOverlay({
     [ensureAudioCtx],
   );
 
+  const playBattleImpactSound = useCallback(
+    (kind: 'laser' | 'shield' | 'ult') => {
+      if (mutedRef.current) return;
+      const ctx = ensureAudioCtx();
+      if (!ctx || ctx.state === 'suspended') return;
+      try {
+        const now = ctx.currentTime;
+        if (kind === 'laser') {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(760, now);
+          osc.frequency.exponentialRampToValueAtTime(160, now + 0.14);
+          gain.gain.setValueAtTime(0.055, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.16);
+        } else if (kind === 'shield') {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(340, now);
+          osc.frequency.exponentialRampToValueAtTime(680, now + 0.22);
+          gain.gain.setValueAtTime(0.06, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.26);
+        } else {
+          playSfx('/assets/cheat-token/explosion.ogg', 0.55, 1.15);
+          playSynthChord([196, 293.66, 392, 587.33], 1.6, 0.11, 'sawtooth');
+        }
+      } catch {
+        // Ignore
+      }
+    },
+    [ensureAudioCtx, playSfx, playSynthChord],
+  );
+
+  const playCharacterVoiceBlip = useCallback(
+    (member: ResolvedStoryMember) => {
+      if (mutedRef.current) return;
+      const ctx = ensureAudioCtx();
+      if (!ctx || ctx.state === 'suspended') return;
+      try {
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        const jitter = (Math.random() - 0.5) * 28;
+        osc.type = member.voiceWave;
+        osc.frequency.setValueAtTime(member.voiceFreq + jitter, now);
+        gain.gain.setValueAtTime(0.022, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.048);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.052);
+      } catch {
+        // Ignore voice blip errors
+      }
+    },
+    [ensureAudioCtx],
+  );
+
   const handleUnlockAudio = useCallback(() => {
     if (mutedRef.current) {
       onToggleMute();
@@ -197,19 +293,37 @@ export function LiveEventOverlay({
     onUnlockAudio?.();
     const ctx = ensureAudioCtx();
     if (ctx) {
-      void ctx.resume().then(() => setAudioBlocked(false)).catch(() => {});
+      void ctx
+        .resume()
+        .then(() => setAudioBlocked(false))
+        .catch(() => {});
     }
     setAudioBlocked(false);
   }, [ensureAudioCtx, onToggleMute, onUnlockAudio]);
 
-  // Trigger synchronized audio cues at timeline milestones
+  const activeBeat: StoryBeat = useMemo(
+    () => getActiveStoryBeat(script, elapsedSec),
+    [script, elapsedSec],
+  );
+  const speakerMeta = cast.bySlot[activeBeat.speaker] ?? cast.dev;
+
+  const typedLine = useTypewriterText(activeBeat.line, activeBeat.id, () =>
+    playCharacterVoiceBlip(speakerMeta),
+  );
+
+  // Trigger synchronized audio cues at storyline milestones
   useEffect(() => {
     if (!isLive) {
       stopAllAudio();
       return;
     }
 
-    const fireOnce = (key: string, minSec: number, maxLateSec: number, fn: () => void) => {
+    const fireOnce = (
+      key: string,
+      minSec: number,
+      maxLateSec: number,
+      fn: () => void,
+    ) => {
       if (firedCuesRef.current.has(key)) return;
       if (elapsedSec >= minSec && elapsedSec <= minSec + maxLateSec) {
         firedCuesRef.current.add(key);
@@ -219,47 +333,65 @@ export function LiveEventOverlay({
       }
     };
 
-    fireOnce('earthquake-rumble', 0.5, 4, () => {
+    // Act 1 Breach -> Crack -> Explosion
+    fireOnce('earthquake-rumble', 2.8, 3.5, () => {
       playSfx('/assets/cheat-token/earthquake.ogg', 0.45, 0.92);
     });
-    fireOnce('crack-1', 2.2, 2.5, () => {
+    fireOnce('crack-1', 5.2, 2.5, () => {
       playSfx('/assets/cheat-token/crack.wav', 0.95, 0.95);
     });
-    fireOnce('crack-2', 4.3, 2.5, () => {
+    fireOnce('crack-2', 7.8, 2.5, () => {
       playSfx('/assets/cheat-token/crack.wav', 1, 0.85);
     });
-    fireOnce('explosion', 6.2, 2.5, () => {
+    fireOnce('explosion', 10.2, 2.5, () => {
       playSfx('/assets/cheat-token/explosion.ogg', 1, 1);
       playSfx('/assets/cheat-token/earthquake.ogg', 0.9, 1);
     });
 
-    // Act 2 Warm Nostalgic Synth Progression
-    fireOnce('act2-c1', 16, 4, () => playSynthChord([220, 261.63, 329.63, 392], 9, 0.075));
-    fireOnce('act2-c2', 25, 4, () => playSynthChord([174.61, 220, 261.63, 329.63], 9.5, 0.075));
-    fireOnce('act2-c3', 35, 4, () => playSynthChord([196, 246.94, 293.66, 392], 9.5, 0.075));
-    fireOnce('act2-c4', 45, 4, () => playSynthChord([220, 261.63, 329.63, 440], 9.5, 0.08));
-    fireOnce('act2-c5', 55, 4, () => playSynthChord([174.61, 261.63, 349.23, 440], 9.5, 0.08));
-    fireOnce('act2-c6', 65, 4, () => playSynthChord([261.63, 329.63, 392, 493.88], 10, 0.085));
-
-    // Act 3 Talky 3 Drop & Showcase Pulse
-    fireOnce('act3-drop', 82, 3, () => {
-      playSfx('/assets/cheat-token/crack.wav', 0.4, 0.72);
-      playSynthChord([130.81, 261.63, 329.63, 392, 523.25], 11, 0.11, 'sawtooth');
+    // Act 2 Hacker Siege Tension & Squad Gear-up
+    fireOnce('act2-hacker-breach', 24, 4, () => {
+      playSynthChord([110, 146.83, 164.81, 220], 14, 0.085, 'sawtooth');
     });
-    fireOnce('act3-b1', 94, 4, () => playSynthChord([220, 329.63, 440, 523.25], 10, 0.09));
-    fireOnce('act3-b2', 105, 4, () => playSynthChord([196, 293.66, 392, 493.88], 10, 0.09));
-    fireOnce('act3-b3', 116, 4, () => playSynthChord([174.61, 261.63, 349.23, 440], 11, 0.095));
+    fireOnce('act2-boblox-stand', 42, 4, () => {
+      playSynthChord([174.61, 220, 261.63, 349.23], 13, 0.085, 'triangle');
+    });
+    fireOnce('act2-squad-gearup', 54.5, 4, () => {
+      playSynthChord([196, 246.94, 293.66, 392], 14, 0.09, 'sawtooth');
+    });
 
-    // Act 4 Emotional Three.js Cosmic Finale
-    fireOnce('act4-start', 132, 4, () =>
-      playSynthChord([130.81, 196, 261.63, 329.63, 392, 523.25], 14, 0.105),
-    );
-    fireOnce('act4-future', 152, 4, () =>
-      playSynthChord([146.83, 220, 293.66, 349.23, 440, 587.33], 15, 0.11),
-    );
-    fireOnce('act4-crescendo', 174, 3, () => {
+    // Act 3 Three-Phase Boss Battle Music & SFX
+    fireOnce('act3-phase1-start', 78, 4, () => {
+      playSynthChord([130.81, 196, 233.08, 311.13], 18, 0.1, 'sawtooth');
+    });
+    fireOnce('act3-phase2-counter', 106, 3.5, () => {
+      playSfx('/assets/cheat-token/crack.wav', 0.85, 0.78);
+      playSfx('/assets/cheat-token/earthquake.ogg', 0.6, 1.05);
+      playSynthChord([116.54, 174.61, 207.65, 277.18], 18, 0.105, 'sawtooth');
+    });
+    fireOnce('act3-phase3-overclock', 136, 4, () => {
+      playSynthChord([196, 293.66, 392, 493.88, 587.33], 18, 0.115, 'sawtooth');
+    });
+    fireOnce('act3-boss-shatter', 156, 3, () => {
+      playSfx('/assets/cheat-token/explosion.ogg', 0.95, 1.02);
+      playSfx('/assets/cheat-token/crack.wav', 0.75, 0.9);
+    });
+
+    // Act 4 Restored Server + Three.js Cosmic Finale
+    fireOnce('act4-restored', 164, 4, () => {
+      playSynthChord([261.63, 329.63, 392, 523.25], 15, 0.095, 'triangle');
+    });
+    fireOnce('act4-quiet', 180, 4, () => {
+      playSynthChord([130.81, 196, 261.63, 329.63, 392], 17, 0.09, 'triangle');
+    });
+    fireOnce('act4-speech', 196.5, 4, () => {
+      playSynthChord([174.61, 220, 261.63, 349.23, 440], 18, 0.105, 'triangle');
+    });
+    fireOnce('act4-future', 214, 4, () => {
+      playSynthChord([146.83, 220, 293.66, 349.23, 440, 587.33], 20, 0.11, 'triangle');
+    });
+    fireOnce('act4-supernova', 235, 3, () => {
       playSfx('/assets/cheat-token/explosion.ogg', 0.45, 0.8);
-      playSynthChord([261.63, 329.63, 392, 523.25, 659.25], 12, 0.125);
+      playSynthChord([261.63, 329.63, 392, 523.25, 659.25], 12, 0.12, 'triangle');
     });
   }, [elapsedSec, isLive, playSfx, playSynthChord, stopAllAudio]);
 
@@ -269,7 +401,6 @@ export function LiveEventOverlay({
     }
   }, [muted, stopAllAudio]);
 
-  // Complete cleanly once timeline reaches end
   useEffect(() => {
     if (!isLive || !liveState.config?.nonce) return;
     if (elapsedSec >= totalSec) {
@@ -278,7 +409,7 @@ export function LiveEventOverlay({
     }
   }, [elapsedSec, isLive, liveState.config?.nonce, stopAllAudio, totalSec]);
 
-  // High-FPS Canvas 2D Fracture Veins + Explosion Shards + Screen Shake Driver for Act 1 (0s - 13s)
+  // High-FPS Canvas 2D Fracture Veins + Explosion Shards + Screen Shake Driver
   useEffect(() => {
     if (!isLive) return;
     const canvas = fxCanvasRef.current;
@@ -301,7 +432,6 @@ export function LiveEventOverlay({
     resize();
     window.addEventListener('resize', resize);
 
-    // Pre-generate crisp radiating crack veins around screen center
     const fractures: FractureLine[] = [];
     const cx = width / 2;
     const cy = height / 2;
@@ -323,7 +453,6 @@ export function LiveEventOverlay({
       fractures.push({ pts, width: 1.5 + Math.random() * 2.2 });
     }
 
-    // Generate burst glass shards
     const shards: ShardParticle[] = [];
     for (let i = 0; i < 130; i++) {
       const ang = Math.random() * Math.PI * 2;
@@ -348,18 +477,26 @@ export function LiveEventOverlay({
 
       ctx.clearRect(0, 0, width, height);
 
-      // Screen shake during crack & explosion (2.2s -> 12.2s)
-      if (!prefersReducedMotion && sec >= 2.2 && sec < 12.3) {
+      // Screen Shake: Act 1 crack/explosion (5.2s-16.5s), Hacker Counter-Hit (106s-107.6s), Boss Shatter (156s-158.4s)
+      const isAct1Shake = sec >= 5.2 && sec < 16.5;
+      const isCounterShake = sec >= 106 && sec < 107.6;
+      const isBossShatterShake = sec >= 156 && sec < 158.4;
+
+      if (!prefersReducedMotion && (isAct1Shake || isCounterShake || isBossShatterShake)) {
         let mag = 0;
-        if (sec < 6.2) {
-          mag = sec >= 4.3 ? 12 : 6;
-          // Decay quickly after each crack
-          const sinceHit = sec >= 4.3 ? sec - 4.3 : sec - 2.2;
-          mag *= Math.max(0.18, Math.exp(-sinceHit * 2.2));
+        if (isAct1Shake) {
+          if (sec < 10.2) {
+            mag = sec >= 7.8 ? 13 : 6.5;
+            const sinceHit = sec >= 7.8 ? sec - 7.8 : sec - 5.2;
+            mag *= Math.max(0.18, Math.exp(-sinceHit * 2.2));
+          } else {
+            const tExp = (sec - 10.2) / 6.3;
+            mag = 34 * Math.pow(Math.max(0, 1 - tExp), 1.6);
+          }
+        } else if (isCounterShake) {
+          mag = 16 * Math.max(0, 1 - (sec - 106) / 1.6);
         } else {
-          // Huge explosion shake decaying across 6s
-          const tExp = (sec - 6.2) / 6.0;
-          mag = 34 * Math.pow(Math.max(0, 1 - tExp), 1.6);
+          mag = 26 * Math.max(0, 1 - (sec - 156) / 2.4);
         }
         const sx = (Math.random() - 0.5) * 2 * mag;
         const sy = (Math.random() - 0.5) * 2 * mag;
@@ -369,10 +506,9 @@ export function LiveEventOverlay({
         stage.style.transform = '';
       }
 
-      // Draw glowing fracture lines (2.2s -> 12.2s)
-      if (sec >= 2.2 && sec < 12.4) {
-        const crackReveal = Math.min(1, (sec - 2.2) / 0.55);
-        const fade = sec > 10.5 ? Math.max(0, 1 - (sec - 10.5) / 1.9) : 1;
+      if (sec >= 5.2 && sec < 16.6) {
+        const crackReveal = Math.min(1, (sec - 5.2) / 0.55);
+        const fade = sec > 14.5 ? Math.max(0, 1 - (sec - 14.5) / 2.1) : 1;
         ctx.save();
         ctx.strokeStyle = `rgba(255, 255, 255, ${0.72 * fade})`;
         ctx.shadowColor = 'rgba(186, 230, 253, 0.9)';
@@ -392,9 +528,8 @@ export function LiveEventOverlay({
         ctx.restore();
       }
 
-      // Draw outward shattering glass shards & shockwave (6.2s -> 12.2s)
-      if (sec >= 6.2 && sec < 12.4) {
-        const bt = sec - 6.2;
+      if (sec >= 10.2 && sec < 16.6) {
+        const bt = sec - 10.2;
         const shockR = bt * Math.hypot(width, height) * 0.9;
         const shockAlpha = Math.max(0, 1 - bt * 0.75);
         if (shockAlpha > 0.01) {
@@ -439,42 +574,70 @@ export function LiveEventOverlay({
     };
   }, [isLive, prefersReducedMotion]);
 
+  function emitReaction(emoji: string) {
+    const id = `${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+    const leftPct = 76 + Math.random() * 18;
+    setFloatingReactions((prev) => [...prev.slice(-16), { id, emoji, leftPct }]);
+    window.setTimeout(() => {
+      setFloatingReactions((prev) => prev.filter((item) => item.id !== id));
+    }, 2200);
+  }
+
   if (!isLive || typeof document === 'undefined') return null;
 
-  // Determine exact Act & sub-scene
-  const isAct1 = elapsedSec < 16;
-  const isBlackout = elapsedSec >= 12.2 && elapsedSec < 16;
-  const isCracked = elapsedSec >= 2.2 && elapsedSec < 12.6;
-  const isExploding = elapsedSec >= 6.2 && elapsedSec < 12.5;
+  const isAct1 = elapsedSec < 24;
+  const isCracked = elapsedSec >= 5.2 && elapsedSec < 16.6;
+  const isExploding = elapsedSec >= 10.2 && elapsedSec < 16.5;
   const explosionFlashOpacity =
-    elapsedSec >= 6.2 && elapsedSec < 7.6
-      ? Math.pow(Math.max(0, 1 - (elapsedSec - 6.2) / 1.4), 2.2)
+    elapsedSec >= 10.2 && elapsedSec < 11.7
+      ? Math.pow(Math.max(0, 1 - (elapsedSec - 10.2) / 1.5), 2.2)
       : 0;
+  const bossShatterFlash =
+    elapsedSec >= 156 && elapsedSec < 157.3
+      ? Math.pow(Math.max(0, 1 - (elapsedSec - 156) / 1.3), 2)
+      : 0;
+  const isBlackout = elapsedSec >= 16.5 && elapsedSec < 24;
 
-  const isAct2 = elapsedSec >= 16 && elapsedSec < 82;
-  const isAct3 = elapsedSec >= 82 && elapsedSec < 132;
-  const isAct4 = elapsedSec >= 132 && elapsedSec < 184;
-  const isAct5 = elapsedSec >= 184;
+  const isAct2 = elapsedSec >= 24 && elapsedSec < 78;
+  const isAct3 = elapsedSec >= 78 && elapsedSec < 164;
+  const isServerRestored = elapsedSec >= 164 && elapsedSec < 180;
+  const isThreeFinale = elapsedSec >= 180 && elapsedSec < 239;
+  const isAct5 = elapsedSec >= 239;
 
-  const act4Intensity = isAct4 ? Math.min(1, Math.max(0, (elapsedSec - 132) / 50)) : 0;
+  const act4Intensity = isThreeFinale
+    ? Math.min(1, Math.max(0, (elapsedSec - 180) / 57))
+    : 0;
   const supernovaFlash =
-    elapsedSec >= 179.5 && elapsedSec < 185
-      ? Math.max(0, 1 - Math.abs(elapsedSec - 182.5) / 2.6)
+    elapsedSec >= 235 && elapsedSec < 240.5
+      ? Math.max(0, 1 - Math.abs(elapsedSec - 238.5) / 2.6)
       : 0;
 
   const actLabel = getActLabel(elapsedSec);
   const progressPct = Math.min(100, Math.max(0, (elapsedSec / totalSec) * 100));
 
+  // Cast roster pills shown above dialogue box
+  const visibleCastSlots: BattleCharacterSlot[] =
+    elapsedSec >= 24 && elapsedSec < 164
+      ? ['dev', 'ally1', 'ally2', 'ally3', 'hacker']
+      : ['dev', 'ally1', 'ally2', 'ally3'];
+
+  const curtainSquad = [
+    { member: cast.ally1, msg: '"gg 🔥 best raid night ever"' },
+    { member: cast.ally2, msg: '"we actually cooked NULL_ROOT 😭"' },
+    { member: cast.ally3, msg: '"pure cinema!! see u in #general"' },
+    { member: cast.dev, msg: '"thank you guys so much <3"' },
+  ];
+
   return createPortal(
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Talky 3 Global Live Event"
+      aria-label="Talky 3 Live Story Event"
       className={`fixed inset-0 z-[9800] overflow-hidden select-none ${
         isAct1 && !isBlackout ? 'bg-transparent' : 'bg-[#030305]'
       }`}
     >
-      {/* Top thin cinematic progress bar */}
+      {/* Top Progress Bar */}
       <div className="fixed top-0 inset-x-0 z-[9950] h-[2px] bg-white/10 pointer-events-none">
         <div
           className="h-full bg-white transition-[width] duration-200"
@@ -482,11 +645,11 @@ export function LiveEventOverlay({
         />
       </div>
 
-      {/* Top HUD Controls: Act label + Sound Unlock/Mute + Dev Testing Controls */}
+      {/* Top HUD Bar */}
       <div className="fixed top-3 inset-x-4 z-[9960] flex items-center justify-between gap-3 pointer-events-none">
         <div className="flex items-center gap-2 pointer-events-auto">
           <span
-            className="text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.26em] text-white/65"
+            className="text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.26em] text-white/75"
             style={{
               fontFamily: 'var(--font-display)',
               textShadow: '0 2px 8px rgba(0,0,0,0.9)',
@@ -494,6 +657,7 @@ export function LiveEventOverlay({
           >
             {actLabel}
           </span>
+
           {isDev && (
             <div className="flex items-center gap-1.5 ml-2">
               <button
@@ -508,9 +672,9 @@ export function LiveEventOverlay({
               <button
                 type="button"
                 onClick={() => {
-                  if (liveState.config?.nonce) {
+                  if (nonce) {
                     stopAllAudio();
-                    markLiveEventNonceCompleted(liveState.config.nonce);
+                    markLiveEventNonceCompleted(nonce);
                   }
                 }}
                 className="h-7 px-2.5 rounded-md bg-black/75 hover:bg-white text-white hover:text-black border border-white/20 text-[10px] font-semibold inline-flex items-center gap-1 cursor-pointer transition-colors"
@@ -549,15 +713,33 @@ export function LiveEventOverlay({
         </div>
       </div>
 
-      {/* Main Animated Stage */}
+      {/* Floating Audience Emote Reactions */}
+      <div className="fixed inset-0 pointer-events-none z-[9945] overflow-hidden">
+        <AnimatePresence>
+          {floatingReactions.map((r) => (
+            <motion.div
+              key={r.id}
+              initial={{ opacity: 0, y: 0, scale: 0.7 }}
+              animate={{ opacity: [0, 1, 1, 0], y: -220, scale: [0.8, 1.25, 1] }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 2.1, ease: 'easeOut' }}
+              className="fixed bottom-24 text-2xl sm:text-3xl"
+              style={{ left: `${r.leftPct}%` }}
+            >
+              {r.emoji}
+            </motion.div>
+          ))}
+        </AnimatePresence>
+      </div>
+
+      {/* Main Stage */}
       <div
         ref={stageRef}
         className="relative w-screen h-screen overflow-hidden will-change-transform"
       >
-        {/* ACT 1: Starts right on the Server Screen -> Vecteezy Glass Crack -> Shake & Explosion -> Pitch Black */}
+        {/* ACT 1: LIVE SERVER VIEW -> VECTEEZY SHATTER -> EXPLOSION & SHAKE -> BLACKOUT */}
         {isAct1 && (
           <div className="absolute inset-0">
-            {/* If user is on Home/Login (not signed in on #/app), show a realistic live Server Screen frame underneath */}
             {!currentUser && (
               <div className="absolute inset-0 bg-[#070709] flex items-center justify-center p-4">
                 <div className="w-full max-w-5xl h-[80vh] rounded-2xl border border-white/10 bg-[#0b0b0e] overflow-hidden grid grid-cols-[64px_220px_1fr] shadow-2xl">
@@ -583,13 +765,13 @@ export function LiveEventOverlay({
                       ),
                     )}
                   </div>
-                  <div className="p-6 flex flex-col justify-between">
+                  <div className="p-6 flex flex-col justify-between pb-36">
                     <div className="space-y-3">
                       <div className="text-sm font-semibold text-white">
                         # general
                       </div>
                       <div className="text-xs text-white/60">
-                        Everyone is gathered in the server waiting for 00:00...
+                        {cast.ally1.displayName}, {cast.ally2.displayName}, {cast.ally3.displayName}, and {cast.dev.displayName} are inside Talky HQ right as the countdown hits 00:00...
                       </div>
                     </div>
                     <div className="h-10 rounded-xl border border-white/10 bg-white/[0.03] px-4 flex items-center text-xs text-white/40">
@@ -600,12 +782,10 @@ export function LiveEventOverlay({
               </div>
             )}
 
-            {/* Subtle warning glitch lines just before first crack (0.8s - 2.2s) */}
-            {elapsedSec >= 0.8 && elapsedSec < 2.2 && (
-              <div className="absolute inset-0 pointer-events-none bg-white/[0.03] animate-pulse" />
+            {elapsedSec >= 2.8 && elapsedSec < 5.2 && (
+              <div className="absolute inset-0 pointer-events-none bg-rose-500/[0.08] animate-pulse" />
             )}
 
-            {/* EXACT VECTEEZY SHATTERED GLASS IMAGE OVER THE SERVER SCREEN */}
             {isCracked && !shatterImgFailed && (
               <img
                 src={LIVE_EVENT_SHATTER_IMAGE_URL}
@@ -615,22 +795,20 @@ export function LiveEventOverlay({
                 className="absolute inset-0 w-full h-full object-cover pointer-events-none mix-blend-screen z-[4]"
                 style={{
                   transform:
-                    elapsedSec >= 4.3 ? 'scale(1.06)' : 'scale(1.0)',
+                    elapsedSec >= 7.8 ? 'scale(1.06)' : 'scale(1.0)',
                   opacity: isExploding
-                    ? Math.max(0.25, 1 - (elapsedSec - 6.2) / 5.5)
+                    ? Math.max(0.25, 1 - (elapsedSec - 10.2) / 5.5)
                     : 0.96,
                   transition: 'transform 160ms ease-out',
                 }}
               />
             )}
 
-            {/* Canvas 2D Fracture Veins & Exploding Glass Shards */}
             <canvas
               ref={fxCanvasRef}
               className="absolute inset-0 w-full h-full pointer-events-none z-[6]"
             />
 
-            {/* Explosion Flash */}
             {explosionFlashOpacity > 0 && (
               <div
                 className="absolute inset-0 bg-white pointer-events-none z-[10]"
@@ -638,7 +816,6 @@ export function LiveEventOverlay({
               />
             )}
 
-            {/* Blackout Cut */}
             {isBlackout && (
               <motion.div
                 initial={{ opacity: 0 }}
@@ -646,25 +823,48 @@ export function LiveEventOverlay({
                 transition={{ duration: 0.35 }}
                 className="absolute inset-0 bg-black z-[12] flex items-center justify-center p-6"
               >
-                <p className="text-xs sm:text-sm uppercase tracking-[0.34em] text-white/45 text-center">
-                  Signal Lost
+                <p className="text-xs sm:text-sm font-mono uppercase tracking-[0.34em] text-rose-400/75 text-center">
+                  FIREWALL BREACHED · UNAUTHORIZED ROOT SESSION DETECTED
                 </p>
               </motion.div>
             )}
           </div>
         )}
 
-        {/* ACT 2: Retro Eras & Creator Story ("What the site used to look like...") */}
-        {isAct2 && <Act2RetroMuseum elapsedSec={elapsedSec} />}
+        {/* ACT 2: HACKER INVASION -> BOBLOX/YAPCORD TAUNT -> SQUAD OVERRIDE GEAR-UP */}
+        {isAct2 && (
+          <Act2HackerSiegeStage
+            scene={activeBeat.scene}
+            cast={cast}
+          />
+        )}
 
-        {/* ACT 3: "Now After Many Countless Days... Talky 3 — Look At The Site Now!" */}
-        {isAct3 && <Act3TalkyNowShowcase elapsedSec={elapsedSec} />}
+        {/* ACT 3: MULTI-PHASE INTERACTIVE BOSS FIGHT AGAINST NULL_ROOT */}
+        {isAct3 && (
+          <div className="relative w-full h-full">
+            <LiveEventBattleArena
+              cast={cast}
+              elapsedSec={elapsedSec}
+              activeSpeaker={activeBeat.speaker}
+              onPlayImpactSound={playBattleImpactSound}
+            />
+            {bossShatterFlash > 0 && (
+              <div
+                className="absolute inset-0 bg-white pointer-events-none z-[40]"
+                style={{ opacity: bossShatterFlash }}
+              />
+            )}
+          </div>
+        )}
 
-        {/* ACT 4: Three.js 3D Monolith & Cosmic Future Finale */}
-        {isAct4 && (
+        {/* ACT 4 PART A: SERVER RESTORED ("LOOK AT THE SITE NOW") */}
+        {isServerRestored && <Act4ServerRestoredStage cast={cast} />}
+
+        {/* ACT 4 PART B: THREE.JS COSMIC CORE + THANK YOU SPEECH + FUTURE REVEAL */}
+        {isThreeFinale && (
           <div className="relative w-full h-full bg-[#030306]">
             <LiveEventThreeFinale intensity={act4Intensity} />
-            <Act4DialogueOverlay elapsedSec={elapsedSec} />
+            <Act4StoryVisuals scene={activeBeat.scene} />
             {supernovaFlash > 0 && (
               <div
                 className="absolute inset-0 bg-white pointer-events-none z-[30]"
@@ -674,34 +874,64 @@ export function LiveEventOverlay({
           </div>
         )}
 
-        {/* ACT 5: Grand Curtain Call & Return to Talky 3 */}
+        {/* ACT 5: MVP SQUAD VICTORY CURTAIN CALL */}
         {isAct5 && (
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
-            transition={{ duration: 1.1 }}
-            className="relative w-full h-full bg-[#040406] flex flex-col items-center justify-center p-6 text-center"
+            transition={{ duration: 1.0 }}
+            className="relative w-full h-full bg-[#040406] flex flex-col items-center justify-center p-6 text-center pb-36"
           >
-            <div className="max-w-2xl space-y-6">
-              <div className="text-[11px] font-bold uppercase tracking-[0.32em] text-white/50">
-                Talky 3 Live Event Complete
+            <div className="max-w-4xl w-full space-y-6">
+              <div className="text-[11px] font-bold uppercase tracking-[0.32em] text-emerald-300/80">
+                NULL_ROOT Purged · Talky 3 Defended
               </div>
               <h1
                 className="text-4xl sm:text-6xl font-black uppercase tracking-tight text-white"
                 style={{ fontFamily: 'var(--font-display)' }}
               >
-                THANK YOU FOR BEING HERE.
+                THANK YOU FOR EVERYTHING.
               </h1>
-              <p className="text-sm sm:text-base text-white/70 max-w-lg mx-auto leading-relaxed">
-                From Boblox to Yapcord to Talky 1, v1.2, 2, 2.5, and now Talky 3 — the next chapter starts right now.
-              </p>
+
+              {/* Real Squad MVP Victory Cards (Dev + 3 Random Online Users) */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2 text-left">
+                {curtainSquad.map(({ member, msg }) => (
+                  <div
+                    key={member.slot}
+                    className="rounded-xl border border-white/15 bg-white/[0.04] p-3.5 flex flex-col items-center text-center gap-2"
+                  >
+                    <LiveMemberPortrait
+                      member={member}
+                      size={52}
+                      highlight
+                    />
+                    <div className="min-w-0 w-full">
+                      <div className="text-xs font-bold text-white truncate">
+                        {member.displayName}
+                      </div>
+                      <div className="flex items-center justify-center gap-1 mt-1">
+                        <span
+                          className="px-1.5 py-0.5 rounded text-[9px] font-extrabold uppercase tracking-wider border border-white/15 bg-white/[0.06]"
+                          style={{ color: member.rankColor }}
+                        >
+                          {member.rankLabel}
+                        </span>
+                      </div>
+                    </div>
+                    <div className="text-[11px] text-white/65 italic leading-snug">
+                      {msg}
+                    </div>
+                  </div>
+                ))}
+              </div>
+
               <div className="pt-2 flex flex-wrap items-center justify-center gap-3">
                 <button
                   type="button"
                   onClick={() => {
-                    if (liveState.config?.nonce) {
+                    if (nonce) {
                       stopAllAudio();
-                      markLiveEventNonceCompleted(liveState.config.nonce);
+                      markLiveEventNonceCompleted(nonce);
                     }
                   }}
                   className="h-11 px-7 rounded-xl bg-white text-black hover:bg-white/90 text-sm font-bold tracking-wide cursor-pointer transition-colors"
@@ -717,468 +947,312 @@ export function LiveEventOverlay({
           </motion.div>
         )}
       </div>
+
+      {/* BOTTOM CINEMATIC CHARACTER DIALOGUE BOX */}
+      {!(elapsedSec >= 10.2 && elapsedSec < 12.2) && (
+        <div className="fixed bottom-4 inset-x-0 z-[9955] px-3 sm:px-6 pointer-events-none flex flex-col items-center gap-2">
+          {/* Cast Presence Bar + Interactive Reaction Buttons */}
+          <div className="w-full max-w-4xl flex items-center justify-between gap-2 px-1">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {visibleCastSlots.map((slot) => {
+                const member = cast.bySlot[slot];
+                const speaking = activeBeat.speaker === slot;
+                return (
+                  <div
+                    key={slot}
+                    className={`flex items-center gap-1.5 px-2 py-1 rounded-lg border text-[10px] font-semibold transition-all ${
+                      speaking
+                        ? 'bg-black/90 border-white/50 text-white scale-105 shadow-lg'
+                        : 'bg-black/60 border-white/10 text-white/50'
+                    }`}
+                  >
+                    <span
+                      className="w-2 h-2 rounded-full shrink-0"
+                      style={{
+                        backgroundColor: member.accentHex,
+                        opacity: speaking ? 1 : 0.45,
+                      }}
+                    />
+                    <span className="max-w-[96px] truncate">{member.displayName}</span>
+                    <span
+                      className="text-[8px] font-black uppercase tracking-wider opacity-85"
+                      style={{ color: member.rankColor }}
+                    >
+                      {member.rankLabel}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+
+            {elapsedSec >= 24 && elapsedSec < 239 && (
+              <div className="pointer-events-auto flex items-center gap-1 shrink-0">
+                {['🔥', '❤️', '💀', '⚔️'].map((emoji) => (
+                  <button
+                    key={emoji}
+                    type="button"
+                    onClick={() => emitReaction(emoji)}
+                    className="w-8 h-8 rounded-lg bg-black/65 hover:bg-white/15 border border-white/15 text-sm flex items-center justify-center transition-transform active:scale-125 cursor-pointer"
+                    title={`React with ${emoji}`}
+                  >
+                    {emoji}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Dialogue Card */}
+          <motion.div
+            key={activeBeat.id}
+            initial={{ opacity: 0.7, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.18 }}
+            className="w-full max-w-4xl rounded-2xl border border-white/18 bg-[#07080c]/92 backdrop-blur-xl px-4 py-3.5 sm:px-5 sm:py-4 shadow-[0_20px_60px_rgba(0,0,0,0.9)] flex items-center gap-3.5 sm:gap-4"
+          >
+            <LiveMemberPortrait
+              member={speakerMeta}
+              size={58}
+              highlight
+            />
+
+            <div className="min-w-0 flex-1 space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <span
+                  className="text-sm font-extrabold tracking-tight"
+                  style={{ color: speakerMeta.accentHex }}
+                >
+                  {speakerMeta.displayName}
+                </span>
+                <span className="text-[11px] text-white/45 font-mono">
+                  @{speakerMeta.username}
+                </span>
+                <span
+                  className="px-1.5 py-0.5 rounded bg-white/[0.08] border border-white/15 text-[9px] font-extrabold uppercase tracking-wider"
+                  style={{ color: speakerMeta.rankColor }}
+                >
+                  {speakerMeta.rankLabel}
+                </span>
+                {activeBeat.aside && (
+                  <span className="text-[11px] text-white/40 italic hidden sm:inline">
+                    — {activeBeat.aside}
+                  </span>
+                )}
+              </div>
+
+              <p className="text-sm sm:text-base font-medium text-white leading-snug min-h-[1.5em]">
+                {typedLine}
+                {typedLine.length < activeBeat.line.length && (
+                  <span className="inline-block w-1.5 h-4 bg-white/75 ml-0.5 align-middle animate-pulse" />
+                )}
+              </p>
+            </div>
+          </motion.div>
+        </div>
+      )}
     </div>,
     document.body,
   );
 }
 
 /* ============================================================================
-   ACT 2: RETRO ERA MUSEUM + MONOLOGUE (16s -> 82s)
-   Shows what the site used to look like: simple, basic, barely any features
+   ACT 2 VISUAL STAGES: HACKER BREACH -> BOBLOX/YAPCORD TAUNT -> SQUAD GEAR-UP
    ============================================================================ */
-function Act2RetroMuseum({ elapsedSec }: { elapsedSec: number }) {
-  type EraKey =
-    | 'intro'
-    | 'boblox'
-    | 'yapcord'
-    | 'talky1'
-    | 'talky12'
-    | 'talky2'
-    | 'talky25';
-
-  let era: EraKey = 'intro';
-  let yearTag = 'MONTHS OF CODE';
-  let eraTitle = 'BEFORE ANY OF THIS';
-  let dialogue =
-    'During months of code... before servers, profiles, minigames, or glowing glass... it looked nothing like today.';
-
-  if (elapsedSec >= 24 && elapsedSec < 34) {
-    era = 'boblox';
-    yearTag = 'ERA 01 · THE FIRST SPARK';
-    eraTitle = 'BOBLOX';
-    dialogue =
-      'There was once Boblox. Simple, boxy, barely any features at all — just raw text inputs and an idea.';
-  } else if (elapsedSec >= 34 && elapsedSec < 44) {
-    era = 'yapcord';
-    yearTag = 'ERA 02 · FIRST CHAT CLIENT';
-    eraTitle = 'YAPCORD';
-    dialogue =
-      'Then came Yapcord — one hardcoded #general room, plain text lines, and late nights fixing bugs just to send a single message.';
-  } else if (elapsedSec >= 44 && elapsedSec < 54) {
-    era = 'talky1';
-    yearTag = 'ERA 03 · FIRST REAL NAME';
-    eraTitle = 'TALKY 1';
-    dialogue =
-      'Talky 1 — still basic, barely a handful of buttons, no accessories or games... yet real friends actually showed up.';
-  } else if (elapsedSec >= 54 && elapsedSec < 63) {
-    era = 'talky12';
-    yearTag = 'ERA 04 · STEP BY STEP';
-    eraTitle = 'TALKY v1.2';
-    dialogue =
-      'Talky v1.2 — tiny updates commit by commit. Online dots, small avatars, and the very first DMs.';
-  } else if (elapsedSec >= 63 && elapsedSec < 72) {
-    era = 'talky2';
-    yearTag = 'ERA 05 · SERVERS BORN';
-    eraTitle = 'TALKY 2';
-    dialogue =
-      'Talky 2 — real servers, roles, faster messaging, and watching strangers turn into a real community.';
-  } else if (elapsedSec >= 72) {
-    era = 'talky25';
-    yearTag = 'ERA 06 · PUSHING LIMITS';
-    eraTitle = 'TALKY 2.5';
-    dialogue =
-      'Talky 2.5 — badges, Vitro concepts, first minigames... pushing far past what a simple site was supposed to be.';
-  }
+function Act2HackerSiegeStage({
+  scene,
+  cast,
+}: {
+  scene: BattleSceneId;
+  cast: ResolvedEventCast;
+}) {
+  const squad = [cast.dev, cast.ally1, cast.ally2, cast.ally3];
 
   return (
-    <div className="relative w-full h-full bg-[#040406] flex flex-col items-center justify-center p-5 sm:p-8">
-      <div className="w-full max-w-4xl flex flex-col items-center gap-6 sm:gap-8">
-        <AnimatePresence mode="wait">
-          <motion.div
-            key={era}
-            initial={{ opacity: 0, y: 16, scale: 0.98 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -12, scale: 0.98 }}
-            transition={{ duration: 0.45 }}
-            className="w-full flex flex-col items-center gap-5"
-          >
-            {/* Era Header */}
-            <div className="text-center space-y-1">
-              <div className="text-[11px] font-mono uppercase tracking-[0.3em] text-white/50">
-                {yearTag}
-              </div>
-              <h2
-                className="text-3xl sm:text-5xl font-black uppercase tracking-tight text-white"
-                style={{ fontFamily: 'var(--font-display)' }}
-              >
-                {eraTitle}
-              </h2>
-            </div>
-
-            {/* Authentic Historical UI Recreation Window */}
-            {era === 'intro' ? (
-              <div className="w-full max-w-2xl h-64 sm:h-72 rounded-xl border border-white/10 bg-[#08080b] flex flex-col items-center justify-center p-6 text-center">
-                <div className="font-mono text-xs sm:text-sm text-white/55 space-y-2">
-                  <div>&gt; git log --oneline --all</div>
-                  <div className="text-white/35">01 · boblox_prototype.html</div>
-                  <div className="text-white/40">02 · yapcord_basic_chat.tsx</div>
-                  <div className="text-white/50">03 · talky_v1 → v1.2 → v2 → v2.5</div>
-                  <div className="text-white/80 animate-pulse">
-                    04 · loading early builds_
-                  </div>
-                </div>
-              </div>
-            ) : era === 'boblox' ? (
-              /* Retro Ultra-Basic Boxy Boblox Mockup */
-              <div className="w-full max-w-2xl rounded-none border-2 border-[#a3a3a3] bg-[#e5e5e5] text-[#171717] p-4 font-sans shadow-2xl">
-                <div className="bg-[#2563eb] text-white px-3 py-1.5 text-sm font-bold flex items-center justify-between">
-                  <span>Boblox Chat (Early Build)</span>
-                  <span className="text-xs font-normal">v0.1 · 2 buttons</span>
-                </div>
-                <div className="mt-3 bg-white border border-[#a3a3a3] p-3 h-40 text-xs space-y-1.5 overflow-hidden">
-                  <div>
-                    <strong>System:</strong> Welcome to Boblox.
-                  </div>
-                  <div>
-                    <strong>dev:</strong> testing if messages send...
-                  </div>
-                  <div>
-                    <strong>guest1:</strong> yo it works lol
-                  </div>
-                  <div className="text-[#737373] italic">
-                    (No profiles · No servers · No themes · No games)
-                  </div>
-                </div>
-                <div className="mt-2.5 flex gap-2">
-                  <div className="flex-1 bg-white border border-[#737373] px-2.5 py-1.5 text-xs text-[#737373]">
-                    Say something...
-                  </div>
-                  <div className="bg-[#d4d4d4] border border-[#525252] px-3 py-1.5 text-xs font-bold">
-                    Send
-                  </div>
-                </div>
-              </div>
-            ) : era === 'yapcord' ? (
-              /* Retro Barebones Dark Yapcord Mockup */
-              <div className="w-full max-w-2xl rounded-lg border border-white/15 bg-[#1e1f22] text-white overflow-hidden shadow-2xl font-sans">
-                <div className="bg-[#111214] px-4 py-2 border-b border-white/10 text-xs font-bold flex justify-between">
-                  <span>Yapcord — Basic Prototype</span>
-                  <span className="text-white/40 font-mono">1 channel only</span>
-                </div>
-                <div className="grid grid-cols-[120px_1fr] h-48">
-                  <div className="bg-[#17181c] border-r border-white/10 p-2.5 text-xs space-y-1.5">
-                    <div className="text-white/40 text-[10px] uppercase">
-                      Channels
-                    </div>
-                    <div className="bg-white/10 px-2 py-1 rounded text-white">
-                      # general
-                    </div>
-                  </div>
-                  <div className="p-3 flex flex-col justify-between text-xs">
-                    <div className="space-y-2 text-white/80">
-                      <div>
-                        <span className="font-bold text-white">dev</span>{' '}
-                        <span className="text-[10px] text-white/35">11:42 PM</span>
-                        <div>barely works but we can talk now</div>
-                      </div>
-                      <div>
-                        <span className="font-bold text-white">friend</span>{' '}
-                        <span className="text-[10px] text-white/35">11:43 PM</span>
-                        <div>wait add DMs next</div>
-                      </div>
-                    </div>
-                    <div className="border border-white/15 bg-[#111214] px-3 py-1.5 rounded text-white/40">
-                      Message #general
-                    </div>
-                  </div>
-                </div>
-              </div>
-            ) : era === 'talky1' ? (
-              /* Talky 1 Simple Early UI */
-              <div className="w-full max-w-2xl rounded-xl border border-white/15 bg-[#0f1014] overflow-hidden shadow-2xl">
-                <div className="px-4 py-2.5 border-b border-white/10 flex items-center justify-between">
-                  <span className="font-bold text-sm text-white">Talky 1</span>
-                  <span className="text-[11px] text-white/45">
-                    Simple Chat · Basic Profiles
-                  </span>
-                </div>
-                <div className="grid grid-cols-[140px_1fr] h-48">
-                  <div className="border-r border-white/10 p-3 space-y-2 text-xs text-white/70">
-                    <div className="font-semibold text-white">Home</div>
-                    <div># lobby</div>
-                    <div># hangout</div>
-                  </div>
-                  <div className="p-4 flex flex-col justify-between">
-                    <div className="space-y-2 text-xs text-white/75">
-                      <div>• Basic chat rooms</div>
-                      <div>• Plain text usernames</div>
-                      <div>• Simple member list — zero extras</div>
-                    </div>
-                    <div className="h-8 rounded border border-white/15 bg-black/40 px-3 flex items-center text-xs text-white/40">
-                      Type a message...
-                    </div>
-                  </div>
-                </div>
-              </div>
-            ) : era === 'talky12' ? (
-              /* Talky v1.2 */
-              <div className="w-full max-w-2xl rounded-xl border border-white/20 bg-[#101218] overflow-hidden shadow-2xl">
-                <div className="px-4 py-2.5 border-b border-white/10 flex items-center justify-between">
-                  <span className="font-bold text-sm text-white">
-                    Talky <span className="text-emerald-300">v1.2</span>
-                  </span>
-                  <span className="text-[11px] text-white/50">
-                    Friends + DMs + Status Dots
-                  </span>
-                </div>
-                <div className="grid grid-cols-[150px_1fr] h-48">
-                  <div className="border-r border-white/10 p-3 space-y-2.5 text-xs">
-                    <div className="flex items-center gap-2 text-white">
-                      <span className="w-2.5 h-2.5 rounded-full bg-emerald-400" />
-                      <span>@developer</span>
-                    </div>
-                    <div className="flex items-center gap-2 text-white/75">
-                      <span className="w-2.5 h-2.5 rounded-full bg-amber-400" />
-                      <span>@early_tester</span>
-                    </div>
-                    <div className="flex items-center gap-2 text-white/50">
-                      <span className="w-2.5 h-2.5 rounded-full bg-zinc-500" />
-                      <span>@beta_01</span>
-                    </div>
-                  </div>
-                  <div className="p-4 flex flex-col justify-between text-xs text-white/75">
-                    <div className="space-y-2">
-                      <div className="font-semibold text-white">
-                        v1.2 Changelog
-                      </div>
-                      <div>+ Direct Messages added</div>
-                      <div>+ Live Presence Status Dots</div>
-                      <div>+ Small square avatars</div>
-                    </div>
-                    <div className="h-8 rounded-lg border border-white/15 bg-white/[0.04] px-3 flex items-center text-white/45">
-                      DMs are live...
-                    </div>
-                  </div>
-                </div>
-              </div>
-            ) : era === 'talky2' ? (
-              /* Talky 2 */
-              <div className="w-full max-w-2xl rounded-xl border border-white/20 bg-[#0c0d11] overflow-hidden shadow-2xl">
-                <div className="px-4 py-2.5 border-b border-white/10 flex items-center justify-between">
-                  <span className="font-bold text-sm text-white">Talky 2</span>
-                  <span className="text-[11px] text-sky-300">
-                    Multi-Server Era
-                  </span>
-                </div>
-                <div className="grid grid-cols-[54px_150px_1fr] h-48">
-                  <div className="border-r border-white/10 p-2 flex flex-col items-center gap-2 bg-black/30">
-                    <div className="w-8 h-8 rounded-xl bg-white text-black text-xs font-bold flex items-center justify-center">
-                      T2
-                    </div>
-                    <div className="w-8 h-8 rounded-full bg-white/15" />
-                    <div className="w-8 h-8 rounded-full bg-white/10" />
-                  </div>
-                  <div className="border-r border-white/10 p-3 text-xs space-y-1.5 text-white/75">
-                    <div className="font-semibold text-white mb-2">
-                      Servers &amp; Roles
-                    </div>
-                    <div className="bg-white/10 rounded px-2 py-1 text-white">
-                      # main-chat
-                    </div>
-                    <div className="px-2 py-1 text-white/50"># voice-call</div>
-                  </div>
-                  <div className="p-4 text-xs text-white/75 space-y-2">
-                    <div className="font-semibold text-white">
-                      Everything Felt Real Now
-                    </div>
-                    <div>+ Create your own servers</div>
-                    <div>+ Custom roles &amp; reactions</div>
-                    <div>+ Early dark glass UI</div>
-                  </div>
-                </div>
-              </div>
-            ) : (
-              /* Talky 2.5 */
-              <div className="w-full max-w-2xl rounded-xl border border-white/25 bg-[#0a0a0e] overflow-hidden shadow-2xl">
-                <div className="px-4 py-2.5 border-b border-white/10 flex items-center justify-between">
-                  <span className="font-bold text-sm text-white">
-                    Talky 2.5
-                  </span>
-                  <span className="text-[11px] text-white/60">
-                    Final Bridge Before v3
-                  </span>
-                </div>
-                <div className="p-5 grid grid-cols-3 gap-3 h-48">
-                  <div className="rounded-lg border border-white/12 bg-white/[0.04] p-3 flex flex-col justify-between">
-                    <Sparkles className="w-4 h-4 text-white/80" />
-                    <div className="text-xs font-semibold text-white">
-                      Early Shop &amp; Badges
-                    </div>
-                  </div>
-                  <div className="rounded-lg border border-white/12 bg-white/[0.04] p-3 flex flex-col justify-between">
-                    <Gamepad2 className="w-4 h-4 text-white/80" />
-                    <div className="text-xs font-semibold text-white">
-                      First Minigames
-                    </div>
-                  </div>
-                  <div className="rounded-lg border border-white/12 bg-white/[0.04] p-3 flex flex-col justify-between">
-                    <Users className="w-4 h-4 text-white/80" />
-                    <div className="text-xs font-semibold text-white">
-                      Growing Community
-                    </div>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {/* Cinematic Dialogue Caption */}
-            <p className="max-w-2xl text-center text-sm sm:text-lg font-medium text-white/90 leading-relaxed pt-2">
-              &ldquo;{dialogue}&rdquo;
-            </p>
-          </motion.div>
-        </AnimatePresence>
-      </div>
-    </div>
-  );
-}
-
-/* ============================================================================
-   ACT 3: "NOW LOOK AT THE SITE NOW" — TALKY 3 PANORAMA (82s -> 132s)
-   ============================================================================ */
-function Act3TalkyNowShowcase({ elapsedSec }: { elapsedSec: number }) {
-  const isRevealTitle = elapsedSec < 92;
-  const slideIdx =
-    elapsedSec < 102
-      ? 0
-      : elapsedSec < 112
-        ? 1
-        : elapsedSec < 122
-          ? 2
-          : 3;
-
-  const slides = [
-    {
-      badge: '01 · LOOK AT THE SERVER NOW',
-      title: 'OBSIDIAN GLASS SERVERS & REAL-TIME VOICE',
-      caption:
-        'Look at the site now — custom styled servers, category dividers, live polls, role hierarchies, voice rooms, screen share, and instant messaging.',
-      cards: [
-        { icon: Hash, label: 'Styled Channels & Dividers', sub: '11 divider presets, custom fonts, polls & GIFs' },
-        { icon: Mic, label: 'Voice Lounges & Screen Share', sub: 'Real-time WebRTC rooms, soundboard & floating PIP' },
-        { icon: Radio, label: 'Bots & Dev Scripting', sub: 'Custom bots, webhooks & window.talky blueprint engine' },
-      ],
-    },
-    {
-      badge: '02 · IDENTITY & ART STUDIO',
-      title: 'VITRO MARKETPLACE, PETS & SNAP CANVAS',
-      caption:
-        'Creator-made avatar decorations, animated profile frames, background music players, holographic name styles, and pixel-customizable profile layouts.',
-      cards: [
-        { icon: Palette, label: 'Art Studio Creator Marketplace', sub: 'Draw & publish decorations, frames, banners & pets' },
-        { icon: Sparkles, label: 'Holographic Name Styles', sub: 'Gradients, animated effects, guild tags & badges' },
-        { icon: Users, label: 'Snap-Canvas Profiles', sub: 'Drag, resize & personalize your own card showcase' },
-      ],
-    },
-    {
-      badge: '03 · PLAYDATION 5 & 14 MINIGAMES',
-      title: 'FULL ARCADE BUILT RIGHT INTO CHAT',
-      caption:
-        'Geometry Dash, Pac-Man, Backrooms PSX, Minecraft Wordle, Tetris, Minesweeper, 2048, global leaderboards, Shards economy, and rare Cheat Tokens.',
-      cards: [
-        { icon: Gamepad2, label: '14 Playable Games', sub: 'From retro arcade classics to 3D PSX Backrooms' },
-        { icon: Sparkles, label: 'Global Leaderboards & XP', sub: 'Live rankings, Daily Rewards & Advent Calendar' },
-        { icon: Radio, label: 'Rare Cheat Token Drops', sub: 'Global server announcements & 3-day token vault' },
-      ],
-    },
-    {
-      badge: '04 · EVERYTHING CONVERGED',
-      title: 'FROM TWO BUTTONS IN BOBLOX TO TALKY 3',
-      caption:
-        'Every single feature on screen right now started from a blank file and grew because you kept coming back.',
-      cards: [
-        { icon: Hash, label: 'Boblox → Yapcord → Talky 1', sub: 'Raw barebones prototypes' },
-        { icon: Users, label: 'Talky v1.2 → 2 → 2.5', sub: 'Servers, DMs, friends & first games' },
-        { icon: Sparkles, label: 'Talky 3', sub: 'Built together, commit after commit' },
-      ],
-    },
-  ];
-
-  const activeSlide = slides[slideIdx];
-
-  return (
-    <div className="relative w-full h-full bg-[#050507] flex items-center justify-center p-6 overflow-hidden">
-      {/* Subtle monochrome architectural grid */}
+    <div className="relative w-full h-full bg-[#050305] flex items-center justify-center p-5 sm:p-8 pb-40 overflow-hidden">
+      {/* Red Tactical Threat Backdrop */}
       <div
-        className="absolute inset-0 opacity-20 pointer-events-none"
+        className="absolute inset-0 pointer-events-none opacity-35"
         style={{
           backgroundImage:
-            'linear-gradient(to right, rgba(255,255,255,0.06) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.06) 1px, transparent 1px)',
-          backgroundSize: '48px 48px',
+            'radial-gradient(circle at 50% 42%, rgba(239,68,68,0.22) 0%, transparent 62%), repeating-linear-gradient(0deg, rgba(239,68,68,0.06) 0px, rgba(239,68,68,0.06) 1px, transparent 1px, transparent 4px)',
         }}
       />
 
       <AnimatePresence mode="wait">
-        {isRevealTitle ? (
+        {scene === 'hacker-breach' && (
           <motion.div
-            key="talky3-drop"
-            initial={{ opacity: 0, scale: 0.88 }}
+            key="siege-breach"
+            initial={{ opacity: 0, scale: 0.96 }}
             animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, scale: 1.06 }}
-            transition={{ duration: 0.55, ease: [0.16, 1, 0.3, 1] }}
-            className="relative z-10 text-center max-w-3xl space-y-4"
+            exit={{ opacity: 0, scale: 1.03 }}
+            transition={{ duration: 0.35 }}
+            className="relative z-10 w-full max-w-4xl rounded-2xl border border-rose-500/45 bg-[#090406]/95 overflow-hidden shadow-[0_24px_80px_rgba(239,68,68,0.25)]"
           >
-            <div className="text-xs font-mono uppercase tracking-[0.36em] text-white/60">
-              Now, After Many Countless Days...
+            <div className="bg-rose-950/60 border-b border-rose-500/30 px-4 py-2.5 flex items-center justify-between text-xs font-mono text-rose-200">
+              <div className="flex items-center gap-2 font-bold">
+                <ShieldAlert className="w-4 h-4 text-rose-400" />
+                <span>TALKY HQ // ROOT BREACH IN PROGRESS</span>
+              </div>
+              <span className="text-rose-400 animate-pulse">NULL_ROOT CONNECTED</span>
             </div>
-            <h1
-              className="text-6xl sm:text-8xl font-black uppercase tracking-tight text-white"
-              style={{
-                fontFamily: 'var(--font-display)',
-                textShadow: '0 0 60px rgba(255,255,255,0.28)',
-              }}
-            >
-              TALKY 3
-            </h1>
-            <p className="text-lg sm:text-2xl font-medium text-white/85">
-              Look at the site now.
-            </p>
+
+            <div className="grid grid-cols-1 md:grid-cols-[220px_1fr] min-h-[260px]">
+              <div className="border-b md:border-b-0 md:border-r border-rose-500/20 p-3.5 space-y-2 text-xs font-mono">
+                <div className="text-[10px] uppercase tracking-wider text-rose-400/75 mb-1">
+                  Locked Channels
+                </div>
+                {['# general', '# announcements', '# vitro-store', '# arcade'].map((ch) => (
+                  <div
+                    key={ch}
+                    className="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-rose-500/10 border border-rose-500/20 text-rose-200/80"
+                  >
+                    <span>{ch}</span>
+                    <Lock className="w-3.5 h-3.5 text-rose-400" />
+                  </div>
+                ))}
+              </div>
+
+              <div className="p-5 flex flex-col justify-between gap-4 font-mono text-xs">
+                <div className="space-y-2.5">
+                  <div className="flex items-center gap-3">
+                    <LiveMemberPortrait member={cast.hacker} size={46} highlight />
+                    <div>
+                      <div className="text-sm font-black text-rose-300">
+                        NULL_ROOT // 0xDEAD_BOTNET
+                      </div>
+                      <div className="text-[11px] text-rose-400/80">
+                        Seizing Stars Vault · Locking Admin Permissions
+                      </div>
+                    </div>
+                  </div>
+                  <div className="rounded-xl bg-black/70 border border-rose-500/25 p-3 space-y-1 text-rose-200/85">
+                    <div>&gt; injecting rogue botnet swarm into Talky HQ...</div>
+                    <div>&gt; target_vault: STARS &amp; VITRO ITEMS [LOCKED]</div>
+                    <div className="text-amber-300">
+                      &gt; defending squad detected: {cast.dev.displayName}, {cast.ally1.displayName}, {cast.ally2.displayName}, {cast.ally3.displayName}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
           </motion.div>
-        ) : (
+        )}
+
+        {scene === 'boblox-taunt' && (
           <motion.div
-            key={slideIdx}
-            initial={{ opacity: 0, y: 20 }}
+            key="siege-taunt"
+            initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -16 }}
-            transition={{ duration: 0.5 }}
-            className="relative z-10 w-full max-w-5xl space-y-6 sm:space-y-8"
+            exit={{ opacity: 0, y: -10 }}
+            transition={{ duration: 0.38 }}
+            className="relative z-10 w-full max-w-4xl grid grid-cols-1 md:grid-cols-2 gap-4"
           >
-            <div className="text-center space-y-2">
-              <div className="text-[11px] font-mono uppercase tracking-[0.3em] text-white/55">
-                {activeSlide.badge}
+            {/* Left: Hacker mocking the early prototype era */}
+            <div className="rounded-2xl border border-rose-500/40 bg-[#0b0406]/95 p-5 space-y-3 shadow-2xl">
+              <div className="flex items-center justify-between text-[11px] font-mono text-rose-300 border-b border-rose-500/20 pb-2">
+                <span className="inline-flex items-center gap-1.5">
+                  <Terminal className="w-3.5 h-3.5" /> NULL_ROOT INTERCEPT
+                </span>
+                <span>0xORIGIN_LOG</span>
+              </div>
+              <div className="rounded-lg border border-white/15 bg-[#e5e5e5] text-[#111827] p-3 text-xs font-sans opacity-90">
+                <div className="bg-[#2563eb] text-white px-2.5 py-1 text-[11px] font-bold flex justify-between">
+                  <span>Boblox / Yapcord Early Logs</span>
+                  <span>2 Buttons</span>
+                </div>
+                <div className="bg-white border border-[#9ca3af] p-2.5 mt-2 space-y-1">
+                  <div>
+                    <strong>{cast.dev.username}:</strong> ok i think chat actually works now
+                  </div>
+                  <div className="text-[#6b7280] italic">
+                    Day 1 prototype · months of late-night code
+                  </div>
+                </div>
+              </div>
+              <p className="text-xs font-mono text-rose-300/85">
+                &gt; &quot;you built this from two grey buttons... why fight for it?&quot;
+              </p>
+            </div>
+
+            {/* Right: Dev's Stand */}
+            <div className="rounded-2xl border border-emerald-400/40 bg-[#040b09]/95 p-5 flex flex-col justify-between gap-4 shadow-2xl">
+              <div className="flex items-center gap-3">
+                <LiveMemberPortrait member={cast.dev} size={52} highlight />
+                <div className="min-w-0">
+                  <div className="text-sm font-black text-white truncate">
+                    {cast.dev.displayName}
+                  </div>
+                  <div className="flex items-center gap-1.5 mt-0.5">
+                    <span
+                      className="px-1.5 py-0.5 rounded text-[9px] font-extrabold uppercase tracking-wider border border-white/15 bg-white/[0.08]"
+                      style={{ color: cast.dev.rankColor }}
+                    >
+                      {cast.dev.rankLabel}
+                    </span>
+                    <span className="text-[11px] text-white/50 font-mono">
+                      @{cast.dev.username}
+                    </span>
+                  </div>
+                </div>
+              </div>
+              <div className="rounded-xl border border-emerald-400/25 bg-emerald-950/30 p-3.5 text-xs text-emerald-100 leading-relaxed">
+                &ldquo;During months of code there was once Boblox, Yapcord... and now after many countless days, Talky 3. Nobody is wiping the home we built together.&rdquo;
+              </div>
+              <div className="text-[11px] font-mono uppercase tracking-widest text-emerald-300/80">
+                Counter-Protocol Initializing...
+              </div>
+            </div>
+          </motion.div>
+        )}
+
+        {scene === 'squad-gearup' && (
+          <motion.div
+            key="siege-gearup"
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 1.03 }}
+            transition={{ duration: 0.38 }}
+            className="relative z-10 w-full max-w-4xl space-y-4"
+          >
+            <div className="text-center space-y-1">
+              <div className="text-[11px] font-mono uppercase tracking-[0.28em] text-amber-300">
+                FIREWALL OVERRIDE TOKENS DEPLOYED
               </div>
               <h2
-                className="text-2xl sm:text-5xl font-black uppercase tracking-tight text-white"
+                className="text-2xl sm:text-4xl font-black uppercase tracking-tight text-white"
                 style={{ fontFamily: 'var(--font-display)' }}
               >
-                {activeSlide.title}
+                SQUAD READY TO FIGHT BACK
               </h2>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              {activeSlide.cards.map((card) => {
-                const Icon = card.icon;
-                return (
-                  <div
-                    key={card.label}
-                    className="mac-glass-subtle rounded-2xl border border-white/14 p-5 space-y-3"
-                  >
-                    <div className="w-10 h-10 rounded-xl bg-white/[0.08] border border-white/15 flex items-center justify-center">
-                      <Icon className="w-5 h-5 text-white" />
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+              {squad.map((member) => (
+                <div
+                  key={member.slot}
+                  className="rounded-2xl border border-white/20 bg-black/85 p-4 flex flex-col items-center text-center gap-2.5 shadow-xl"
+                >
+                  <LiveMemberPortrait member={member} size={60} highlight />
+                  <div className="min-w-0 w-full">
+                    <div className="text-sm font-extrabold text-white truncate">
+                      {member.displayName}
                     </div>
-                    <div className="text-base font-bold text-white">
-                      {card.label}
+                    <div className="text-[11px] text-white/50 font-mono truncate">
+                      @{member.username}
                     </div>
-                    <p className="text-xs text-white/65 leading-relaxed">
-                      {card.sub}
-                    </p>
                   </div>
-                );
-              })}
+                  <span
+                    className="px-2 py-0.5 rounded-md text-[10px] font-black uppercase tracking-wider border border-white/15 bg-white/[0.08]"
+                    style={{ color: member.rankColor }}
+                  >
+                    {member.rankLabel}
+                  </span>
+                  <div className="text-[10px] font-mono text-emerald-300 uppercase tracking-wider">
+                    ● OVERRIDE ARMED
+                  </div>
+                </div>
+              ))}
             </div>
-
-            <p className="max-w-3xl mx-auto text-center text-sm sm:text-lg text-white/85 leading-relaxed">
-              &ldquo;{activeSlide.caption}&rdquo;
-            </p>
           </motion.div>
         )}
       </AnimatePresence>
@@ -1187,83 +1261,156 @@ function Act3TalkyNowShowcase({ elapsedSec }: { elapsedSec: number }) {
 }
 
 /* ============================================================================
-   ACT 4: THREE.JS COSMIC DIALOGUE OVERLAY (132s -> 184s)
+   ACT 4 PART A: SERVER RESTORED ("LOOK AT THE SITE NOW") WITH REAL CAST CHAT
    ============================================================================ */
-function Act4DialogueOverlay({ elapsedSec }: { elapsedSec: number }) {
-  let heading = 'THANK YOU GUYS SO MUCH FOR THE SUPPORT';
-  let body = 'I never expected this.';
-  let subline =
-    'What started as Boblox and Yapcord turned into something real because of every single person here.';
+function Act4ServerRestoredStage({ cast }: { cast: ResolvedEventCast }) {
+  const messages = [
+    {
+      member: cast.ally1,
+      text: 'we actually purged NULL_ROOT and saved every channel!! 🔥',
+    },
+    {
+      member: cast.ally2,
+      text: 'look at Talky HQ right now — zero glitches, frosted glass shining clean.',
+    },
+    {
+      member: cast.ally3,
+      text: 'best squad clutch ever. GG everyone!!',
+    },
+    {
+      member: cast.dev,
+      text: 'all systems 100% online. step into the Core with me for one second...',
+    },
+  ];
 
-  if (elapsedSec >= 142 && elapsedSec < 152) {
-    heading = 'I NEVER EXPECTED THIS';
-    body = 'Every late night, every message, every friend invited kept it alive.';
-    subline =
-      'Thank you for watching Talky grow from two plain buttons into a living world.';
-  } else if (elapsedSec >= 152 && elapsedSec < 164) {
-    heading = 'THE NEXT FUTURE OF TALKY 3';
-    body = "And I can't wait to show you guys what comes next.";
-    subline =
-      'Next-gen spatial voice cinema rooms, custom creator worlds, live seasonal events, and deeper servers.';
-  } else if (elapsedSec >= 164 && elapsedSec < 175) {
-    heading = 'BUILT FOR WHAT COMES NEXT';
-    body = 'New worlds. Faster rooms. Bigger live events together.';
-    subline = 'You helped build Chapter One — Chapter Two is just getting started.';
-  } else if (elapsedSec >= 175) {
-    heading = 'TALKY 3';
-    body = 'See you in the future.';
-    subline = '';
+  return (
+    <div className="relative w-full h-full bg-[#050609] flex items-center justify-center p-5 sm:p-8 pb-40 overflow-hidden">
+      <div
+        className="absolute inset-0 pointer-events-none opacity-25"
+        style={{
+          background:
+            'radial-gradient(circle at 50% 38%, rgba(16,185,129,0.22) 0%, transparent 60%)',
+        }}
+      />
+
+      <motion.div
+        initial={{ opacity: 0, y: 14, scale: 0.98 }}
+        animate={{ opacity: 1, y: 0, scale: 1 }}
+        transition={{ duration: 0.45 }}
+        className="relative z-10 w-full max-w-4xl rounded-2xl border border-emerald-400/35 bg-[#090b10]/95 overflow-hidden shadow-2xl grid grid-cols-[56px_190px_1fr]"
+      >
+        <div className="bg-[#06070a] border-r border-white/[0.07] py-3 flex flex-col items-center gap-2.5">
+          <div className="w-9 h-9 rounded-xl bg-white text-black font-black text-xs flex items-center justify-center">
+            HQ
+          </div>
+          <div className="w-9 h-9 rounded-full bg-emerald-400/20 border border-emerald-400/40" />
+          <div className="w-9 h-9 rounded-full bg-sky-400/20 border border-sky-400/40" />
+        </div>
+
+        <div className="border-r border-white/[0.07] p-3 space-y-2 text-xs hidden sm:block">
+          <div className="font-bold text-white pb-2 border-b border-white/[0.06] flex items-center gap-1.5">
+            <ShieldCheck className="w-4 h-4 text-emerald-400" />
+            <span>Talky HQ · Safe</span>
+          </div>
+          <div className="px-2 py-1 rounded bg-white/10 text-white font-medium flex items-center gap-1.5">
+            <Hash className="w-3 h-3" /> general
+          </div>
+          <div className="px-2 py-1 rounded text-white/75 flex items-center gap-1.5">
+            <Hash className="w-3 h-3" /> announcements
+          </div>
+          <div className="px-2 py-1 rounded bg-emerald-500/15 border border-emerald-400/25 text-emerald-200 flex items-center gap-1.5">
+            <Mic className="w-3 h-3" /> Victory Stage
+          </div>
+          <div className="px-2 py-1 rounded text-white/75 flex items-center gap-1.5">
+            <Sparkles className="w-3 h-3 text-amber-300" /> Vitro Store
+          </div>
+        </div>
+
+        <div className="p-4 sm:p-5 flex flex-col justify-between gap-3 col-span-2 sm:col-span-1">
+          <div className="space-y-3">
+            {messages.map(({ member, text }) => (
+              <div key={member.slot} className="flex items-start gap-2.5">
+                <LiveMemberPortrait member={member} size={36} />
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <span
+                      className="text-xs font-extrabold"
+                      style={{ color: member.accentHex }}
+                    >
+                      {member.displayName}
+                    </span>
+                    <span
+                      className="px-1.5 py-0.2 rounded text-[8px] font-black uppercase tracking-wider border border-white/15 bg-white/[0.06]"
+                      style={{ color: member.rankColor }}
+                    >
+                      {member.rankLabel}
+                    </span>
+                  </div>
+                  <p className="text-xs text-white/85 mt-0.5">{text}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div className="h-8 rounded-lg border border-emerald-400/25 bg-emerald-500/[0.06] px-3 flex items-center text-[11px] text-emerald-200/80">
+            Firewall 100% Secured · All Channels Online
+          </div>
+        </div>
+      </motion.div>
+    </div>
+  );
+}
+
+/* ============================================================================
+   ACT 4 OVERLAY TITLES FLOATING OVER 3D THREE.JS SCENE
+   ============================================================================ */
+function Act4StoryVisuals({ scene }: { scene: StoryBeat['scene'] }) {
+  let banner = 'TALKY 3 CORE';
+  let sub = '';
+  if (scene === 'core-quiet') {
+    banner = 'WE SAVED TALKY HQ';
+    sub = 'Every friend who showed up made this real.';
+  } else if (scene === 'core-speech') {
+    banner = 'THANK YOU GUYS SO MUCH';
+    sub = 'I never expected this.';
+  } else if (scene === 'core-future') {
+    banner = 'THE NEXT FUTURE OF TALKY 3';
+    sub = 'Bigger Live Events · Deeper Server Worlds · Community First';
+  } else if (scene === 'supernova') {
+    banner = 'CHAPTER TWO LOADING...';
+    sub = '';
   }
 
   return (
-    <div className="relative z-10 w-full h-full flex flex-col items-center justify-between py-16 px-6 text-center pointer-events-none">
-      <div className="pt-4">
-        <div
-          className="text-[11px] font-mono uppercase tracking-[0.34em] text-white/60"
-          style={{ textShadow: '0 2px 12px rgba(0,0,0,0.9)' }}
-        >
-          Transmission · Talky 3 Core
-        </div>
-      </div>
-
+    <div className="relative z-10 w-full h-full flex flex-col items-center justify-center pb-36 px-6 text-center pointer-events-none">
       <AnimatePresence mode="wait">
         <motion.div
-          key={heading}
-          initial={{ opacity: 0, y: 14 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: -10 }}
-          transition={{ duration: 0.6 }}
-          className="max-w-3xl space-y-4"
+          key={banner}
+          initial={{ opacity: 0, scale: 0.94 }}
+          animate={{ opacity: 1, scale: 1 }}
+          exit={{ opacity: 0, scale: 1.04 }}
+          transition={{ duration: 0.55 }}
+          className="max-w-3xl space-y-2"
         >
           <h2
             className="text-3xl sm:text-6xl font-black uppercase tracking-tight text-white"
             style={{
               fontFamily: 'var(--font-display)',
-              textShadow: '0 4px 32px rgba(0,0,0,0.95)',
+              textShadow: '0 4px 36px rgba(0,0,0,0.95)',
             }}
           >
-            {heading}
+            {banner}
           </h2>
-          <p
-            className="text-lg sm:text-2xl font-semibold text-white/90"
-            style={{ textShadow: '0 2px 18px rgba(0,0,0,0.95)' }}
-          >
-            {body}
-          </p>
-          {subline && (
+          {sub && (
             <p
-              className="text-xs sm:text-base text-white/70 max-w-xl mx-auto leading-relaxed"
-              style={{ textShadow: '0 2px 14px rgba(0,0,0,0.95)' }}
+              className="text-sm sm:text-xl font-medium text-white/80"
+              style={{ textShadow: '0 2px 16px rgba(0,0,0,0.95)' }}
             >
-              {subline}
+              {sub}
             </p>
           )}
         </motion.div>
       </AnimatePresence>
-
-      <div className="pb-2 text-[10px] font-mono uppercase tracking-[0.3em] text-white/45">
-        From Boblox to Talky 3 — Forever Grateful
-      </div>
     </div>
   );
 }

@@ -783,6 +783,7 @@ export default function App() {
         {currentUser && <GlobalCheatTokenBanner />}
         <LiveEventHud
           liveState={liveEventState}
+          currentUser={currentUser}
           muted={liveEventMuted}
           onToggleMute={() => setLiveEventMuted((v) => !v)}
         />
