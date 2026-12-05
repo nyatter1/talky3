@@ -1,375 +1,642 @@
-import { useEffect, useState } from 'react';
-import type { BattleCharacterSlot, ResolvedEventCast, ResolvedStoryMember } from '../lib/liveEventCast';
+import type { ResolvedEventCast, ResolvedStoryMember } from '../lib/liveEventCast';
 import { AvatarMedia } from './ProfileMedia';
 
-export type BattleSceneId =
-  | 'server-calm'
-  | 'server-crack'
-  | 'explosion'
-  | 'blackout'
-  | 'hacker-breach'
-  | 'boblox-taunt'
-  | 'squad-gearup'
-  | 'battle-phase1'
-  | 'battle-phase2'
-  | 'battle-phase3'
-  | 'server-restored'
-  | 'core-quiet'
-  | 'core-speech'
-  | 'core-future'
-  | 'supernova'
-  | 'curtain';
+export type StorySceneId =
+  | 'scene-1-dark'
+  | 'scene-1-silence'
+  | 'scene-1-talk'
+  | 'scene-1-glitch'
+  | 'scene-2-warning'
+  | 'scene-2-corrupt'
+  | 'scene-3-old-days'
+  | 'scene-3-screen'
+  | 'scene-3-normal'
+  | 'scene-4-destabilize'
+  | 'scene-4-ambush'
+  | 'scene-5-core'
+  | 'scene-5-collapse'
+  | 'scene-5-restore'
+  | 'scene-6-fade'
+  | 'scene-6-logos'
+  | 'scene-6-endcard';
+
+export type StorySpeaker =
+  | 'stage'
+  | 'system'
+  | 'dev'
+  | 'ally1'
+  | 'ally2'
+  | 'ally3'
+  | 'unknown'
+  | 'forgotten';
 
 export interface StoryBeat {
   id: string;
   startSec: number;
   endSec: number;
-  speaker: BattleCharacterSlot;
-  scene: BattleSceneId;
+  speaker: StorySpeaker;
+  scene: StorySceneId;
   line: string;
-  aside?: string;
 }
 
-export function buildBattleStoryScript(cast: ResolvedEventCast): StoryBeat[] {
-  const d = cast.dev.displayName;
-  const a1 = cast.ally1.displayName;
-  const a2 = cast.ally2.displayName;
-  const a3 = cast.ally3.displayName;
+export const STORY_ROLE_NAMES: Record<StorySpeaker, string> = {
+  stage: '',
+  system: 'SYSTEM',
+  dev: 'W1nt3r',
+  ally1: 'Pixel',
+  ally2: 'Toast',
+  ally3: 'Nova',
+  unknown: 'UNKNOWN',
+  forgotten: 'THE FORGOTTEN',
+};
 
+export function getStoryMemberForSpeaker(
+  speaker: StorySpeaker,
+  cast: ResolvedEventCast,
+): ResolvedStoryMember | null {
+  if (speaker === 'dev') return cast.dev;
+  if (speaker === 'ally1') return cast.ally1;
+  if (speaker === 'ally2') return cast.ally2;
+  if (speaker === 'ally3') return cast.ally3;
+  return null;
+}
+
+export function buildForgottenStoryScript(): StoryBeat[] {
   return [
-    // ACT 1: CHILL ON THE SERVER -> BREACH -> CRACK -> EXPLOSION -> BLACKOUT (0s - 24s)
+    // =========================================================================
+    // SCENE 1 — THE BEGINNING (0s - 43.5s)
+    // =========================================================================
     {
-      id: 'a1-1',
+      id: 's1-intro',
       startSec: 0,
-      endSec: 2.8,
-      speaker: 'ally1',
-      scene: 'server-calm',
-      line: 'yo countdown just hit zero!! what is about to happen?!',
-      aside: 'In #general on the live server',
+      endSec: 4,
+      speaker: 'stage',
+      scene: 'scene-1-dark',
+      line: '',
     },
     {
-      id: 'a1-2',
-      startSec: 2.8,
-      endSec: 5.2,
-      speaker: 'dev',
-      scene: 'server-calm',
-      line: 'wait hold on... why is an unknown IP flooding the root firewall right now—',
-      aside: 'Firewall Alert Triggered',
+      id: 's1-sys-1',
+      startSec: 4,
+      endSec: 7.2,
+      speaker: 'system',
+      scene: 'scene-1-dark',
+      line: 'Welcome back.',
     },
     {
-      id: 'a1-3',
-      startSec: 5.2,
-      endSec: 7.8,
-      speaker: 'ally2',
-      scene: 'server-crack',
-      line: 'WAIT DID THE SCREEN JUST CRACK?!',
+      id: 's1-sys-2',
+      startSec: 7.2,
+      endSec: 10.6,
+      speaker: 'system',
+      scene: 'scene-1-dark',
+      line: "It's been a while, hasn't it?",
     },
     {
-      id: 'a1-4',
-      startSec: 7.8,
-      endSec: 10.2,
-      speaker: 'ally3',
-      scene: 'server-crack',
-      line: `${d}?! all our channels are locking down what is happening—`,
+      id: 's1-silence',
+      startSec: 10.6,
+      endSec: 13.5,
+      speaker: 'stage',
+      scene: 'scene-1-silence',
+      line: '',
     },
     {
-      id: 'a1-5',
-      startSec: 10.2,
+      id: 's1-w1',
+      startSec: 13.5,
       endSec: 16.5,
       speaker: 'dev',
-      scene: 'explosion',
-      line: 'WATCH OUT— THEY JUST BLEW THE FIREWALL WIDE OPEN!!',
+      scene: 'scene-1-talk',
+      line: 'Hello? Is anyone here?',
     },
     {
-      id: 'a1-6',
+      id: 's1-p1',
       startSec: 16.5,
-      endSec: 20,
+      endSec: 19.6,
       speaker: 'ally1',
-      scene: 'blackout',
-      line: '...yo?? is anyone still here? my whole screen went black.',
+      scene: 'scene-1-talk',
+      line: 'Wait... what is this place?',
     },
     {
-      id: 'a1-7',
-      startSec: 20,
-      endSec: 24,
-      speaker: 'dev',
-      scene: 'blackout',
-      line: `i got you guys. ${a1}, ${a2}, ${a3}—stay sharp. we're under attack.`,
-    },
-
-    // ACT 2: THE HACKER INVASION (24s - 78s)
-    {
-      id: 'a2-h1',
-      startSec: 24,
-      endSec: 30,
-      speaker: 'hacker',
-      scene: 'hacker-breach',
-      line: "cute little server you built. i'm inside Talky HQ, i locked every channel, and your Stars vault is mine.",
-      aside: 'NULL_ROOT hijacked Talky HQ',
-    },
-    {
-      id: 'a2-h2',
-      startSec: 30,
-      endSec: 35.5,
+      id: 's1-t1',
+      startSec: 19.6,
+      endSec: 23.2,
       speaker: 'ally2',
-      scene: 'hacker-breach',
-      line: 'who invited this discount Mr. Robot into #general bro 😭',
+      scene: 'scene-1-talk',
+      line: 'Hold on. This looks like the old Talky.',
     },
     {
-      id: 'a2-h3',
-      startSec: 35.5,
-      endSec: 42,
-      speaker: 'hacker',
-      scene: 'boblox-taunt',
-      line: 'i watched you code Boblox with two ugly grey buttons and Yapcord in the dark. during months of code, you actually thought nobody could break in?',
-      aside: 'NULL_ROOT mocks the beginning',
-    },
-    {
-      id: 'a2-h4',
-      startSec: 42,
-      endSec: 48.5,
-      speaker: 'dev',
-      scene: 'boblox-taunt',
-      line: 'yeah—during months of code there was once Boblox, Yapcord... and now after many countless days, Talky 3.',
-    },
-    {
-      id: 'a2-h5',
-      startSec: 48.5,
-      endSec: 54.5,
-      speaker: 'dev',
-      scene: 'boblox-taunt',
-      line: "laugh at the old grey boxes all you want. you're NOT wiping the home we built together.",
-    },
-    {
-      id: 'a2-g1',
-      startSec: 54.5,
-      endSec: 60.5,
+      id: 's1-n1',
+      startSec: 23.2,
+      endSec: 26.8,
       speaker: 'ally3',
-      scene: 'squad-gearup',
-      line: `facts!! ${a2} and me were literally chilling in call, nobody touches this server.`,
+      scene: 'scene-1-talk',
+      line: "I haven't seen this place in ages...",
     },
     {
-      id: 'a2-g2',
-      startSec: 60.5,
-      endSec: 66.5,
-      speaker: 'ally1',
-      scene: 'squad-gearup',
-      line: `${d}, pass us the defense tokens—we're jumping this hacker squad right now.`,
-    },
-    {
-      id: 'a2-g3',
-      startSec: 66.5,
-      endSec: 73,
+      id: 's1-w2',
+      startSec: 26.8,
+      endSec: 30.6,
       speaker: 'dev',
-      scene: 'squad-gearup',
-      line: `bet. ${a1} [${cast.ally1.rankLabel}], ${a2} [${cast.ally2.rankLabel}], ${a3} [${cast.ally3.rankLabel}]—firewall override armed!`,
+      scene: 'scene-1-talk',
+      line: "It is. I thought we'd left this place behind.",
     },
     {
-      id: 'a2-g4',
-      startSec: 73,
-      endSec: 78,
-      speaker: 'hacker',
-      scene: 'squad-gearup',
-      line: 'FOUR USERS AGAINST MY BOTNET? GOOD LUCK SURVIVING PHASE ONE.',
+      id: 's1-p2',
+      startSec: 30.6,
+      endSec: 34.0,
+      speaker: 'ally1',
+      scene: 'scene-1-talk',
+      line: 'Why have we been brought here?',
+    },
+    {
+      id: 's1-unk',
+      startSec: 34.0,
+      endSec: 38.2,
+      speaker: 'unknown',
+      scene: 'scene-1-glitch',
+      line: 'YOU SHOULD HAVE LEFT IT ALONE.',
+    },
+    {
+      id: 's1-t2',
+      startSec: 38.2,
+      endSec: 40.8,
+      speaker: 'ally2',
+      scene: 'scene-1-glitch',
+      line: 'Uhhh... W1nt3r?',
+    },
+    {
+      id: 's1-w3',
+      startSec: 40.8,
+      endSec: 43.5,
+      speaker: 'dev',
+      scene: 'scene-1-glitch',
+      line: "That's not me.",
     },
 
-    // ACT 3: MULTI-PHASE INTERACTIVE BOSS BATTLE (78s - 164s)
-    // PHASE 1: BREAK THE BOTNET SHIELD (78s - 106s)
+    // =========================================================================
+    // SCENE 2 — THE WARNING (43.5s - 94s)
+    // =========================================================================
     {
-      id: 'a3-p1-1',
-      startSec: 78,
+      id: 's2-f1',
+      startSec: 43.5,
+      endSec: 47.0,
+      speaker: 'forgotten',
+      scene: 'scene-2-warning',
+      line: 'Look at you all.',
+    },
+    {
+      id: 's2-n1',
+      startSec: 47.0,
+      endSec: 49.6,
+      speaker: 'ally3',
+      scene: 'scene-2-warning',
+      line: 'Who are you?',
+    },
+    {
+      id: 's2-f2',
+      startSec: 49.6,
+      endSec: 53.2,
+      speaker: 'forgotten',
+      scene: 'scene-2-warning',
+      line: "You really don't remember me?",
+    },
+    {
+      id: 's2-p1',
+      startSec: 53.2,
+      endSec: 55.8,
+      speaker: 'ally1',
+      scene: 'scene-2-warning',
+      line: 'Should we?',
+    },
+    {
+      id: 's2-f3',
+      startSec: 55.8,
+      endSec: 62.6,
+      speaker: 'forgotten',
+      scene: 'scene-2-warning',
+      line: 'I was here before all of you. I watched this place grow. I watched it change. And then you abandoned it.',
+    },
+    {
+      id: 's2-w1',
+      startSec: 62.6,
+      endSec: 65.8,
+      speaker: 'dev',
+      scene: 'scene-2-warning',
+      line: 'What are you talking about?',
+    },
+    {
+      id: 's2-f4',
+      startSec: 65.8,
+      endSec: 71.5,
+      speaker: 'forgotten',
+      scene: 'scene-2-warning',
+      line: 'Every message. Every friendship. Every late night. Every memory.',
+    },
+    {
+      id: 's2-f5',
+      startSec: 71.5,
+      endSec: 76.0,
+      speaker: 'forgotten',
+      scene: 'scene-2-warning',
+      line: 'You replaced it all. You moved on.',
+    },
+    {
+      id: 's2-t1',
+      startSec: 76.0,
+      endSec: 79.4,
+      speaker: 'ally2',
+      scene: 'scene-2-warning',
+      line: "People move on. That's life.",
+    },
+    {
+      id: 's2-f6',
+      startSec: 79.4,
       endSec: 84.5,
-      speaker: 'dev',
-      scene: 'battle-phase1',
-      line: "Botnet drones incoming!! Focus the outer firewall shield—tap STRIKE to help us hit it!",
-      aside: 'PHASE 1 · BOTNET SHIELD',
+      speaker: 'forgotten',
+      scene: 'scene-2-warning',
+      line: "THEN LET'S MAKE SURE THERE'S NOTHING LEFT TO REMEMBER.",
     },
     {
-      id: 'a3-p1-2',
+      id: 's2-sys',
       startSec: 84.5,
-      endSec: 91,
-      speaker: 'ally1',
-      scene: 'battle-phase1',
-      line: "just parried three DDoS packets back at his face!! his shield is cracking already!!",
+      endSec: 88.6,
+      speaker: 'system',
+      scene: 'scene-2-corrupt',
+      line: 'WARNING: MEMORY CORRUPTION DETECTED.',
     },
     {
-      id: 'a3-p1-3',
-      startSec: 91,
-      endSec: 98,
-      speaker: 'ally2',
-      scene: 'battle-phase1',
-      line: `${a3} flank the left node while i overload his proxy—KEEP PUSHING!!`,
-    },
-    {
-      id: 'a3-p1-4',
-      startSec: 98,
-      endSec: 106,
-      speaker: 'ally3',
-      scene: 'battle-phase1',
-      line: "BOTNET SHIELD IS DOWN!! HE'S WIDE OPEN!!",
+      id: 's2-w2',
+      startSec: 88.6,
+      endSec: 94.0,
+      speaker: 'dev',
+      scene: 'scene-2-corrupt',
+      line: 'Everyone, listen to me. We need to stop this thing before it reaches the main Talky servers.',
     },
 
-    // PHASE 2: HACKER COUNTER-STRIKE & SQUAD RALLY (106s - 136s)
+    // =========================================================================
+    // SCENE 3 — THE OLD DAYS (94s - 141s)
+    // =========================================================================
     {
-      id: 'a3-p2-1',
-      startSec: 106,
-      endSec: 112.5,
-      speaker: 'hacker',
-      scene: 'battle-phase2',
-      line: 'ENOUGH PLAYING AROUND. EXECUTING 0xWIPE_ALL — GOODBYE TO EVERY SERVER AND ACCOUNT.',
-      aside: 'PHASE 2 · CRITICAL COUNTER-ATTACK',
+      id: 's3-n1',
+      startSec: 94.0,
+      endSec: 97.6,
+      speaker: 'ally3',
+      scene: 'scene-3-old-days',
+      line: 'This is actually bringing back memories.',
     },
     {
-      id: 'a3-p2-2',
-      startSec: 112.5,
-      endSec: 119,
-      speaker: 'dev',
-      scene: 'battle-phase2',
-      line: 'HOLD THE LINE!! server integrity dropped to 14%—hit SHIELD so he cannot wipe the database!!',
-    },
-    {
-      id: 'a3-p2-3',
-      startSec: 119,
-      endSec: 126,
-      speaker: 'ally2',
-      scene: 'battle-phase2',
-      line: `nah we are NOT losing Talky 3 tonight!! ${a1}, ${a3}, link up with ${d} right now!!`,
-    },
-    {
-      id: 'a3-p2-4',
-      startSec: 126,
-      endSec: 136,
+      id: 's3-p1',
+      startSec: 97.6,
+      endSec: 101.0,
       speaker: 'ally1',
-      scene: 'battle-phase2',
-      line: "WE JUST REBUILT THE FIREWALL AT 100%!! NOW IT'S OUR TURN!!",
+      scene: 'scene-3-old-days',
+      line: 'Remember when Talky was still tiny?',
+    },
+    {
+      id: 's3-t1',
+      startSec: 101.0,
+      endSec: 104.2,
+      speaker: 'ally2',
+      scene: 'scene-3-old-days',
+      line: 'And everyone knew everyone?',
+    },
+    {
+      id: 's3-w1',
+      startSec: 104.2,
+      endSec: 109.6,
+      speaker: 'dev',
+      scene: 'scene-3-old-days',
+      line: 'I remember building this place and wondering if anyone would actually use it.',
+    },
+    {
+      id: 's3-n2',
+      startSec: 109.6,
+      endSec: 112.8,
+      speaker: 'ally3',
+      scene: 'scene-3-old-days',
+      line: 'And now look at it.',
+    },
+    {
+      id: 's3-w2',
+      startSec: 112.8,
+      endSec: 117.0,
+      speaker: 'dev',
+      scene: 'scene-3-old-days',
+      line: 'I never expected it to become what it is today.',
+    },
+    {
+      id: 's3-f1',
+      startSec: 117.0,
+      endSec: 121.0,
+      speaker: 'forgotten',
+      scene: 'scene-3-screen',
+      line: 'Enjoy your little trip down memory lane.',
+    },
+    {
+      id: 's3-f2',
+      startSec: 121.0,
+      endSec: 125.0,
+      speaker: 'forgotten',
+      scene: 'scene-3-screen',
+      line: 'Because soon, none of it will exist.',
+    },
+    {
+      id: 's3-p2',
+      startSec: 125.0,
+      endSec: 128.2,
+      speaker: 'ally1',
+      scene: 'scene-3-screen',
+      line: 'Why are you doing this?!',
+    },
+    {
+      id: 's3-f3',
+      startSec: 128.2,
+      endSec: 132.4,
+      speaker: 'forgotten',
+      scene: 'scene-3-screen',
+      line: 'Because you forgot what made this place special.',
+    },
+    {
+      id: 's3-w3',
+      startSec: 132.4,
+      endSec: 135.2,
+      speaker: 'dev',
+      scene: 'scene-3-screen',
+      line: "No. We didn't forget.",
+    },
+    {
+      id: 's3-w4',
+      startSec: 135.2,
+      endSec: 139.2,
+      speaker: 'dev',
+      scene: 'scene-3-screen',
+      line: "Talky isn't just a website. It's the people who made it worth coming back to.",
+    },
+    {
+      id: 's3-normal',
+      startSec: 139.2,
+      endSec: 141.0,
+      speaker: 'stage',
+      scene: 'scene-3-normal',
+      line: '',
     },
 
-    // PHASE 3: SQUAD OVERCLOCK ULTIMATE & HACKER SHATTER (136s - 164s)
+    // =========================================================================
+    // SCENE 4 — THE BETRAYAL (141s - 179.5s)
+    // =========================================================================
     {
-      id: 'a3-p3-1',
-      startSec: 136,
-      endSec: 143,
-      speaker: 'dev',
-      scene: 'battle-phase3',
-      line: 'ALL FOUR OVERCLOCK KEYS ALIGNED—FIRING THE TALKY 3 CORE BEAM!!',
-      aside: 'FINAL PHASE · ALL-OUT SQUAD ULTIMATE',
+      id: 's4-sys',
+      startSec: 141.0,
+      endSec: 144.6,
+      speaker: 'system',
+      scene: 'scene-4-destabilize',
+      line: 'MEMORY CORE DESTABILISING.',
     },
     {
-      id: 'a3-p3-2',
-      startSec: 143,
-      endSec: 150,
-      speaker: 'ally3',
-      scene: 'battle-phase3',
-      line: 'LOOK AT HIS HP BAR MELTING!! GET OUT OF OUR SERVER!! 🔥',
-    },
-    {
-      id: 'a3-p3-3',
-      startSec: 150,
-      endSec: 156.5,
-      speaker: 'hacker',
-      scene: 'battle-phase3',
-      line: 'WAIT—NO—MY ROOT ACCESS IS REVOKED—STOP—!!',
-    },
-    {
-      id: 'a3-p3-4',
-      startSec: 156.5,
-      endSec: 164,
+      id: 's4-t1',
+      startSec: 144.6,
+      endSec: 147.6,
       speaker: 'ally2',
-      scene: 'battle-phase3',
-      line: 'BOOM!! PACKWATCH ON NULL_ROOT!! HE IS GONE!! 💥',
+      scene: 'scene-4-destabilize',
+      line: 'What does that mean?!',
+    },
+    {
+      id: 's4-w1',
+      startSec: 147.6,
+      endSec: 151.6,
+      speaker: 'dev',
+      scene: 'scene-4-destabilize',
+      line: "It's trying to wipe Talky's history!",
+    },
+    {
+      id: 's4-f1',
+      startSec: 151.6,
+      endSec: 155.5,
+      speaker: 'forgotten',
+      scene: 'scene-4-destabilize',
+      line: "You cannot stop what's already begun.",
+    },
+    {
+      id: 's4-n1',
+      startSec: 155.5,
+      endSec: 158.6,
+      speaker: 'ally3',
+      scene: 'scene-4-destabilize',
+      line: 'There has to be a way!',
+    },
+    {
+      id: 's4-w2',
+      startSec: 158.6,
+      endSec: 163.0,
+      speaker: 'dev',
+      scene: 'scene-4-destabilize',
+      line: 'The memory core. If we reach it, we can restore everything.',
+    },
+    {
+      id: 's4-p1',
+      startSec: 163.0,
+      endSec: 166.2,
+      speaker: 'ally1',
+      scene: 'scene-4-destabilize',
+      line: 'Then what are we waiting for?',
+    },
+    {
+      id: 's4-f2',
+      startSec: 166.2,
+      endSec: 169.6,
+      speaker: 'forgotten',
+      scene: 'scene-4-ambush',
+      line: "You still don't understand.",
+    },
+    {
+      id: 's4-f3',
+      startSec: 169.6,
+      endSec: 173.6,
+      speaker: 'forgotten',
+      scene: 'scene-4-ambush',
+      line: 'I AM THE PART OF TALKY YOU LEFT BEHIND.',
+    },
+    {
+      id: 's4-silence',
+      startSec: 173.6,
+      endSec: 175.8,
+      speaker: 'stage',
+      scene: 'scene-4-ambush',
+      line: '',
+    },
+    {
+      id: 's4-w3',
+      startSec: 175.8,
+      endSec: 179.5,
+      speaker: 'dev',
+      scene: 'scene-4-ambush',
+      line: 'Then maybe it’s time we brought it back.',
     },
 
-    // ACT 4: SERVER SAVED + THREE.JS CORE + HEARTFELT THANK YOU & NEXT FUTURE (164s - 239s)
+    // =========================================================================
+    // SCENE 5 — THE FINAL CONFRONTATION (179.5s - 225.5s)
+    // =========================================================================
     {
-      id: 'a4-v1',
-      startSec: 164,
-      endSec: 172,
+      id: 's5-f1',
+      startSec: 179.5,
+      endSec: 183.4,
+      speaker: 'forgotten',
+      scene: 'scene-5-core',
+      line: 'One last chance. Walk away.',
+    },
+    {
+      id: 's5-w1',
+      startSec: 183.4,
+      endSec: 186.2,
+      speaker: 'dev',
+      scene: 'scene-5-core',
+      line: 'Not happening.',
+    },
+    {
+      id: 's5-p1',
+      startSec: 186.2,
+      endSec: 189.0,
       speaker: 'ally1',
-      scene: 'server-restored',
-      line: 'yo look at the server now!! every channel, every friend, every message—100% saved!!',
-      aside: 'Talky HQ Restored',
+      scene: 'scene-5-core',
+      line: 'We built memories here.',
     },
     {
-      id: 'a4-v2',
-      startSec: 172,
-      endSec: 180,
-      speaker: 'ally3',
-      scene: 'server-restored',
-      line: `clutch of the century. ${a1}, ${a2}, ${d}—what a squad.`,
-    },
-    {
-      id: 'a4-q1',
-      startSec: 180,
-      endSec: 188,
+      id: 's5-t1',
+      startSec: 189.0,
+      endSec: 191.8,
       speaker: 'ally2',
-      scene: 'core-quiet',
-      line: '...for real though. after that whole fight, it hits different realizing how much we actually care about this place.',
+      scene: 'scene-5-core',
+      line: 'We made friends here.',
     },
     {
-      id: 'a4-s1',
-      startSec: 188,
-      endSec: 196.5,
-      speaker: 'dev',
-      scene: 'core-speech',
-      line: 'honestly? thank you guys so much for the support. i never expected this. like, not even close.',
-    },
-    {
-      id: 'a4-s2',
-      startSec: 196.5,
-      endSec: 205,
-      speaker: 'dev',
-      scene: 'core-speech',
-      line: 'during months of code, starting from Boblox and Yapcord, i figured maybe two people would open the site and leave.',
-    },
-    {
-      id: 'a4-s3',
-      startSec: 205,
-      endSec: 214,
-      speaker: 'dev',
-      scene: 'core-speech',
-      line: `instead people like ${a1}, ${a2}, ${a3}, and everyone watching right now turned Talky 3 into something unforgettable.`,
-    },
-    {
-      id: 'a4-f1',
-      startSec: 214,
-      endSec: 222.5,
-      speaker: 'dev',
-      scene: 'core-future',
-      line: "and we're nowhere near done. i can't wait to show you guys the next future of Talky 3.",
-    },
-    {
-      id: 'a4-f2',
-      startSec: 222.5,
-      endSec: 229,
-      speaker: 'ally1',
-      scene: 'core-future',
-      line: 'bigger live events, deeper server worlds, more crazy nights with the community—',
-    },
-    {
-      id: 'a4-f3',
-      startSec: 229,
-      endSec: 235,
+      id: 's5-n1',
+      startSec: 191.8,
+      endSec: 195.2,
       speaker: 'ally3',
-      scene: 'core-future',
-      line: 'and zero hackers touching Talky HQ ever again 🔥',
+      scene: 'scene-5-core',
+      line: "And we're not letting you take that away.",
     },
     {
-      id: 'a4-f4',
-      startSec: 235,
-      endSec: 239,
+      id: 's5-f2',
+      startSec: 195.2,
+      endSec: 199.5,
+      speaker: 'forgotten',
+      scene: 'scene-5-core',
+      line: 'THEN YOU WILL BE ERASED WITH IT!',
+    },
+    {
+      id: 's5-sys-10',
+      startSec: 199.5,
+      endSec: 203.0,
+      speaker: 'system',
+      scene: 'scene-5-collapse',
+      line: 'MEMORY CORE AT 10%.',
+    },
+    {
+      id: 's5-w2',
+      startSec: 203.0,
+      endSec: 206.5,
       speaker: 'dev',
-      scene: 'supernova',
-      line: 'welcome to Chapter Two of Talky 3!!',
+      scene: 'scene-5-collapse',
+      line: 'Everyone! We need to activate the core!',
+    },
+    {
+      id: 's5-sys-5',
+      startSec: 206.5,
+      endSec: 210.0,
+      speaker: 'system',
+      scene: 'scene-5-collapse',
+      line: 'MEMORY CORE AT 5%.',
+    },
+    {
+      id: 's5-f3',
+      startSec: 210.0,
+      endSec: 213.6,
+      speaker: 'forgotten',
+      scene: 'scene-5-collapse',
+      line: 'NO! YOU CANNOT CHANGE WHAT HAPPENED!',
+    },
+    {
+      id: 's5-w3',
+      startSec: 213.6,
+      endSec: 215.6,
+      speaker: 'dev',
+      scene: 'scene-5-collapse',
+      line: 'Maybe not.',
+    },
+    {
+      id: 's5-w4',
+      startSec: 215.6,
+      endSec: 219.0,
+      speaker: 'dev',
+      scene: 'scene-5-collapse',
+      line: 'But we can decide what happens next.',
+    },
+    {
+      id: 's5-r1',
+      startSec: 219.0,
+      endSec: 221.2,
+      speaker: 'system',
+      scene: 'scene-5-restore',
+      line: 'RESTORING MEMORIES...',
+    },
+    {
+      id: 's5-r2',
+      startSec: 221.2,
+      endSec: 223.4,
+      speaker: 'system',
+      scene: 'scene-5-restore',
+      line: 'RESTORING HISTORY...',
+    },
+    {
+      id: 's5-r3',
+      startSec: 223.4,
+      endSec: 225.5,
+      speaker: 'system',
+      scene: 'scene-5-restore',
+      line: 'RESTORING TALKY...',
     },
 
-    // ACT 5: MVP VICTORY CURTAIN CALL (239s - 255s)
+    // =========================================================================
+    // SCENE 6 — THE END? (225.5s - 255s)
+    // =========================================================================
     {
-      id: 'a5-end',
-      startSec: 239,
-      endSec: 256,
+      id: 's6-f1',
+      startSec: 225.5,
+      endSec: 230.0,
+      speaker: 'forgotten',
+      scene: 'scene-6-fade',
+      line: "You haven't seen the last of me...",
+    },
+    {
+      id: 's6-w1',
+      startSec: 230.0,
+      endSec: 234.5,
       speaker: 'dev',
-      scene: 'curtain',
-      line: `gg everyone!! thank you ${a1}, ${a2}, ${a3}, and everyone watching live. see you in #general!`,
+      scene: 'scene-6-fade',
+      line: "We shouldn't forget where we started.",
+    },
+    {
+      id: 's6-sys',
+      startSec: 234.5,
+      endSec: 239.0,
+      speaker: 'system',
+      scene: 'scene-6-logos',
+      line: 'THANK YOU FOR BEING PART OF TALKY.',
+    },
+    {
+      id: 's6-w2',
+      startSec: 239.0,
+      endSec: 245.5,
+      speaker: 'dev',
+      scene: 'scene-6-logos',
+      line: "This isn't the end of Talky's story. It's only the beginning of the next chapter.",
+    },
+    {
+      id: 's6-end',
+      startSec: 245.5,
+      endSec: 256.0,
+      speaker: 'stage',
+      scene: 'scene-6-endcard',
+      line: '',
     },
   ];
 }
@@ -388,43 +655,13 @@ export function getActiveStoryBeat(
 
 export function LiveMemberPortrait({
   member,
-  size = 56,
+  size = 52,
   highlight = false,
 }: {
   member: ResolvedStoryMember;
   size?: number;
   highlight?: boolean;
 }) {
-  if (member.slot === 'hacker') {
-    return (
-      <div
-        className="rounded-2xl border border-rose-500/60 bg-black overflow-hidden shrink-0 flex items-center justify-center relative"
-        style={{
-          width: size,
-          height: size,
-          boxShadow: highlight
-            ? '0 0 28px -4px rgba(239, 68, 68, 0.8)'
-            : '0 0 14px -6px rgba(239, 68, 68, 0.5)',
-        }}
-      >
-        <svg viewBox="0 0 64 64" className="w-full h-full" aria-hidden="true">
-          <rect width="64" height="64" fill="#090305" />
-          <path
-            d="M16 26 C16 14 48 14 48 26 L46 42 L38 48 L26 48 L18 42 Z"
-            fill="#1f070b"
-            stroke="#ef4444"
-            strokeWidth="2"
-          />
-          <rect x="21" y="25" width="8" height="5" fill="#ef4444" />
-          <rect x="35" y="25" width="8" height="5" fill="#ef4444" />
-          <path d="M24 39 L28 35 L32 39 L36 35 L40 39" stroke="#fca5a5" strokeWidth="2" fill="none" />
-          <line x1="10" y1="20" x2="54" y2="20" stroke="#ef4444" strokeOpacity="0.25" strokeWidth="1" />
-          <line x1="10" y1="45" x2="54" y2="45" stroke="#ef4444" strokeOpacity="0.25" strokeWidth="1" />
-        </svg>
-      </div>
-    );
-  }
-
   const sizeClass =
     size >= 64
       ? 'w-16 h-16'
@@ -432,14 +669,17 @@ export function LiveMemberPortrait({
         ? 'w-14 h-14'
         : size >= 44
           ? 'w-11 h-11'
-          : 'w-9 h-9';
+          : size >= 34
+            ? 'w-9 h-9'
+            : 'w-7 h-7';
 
   return (
     <div
-      className="rounded-full p-[2px] shrink-0 transition-transform"
+      className="rounded-full overflow-hidden shrink-0"
       style={{
-        backgroundColor: highlight ? member.accentHex : 'rgba(255,255,255,0.2)',
-        boxShadow: highlight ? `0 0 24px -4px ${member.accentHex}` : undefined,
+        border: highlight
+          ? '1px solid rgba(255,255,255,0.28)'
+          : '1px solid rgba(255,255,255,0.14)',
       }}
     >
       <AvatarMedia
@@ -448,40 +688,8 @@ export function LiveMemberPortrait({
         avatarCrop={member.avatarCrop}
         decorationAsset={member.equippedAvatarDecoration}
         sizeClass={sizeClass}
-        logoClass="w-7 h-7"
+        logoClass="w-6 h-6"
       />
     </div>
   );
-}
-
-export function useTypewriterText(
-  text: string,
-  beatKey: string,
-  onCharBlip?: () => void,
-): string {
-  const [visibleCount, setVisibleCount] = useState(0);
-
-  useEffect(() => {
-    setVisibleCount(0);
-    if (!text) return;
-    let idx = 0;
-    const stepMs = Math.max(
-      14,
-      Math.min(26, Math.floor(2300 / Math.max(12, text.length))),
-    );
-    const timer = window.setInterval(() => {
-      idx += 1;
-      setVisibleCount(idx);
-      if (idx % 3 === 1 && idx <= text.length) {
-        onCharBlip?.();
-      }
-      if (idx >= text.length) {
-        window.clearInterval(timer);
-      }
-    }, stepMs);
-    return () => window.clearInterval(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [beatKey, text]);
-
-  return text.slice(0, visibleCount);
 }

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import { Volume2, VolumeX } from 'lucide-react';
@@ -84,57 +84,11 @@ function LiveEventPreShowOverlay({
   const isPreShow = phase === 'preshow' && remainingMs > 0;
   const secLeft = Math.max(0, Math.ceil(remainingMs / 1000));
   const [projectorPulse, setProjectorPulse] = useState(0);
-  const audioCtxRef = useRef<AudioContext | null>(null);
   const cast = useLiveEventCast(
     isPreShow,
     currentUser,
     liveState.config?.nonce ?? 'default',
   );
-
-  // Subtle warm cinema projector hum during pre-show
-  useEffect(() => {
-    if (!isPreShow || muted || typeof window === 'undefined') return;
-    let cancelled = false;
-    let osc: OscillatorNode | null = null;
-    let gain: GainNode | null = null;
-    try {
-      const Ctx =
-        window.AudioContext ||
-        (window as unknown as { webkitAudioContext?: typeof AudioContext })
-          .webkitAudioContext;
-      if (!Ctx) return;
-      const ctx = audioCtxRef.current ?? new Ctx();
-      audioCtxRef.current = ctx;
-      if (ctx.state === 'suspended') {
-        void ctx.resume().catch(() => {});
-      }
-      if (cancelled) return;
-      osc = ctx.createOscillator();
-      gain = ctx.createGain();
-      const lp = ctx.createBiquadFilter();
-      lp.type = 'lowpass';
-      lp.frequency.value = 180;
-      osc.type = 'triangle';
-      osc.frequency.value = 65;
-      gain.gain.value = 0.035;
-      osc.connect(lp);
-      lp.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start();
-    } catch {
-      // Autoplay may wait for gesture
-    }
-    return () => {
-      cancelled = true;
-      try {
-        osc?.stop();
-        osc?.disconnect();
-        gain?.disconnect();
-      } catch {
-        // Ignore cleanup errors
-      }
-    };
-  }, [isPreShow, muted]);
 
   useEffect(() => {
     if (!isPreShow) return;
@@ -266,39 +220,41 @@ function LiveEventPreShowOverlay({
                 transition={{ duration: 0.45 }}
                 className="relative z-10 h-full w-full flex items-center justify-center p-6"
               >
-                <div className="w-full max-w-2xl rounded-2xl border border-white/20 bg-black/88 px-6 py-8 sm:px-10 sm:py-10 text-center shadow-[0_30px_100px_rgba(0,0,0,0.95)]">
-                  <div className="inline-block border border-white/25 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.3em] text-white/80 mb-4">
+                <div className="w-full max-w-2xl rounded-2xl border border-white/15 bg-black/90 px-6 py-8 sm:px-10 sm:py-10 text-center shadow-[0_30px_100px_rgba(0,0,0,0.95)]">
+                  <div className="text-[10px] font-semibold uppercase tracking-[0.3em] text-white/60 mb-3">
                     Now Showing At The Talky Cinema
                   </div>
                   <h2
                     className="text-3xl sm:text-5xl font-black uppercase tracking-tight text-white leading-[1.04]"
                     style={{ fontFamily: 'var(--font-display)' }}
                   >
-                    THE NIGHT THE SERVER CRACKED
+                    THE DAY WE FORGOT
                   </h2>
-                  <p className="mt-2.5 text-xs sm:text-sm uppercase tracking-[0.18em] text-white/65">
-                    Starring {cast.dev.displayName} · {cast.ally1.displayName} · {cast.ally2.displayName} · {cast.ally3.displayName} vs NULL_ROOT
+                  <p className="mt-3 text-xs sm:text-sm uppercase tracking-[0.18em] text-white/55">
+                    Featuring {cast.dev.displayName} · {cast.ally1.displayName} · {cast.ally2.displayName} · {cast.ally3.displayName}
                   </p>
-                  <div className="mt-4 flex flex-wrap items-center justify-center gap-2.5">
-                    {[cast.dev, cast.ally1, cast.ally2, cast.ally3].map((m) => (
+                  <div className="mt-5 flex flex-wrap items-center justify-center gap-6">
+                    {[
+                      { member: cast.dev, role: 'W1nt3r' },
+                      { member: cast.ally1, role: 'Pixel' },
+                      { member: cast.ally2, role: 'Toast' },
+                      { member: cast.ally3, role: 'Nova' },
+                    ].map(({ member, role }) => (
                       <div
-                        key={m.slot}
-                        className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.04] pl-1.5 pr-2.5 py-1"
+                        key={member.slot}
+                        className="flex flex-col items-center gap-1.5"
                       >
-                        <LiveMemberPortrait member={m} size={28} />
-                        <span className="text-[11px] font-bold text-white max-w-[90px] truncate">
-                          {m.displayName}
+                        <LiveMemberPortrait member={member} size={36} />
+                        <span className="text-[11px] font-semibold text-white/90">
+                          {role}
                         </span>
-                        <span
-                          className="text-[9px] font-black uppercase tracking-wider"
-                          style={{ color: m.rankColor }}
-                        >
-                          {m.rankLabel}
+                        <span className="text-[10px] text-white/40 max-w-[84px] truncate">
+                          {member.displayName}
                         </span>
                       </div>
                     ))}
                   </div>
-                  <div className="mt-5 pt-5 border-t border-white/12 grid grid-cols-3 gap-3 text-center">
+                  <div className="mt-6 pt-5 border-t border-white/10 grid grid-cols-3 gap-3 text-center">
                     <div>
                       <div className="text-[10px] uppercase tracking-widest text-white/45">
                         Rating
@@ -322,20 +278,6 @@ function LiveEventPreShowOverlay({
                       <div className="text-sm font-bold text-white tabular-nums mt-0.5">
                         {secLeft}s
                       </div>
-                    </div>
-                  </div>
-                  <div className="mt-5 rounded-xl bg-white/[0.04] border border-white/10 px-4 py-2.5 text-left text-xs text-white/75 space-y-1">
-                    <div>
-                      <span className="font-bold text-sky-300">{cast.ally1.displayName}:</span>{' '}
-                      yo grab popcorn it&apos;s actually starting
-                    </div>
-                    <div>
-                      <span className="font-bold text-amber-300">{cast.ally3.displayName}:</span>{' '}
-                      watch {cast.dev.displayName} accidentally crash prod at 00:00 💀
-                    </div>
-                    <div>
-                      <span className="font-bold text-emerald-300">{cast.dev.displayName}:</span>{' '}
-                      BRO STOP JINXING IT
                     </div>
                   </div>
                 </div>
