@@ -266,6 +266,9 @@ function normalizeKlipyItems(items: KlipyApiGif[]): GifSearchItem[] {
   return out;
 }
 
+const DEFAULT_PUBLIC_KLIPY_KEY =
+  '72tAOVTNmdalf8wTDPnAkevGIKYDJnGGxY5jmqXHWRnNo6aMNbEYb9ep86fWf62R';
+
 function readClientKlipyKey(): string {
   const viteVal = (import.meta.env.VITE_KLIPY_API_KEY || '').trim();
   if (viteVal) return viteVal;
@@ -275,7 +278,7 @@ function readClientKlipyKey(): string {
     ).__TALKY_RUNTIME_ENV__?.VITE_KLIPY_API_KEY;
     if (runtimeVal) return runtimeVal.trim();
   }
-  return '';
+  return DEFAULT_PUBLIC_KLIPY_KEY;
 }
 
 export async function searchGifs(
@@ -288,27 +291,28 @@ export async function searchGifs(
     ? `/api/klipy/trending?limit=${limit}`
     : `/api/klipy/search?q=${encodeURIComponent(clean)}&limit=${limit}`;
 
+  const clientKlipyKey = readClientKlipyKey();
+
   try {
     const apiRes = await safeJsonFetch<{
       results?: GifSearchItem[];
       error?: string;
-    }>(endpoint, 15_000);
+    }>(endpoint, 10_000);
 
     if (apiRes.isJson && apiRes.data) {
       if (apiRes.ok) {
         return apiRes.data.results || [];
       }
-      if (!readClientKlipyKey()) {
+      if (!clientKlipyKey) {
         throw new Error(apiRes.data.error || 'Could not load GIFs from KLIPY.');
       }
     }
   } catch (err) {
-    if (!readClientKlipyKey()) {
+    if (!clientKlipyKey) {
       throw err;
     }
   }
 
-  const clientKlipyKey = readClientKlipyKey();
   if (clientKlipyKey) {
     const klipyUrl = isTrending
       ? `https://api.klipy.com/api/v1/${encodeURIComponent(
@@ -317,17 +321,21 @@ export async function searchGifs(
       : `https://api.klipy.com/api/v1/${encodeURIComponent(
           clientKlipyKey,
         )}/gifs/search?q=${encodeURIComponent(clean)}&page=1&per_page=${limit}&locale=en_US`;
-    const kRes = await safeJsonFetch<unknown>(klipyUrl, 10_000);
+    const kRes = await safeJsonFetch<unknown>(klipyUrl, 12_000);
     if (kRes.ok && kRes.data) {
       return normalizeKlipyItems(extractKlipyItems(kRes.data)).slice(0, limit);
     }
     if (kRes.isJson && kRes.data && typeof kRes.data === 'object') {
-      const msg = (kRes.data as { message?: string; error?: string }).message ||
+      const msg =
+        (kRes.data as { message?: string; error?: string }).message ||
         (kRes.data as { error?: string }).error;
       if (msg) {
         throw new Error(msg);
       }
     }
+    throw new Error(
+      `KLIPY request failed (${kRes.status || 'network error'}).`,
+    );
   }
 
   throw new Error(
