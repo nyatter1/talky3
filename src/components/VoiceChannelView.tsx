@@ -34,6 +34,7 @@ import {
   canUserMuteVoiceMembers,
   canUserScreenShareInVoice,
   canUserSpeakInVoice,
+  canUserUseSoundboardInVoice,
   canUserVideoInVoice,
 } from '../lib/roles';
 import {
@@ -219,6 +220,10 @@ export function VoiceChannelView({
   );
   const canDisconnectOthers = useMemo(
     () => canUserDisconnectVoiceMembers(user, server, channel),
+    [user, server, channel],
+  );
+  const canUseSoundboard = useMemo(
+    () => canUserUseSoundboardInVoice(user, server, channel),
     [user, server, channel],
   );
 
@@ -1157,7 +1162,7 @@ export function VoiceChannelView({
                 </div>
 
                 {/* Voice Soundboard */}
-                {(() => {
+                {canUseSoundboard && (() => {
                   const boostPerks = getServerBoostPerks(server);
                   return (
                     <VoiceSoundboardPanel

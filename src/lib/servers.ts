@@ -22,18 +22,22 @@ import {
   type UserStatus,
 } from './storage';
 import {
+  ALL_TRUE_PERMISSIONS,
   canActOnMemberHierarchy,
   canAssignRoles,
   canAssignSpecificRole,
   canKickMembers,
   canManageAutoMod,
   canManageChannels,
+  canManageEmojis,
   canManageOnboarding,
   canManageRoles,
   canManageServer,
+  canManageServerTheme,
   canTimeoutMembers,
   checkIsOwner,
   createDefaultRole,
+  DEFAULT_ROLE_PERMISSIONS,
   getMemberRoles,
   getUserHighestRolePosition,
   getUserServerPermissions,
@@ -41,6 +45,7 @@ import {
   normalizeMemberRoles,
   normalizeServerRoles,
   type ServerRole,
+  type ServerRolePermissions,
 } from './roles';
 import {
   DEFAULT_SERVER_ONBOARDING,
@@ -386,6 +391,24 @@ export function createDefaultChannelItem(
   if (overrides?.isPrivate) {
     base.isPrivate = true;
   }
+  if (overrides?.isTemporary) {
+    base.isTemporary = true;
+  }
+  if (typeof overrides?.expiresAt === 'number' && Number.isFinite(overrides.expiresAt) && overrides.expiresAt > 0) {
+    base.expiresAt = overrides.expiresAt;
+  }
+  if (typeof overrides?.tempDurationSeconds === 'number' && Number.isFinite(overrides.tempDurationSeconds) && overrides.tempDurationSeconds > 0) {
+    base.tempDurationSeconds = Math.round(overrides.tempDurationSeconds);
+  }
+  if (typeof overrides?.createdByBotId === 'string' && overrides.createdByBotId.trim()) {
+    base.createdByBotId = overrides.createdByBotId.trim();
+  }
+  if (typeof overrides?.createdByUserId === 'string' && overrides.createdByUserId.trim()) {
+    base.createdByUserId = overrides.createdByUserId.trim();
+  }
+  if (typeof overrides?.tempReason === 'string' && overrides.tempReason.trim()) {
+    base.tempReason = overrides.tempReason.trim().slice(0, 140);
+  }
   const cleanIdList = (rawList: unknown): string[] => {
     const arr = Array.isArray(rawList)
       ? rawList
@@ -494,179 +517,53 @@ export function createDefaultDividerItem(
 }
 
 function createTalkyHqRolesList(): ServerRole[] {
-  const fullPerms = {
-    viewChannels: true,
-    sendMessages: true,
-    replyMessages: true,
-    editOwnMessages: true,
-    deleteOwnMessages: true,
-    addReactions: true,
-    attachFiles: true,
-    embedLinks: true,
-    createPolls: true,
-    useSlashCommands: true,
-    mentionEveryone: true,
-    connectVoice: true,
-    speakVoice: true,
-    videoVoice: true,
-    screenShareVoice: true,
-    muteVoiceMembers: true,
-    disconnectVoiceMembers: true,
-    administrator: true,
-    manageServer: true,
-    manageRoles: true,
-    manageAutoMod: true,
-    manageChannels: true,
-    manageMessages: true,
-    pinMessages: true,
-    sendInLocked: true,
-    assignRoles: true,
-    kickMembers: true,
-    timeoutMembers: true,
-    manageOnboarding: true,
-    bypassSlowmode: true,
-    bypassAutoMod: true,
+  const fullPerms: ServerRolePermissions = {
+    ...ALL_TRUE_PERMISSIONS,
   };
 
-  const headAdminPerms = {
+  const headAdminPerms: ServerRolePermissions = {
     ...fullPerms,
     administrator: false,
   };
 
-  const adminPerms = {
-    viewChannels: true,
-    sendMessages: true,
-    replyMessages: true,
-    editOwnMessages: true,
-    deleteOwnMessages: true,
-    addReactions: true,
-    attachFiles: true,
-    embedLinks: true,
-    createPolls: true,
-    useSlashCommands: true,
-    mentionEveryone: true,
-    connectVoice: true,
-    speakVoice: true,
-    videoVoice: true,
-    screenShareVoice: true,
-    muteVoiceMembers: true,
-    disconnectVoiceMembers: true,
+  const adminPerms: ServerRolePermissions = {
+    ...fullPerms,
     administrator: false,
-    manageServer: true,
-    manageRoles: true,
-    manageAutoMod: true,
-    manageChannels: true,
+  };
+
+  const modPerms: ServerRolePermissions = {
+    ...DEFAULT_ROLE_PERMISSIONS,
+    mentionEveryone: true,
+    prioritySpeaker: true,
+    muteVoiceMembers: true,
+    deafenVoiceMembers: true,
+    disconnectVoiceMembers: true,
+    moveVoiceMembers: true,
     manageMessages: true,
+    pruneMessages: true,
     pinMessages: true,
     sendInLocked: true,
-    assignRoles: true,
+    manageChannelLocks: true,
+    createTempChannels: true,
     kickMembers: true,
     timeoutMembers: true,
-    manageOnboarding: true,
+    manageNicknames: true,
+    viewAuditLogs: true,
     bypassSlowmode: true,
     bypassAutoMod: true,
   };
 
-  const modPerms = {
-    viewChannels: true,
-    sendMessages: true,
-    replyMessages: true,
-    editOwnMessages: true,
-    deleteOwnMessages: true,
-    addReactions: true,
-    attachFiles: true,
-    embedLinks: true,
-    createPolls: true,
-    useSlashCommands: true,
-    mentionEveryone: true,
-    connectVoice: true,
-    speakVoice: true,
-    videoVoice: true,
-    screenShareVoice: true,
-    muteVoiceMembers: true,
-    disconnectVoiceMembers: true,
-    administrator: false,
-    manageServer: false,
-    manageRoles: false,
-    manageAutoMod: false,
-    manageChannels: false,
+  const helperPerms: ServerRolePermissions = {
+    ...DEFAULT_ROLE_PERMISSIONS,
     manageMessages: true,
     pinMessages: true,
     sendInLocked: true,
-    assignRoles: false,
-    kickMembers: true,
-    timeoutMembers: true,
-    manageOnboarding: false,
+    createTempChannels: true,
     bypassSlowmode: true,
-    bypassAutoMod: true,
   };
 
-  const helperPerms = {
-    viewChannels: true,
-    sendMessages: true,
-    replyMessages: true,
-    editOwnMessages: true,
-    deleteOwnMessages: true,
-    addReactions: true,
-    attachFiles: true,
-    embedLinks: true,
-    createPolls: true,
-    useSlashCommands: true,
-    mentionEveryone: false,
-    connectVoice: true,
-    speakVoice: true,
-    videoVoice: true,
-    screenShareVoice: true,
-    muteVoiceMembers: false,
-    disconnectVoiceMembers: false,
-    administrator: false,
-    manageServer: false,
-    manageRoles: false,
-    manageAutoMod: false,
-    manageChannels: false,
-    manageMessages: true,
-    pinMessages: true,
-    sendInLocked: true,
-    assignRoles: false,
-    kickMembers: false,
-    timeoutMembers: false,
-    manageOnboarding: false,
-    bypassSlowmode: true,
-    bypassAutoMod: false,
-  };
-
-  const memberPerms = {
-    viewChannels: true,
-    sendMessages: true,
-    replyMessages: true,
-    editOwnMessages: true,
-    deleteOwnMessages: true,
-    addReactions: true,
-    attachFiles: true,
-    embedLinks: true,
-    createPolls: true,
-    useSlashCommands: true,
-    mentionEveryone: false,
-    connectVoice: true,
-    speakVoice: true,
-    videoVoice: true,
-    screenShareVoice: true,
-    muteVoiceMembers: false,
-    disconnectVoiceMembers: false,
-    administrator: false,
-    manageServer: false,
-    manageRoles: false,
-    manageAutoMod: false,
-    manageChannels: false,
-    manageMessages: false,
-    pinMessages: false,
-    sendInLocked: false,
-    assignRoles: false,
-    kickMembers: false,
-    timeoutMembers: false,
-    manageOnboarding: false,
-    bypassSlowmode: false,
-    bypassAutoMod: false,
+  const memberPerms: ServerRolePermissions = {
+    ...DEFAULT_ROLE_PERMISSIONS,
   };
 
   const defs: Partial<ServerRole>[] = [
@@ -1760,7 +1657,7 @@ export async function updateServerSettings(
   actingUser: UserProfile,
   updated: ServerProfile,
 ): Promise<{ ok: boolean; server?: ServerProfile; error?: string }> {
-  if (!canManageServer(actingUser, updated)) {
+  if (!canManageServer(actingUser, updated) && !canManageServerTheme(actingUser, updated)) {
     return { ok: false, error: 'You do not have permission to edit server settings.' };
   }
 
@@ -2380,8 +2277,8 @@ export async function saveServerCustomEmojis(
   server: ServerProfile,
   emojis: ServerCustomEmoji[],
 ): Promise<{ ok: boolean; customEmojis?: ServerCustomEmoji[]; error?: string }> {
-  if (!isServerOwner(actingUser, server)) {
-    return { ok: false, error: 'Only the server owner can manage custom server emojis.' };
+  if (!isServerOwner(actingUser, server) && !canManageEmojis(actingUser, server)) {
+    return { ok: false, error: 'You do not have permission to manage custom server emojis.' };
   }
   const emojiLimit = getServerBoostPerks(server).emojiLimit;
   if (emojis.length > emojiLimit) {

@@ -58,6 +58,8 @@ export function RolesSettingsTab({
   );
   const [activeSection, setActiveSection] = useState<RoleEditorSection>('display');
   const [memberSearch, setMemberSearch] = useState('');
+  const [permSearch, setPermSearch] = useState('');
+  const [permCategoryFilter, setPermCategoryFilter] = useState<'all' | 'basic' | 'voice' | 'moderation' | 'admin'>('all');
 
   useEffect(() => {
     if (roles.length === 0) {
@@ -886,78 +888,124 @@ export function RolesSettingsTab({
                         </div>
                       </div>
 
+                      <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+                        <div className="relative flex-1">
+                          <Search className="w-3.5 h-3.5 text-white/40 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                          <input
+                            type="text"
+                            value={permSearch}
+                            onChange={(e) => setPermSearch(e.target.value)}
+                            placeholder="Search permissions (e.g. temp channels, soundboard, bots, ban)..."
+                            className="w-full h-9 pl-8 pr-3 rounded-lg discord-glass-input text-xs text-white placeholder:text-white/35 focus:outline-none focus:border-white/45"
+                          />
+                        </div>
+                        <div className="flex flex-wrap items-center gap-1">
+                          {(
+                            [
+                              { id: 'all', label: 'All' },
+                              { id: 'basic', label: 'Chat & Media' },
+                              { id: 'voice', label: 'Voice' },
+                              { id: 'moderation', label: 'Moderation' },
+                              { id: 'admin', label: 'Admin' },
+                            ] as const
+                          ).map((cat) => (
+                            <button
+                              key={cat.id}
+                              type="button"
+                              onClick={() => setPermCategoryFilter(cat.id)}
+                              className={`h-7 px-2.5 rounded-md text-[11px] font-medium border transition-colors cursor-pointer ${
+                                permCategoryFilter === cat.id
+                                  ? 'bg-white/[0.16] border-white/35 text-white'
+                                  : 'bg-black/30 border-white/10 text-white/55 hover:text-white'
+                              }`}
+                            >
+                              {cat.label}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+
                       <div className="space-y-5">
                         {(
                           [
-                            { id: 'basic', title: 'Basic Messaging & Channel Permissions' },
-                            { id: 'voice', title: 'Voice & Streaming Permissions' },
-                            { id: 'moderation', title: 'Moderation & AutoMod Bypass' },
-                            { id: 'admin', title: 'Server & Role Management' },
+                            { id: 'basic', title: 'Basic Messaging, Media & Interactive Permissions' },
+                            { id: 'voice', title: 'Voice, Soundboard & Streaming Permissions' },
+                            { id: 'moderation', title: 'Moderation, Temp Channels & Bypass Permissions' },
+                            { id: 'admin', title: 'Server, Bots, Emojis & Role Management' },
                           ] as const
-                        ).map((group) => {
-                          const groupItems = ROLE_PERMISSION_ITEMS.filter(
-                            (p) => p.category === group.id,
-                          );
-                          return (
-                            <div key={group.id} className="space-y-2">
-                              <p className="text-[11px] font-bold uppercase tracking-wider text-white/50 px-1">
-                                {group.title}
-                              </p>
-                              <div className="space-y-2">
-                                {groupItems.map((perm) => {
-                                  const enabled = Boolean(
-                                    selectedRole.permissions[perm.key],
-                                  );
-                                  const permLocked =
-                                    selectedRoleLocked ||
-                                    (!isOwner &&
-                                      (perm.key === 'administrator' ||
-                                        !actorPerms[perm.key]));
-                                  return (
-                                    <button
-                                      key={perm.key}
-                                      type="button"
-                                      role="switch"
-                                      aria-checked={enabled}
-                                      disabled={permLocked}
-                                      onClick={() => togglePermission(perm.key)}
-                                      className={`w-full px-3.5 py-3 rounded-lg bg-black/30 border border-white/10 flex items-center justify-between gap-4 text-left transition-colors ${
-                                        permLocked
-                                          ? 'opacity-50 cursor-not-allowed'
-                                          : 'hover:bg-black/45 cursor-pointer'
-                                      }`}
-                                    >
-                                      <div className="min-w-0">
-                                        <p className="text-xs font-semibold text-white flex items-center gap-1.5">
-                                          <span>{perm.label}</span>
-                                          {permLocked && !selectedRoleLocked && (
-                                            <Lock className="w-3 h-3 text-white/45 shrink-0" />
-                                          )}
-                                        </p>
-                                        <p className="text-[11px] text-white/50 leading-snug mt-0.5">
-                                          {perm.description}
-                                        </p>
-                                      </div>
-                                      <span
-                                        className={`relative w-10 h-6 rounded-full transition-colors shrink-0 border ${
-                                          enabled
-                                            ? 'bg-white border-white'
-                                            : 'bg-white/10 border-white/15'
+                        )
+                          .filter((group) => permCategoryFilter === 'all' || permCategoryFilter === group.id)
+                          .map((group) => {
+                            const q = permSearch.trim().toLowerCase();
+                            const groupItems = ROLE_PERMISSION_ITEMS.filter(
+                              (p) =>
+                                p.category === group.id &&
+                                (!q ||
+                                  p.label.toLowerCase().includes(q) ||
+                                  p.description.toLowerCase().includes(q) ||
+                                  p.key.toLowerCase().includes(q)),
+                            );
+                            if (groupItems.length === 0) return null;
+                            return (
+                              <div key={group.id} className="space-y-2">
+                                <p className="text-[11px] font-bold uppercase tracking-wider text-white/50 px-1">
+                                  {group.title} ({groupItems.length})
+                                </p>
+                                <div className="space-y-2">
+                                  {groupItems.map((perm) => {
+                                    const enabled = Boolean(
+                                      selectedRole.permissions[perm.key],
+                                    );
+                                    const permLocked =
+                                      selectedRoleLocked ||
+                                      (!isOwner &&
+                                        (perm.key === 'administrator' ||
+                                          !actorPerms[perm.key]));
+                                    return (
+                                      <button
+                                        key={perm.key}
+                                        type="button"
+                                        role="switch"
+                                        aria-checked={enabled}
+                                        disabled={permLocked}
+                                        onClick={() => togglePermission(perm.key)}
+                                        className={`w-full px-3.5 py-3 rounded-lg bg-black/30 border border-white/10 flex items-center justify-between gap-4 text-left transition-colors ${
+                                          permLocked
+                                            ? 'opacity-50 cursor-not-allowed'
+                                            : 'hover:bg-black/45 cursor-pointer'
                                         }`}
                                       >
+                                        <div className="min-w-0">
+                                          <p className="text-xs font-semibold text-white flex items-center gap-1.5">
+                                            <span>{perm.label}</span>
+                                            {permLocked && !selectedRoleLocked && (
+                                              <Lock className="w-3 h-3 text-white/45 shrink-0" />
+                                            )}
+                                          </p>
+                                          <p className="text-[11px] text-white/50 leading-snug mt-0.5">
+                                            {perm.description}
+                                          </p>
+                                        </div>
                                         <span
-                                          className={`block w-4 h-4 mt-0.5 rounded-full shadow transition-transform ${
-                                            enabled ? 'translate-x-5 bg-black' : 'translate-x-1 bg-white/80'
+                                          className={`relative w-10 h-6 rounded-full transition-colors shrink-0 border ${
+                                            enabled
+                                              ? 'bg-white border-white'
+                                              : 'bg-white/10 border-white/15'
                                           }`}
-                                        />
-                                      </span>
-                                    </button>
-                                  );
-                                })}
+                                        >
+                                          <span
+                                            className={`block w-4 h-4 mt-0.5 rounded-full shadow transition-transform ${
+                                              enabled ? 'translate-x-5 bg-black' : 'translate-x-1 bg-white/80'
+                                            }`}
+                                          />
+                                        </span>
+                                      </button>
+                                    );
+                                  })}
+                                </div>
                               </div>
-                            </div>
-                          );
-                        })}
+                            );
+                          })}
                       </div>
                     </div>
                   )}

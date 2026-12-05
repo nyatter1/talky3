@@ -86,6 +86,80 @@ export interface MessagePoll {
   votes?: Record<string, Record<string, boolean>>;
 }
 
+export interface BotEmbedAuthor {
+  name: string;
+  iconUrl?: string;
+  url?: string;
+}
+
+export interface BotEmbedField {
+  name: string;
+  value: string;
+  inline?: boolean;
+}
+
+export interface BotEmbedFooter {
+  text: string;
+  iconUrl?: string;
+}
+
+export interface BotMessageEmbed {
+  title?: string;
+  description?: string;
+  url?: string;
+  color?: string;
+  author?: BotEmbedAuthor;
+  fields?: BotEmbedField[];
+  thumbnail?: string;
+  image?: string;
+  footer?: BotEmbedFooter;
+  timestamp?: number | string | null;
+}
+
+export type BotButtonStyle = 'primary' | 'secondary' | 'success' | 'danger' | 'link';
+
+export interface BotMessageButton {
+  type: 'button';
+  customId: string;
+  label: string;
+  style?: BotButtonStyle;
+  emoji?: string;
+  url?: string;
+  disabled?: boolean;
+}
+
+export interface BotMessageSelectOption {
+  label: string;
+  value: string;
+  description?: string;
+  emoji?: string;
+  default?: boolean;
+}
+
+export interface BotMessageSelect {
+  type: 'select';
+  customId: string;
+  placeholder?: string;
+  minValues?: number;
+  maxValues?: number;
+  disabled?: boolean;
+  options: BotMessageSelectOption[];
+}
+
+export type BotUIElement = BotMessageButton | BotMessageSelect;
+
+export interface BotComponentRow {
+  id?: string;
+  components: BotUIElement[];
+}
+
+export interface MessageSlashCommandMeta {
+  commandName: string;
+  botId: string;
+  botName?: string;
+  options?: Record<string, string>;
+}
+
 export interface ChannelMessage {
   id: string;
   serverId: string;
@@ -101,6 +175,9 @@ export interface ChannelMessage {
   pinnedBy?: string | null;
   replyTo?: MessageReplyRef | null;
   attachments?: MessageAttachment[];
+  embeds?: BotMessageEmbed[];
+  components?: BotComponentRow[];
+  slashCommand?: MessageSlashCommandMeta | null;
   mentions?: MessageMentions;
   poll?: MessagePoll | null;
   duelId?: string | null;
@@ -212,6 +289,196 @@ function normalizeReactions(raw: unknown): Record<string, Record<string, boolean
   return Object.keys(out).length > 0 ? out : undefined;
 }
 
+function normalizeEmbeds(raw: unknown): BotMessageEmbed[] | undefined {
+  if (!raw) return undefined;
+  const rawList = Array.isArray(raw)
+    ? raw
+    : typeof raw === 'object'
+      ? Object.values(raw as Record<string, unknown>)
+      : [];
+  const out: BotMessageEmbed[] = [];
+  for (const entry of rawList) {
+    if (!entry || typeof entry !== 'object') continue;
+    const rec = entry as Partial<BotMessageEmbed>;
+    const rawFields = Array.isArray(rec.fields)
+      ? rec.fields
+      : rec.fields && typeof rec.fields === 'object'
+        ? Object.values(rec.fields as Record<string, unknown>)
+        : [];
+    const fields: BotEmbedField[] = [];
+    for (const f of rawFields) {
+      if (!f || typeof f !== 'object') continue;
+      const fld = f as Partial<BotEmbedField>;
+      const name = typeof fld.name === 'string' ? fld.name.slice(0, 120) : '';
+      const value = typeof fld.value === 'string' ? fld.value.slice(0, 1024) : '';
+      if (!name && !value) continue;
+      fields.push({ name: name || '\u200b', value: value || '\u200b', ...(fld.inline ? { inline: true } : {}) });
+    }
+    const embed: BotMessageEmbed = {};
+    if (typeof rec.title === 'string' && rec.title.trim()) embed.title = rec.title.slice(0, 256);
+    if (typeof rec.description === 'string' && rec.description.trim()) {
+      embed.description = rec.description.slice(0, 4000);
+    }
+    if (typeof rec.url === 'string' && /^https?:\/\//i.test(rec.url.trim())) {
+      embed.url = rec.url.trim();
+    }
+    if (typeof rec.color === 'string' && rec.color.trim()) {
+      embed.color = rec.color.trim().slice(0, 24);
+    }
+    if (rec.author && typeof rec.author === 'object' && typeof rec.author.name === 'string' && rec.author.name.trim()) {
+      embed.author = {
+        name: rec.author.name.trim().slice(0, 120),
+        ...(typeof rec.author.iconUrl === 'string' && rec.author.iconUrl.trim() ? { iconUrl: rec.author.iconUrl.trim() } : {}),
+        ...(typeof rec.author.url === 'string' && /^https?:\/\//i.test(rec.author.url.trim()) ? { url: rec.author.url.trim() } : {}),
+      };
+    }
+    if (fields.length > 0) embed.fields = fields.slice(0, 25);
+    if (typeof rec.thumbnail === 'string' && rec.thumbnail.trim()) {
+      embed.thumbnail = rec.thumbnail.trim();
+    }
+    if (typeof rec.image === 'string' && rec.image.trim()) {
+      embed.image = rec.image.trim();
+    }
+    if (rec.footer && typeof rec.footer === 'object' && typeof rec.footer.text === 'string' && rec.footer.text.trim()) {
+      embed.footer = {
+        text: rec.footer.text.trim().slice(0, 240),
+        ...(typeof rec.footer.iconUrl === 'string' && rec.footer.iconUrl.trim() ? { iconUrl: rec.footer.iconUrl.trim() } : {}),
+      };
+    }
+    if (rec.timestamp !== undefined && rec.timestamp !== null) {
+      embed.timestamp = rec.timestamp;
+    }
+    if (Object.keys(embed).length > 0) {
+      out.push(embed);
+    }
+    if (out.length >= 6) break;
+  }
+  return out.length > 0 ? out : undefined;
+}
+
+function normalizeComponentRows(raw: unknown): BotComponentRow[] | undefined {
+  if (!raw) return undefined;
+  const rawRows = Array.isArray(raw)
+    ? raw
+    : typeof raw === 'object'
+      ? Object.values(raw as Record<string, unknown>)
+      : [];
+  const rows: BotComponentRow[] = [];
+  for (const rowEntry of rawRows) {
+    if (!rowEntry || typeof rowEntry !== 'object') continue;
+    const rec = rowEntry as Partial<BotComponentRow>;
+    const rawItems = Array.isArray(rec.components)
+      ? rec.components
+      : rec.components && typeof rec.components === 'object'
+        ? Object.values(rec.components as Record<string, unknown>)
+        : [];
+    const items: BotUIElement[] = [];
+    for (const el of rawItems) {
+      if (!el || typeof el !== 'object') continue;
+      const item = el as Partial<BotUIElement> & Record<string, unknown>;
+      if (item.type === 'select') {
+        const rawOpts = Array.isArray(item.options)
+          ? item.options
+          : item.options && typeof item.options === 'object'
+            ? Object.values(item.options as Record<string, unknown>)
+            : [];
+        const options: BotMessageSelectOption[] = [];
+        for (const o of rawOpts) {
+          if (!o || typeof o !== 'object') continue;
+          const opt = o as Partial<BotMessageSelectOption>;
+          const label = typeof opt.label === 'string' ? opt.label.trim() : '';
+          const value = typeof opt.value === 'string' ? opt.value.trim() : label;
+          if (!label) continue;
+          options.push({
+            label: label.slice(0, 80),
+            value: value.slice(0, 80),
+            ...(typeof opt.description === 'string' && opt.description.trim()
+              ? { description: opt.description.trim().slice(0, 100) }
+              : {}),
+            ...(typeof opt.emoji === 'string' && opt.emoji.trim()
+              ? { emoji: opt.emoji.trim().slice(0, 12) }
+              : {}),
+            ...(opt.default ? { default: true } : {}),
+          });
+        }
+        if (options.length === 0) continue;
+        items.push({
+          type: 'select',
+          customId:
+            typeof item.customId === 'string' && item.customId.trim()
+              ? item.customId.trim().slice(0, 100)
+              : `select_${rows.length}_${items.length}`,
+          ...(typeof item.placeholder === 'string' && item.placeholder.trim()
+            ? { placeholder: item.placeholder.trim().slice(0, 100) }
+            : {}),
+          ...(typeof item.minValues === 'number' ? { minValues: Math.max(1, item.minValues) } : {}),
+          ...(typeof item.maxValues === 'number' ? { maxValues: Math.max(1, item.maxValues) } : {}),
+          ...(item.disabled ? { disabled: true } : {}),
+          options: options.slice(0, 25),
+        });
+      } else {
+        const label = typeof item.label === 'string' ? item.label.trim() : '';
+        if (!label) continue;
+        const style: BotButtonStyle =
+          item.style === 'primary' ||
+          item.style === 'secondary' ||
+          item.style === 'success' ||
+          item.style === 'danger' ||
+          item.style === 'link'
+            ? item.style
+            : 'secondary';
+        items.push({
+          type: 'button',
+          customId:
+            typeof item.customId === 'string' && item.customId.trim()
+              ? item.customId.trim().slice(0, 100)
+              : `btn_${rows.length}_${items.length}`,
+          label: label.slice(0, 80),
+          style,
+          ...(typeof item.emoji === 'string' && item.emoji.trim()
+            ? { emoji: item.emoji.trim().slice(0, 12) }
+            : {}),
+          ...(typeof item.url === 'string' && /^https?:\/\//i.test(item.url.trim())
+            ? { url: item.url.trim() }
+            : {}),
+          ...(item.disabled ? { disabled: true } : {}),
+        });
+      }
+      if (items.length >= 5) break;
+    }
+    if (items.length > 0) {
+      rows.push({
+        id: typeof rec.id === 'string' && rec.id.trim() ? rec.id : `row_${rows.length}`,
+        components: items,
+      });
+    }
+    if (rows.length >= 5) break;
+  }
+  return rows.length > 0 ? rows : undefined;
+}
+
+function normalizeSlashCommandMeta(raw: unknown): MessageSlashCommandMeta | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const rec = raw as Partial<MessageSlashCommandMeta>;
+  const commandName = typeof rec.commandName === 'string' ? rec.commandName.trim() : '';
+  const botId = typeof rec.botId === 'string' ? rec.botId.trim() : '';
+  if (!commandName || !botId) return null;
+  const options: Record<string, string> = {};
+  if (rec.options && typeof rec.options === 'object') {
+    for (const [k, v] of Object.entries(rec.options)) {
+      if (typeof k === 'string' && k.trim() && v !== undefined && v !== null) {
+        options[k.trim()] = String(v);
+      }
+    }
+  }
+  return {
+    commandName,
+    botId,
+    ...(typeof rec.botName === 'string' && rec.botName.trim() ? { botName: rec.botName.trim() } : {}),
+    ...(Object.keys(options).length > 0 ? { options } : {}),
+  };
+}
+
 export function subscribeToChannelMessages(
   serverId: string,
   channelId: string,
@@ -238,13 +505,25 @@ export function subscribeToChannelMessages(
     for (const [id, entry] of Object.entries(raw)) {
       if (!entry || !entry.authorId) continue;
       const attachments = normalizeAttachments(entry.attachments);
+      const embeds = normalizeEmbeds(entry.embeds);
+      const components = normalizeComponentRows(entry.components);
+      const slashCommand = normalizeSlashCommandMeta(entry.slashCommand);
       const poll = normalizePoll(entry.poll);
       const duelId =
         typeof entry.duelId === 'string' && entry.duelId.trim()
           ? entry.duelId.trim()
           : null;
       const content = typeof entry.content === 'string' ? entry.content : '';
-      if (!content && (!attachments || attachments.length === 0) && !poll && !duelId) continue;
+      if (
+        !content &&
+        (!attachments || attachments.length === 0) &&
+        (!embeds || embeds.length === 0) &&
+        (!components || components.length === 0) &&
+        !poll &&
+        !duelId
+      ) {
+        continue;
+      }
 
       const pushTs = decodePushIdTimestamp(id);
       const rawCreatedAt = Number(entry.createdAt) || 0;
@@ -277,6 +556,9 @@ export function subscribeToChannelMessages(
               }
             : null,
         attachments,
+        embeds,
+        components,
+        slashCommand,
         mentions: normalizeMentions(entry.mentions),
         poll: poll ?? null,
         duelId,
@@ -333,6 +615,9 @@ export async function sendChannelMessage(
   options?: {
     clientMessageId?: string;
     attachments?: MessageAttachment[];
+    embeds?: BotMessageEmbed[];
+    components?: BotComponentRow[];
+    slashCommand?: MessageSlashCommandMeta | null;
     mentions?: MessageMentions;
     poll?: MessagePoll;
     duelId?: string | null;
@@ -340,9 +625,19 @@ export async function sendChannelMessage(
 ): Promise<{ ok: boolean; messageId?: string; error?: string }> {
   const content = rawContent.trim();
   const attachments = options?.attachments?.filter((a) => Boolean(a.url)) ?? [];
+  const embeds = normalizeEmbeds(options?.embeds) ?? [];
+  const components = normalizeComponentRows(options?.components) ?? [];
+  const slashCommand = normalizeSlashCommandMeta(options?.slashCommand);
   const poll = options?.poll;
   const duelId = options?.duelId?.trim() || null;
-  if (!content && attachments.length === 0 && !poll && !duelId) {
+  if (
+    !content &&
+    attachments.length === 0 &&
+    embeds.length === 0 &&
+    components.length === 0 &&
+    !poll &&
+    !duelId
+  ) {
     return { ok: false, error: 'Message cannot be empty.' };
   }
 
@@ -371,6 +666,15 @@ export async function sendChannelMessage(
     }
     if (attachments.length > 0) {
       payload.attachments = attachments;
+    }
+    if (embeds.length > 0) {
+      payload.embeds = embeds;
+    }
+    if (components.length > 0) {
+      payload.components = components;
+    }
+    if (slashCommand) {
+      payload.slashCommand = slashCommand;
     }
     if (poll) {
       payload.poll = {
@@ -410,6 +714,42 @@ export async function sendChannelMessage(
     return { ok: true, messageId: id };
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'Failed to send message.';
+    return { ok: false, error: msg };
+  }
+}
+
+export async function updateChannelMessagePayload(
+  serverId: string,
+  channelId: string,
+  messageId: string,
+  patch: {
+    content?: string;
+    embeds?: BotMessageEmbed[] | null;
+    components?: BotComponentRow[] | null;
+    attachments?: MessageAttachment[] | null;
+  },
+): Promise<{ ok: boolean; error?: string }> {
+  if (!serverId || !channelId || !messageId) {
+    return { ok: false, error: 'Missing message reference.' };
+  }
+  const updates: Record<string, unknown> = { editedAt: Date.now() };
+  if (typeof patch.content === 'string') {
+    updates.content = patch.content.trim();
+  }
+  if (patch.embeds !== undefined) {
+    updates.embeds = patch.embeds ? normalizeEmbeds(patch.embeds) ?? null : null;
+  }
+  if (patch.components !== undefined) {
+    updates.components = patch.components ? normalizeComponentRows(patch.components) ?? null : null;
+  }
+  if (patch.attachments !== undefined) {
+    updates.attachments = patch.attachments ? patch.attachments : null;
+  }
+  try {
+    await dbUpdate(dbRef(`messages/${serverId}/${channelId}/${messageId}`), updates);
+    return { ok: true };
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : 'Failed to update message.';
     return { ok: false, error: msg };
   }
 }

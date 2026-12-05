@@ -6,6 +6,8 @@ import {
   Bot,
   Check,
   Code2,
+  Download,
+  FileText,
   Globe,
   Loader2,
   Play,
@@ -62,6 +64,7 @@ import {
 } from '../lib/botRuntime';
 import { buildCustomReactionKey, parseCustomReactionKey } from '../lib/emojis';
 import type { ServerChannelItem } from '../lib/serverStyles';
+import { downloadBotApiDocumentationPdf } from '../lib/botApiPdf';
 
 interface BotAuthSettingsTabProps {
   user: UserProfile;
@@ -1495,28 +1498,97 @@ export function BotAuthSettingsTab({ user, servers }: BotAuthSettingsTabProps) {
               </select>
             </div>
 
-            <button
-              type="button"
-              onClick={() => setShowDocs((v) => !v)}
-              className="text-xs font-medium text-white/60 hover:text-white cursor-pointer"
-            >
-              {showDocs ? 'Hide Docs' : 'Script Docs'}
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  downloadBotApiDocumentationPdf(editingBot?.displayName);
+                  setStatusMsg('Downloaded Talky v3 Bot API Reference PDF.');
+                }}
+                className="h-8 px-2.5 rounded-lg bg-indigo-500/20 hover:bg-indigo-500/30 border border-indigo-400/35 text-xs font-medium text-indigo-100 inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span>Download API PDF</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowDocs((v) => !v)}
+                className="h-8 px-2.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.11] border border-white/10 text-xs font-medium text-white/75 hover:text-white inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+              >
+                <FileText className="w-3.5 h-3.5" />
+                <span>{showDocs ? 'Hide Docs' : 'Script Docs'}</span>
+              </button>
+            </div>
           </div>
 
           {showDocs && (
-            <div className="rounded-lg bg-black/50 border border-white/10 p-3.5 text-[11px] font-mono text-white/75 grid grid-cols-1 md:grid-cols-2 gap-3">
-              <div className="space-y-1">
-                <div className="text-white font-semibold font-sans text-xs">Commands & Events</div>
-                <div>bot.prefix(&apos;!&apos;)</div>
-                <div>bot.command(&apos;ping&apos;, &#123; description &#125;, async (ctx) =&gt; ...)</div>
-                <div>bot.on(&apos;message&apos; | &apos;reactionAdd&apos; | &apos;memberJoin&apos;, fn)</div>
+            <div className="rounded-xl bg-black/55 border border-white/12 p-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-white/10">
+                <div>
+                  <h4 className="text-xs font-semibold text-white">Talky v3 Bot API Quick Reference</h4>
+                  <p className="text-[11px] text-white/55">
+                    Includes typed slash command boxes, interactive embeds/buttons/menus, temporary private channels, GIFs, images, and storage.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    downloadBotApiDocumentationPdf(editingBot?.displayName);
+                    setStatusMsg('Downloaded Talky v3 Bot API Reference PDF.');
+                  }}
+                  className="h-7 px-2.5 rounded-md bg-white text-black hover:bg-neutral-200 text-[11px] font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Download className="w-3 h-3" />
+                  <span>Full PDF Guide</span>
+                </button>
               </div>
-              <div className="space-y-1">
-                <div className="text-white font-semibold font-sans text-xs">Actions & Storage</div>
-                <div>await ctx.reply(&apos;Hi&apos;) / ctx.sendTo(&apos;general&apos;, &apos;...&apos;)</div>
-                <div>await ctx.addRole(&apos;VIP&apos;) / ctx.react(&apos;👍&apos;)</div>
-                <div>await ctx.db.get(&apos;key&apos;) / ctx.db.set(&apos;key&apos;, val)</div>
+
+              <div className="text-[11px] font-mono text-white/80 grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                <div className="space-y-1 rounded-lg bg-white/[0.03] border border-white/[0.06] p-2.5">
+                  <div className="text-indigo-200 font-semibold font-sans text-xs mb-1">
+                    1. Slash Commands &amp; Field Boxes
+                  </div>
+                  <div>bot.command(&apos;ticket&apos;, &#123; description, options: [...] &#125;, fn)</div>
+                  <div className="text-white/55">
+                    types: string | integer | number | boolean | choice | user | channel | role
+                  </div>
+                  <div>ctx.getString(&apos;reason&apos;) / ctx.getNumber(&apos;mins&apos;)</div>
+                  <div>ctx.getBoolean(&apos;private&apos;) / ctx.getUser(&apos;target&apos;)</div>
+                  <div>ctx.getChannel(&apos;room&apos;) / ctx.getRole(&apos;role&apos;)</div>
+                </div>
+
+                <div className="space-y-1 rounded-lg bg-white/[0.03] border border-white/[0.06] p-2.5">
+                  <div className="text-emerald-200 font-semibold font-sans text-xs mb-1">
+                    2. Interactive UI (Embeds, Buttons &amp; Menus)
+                  </div>
+                  <div>bot.ui.embed(&#123; title, description, color, fields, image &#125;)</div>
+                  <div>bot.ui.button(&#123; id, label, style, emoji, url &#125;)</div>
+                  <div>bot.ui.select(&#123; id, placeholder, options, maxValues &#125;)</div>
+                  <div>bot.button(&apos;btn_id&apos;, fn) / bot.select(&apos;sel_id&apos;, fn)</div>
+                  <div>await ctx.sendUI(&#123; embeds, components &#125;) / ctx.updateMessage(...)</div>
+                </div>
+
+                <div className="space-y-1 rounded-lg bg-white/[0.03] border border-white/[0.06] p-2.5">
+                  <div className="text-amber-200 font-semibold font-sans text-xs mb-1">
+                    3. Temporary &amp; Private Channels
+                  </div>
+                  <div>await ctx.createTempChannel(&#123; name, durationSeconds, allowedUsers, allowedRoles &#125;)</div>
+                  <div>await ctx.createPrivateChannel(&#123; name, allowedUsers, allowedRoles &#125;)</div>
+                  <div>await ctx.extendTempChannel(chId, 600)</div>
+                  <div>await ctx.grantChannelAccess(chId, &#123; users, roles &#125;)</div>
+                  <div>await ctx.revokeChannelAccess(...) / ctx.deleteChannel(chId)</div>
+                </div>
+
+                <div className="space-y-1 rounded-lg bg-white/[0.03] border border-white/[0.06] p-2.5">
+                  <div className="text-sky-200 font-semibold font-sans text-xs mb-1">
+                    4. GIFs, Web Images, Moderation &amp; DB
+                  </div>
+                  <div>await ctx.sendGif(&apos;celebrate&apos;, &apos;Nice!&apos;) / ctx.searchGifs(q)</div>
+                  <div>await ctx.sendWebImage(&apos;cyberpunk city&apos;) / ctx.sendImage(url)</div>
+                  <div>await ctx.bulkDelete(10) / ctx.ban(u) / ctx.timeout(u, 60)</div>
+                  <div>await ctx.giveStars(u, 25) / ctx.giveXp(u, 50)</div>
+                  <div>await ctx.db.get/set/incr/has/keys/push/deletePrefix(...)</div>
+                </div>
               </div>
             </div>
           )}
@@ -1586,7 +1658,7 @@ export function BotAuthSettingsTab({ user, servers }: BotAuthSettingsTabProps) {
                     void handleRunBotTest();
                   }
                 }}
-                placeholder="Test command or reaction (e.g. /ping or +👍)"
+                placeholder="Test command, button, select, or reaction (e.g. /ticket action:create reason:&quot;help&quot;, btn:ticket_claim, +👍)"
                 className="flex-1 min-w-0 h-10 sm:h-9 px-3 rounded-lg discord-glass-input font-mono text-[16px] sm:text-xs text-white focus:outline-none"
               />
               <button

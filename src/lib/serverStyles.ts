@@ -675,23 +675,38 @@ export type ChannelKind = 'text' | 'announcement' | 'media' | 'voice';
 
 export type ChannelPermissionKey =
   | 'viewChannel'
+  | 'readMessageHistory'
   | 'sendMessages'
   | 'replyMessages'
+  | 'editOwnMessages'
+  | 'deleteOwnMessages'
   | 'addReactions'
+  | 'useExternalEmojis'
   | 'attachFiles'
+  | 'sendGifsAndStickers'
+  | 'sendVoiceMessages'
   | 'embedLinks'
+  | 'useRichFormatting'
   | 'createPolls'
   | 'useSlashCommands'
+  | 'useBotComponents'
+  | 'startDuels'
   | 'mentionEveryone'
+  | 'mentionRoles'
   | 'sendInLocked'
   | 'manageMessages'
   | 'pinMessages'
+  | 'manageChannel'
   | 'connectVoice'
   | 'speakVoice'
   | 'videoVoice'
   | 'screenShareVoice'
+  | 'useSoundboard'
+  | 'prioritySpeaker'
   | 'muteVoiceMembers'
-  | 'disconnectVoiceMembers';
+  | 'deafenVoiceMembers'
+  | 'disconnectVoiceMembers'
+  | 'moveVoiceMembers';
 
 export type ChannelPermissionOverwrite = Partial<Record<ChannelPermissionKey, boolean>>;
 
@@ -726,6 +741,12 @@ export interface ServerChannelItem {
   italic?: boolean;
   locked?: boolean;
   isPrivate?: boolean;
+  isTemporary?: boolean;
+  expiresAt?: number | null;
+  tempDurationSeconds?: number | null;
+  createdByBotId?: string | null;
+  createdByUserId?: string | null;
+  tempReason?: string;
   allowedRoleIds?: string[];
   allowedUserIds?: string[];
   deniedRoleIds?: string[];

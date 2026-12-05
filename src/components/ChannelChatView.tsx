@@ -52,8 +52,14 @@ import {
   canUserMentionEveryoneInChannel,
   canUserPinMessagesInChannel,
   canUserReactInChannel,
+  canUserReadHistoryInChannel,
   canUserReplyInChannel,
+  canUserSendGifsInChannel,
   canUserSendInChannel,
+  canUserSendVoiceInChannel,
+  canUserStartDuelsInChannel,
+  canUserUseBotComponentsInChannel,
+  canUserUseRichFormattingInChannel,
   canUserUseSlashInChannel,
   canUserViewChannel,
   checkIsOwner,
@@ -96,6 +102,7 @@ import {
   type MessageAttachment,
   type MessagePoll,
   type MessageReplyRef,
+  type MessageSlashCommandMeta,
   type TypingUserEntry,
 } from '../lib/messages';
 import {
@@ -162,6 +169,7 @@ import {
 } from '../lib/ranks';
 import {
   subscribeToServerBotCommands,
+  type BotCommandOption,
   type ServerBotSlashCommand,
 } from '../lib/botRuntime';
 import type { ContextMenuEntry, ContextMenuState } from './ContextMenu';
@@ -571,6 +579,10 @@ export function ChannelChatView({
   const [commandNotice, setCommandNotice] = useState('');
   const [isScrolledUp, setIsScrolledUp] = useState(false);
   const [botSlashCommands, setBotSlashCommands] = useState<ServerBotSlashCommand[]>([]);
+  const [activeSlashCommand, setActiveSlashCommand] = useState<ServerBotSlashCommand | null>(null);
+  const [slashOptionValues, setSlashOptionValues] = useState<Record<string, string>>({});
+  const sessionOpenedAtRef = useRef<number>(Date.now());
+  const slashFieldInputRefs = useRef<Record<string, HTMLInputElement | HTMLSelectElement | null>>({});
   const [dmPeerReceipt, setDmPeerReceipt] = useState<DmReceiptState>({
     lastDeliveredAt: 0,
     lastReadAt: 0,
@@ -664,10 +676,22 @@ export function ChannelChatView({
   const canUploadMedia = isDm
     ? Boolean(dmContext?.canSend)
     : canUserAttachInChannel(user, server, channel);
+  const canSendGifs = isDm
+    ? Boolean(dmContext?.canSend)
+    : canUserSendGifsInChannel(user, server, channel);
+  const canSendVoice = isDm
+    ? Boolean(dmContext?.canSend)
+    : canUserSendVoiceInChannel(user, server, channel);
   const canStartPoll = isDm
     ? Boolean(dmContext?.canSend)
     : canUserCreatePollsInChannel(user, server, channel);
+  const canStartDuel = isDm
+    ? Boolean(dmContext?.canSend)
+    : canUserStartDuelsInChannel(user, server, channel);
   const canSlash = isDm ? true : canUserUseSlashInChannel(user, server, channel);
+  const canUseBotComponents = isDm ? true : canUserUseBotComponentsInChannel(user, server, channel);
+  const canRichFormat = isDm ? true : canUserUseRichFormattingInChannel(user, server, channel);
+  const canReadHistory = isDm ? true : canUserReadHistoryInChannel(user, server, channel);
   const canPingEveryone = isDm
     ? false
     : canUserMentionEveryoneInChannel(user, server, channel);
@@ -711,13 +735,14 @@ export function ChannelChatView({
   const spamMuteSecLeft = Math.ceil(spamMuteMsLeft / 1000);
   const modTimeoutSecLeft = Math.ceil(modTimeoutMsLeft / 1000);
 
+  const hasTempTimer = Boolean(!isDm && channel.isTemporary && channel.expiresAt);
   useEffect(() => {
-    if (cooldownMsLeft <= 0 && spamMuteMsLeft <= 0 && modTimeoutMsLeft <= 0) return;
+    if (cooldownMsLeft <= 0 && spamMuteMsLeft <= 0 && modTimeoutMsLeft <= 0 && !hasTempTimer) return;
     const id = window.setInterval(() => {
       setNowTick(Date.now());
-    }, 1000);
+    }, hasTempTimer ? 5000 : 1000);
     return () => window.clearInterval(id);
-  }, [cooldownMsLeft > 0, spamMuteMsLeft > 0, modTimeoutMsLeft > 0]);
+  }, [cooldownMsLeft > 0, spamMuteMsLeft > 0, modTimeoutMsLeft > 0, hasTempTimer]);
 
   const memberMap = useMemo(() => {
     const map = new Map<string, UserProfile>();
@@ -885,6 +910,9 @@ export function ChannelChatView({
     setChatImageSearchOpen(false);
     setMobileToolsOpen(false);
     setPollModalOpen(false);
+    setActiveSlashCommand(null);
+    setSlashOptionValues({});
+    sessionOpenedAtRef.current = Date.now();
     discardVoiceNoteRef.current = true;
     if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
       try {
@@ -986,7 +1014,10 @@ export function ChannelChatView({
   }, [typingUsers.length]);
 
   const { visibleMessages, pendingStatusMap } = useMemo(() => {
-    const syncedIds = new Set(messages.map((m) => m.id));
+    const baseMessages = canReadHistory
+      ? messages
+      : messages.filter((m) => m.createdAt >= sessionOpenedAtRef.current);
+    const syncedIds = new Set(baseMessages.map((m) => m.id));
     const statusMap = new Map<string, PendingOutgoingMessage>();
     const activePending = pendingOutgoing.filter(
       (p) =>
@@ -998,13 +1029,13 @@ export function ChannelChatView({
       statusMap.set(p.msg.id, p);
     }
     if (activePending.length === 0) {
-      return { visibleMessages: messages, pendingStatusMap: statusMap };
+      return { visibleMessages: baseMessages, pendingStatusMap: statusMap };
     }
-    const merged = [...messages, ...activePending.map((p) => p.msg)].sort(
+    const merged = [...baseMessages, ...activePending.map((p) => p.msg)].sort(
       compareMessageChronology,
     );
     return { visibleMessages: merged, pendingStatusMap: statusMap };
-  }, [messages, pendingOutgoing, server.id, channel.id]);
+  }, [messages, pendingOutgoing, server.id, channel.id, canReadHistory]);
 
   const lastMessageId = visibleMessages[visibleMessages.length - 1]?.id ?? null;
 
@@ -2326,6 +2357,37 @@ export function ChannelChatView({
     [members, isDm, dmContext?.peer, user, server.id, channel.id],
   );
 
+  const activateBotSlashCommand = useCallback((cmd: ServerBotSlashCommand) => {
+    if (!cmd.options || cmd.options.length === 0) {
+      const fullCmd = `/${cmd.name} `;
+      desiredCursorRef.current = { offset: fullCmd.length, focus: true };
+      setComposerText(fullCmd);
+      setComposerCursor(fullCmd.length);
+      return;
+    }
+    const initialVals: Record<string, string> = {};
+    for (const opt of cmd.options) {
+      if (opt.defaultValue !== undefined) {
+        initialVals[opt.name] = opt.defaultValue;
+      } else if (opt.type === 'choice' && opt.required && opt.choices && opt.choices.length > 0) {
+        const first = opt.choices[0];
+        initialVals[opt.name] = typeof first === 'string' ? first : first.value;
+      }
+    }
+    setActiveSlashCommand(cmd);
+    setSlashOptionValues(initialVals);
+    setComposerText('');
+    setComposerCursor(0);
+    if (composerRef.current) composerRef.current.innerHTML = '';
+    setSendError('');
+    const firstOptName = cmd.options[0]?.name;
+    if (firstOptName) {
+      requestAnimationFrame(() => {
+        slashFieldInputRefs.current[firstOptName]?.focus();
+      });
+    }
+  }, []);
+
   async function dispatchOutgoingMessage(params: {
     targetServerId: string;
     targetChannelId: string;
@@ -2334,6 +2396,7 @@ export function ChannelChatView({
     replyTo: MessageReplyRef | null;
     attachments: MessageAttachment[];
     mentions?: ReturnType<typeof extractMessageMentions>;
+    slashCommand?: MessageSlashCommandMeta | null;
     rawForAutoMod: string;
     targetDmContext?: DmChatContext;
   }) {
@@ -2347,6 +2410,7 @@ export function ChannelChatView({
         clientMessageId: params.messageId,
         attachments: params.attachments,
         mentions: params.mentions,
+        slashCommand: params.slashCommand,
       },
     );
 
@@ -2456,7 +2520,7 @@ export function ChannelChatView({
       return;
     }
     if (lowerCmd === '/duel') {
-      if (!canSpeak) {
+      if (!canSpeak || !canStartDuel) {
         setSendError('You do not have permission to start games in this channel.');
         return;
       }
@@ -2476,13 +2540,39 @@ export function ChannelChatView({
     }
 
     let preparedText = rawTrimmed;
-    const cmdTokens = rawTrimmed.split(/\s+/);
-    const slashKey = cmdTokens[0]?.toLowerCase() ?? '';
-    if (canSlash && slashKey && SLASH_TEXT_COMMANDS[slashKey]) {
-      const rest = rawTrimmed.slice(cmdTokens[0].length).trim();
-      preparedText = rest
-        ? `${rest} ${SLASH_TEXT_COMMANDS[slashKey]}`
-        : SLASH_TEXT_COMMANDS[slashKey];
+    let outgoingSlashMeta: MessageSlashCommandMeta | null = null;
+
+    if (activeSlashCommand) {
+      const cleanedOptions: Record<string, string> = {};
+      for (const opt of activeSlashCommand.options || []) {
+        const val = (slashOptionValues[opt.name] || '').trim();
+        if (opt.required && !val) {
+          setSendError(`Fill in the required "${opt.name}" field for /${activeSlashCommand.name}.`);
+          slashFieldInputRefs.current[opt.name]?.focus();
+          return;
+        }
+        if (val) cleanedOptions[opt.name] = val;
+      }
+      const argTokens = Object.entries(cleanedOptions).map(([k, v]) =>
+        /\s/.test(v) ? `${k}:"${v}"` : `${k}:${v}`,
+      );
+      const extraSuffix = rawTrimmed ? ` ${rawTrimmed}` : '';
+      preparedText = `/${activeSlashCommand.name}${argTokens.length ? ' ' + argTokens.join(' ') : ''}${extraSuffix}`;
+      outgoingSlashMeta = {
+        commandName: activeSlashCommand.name,
+        botId: activeSlashCommand.botId,
+        botName: activeSlashCommand.botName,
+        options: cleanedOptions,
+      };
+    } else {
+      const cmdTokens = rawTrimmed.split(/\s+/);
+      const slashKey = cmdTokens[0]?.toLowerCase() ?? '';
+      if (canSlash && slashKey && SLASH_TEXT_COMMANDS[slashKey]) {
+        const rest = rawTrimmed.slice(cmdTokens[0].length).trim();
+        preparedText = rest
+          ? `${rest} ${SLASH_TEXT_COMMANDS[slashKey]}`
+          : SLASH_TEXT_COMMANDS[slashKey];
+      }
     }
 
     const trimmed = replaceEmojiShortcodes(preparedText, serverCustomEmojis);
@@ -2588,6 +2678,7 @@ export function ChannelChatView({
       replyTo: prevReply,
       attachments: uploadedAttachments.length > 0 ? uploadedAttachments : undefined,
       mentions: resolvedMentions,
+      ...(outgoingSlashMeta ? { slashCommand: outgoingSlashMeta } : {}),
     };
 
     setPendingOutgoing((prev) => [
@@ -2603,6 +2694,8 @@ export function ChannelChatView({
 
     setComposerText('');
     setComposerCursor(0);
+    setActiveSlashCommand(null);
+    setSlashOptionValues({});
     if (composerRef.current) {
       composerRef.current.innerHTML = '';
     }
@@ -2624,12 +2717,30 @@ export function ChannelChatView({
       replyTo: prevReply,
       attachments: uploadedAttachments,
       mentions: resolvedMentions,
+      slashCommand: outgoingSlashMeta,
       rawForAutoMod: trimmed || 'media',
       targetDmContext: isDm ? dmContext : undefined,
     });
   }
 
   function handleComposerKeyDown(e: React.KeyboardEvent<HTMLDivElement>) {
+    if (activeSlashCommand && e.key === 'Escape') {
+      e.preventDefault();
+      setActiveSlashCommand(null);
+      setSlashOptionValues({});
+      return;
+    }
+
+    if (showSlashCommandsMenu && !isDm && e.key === 'Tab') {
+      const needle = composerText.trim().slice(1).toLowerCase();
+      const matched = botSlashCommands.find((c) => !needle || c.name.startsWith(needle));
+      if (matched) {
+        e.preventDefault();
+        activateBotSlashCommand(matched);
+        return;
+      }
+    }
+
     if (activeMentionMatch && mentionAutocompleteResults.length > 0) {
       if (e.key === 'ArrowDown') {
         e.preventDefault();
@@ -2867,6 +2978,7 @@ export function ChannelChatView({
               canDeleteOwn={canDeleteOwn && !pendingEntry}
               canModerate={canModerate && !pendingEntry}
               canPin={canPin && !pendingEntry}
+              canUseBotComponents={canUseBotComponents && !pendingEntry}
               isEditing={isEditingThis}
               editingText={isEditingThis ? editingText : ''}
               savingEdit={isEditingThis ? savingEdit : false}
@@ -2946,6 +3058,7 @@ export function ChannelChatView({
       canDeleteOwn,
       canModerate,
       canPin,
+      canUseBotComponents,
       tappedMsgId,
       reactionPickerMsgId,
       highlightedMsgId,
@@ -2973,6 +3086,7 @@ export function ChannelChatView({
 
   const showSlashCommandsMenu =
     canSpeak &&
+    !activeSlashCommand &&
     (isDeveloper || canStartPoll || canSlash || botSlashCommands.length > 0) &&
     composerText.startsWith('/') &&
     !composerText.includes(' ') &&
@@ -3136,6 +3250,36 @@ export function ChannelChatView({
                   channel.topic.trim() ||
                   `This is the start of the #${channel.name} channel.`}
               </p>
+              {channel.isTemporary && channel.expiresAt && (() => {
+                const remMs = Math.max(0, channel.expiresAt - nowTick);
+                const mins = Math.floor(remMs / 60_000);
+                const hrs = Math.floor(mins / 60);
+                const remMins = mins % 60;
+                const remText =
+                  remMs <= 0
+                    ? 'Expired — deleting soon'
+                    : hrs > 0
+                      ? `${hrs}h ${remMins}m remaining`
+                      : mins > 0
+                        ? `${mins}m remaining`
+                        : `${Math.ceil(remMs / 1000)}s remaining`;
+                return (
+                  <div className="inline-flex flex-wrap items-center gap-2 px-3 py-1.5 rounded-lg bg-amber-500/12 border border-amber-400/25 text-xs text-amber-200">
+                    <Clock className="w-3.5 h-3.5 shrink-0" />
+                    <span className="font-semibold">Temporary Channel</span>
+                    <span className="text-amber-200/80 tabular-nums">• {remText}</span>
+                    {channel.tempReason && (
+                      <span className="text-amber-100/75">• {channel.tempReason}</span>
+                    )}
+                  </div>
+                );
+              })()}
+              {!canReadHistory && (
+                <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-white/[0.05] border border-white/15 text-xs text-white/70">
+                  <EyeOff className="w-3.5 h-3.5 shrink-0" />
+                  <span>Older message history is hidden in this channel by server permissions.</span>
+                </div>
+              )}
             </div>
           )}
 
@@ -3340,19 +3484,27 @@ export function ChannelChatView({
                           type="button"
                           onMouseDown={(e) => {
                             e.preventDefault();
-                            desiredCursorRef.current = {
-                              offset: fullCmd.length + 1,
-                              focus: true,
-                            };
-                            setComposerText(`${fullCmd} `);
-                            setComposerCursor(fullCmd.length + 1);
+                            activateBotSlashCommand(botCmd);
                           }}
                           className="w-full px-3 py-2 flex items-center justify-between gap-3 text-left hover:bg-emerald-500/12 transition-colors cursor-pointer"
                         >
-                          <div className="flex items-center gap-2.5 min-w-0">
+                          <div className="flex items-center gap-2.5 min-w-0 flex-wrap">
                             <span className="px-2 py-0.5 rounded-md bg-emerald-500/20 border border-emerald-400/35 text-xs font-mono font-bold text-emerald-200 shrink-0">
                               {fullCmd}
                             </span>
+                            {botCmd.options && botCmd.options.length > 0 && (
+                              <span className="inline-flex items-center gap-1 flex-wrap">
+                                {botCmd.options.map((opt: BotCommandOption) => (
+                                  <span
+                                    key={opt.name}
+                                    className="px-1.5 py-0.5 rounded bg-white/[0.08] border border-white/15 text-[10px] font-mono text-white/75"
+                                  >
+                                    {opt.name}
+                                    {opt.required ? '*' : ''}
+                                  </span>
+                                ))}
+                              </span>
+                            )}
                             <span className="text-xs text-white/85 truncate">
                               {botCmd.usage ? `${botCmd.usage} — ` : ''}
                               {botCmd.description}
@@ -3536,23 +3688,249 @@ export function ChannelChatView({
                 </div>
               )}
 
+              {/* Discord-style Interactive Slash Command Field Boxes */}
+              {activeSlashCommand && !voiceRecording && (
+                <div className="px-2.5 py-2 bg-emerald-500/[0.06] border-b border-emerald-400/20 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="px-2 py-0.5 rounded-md bg-emerald-500/20 border border-emerald-400/40 text-xs font-mono font-bold text-emerald-200 shrink-0">
+                        /{activeSlashCommand.name}
+                      </span>
+                      <span className="text-[11px] text-white/65 truncate">
+                        {activeSlashCommand.description} · {activeSlashCommand.botName}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveSlashCommand(null);
+                        setSlashOptionValues({});
+                        setSendError('');
+                        requestAnimationFrame(() => composerRef.current?.focus());
+                      }}
+                      title="Cancel command (Esc)"
+                      className="p-1 rounded-md text-white/50 hover:text-white hover:bg-white/[0.1] cursor-pointer"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {(activeSlashCommand.options || []).map((opt, optIdx) => {
+                      const val = slashOptionValues[opt.name] ?? '';
+                      const optsList = activeSlashCommand.options || [];
+                      const handleFieldKeyDown = (
+                        ev: React.KeyboardEvent<HTMLInputElement | HTMLSelectElement>,
+                      ) => {
+                        if (ev.key === 'Escape') {
+                          ev.preventDefault();
+                          setActiveSlashCommand(null);
+                          setSlashOptionValues({});
+                          requestAnimationFrame(() => composerRef.current?.focus());
+                          return;
+                        }
+                        if (ev.key === 'Enter') {
+                          ev.preventDefault();
+                          void handleSend();
+                          return;
+                        }
+                        if (ev.key === 'Tab' && !ev.shiftKey && optIdx < optsList.length - 1) {
+                          ev.preventDefault();
+                          slashFieldInputRefs.current[optsList[optIdx + 1].name]?.focus();
+                        } else if (ev.key === 'Tab' && ev.shiftKey && optIdx > 0) {
+                          ev.preventDefault();
+                          slashFieldInputRefs.current[optsList[optIdx - 1].name]?.focus();
+                        }
+                      };
+
+                      return (
+                        <div
+                          key={opt.name}
+                          title={opt.description || opt.name}
+                          className={`inline-flex items-stretch rounded-lg border overflow-hidden text-xs ${
+                            opt.required && !val.trim()
+                              ? 'border-amber-400/45 bg-black/50'
+                              : 'border-white/20 bg-black/45'
+                          }`}
+                        >
+                          <span className="px-2 py-1 bg-white/[0.08] border-r border-white/10 font-mono text-[11px] font-semibold text-white/80 flex items-center gap-0.5 shrink-0">
+                            {opt.name}
+                            {opt.required && <span className="text-rose-400">*</span>}
+                          </span>
+                          {opt.type === 'choice' && opt.choices && opt.choices.length > 0 ? (
+                            <select
+                              ref={(el) => {
+                                slashFieldInputRefs.current[opt.name] = el;
+                              }}
+                              value={val}
+                              onChange={(e) =>
+                                setSlashOptionValues((prev) => ({
+                                  ...prev,
+                                  [opt.name]: e.target.value,
+                                }))
+                              }
+                              onKeyDown={handleFieldKeyDown}
+                              className="bg-transparent px-2 py-1 text-xs text-white focus:outline-none cursor-pointer max-w-[160px]"
+                            >
+                              {!opt.required && (
+                                <option value="" className="bg-[#111]">
+                                  Select...
+                                </option>
+                              )}
+                              {opt.choices.map((ch) => {
+                                const cLabel = typeof ch === 'string' ? ch : ch.name;
+                                const cVal = typeof ch === 'string' ? ch : ch.value;
+                                return (
+                                  <option key={cVal} value={cVal} className="bg-[#111]">
+                                    {cLabel}
+                                  </option>
+                                );
+                              })}
+                            </select>
+                          ) : opt.type === 'boolean' ? (
+                            <select
+                              ref={(el) => {
+                                slashFieldInputRefs.current[opt.name] = el;
+                              }}
+                              value={val}
+                              onChange={(e) =>
+                                setSlashOptionValues((prev) => ({
+                                  ...prev,
+                                  [opt.name]: e.target.value,
+                                }))
+                              }
+                              onKeyDown={handleFieldKeyDown}
+                              className="bg-transparent px-2 py-1 text-xs text-white focus:outline-none cursor-pointer"
+                            >
+                              <option value="" className="bg-[#111]">
+                                Select...
+                              </option>
+                              <option value="true" className="bg-[#111]">
+                                True
+                              </option>
+                              <option value="false" className="bg-[#111]">
+                                False
+                              </option>
+                            </select>
+                          ) : opt.type === 'user' ? (
+                            <select
+                              ref={(el) => {
+                                slashFieldInputRefs.current[opt.name] = el;
+                              }}
+                              value={val}
+                              onChange={(e) =>
+                                setSlashOptionValues((prev) => ({
+                                  ...prev,
+                                  [opt.name]: e.target.value,
+                                }))
+                              }
+                              onKeyDown={handleFieldKeyDown}
+                              className="bg-transparent px-2 py-1 text-xs text-white focus:outline-none cursor-pointer max-w-[170px]"
+                            >
+                              <option value="" className="bg-[#111]">
+                                Pick user...
+                              </option>
+                              {allMembersList.map((m) => (
+                                <option key={m.id} value={m.id} className="bg-[#111]">
+                                  @{m.username} ({m.displayName})
+                                </option>
+                              ))}
+                            </select>
+                          ) : opt.type === 'channel' ? (
+                            <select
+                              ref={(el) => {
+                                slashFieldInputRefs.current[opt.name] = el;
+                              }}
+                              value={val}
+                              onChange={(e) =>
+                                setSlashOptionValues((prev) => ({
+                                  ...prev,
+                                  [opt.name]: e.target.value,
+                                }))
+                              }
+                              onKeyDown={handleFieldKeyDown}
+                              className="bg-transparent px-2 py-1 text-xs text-white focus:outline-none cursor-pointer max-w-[170px]"
+                            >
+                              <option value="" className="bg-[#111]">
+                                Pick channel...
+                              </option>
+                              {visibleServerChannels.map((c) => (
+                                <option key={c.id} value={c.id} className="bg-[#111]">
+                                  #{c.name}
+                                </option>
+                              ))}
+                            </select>
+                          ) : opt.type === 'role' ? (
+                            <select
+                              ref={(el) => {
+                                slashFieldInputRefs.current[opt.name] = el;
+                              }}
+                              value={val}
+                              onChange={(e) =>
+                                setSlashOptionValues((prev) => ({
+                                  ...prev,
+                                  [opt.name]: e.target.value,
+                                }))
+                              }
+                              onKeyDown={handleFieldKeyDown}
+                              className="bg-transparent px-2 py-1 text-xs text-white focus:outline-none cursor-pointer max-w-[170px]"
+                            >
+                              <option value="" className="bg-[#111]">
+                                Pick role...
+                              </option>
+                              {server.roles.map((r) => (
+                                <option key={r.id} value={r.id} className="bg-[#111]">
+                                  @{r.name}
+                                </option>
+                              ))}
+                            </select>
+                          ) : (
+                            <input
+                              ref={(el) => {
+                                slashFieldInputRefs.current[opt.name] = el;
+                              }}
+                              type={
+                                opt.type === 'number' || opt.type === 'integer'
+                                  ? 'number'
+                                  : 'text'
+                              }
+                              value={val}
+                              onChange={(e) =>
+                                setSlashOptionValues((prev) => ({
+                                  ...prev,
+                                  [opt.name]: e.target.value,
+                                }))
+                              }
+                              onKeyDown={handleFieldKeyDown}
+                              placeholder={opt.placeholder || opt.description || opt.name}
+                              className="bg-transparent px-2 py-1 text-xs text-white placeholder:text-white/35 focus:outline-none min-w-[110px] max-w-[240px]"
+                            />
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
               {/* Expandable Quick Tools Tray (keeps composer clean across desktop & mobile) */}
               {mobileToolsOpen && !voiceRecording && (
                 <div className="px-2.5 py-2 bg-white/[0.025] border-b border-white/[0.06] flex flex-wrap items-center gap-1.5">
                   {canUploadMedia && (
+                    <button
+                      type="button"
+                      disabled={sending || voiceSending}
+                      onClick={() => {
+                        setMobileToolsOpen(false);
+                        fileInputRef.current?.click();
+                      }}
+                      className="h-8 px-2.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] text-xs font-medium text-white/80 hover:text-white inline-flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-40"
+                    >
+                      <ImagePlus className="w-3.5 h-3.5" />
+                      <span>Upload</span>
+                    </button>
+                  )}
+                  {canSendGifs && (
                     <>
-                      <button
-                        type="button"
-                        disabled={sending || voiceSending}
-                        onClick={() => {
-                          setMobileToolsOpen(false);
-                          fileInputRef.current?.click();
-                        }}
-                        className="h-8 px-2.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] text-xs font-medium text-white/80 hover:text-white inline-flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-40"
-                      >
-                        <ImagePlus className="w-3.5 h-3.5" />
-                        <span>Upload</span>
-                      </button>
                       <button
                         type="button"
                         disabled={sending || voiceSending}
@@ -3566,18 +3944,6 @@ export function ChannelChatView({
                       >
                         <Globe className="w-3.5 h-3.5" />
                         <span>Images</span>
-                      </button>
-                      <button
-                        type="button"
-                        disabled={sending || voiceSending}
-                        onClick={() => {
-                          setMobileToolsOpen(false);
-                          void startVoiceNoteRecording();
-                        }}
-                        className="sm:hidden h-8 px-2.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] text-xs font-medium text-white/80 hover:text-white inline-flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-40"
-                      >
-                        <Mic className="w-3.5 h-3.5" />
-                        <span>Voice</span>
                       </button>
                       <button
                         type="button"
@@ -3599,6 +3965,20 @@ export function ChannelChatView({
                       </button>
                     </>
                   )}
+                  {canSendVoice && (
+                    <button
+                      type="button"
+                      disabled={sending || voiceSending}
+                      onClick={() => {
+                        setMobileToolsOpen(false);
+                        void startVoiceNoteRecording();
+                      }}
+                      className="sm:hidden h-8 px-2.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] text-xs font-medium text-white/80 hover:text-white inline-flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-40"
+                    >
+                      <Mic className="w-3.5 h-3.5" />
+                      <span>Voice</span>
+                    </button>
+                  )}
                   {canStartPoll && (
                     <button
                       type="button"
@@ -3615,33 +3995,37 @@ export function ChannelChatView({
                       <span>Poll</span>
                     </button>
                   )}
-                  <button
-                    type="button"
-                    disabled={sending || voiceSending}
-                    onClick={() => {
-                      setMobileToolsOpen(false);
-                      setComposerEmojiOpen(false);
-                      setComposerGifOpen(false);
-                      setDuelModalOpen(true);
-                    }}
-                    className="h-8 px-2.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] text-xs font-medium text-white/80 hover:text-white inline-flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-40"
-                  >
-                    <Swords className="w-3.5 h-3.5" />
-                    <span>1v1 Game</span>
-                  </button>
-                  <button
-                    type="button"
-                    onMouseDown={(e) => e.preventDefault()}
-                    onClick={() => setFormattingBarOpen((v) => !v)}
-                    className={`h-8 px-2.5 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
-                      formattingBarOpen
-                        ? 'bg-white text-black font-semibold'
-                        : 'bg-white/[0.06] hover:bg-white/[0.12] text-white/80 hover:text-white'
-                    }`}
-                  >
-                    <Type className="w-3.5 h-3.5" />
-                    <span>Format</span>
-                  </button>
+                  {canStartDuel && (
+                    <button
+                      type="button"
+                      disabled={sending || voiceSending}
+                      onClick={() => {
+                        setMobileToolsOpen(false);
+                        setComposerEmojiOpen(false);
+                        setComposerGifOpen(false);
+                        setDuelModalOpen(true);
+                      }}
+                      className="h-8 px-2.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] text-xs font-medium text-white/80 hover:text-white inline-flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-40"
+                    >
+                      <Swords className="w-3.5 h-3.5" />
+                      <span>1v1 Game</span>
+                    </button>
+                  )}
+                  {canRichFormat && (
+                    <button
+                      type="button"
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => setFormattingBarOpen((v) => !v)}
+                      className={`h-8 px-2.5 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
+                        formattingBarOpen
+                          ? 'bg-white text-black font-semibold'
+                          : 'bg-white/[0.06] hover:bg-white/[0.12] text-white/80 hover:text-white'
+                      }`}
+                    >
+                      <Type className="w-3.5 h-3.5" />
+                      <span>Format</span>
+                    </button>
+                  )}
                 </div>
               )}
 
@@ -3879,40 +4263,40 @@ export function ChannelChatView({
                       className="w-full min-h-[40px] md:min-h-[32px] py-2.5 md:py-1.5 px-1 text-[16px] md:text-[14.5px] leading-[1.35] text-white focus:outline-none max-h-[160px] overflow-y-auto no-scrollbar whitespace-pre-wrap break-words select-text"
                     />
                   </div>
-                  {canUploadMedia && (
-                    <>
-                      <Tooltip content="Record Voice Note" side="top">
-                        <button
-                          type="button"
-                          disabled={sending || voiceSending}
-                          onClick={() => void startVoiceNoteRecording()}
-                          aria-label="Record voice note"
-                          className="hidden sm:flex w-8 h-8 rounded-lg items-center justify-center text-white/65 hover:text-white hover:bg-white/[0.1] disabled:opacity-35 transition-colors shrink-0 cursor-pointer"
-                        >
-                          <Mic className="w-[18px] h-[18px]" />
-                        </button>
-                      </Tooltip>
-                      <Tooltip content="Send a GIF (KLIPY)" side="top">
-                        <button
-                          type="button"
-                          data-composer-gif="true"
-                          disabled={sending || voiceSending}
-                          onClick={() => {
-                            setComposerEmojiOpen(false);
-                            setReactionPickerMsgId(null);
-                            setComposerGifOpen((v) => !v);
-                          }}
-                          aria-label="Open KLIPY GIF picker"
-                          className={`hidden sm:flex h-8 px-1.5 rounded-lg items-center justify-center text-[11px] font-extrabold tracking-tight transition-colors shrink-0 cursor-pointer disabled:opacity-35 ${
-                            composerGifOpen
-                              ? 'text-white bg-white/[0.15]'
-                              : 'text-white/65 hover:text-white hover:bg-white/[0.1]'
-                          }`}
-                        >
-                          GIF
-                        </button>
-                      </Tooltip>
-                    </>
+                  {canSendVoice && (
+                    <Tooltip content="Record Voice Note" side="top">
+                      <button
+                        type="button"
+                        disabled={sending || voiceSending}
+                        onClick={() => void startVoiceNoteRecording()}
+                        aria-label="Record voice note"
+                        className="hidden sm:flex w-8 h-8 rounded-lg items-center justify-center text-white/65 hover:text-white hover:bg-white/[0.1] disabled:opacity-35 transition-colors shrink-0 cursor-pointer"
+                      >
+                        <Mic className="w-[18px] h-[18px]" />
+                      </button>
+                    </Tooltip>
+                  )}
+                  {canSendGifs && (
+                    <Tooltip content="Send a GIF (KLIPY)" side="top">
+                      <button
+                        type="button"
+                        data-composer-gif="true"
+                        disabled={sending || voiceSending}
+                        onClick={() => {
+                          setComposerEmojiOpen(false);
+                          setReactionPickerMsgId(null);
+                          setComposerGifOpen((v) => !v);
+                        }}
+                        aria-label="Open KLIPY GIF picker"
+                        className={`hidden sm:flex h-8 px-1.5 rounded-lg items-center justify-center text-[11px] font-extrabold tracking-tight transition-colors shrink-0 cursor-pointer disabled:opacity-35 ${
+                          composerGifOpen
+                            ? 'text-white bg-white/[0.15]'
+                            : 'text-white/65 hover:text-white hover:bg-white/[0.1]'
+                        }`}
+                      >
+                        GIF
+                      </button>
+                    </Tooltip>
                   )}
                   <Tooltip content="Emoji Board (::)" side="top">
                     <button
@@ -3938,7 +4322,9 @@ export function ChannelChatView({
                     content={
                       sending && pendingAttachments.length > 0
                         ? 'Uploading media...'
-                        : 'Send Message'
+                        : activeSlashCommand
+                          ? `Run /${activeSlashCommand.name}`
+                          : 'Send Message'
                     }
                     side="top"
                   >
@@ -3949,7 +4335,7 @@ export function ChannelChatView({
                       disabled={
                         (sending && pendingAttachments.length > 0) ||
                         voiceSending ||
-                        (!composerText.trim() && pendingAttachments.length === 0) ||
+                        (!activeSlashCommand && !composerText.trim() && pendingAttachments.length === 0) ||
                         cooldownSecLeft > 0 ||
                         spamMuteSecLeft > 0 ||
                         modTimeoutSecLeft > 0

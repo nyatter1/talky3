@@ -19,13 +19,26 @@ import {
   type ServerProfile,
 } from './servers';
 import {
+  DEFAULT_ROLE_PERMISSIONS,
   checkIsOwner,
   createDefaultRole,
+  isTempChannelExpired,
   type ServerRole,
 } from './roles';
-import { type ServerChannelItem, type ServerDividerItem } from './serverStyles';
+import {
+  type ChannelPermissionOverwrite,
+  type ServerChannelItem,
+  type ServerDividerItem,
+} from './serverStyles';
 import {
   sendChannelMessage,
+  updateChannelMessagePayload,
+  type BotComponentRow,
+  type BotEmbedFooter,
+  type BotMessageButton,
+  type BotMessageEmbed,
+  type BotMessageSelect,
+  type BotMessageSelectOption,
   type ChannelMessage,
   type MessageAttachment,
   type MessageMentions,
@@ -37,12 +50,41 @@ import {
   openOrCreateDmThread,
   recordDmMessageActivity,
 } from './social';
-import { searchGifs } from './mediaSearch';
+import {
+  searchGifs,
+  searchWebImages,
+  type GifSearchItem,
+  type WebImageSearchResult,
+} from './mediaSearch';
 import {
   buildCustomReactionKey,
   getCustomEmojiByShortcode,
   parseCustomReactionKey,
 } from './emojis';
+import { awardUserXp } from './xp';
+import { DEFAULT_STARTING_STARS } from './storage';
+
+export type BotCommandOptionType =
+  | 'string'
+  | 'number'
+  | 'integer'
+  | 'boolean'
+  | 'choice'
+  | 'user'
+  | 'channel'
+  | 'role';
+
+export type BotCommandOptionChoice = string | { name: string; value: string };
+
+export interface BotCommandOption {
+  name: string;
+  description?: string;
+  type?: BotCommandOptionType;
+  required?: boolean;
+  choices?: BotCommandOptionChoice[];
+  placeholder?: string;
+  defaultValue?: string;
+}
 
 export interface BotReactionRoleRule {
   id: string;
@@ -66,6 +108,7 @@ export interface BotCommandMeta {
   description: string;
   usage?: string;
   aliases?: string[];
+  options?: BotCommandOption[];
 }
 
 export interface BotScriptRecord {
@@ -99,6 +142,7 @@ export interface ServerBotSlashCommand {
   name: string;
   description: string;
   usage?: string;
+  options?: BotCommandOption[];
 }
 
 export type BotEventName =
@@ -111,6 +155,12 @@ export type BotEventName =
   | 'memberJoin'
   | 'memberLeave'
   | 'command'
+  | 'buttonClick'
+  | 'selectMenu'
+  | 'interaction'
+  | 'channelCreate'
+  | 'channelDelete'
+  | 'channelExpire'
   | 'error';
 
 export interface BotMessageSendOptions {
@@ -120,7 +170,47 @@ export interface BotMessageSendOptions {
   attachments?: MessageAttachment[];
   mentions?: MessageMentions;
   poll?: MessagePoll;
+  embeds?: BotMessageEmbed[];
+  components?: BotComponentRow[];
   pin?: boolean;
+}
+
+export type BotSelectOption = BotMessageSelectOption;
+
+export interface BotUiEmbedInput extends Omit<BotMessageEmbed, 'footer'> {
+  imageUrl?: string;
+  thumbnailUrl?: string;
+  footer?: string | BotEmbedFooter;
+}
+
+export interface BotUiButtonInput extends Partial<BotMessageButton> {
+  id?: string;
+}
+
+export interface BotUiSelectInput extends Partial<BotMessageSelect> {
+  id?: string;
+}
+
+export interface BotUiBuilders {
+  embed: (input?: BotUiEmbedInput) => BotMessageEmbed;
+  button: (
+    idOrInput: string | BotUiButtonInput,
+    label?: string,
+    style?: BotMessageButton['style'],
+    extra?: Partial<BotMessageButton>,
+  ) => BotMessageButton;
+  select: (
+    idOrInput: string | BotUiSelectInput,
+    placeholderOrOptions?: string | BotSelectOption[],
+    maybeOptions?: BotSelectOption[],
+  ) => BotMessageSelect;
+  option: (
+    label: string,
+    value?: string,
+    extra?: { description?: string; emoji?: string; default?: boolean },
+  ) => BotSelectOption;
+  row: (...items: Array<BotMessageButton | BotMessageSelect>) => BotComponentRow;
+  actionRow: (...items: Array<BotMessageButton | BotMessageSelect>) => BotComponentRow;
 }
 
 export interface BotContextDb {
@@ -128,7 +218,49 @@ export interface BotContextDb {
   set: (key: string, value: unknown) => Promise<void>;
   incr: (key: string, delta?: number) => Promise<number>;
   delete: (key: string) => Promise<void>;
+  has: (key: string) => Promise<boolean>;
+  keys: (prefix?: string) => Promise<string[]>;
+  push: <T = unknown>(key: string, item: T, maxItems?: number) => Promise<T[]>;
+  add: <T = unknown>(key: string, item: T, maxItems?: number) => Promise<T[]>;
+  deletePrefix: (prefix: string) => Promise<number>;
   all: () => Promise<Record<string, unknown>>;
+}
+
+export interface BotTempChannelInput {
+  name: string;
+  duration?: number | string;
+  ttlSeconds?: number;
+  tempSeconds?: number;
+  expiresIn?: number | string;
+  expiresAt?: number;
+  kind?: 'text' | 'voice' | 'announcement' | 'media';
+  topic?: string;
+  welcomeMessage?: string;
+  private?: boolean;
+  isPrivate?: boolean;
+  includeInvokingUser?: boolean;
+  allowedUsers?: Array<string | UserProfile>;
+  allowedRoles?: Array<string | ServerRole>;
+  deniedRoles?: Array<string | ServerRole>;
+  roleOverwrites?: Record<string, ChannelPermissionOverwrite>;
+  userOverwrites?: Record<string, ChannelPermissionOverwrite>;
+  reason?: string;
+  badgeText?: string;
+  badgeColor?: string;
+  afterSection?: string;
+  slowmodeSeconds?: number;
+  locked?: boolean;
+  initialMessage?: string | BotMessageSendOptions;
+}
+
+export interface BotChannelAccessInput {
+  private?: boolean;
+  isPrivate?: boolean;
+  allowedUsers?: Array<string | UserProfile>;
+  allowedRoles?: Array<string | ServerRole>;
+  deniedRoles?: Array<string | ServerRole>;
+  roleOverwrites?: Record<string, ChannelPermissionOverwrite>;
+  userOverwrites?: Record<string, ChannelPermissionOverwrite>;
 }
 
 export interface BotContext {
@@ -146,6 +278,13 @@ export interface BotContext {
   prefix: string;
   args: string[];
   rawArgs: string;
+  options: Record<string, string>;
+  fields: Record<string, string>;
+  customId: string | null;
+  interactionType: 'button' | 'select' | null;
+  values: string[];
+  value: string | null;
+  ui: BotUiBuilders;
   mentions: {
     everyone: boolean;
     userIds: string[];
@@ -155,29 +294,67 @@ export interface BotContext {
   isBot: boolean;
   isOwner: boolean;
   db: BotContextDb;
+  getOption: (name: string, fallback?: string) => string;
+  getString: (name: string, fallback?: string) => string;
+  getNumber: (name: string, fallback?: number) => number | null;
+  getBoolean: (name: string, fallback?: boolean) => boolean;
+  getUser: (name?: string) => Promise<UserProfile | null>;
+  getChannel: (name?: string) => ServerChannelItem | null;
+  getRole: (name?: string) => ServerRole | null;
   reply: (textOrOpts: string | BotMessageSendOptions) => Promise<{ ok: boolean; messageId?: string; error?: string }>;
   send: (textOrOpts: string | BotMessageSendOptions) => Promise<{ ok: boolean; messageId?: string; error?: string }>;
   sendTo: (
     channelIdOrName: string,
     textOrOpts: string | BotMessageSendOptions,
   ) => Promise<{ ok: boolean; messageId?: string; error?: string }>;
+  sendEmbed: (
+    embed: BotMessageEmbed | BotMessageEmbed[],
+    contentOrOpts?: string | (Omit<BotMessageSendOptions, 'embeds'> & { channel?: string }),
+    maybeOpts?: Omit<BotMessageSendOptions, 'embeds'> & { channel?: string },
+  ) => Promise<{ ok: boolean; messageId?: string; error?: string }>;
+  sendUI: (
+    opts: BotMessageSendOptions & { channel?: string },
+  ) => Promise<{ ok: boolean; messageId?: string; error?: string }>;
+  replyUI: (
+    opts: BotMessageSendOptions,
+  ) => Promise<{ ok: boolean; messageId?: string; error?: string }>;
+  updateMessage: (
+    patch: string | Partial<Pick<ChannelMessage, 'content' | 'embeds' | 'components' | 'attachments'>>,
+    messageId?: string,
+    channelIdOrName?: string,
+  ) => Promise<{ ok: boolean; error?: string }>;
+  deferUpdate: () => Promise<{ ok: boolean }>;
   sendPoll: (
     question: string,
     options: Array<string | { text: string; emoji?: string }>,
     opts?: { allowMultiple?: boolean; durationHours?: number; content?: string; pin?: boolean; channel?: string },
   ) => Promise<{ ok: boolean; messageId?: string; error?: string }>;
+  searchGifs: (query?: string, limit?: number) => Promise<GifSearchItem[]>;
   sendGif: (
     query?: string,
     caption?: string,
-    opts?: { channel?: string; reply?: boolean },
+    opts?: { channel?: string; reply?: boolean; embeds?: BotMessageEmbed[]; components?: BotComponentRow[] },
   ) => Promise<{ ok: boolean; messageId?: string; gifUrl?: string; error?: string }>;
-  sendImage: (
-    imageUrl: string,
+  searchImages: (query: string, limit?: number) => Promise<WebImageSearchResult[]>;
+  sendWebImage: (
+    query: string,
     caption?: string,
-    opts?: { channel?: string; reply?: boolean },
+    opts?: { channel?: string; reply?: boolean; embeds?: BotMessageEmbed[]; components?: BotComponentRow[] },
+  ) => Promise<{ ok: boolean; messageId?: string; imageUrl?: string; error?: string }>;
+  sendImage: (
+    imageUrl: string | string[],
+    caption?: string,
+    opts?: { channel?: string; reply?: boolean; embeds?: BotMessageEmbed[]; components?: BotComponentRow[] },
+  ) => Promise<{ ok: boolean; messageId?: string; error?: string }>;
+  sendImages: (
+    imageUrls: string[],
+    caption?: string,
+    opts?: { channel?: string; reply?: boolean; embeds?: BotMessageEmbed[]; components?: BotComponentRow[] },
   ) => Promise<{ ok: boolean; messageId?: string; error?: string }>;
   edit: (newContent: string, messageId?: string, channelIdOrName?: string) => Promise<{ ok: boolean; error?: string }>;
   delete: (messageId?: string, channelIdOrName?: string) => Promise<{ ok: boolean; error?: string }>;
+  bulkDelete: (count?: number, channelIdOrName?: string) => Promise<{ ok: boolean; deleted: number; error?: string }>;
+  fetchMessages: (limit?: number, channelIdOrName?: string) => Promise<ChannelMessage[]>;
   pin: (messageId?: string, channelIdOrName?: string) => Promise<{ ok: boolean; pinned?: boolean; error?: string }>;
   react: (emoji: string, messageId?: string, channelIdOrName?: string) => Promise<{ ok: boolean; error?: string }>;
   unreact: (emoji: string, messageId?: string, channelIdOrName?: string) => Promise<{ ok: boolean; error?: string }>;
@@ -192,17 +369,73 @@ export interface BotContext {
   getMemberRoles: (targetUser?: string | UserProfile) => Promise<ServerRole[]>;
   createRole: (input: Partial<ServerRole> & { name: string; color?: string }) => Promise<{ ok: boolean; role?: ServerRole; error?: string }>;
   kick: (targetUser?: string | UserProfile) => Promise<{ ok: boolean; error?: string }>;
+  ban: (targetUser?: string | UserProfile, reason?: string) => Promise<{ ok: boolean; error?: string }>;
+  unban: (userIdOrUsername: string) => Promise<{ ok: boolean; error?: string }>;
   timeout: (seconds: number, targetUser?: string | UserProfile) => Promise<{ ok: boolean; error?: string }>;
+  setNickname: (nickname: string, targetUser?: string | UserProfile) => Promise<{ ok: boolean; error?: string }>;
+  giveStars: (amount: number, targetUser?: string | UserProfile, reason?: string) => Promise<{ ok: boolean; balance?: number; error?: string }>;
+  giveXp: (amount: number, targetUser?: string | UserProfile) => Promise<{ ok: boolean; xp?: number; error?: string }>;
   createChannel: (
-    nameOrOpts: string | (Partial<ServerChannelItem> & { name: string }),
+    nameOrOpts: string | (Partial<ServerChannelItem> & { name: string } & BotTempChannelInput),
   ) => Promise<{ ok: boolean; channel?: ServerChannelItem; error?: string }>;
-  deleteChannel: (channelIdOrName: string) => Promise<{ ok: boolean; error?: string }>;
+  createTempChannel: (
+    opts: BotTempChannelInput | string,
+    durationOrSec?: number | string,
+  ) => Promise<{ ok: boolean; channel?: ServerChannelItem; error?: string }>;
+  createPrivateChannel: (
+    opts: BotTempChannelInput,
+  ) => Promise<{ ok: boolean; channel?: ServerChannelItem; error?: string }>;
+  extendTempChannel: (
+    durationOrSec: number | string,
+    channelIdOrName?: string,
+  ) => Promise<{ ok: boolean; expiresAt?: number; error?: string }>;
+  setChannelAccess: (
+    channelIdOrName: string | BotChannelAccessInput,
+    access?: BotChannelAccessInput,
+  ) => Promise<{ ok: boolean; channel?: ServerChannelItem; error?: string }>;
+  grantChannelAccess: (
+    targets: {
+      users?: Array<string | UserProfile>;
+      roles?: Array<string | ServerRole>;
+      permissions?: ChannelPermissionOverwrite;
+    },
+    channelIdOrName?: string,
+  ) => Promise<{ ok: boolean; channel?: ServerChannelItem; error?: string }>;
+  revokeChannelAccess: (
+    targets: {
+      users?: Array<string | UserProfile>;
+      roles?: Array<string | ServerRole>;
+    },
+    channelIdOrName?: string,
+  ) => Promise<{ ok: boolean; channel?: ServerChannelItem; error?: string }>;
+  renameChannel: (
+    newName: string,
+    channelIdOrName?: string,
+  ) => Promise<{ ok: boolean; channel?: ServerChannelItem; error?: string }>;
+  setChannelTopic: (
+    topic: string,
+    channelIdOrName?: string,
+  ) => Promise<{ ok: boolean; channel?: ServerChannelItem; error?: string }>;
+  deleteChannel: (channelIdOrName?: string) => Promise<{ ok: boolean; error?: string }>;
   createDivider: (
     label: string,
     opts?: Partial<ServerDividerItem>,
   ) => Promise<{ ok: boolean; divider?: ServerDividerItem; error?: string }>;
   setSlowmode: (seconds: number, channelIdOrName?: string) => Promise<{ ok: boolean; error?: string }>;
   lockChannel: (locked: boolean, channelIdOrName?: string) => Promise<{ ok: boolean; error?: string }>;
+  awaitMessage: (opts?: {
+    userId?: string;
+    channelIdOrName?: string;
+    timeoutMs?: number;
+    filter?: (msg: ChannelMessage) => boolean;
+  }) => Promise<ChannelMessage | null>;
+  awaitReaction: (opts?: {
+    messageId?: string;
+    channelIdOrName?: string;
+    userId?: string;
+    emojis?: string[];
+    timeoutMs?: number;
+  }) => Promise<{ emoji: string; userId: string } | null>;
   findChannel: (idOrName: string) => ServerChannelItem | null;
   findRole: (idOrName: string) => ServerRole | null;
   findMember: (query: string) => Promise<UserProfile | null>;
@@ -223,7 +456,13 @@ interface RegisteredCommand {
   description: string;
   usage?: string;
   aliases: string[];
+  options?: BotCommandOption[];
   handler: CommandHandlerFn;
+}
+
+interface RegisteredComponentHandler {
+  pattern: string;
+  handler: EventHandlerFn;
 }
 
 interface RegisteredTimer {
@@ -236,6 +475,8 @@ export interface CompiledBotProgram {
   commands: Map<string, RegisteredCommand>;
   commandList: BotCommandMeta[];
   events: Map<BotEventName, EventHandlerFn[]>;
+  buttonHandlers: RegisteredComponentHandler[];
+  selectHandlers: RegisteredComponentHandler[];
   timers: RegisteredTimer[];
   compileError: string | null;
 }
@@ -250,12 +491,262 @@ export interface BotCodeTemplate {
 
 export const BOT_CODE_TEMPLATES: BotCodeTemplate[] = [
   {
+    id: 'ticket-pro',
+    name: 'Support Tickets Pro (Temp Private + UI)',
+    badge: 'New API',
+    description: 'Discord-style /ticket fields, private auto-expiring channels for you + roles/users, interactive buttons & dropdowns.',
+    code: `// Support Tickets Pro — Showcases Talky v3 Bot API:
+// • Slash command field boxes (/ticket [action] [reason] [duration] [user])
+// • Private auto-expiring temporary channels (user + Developer/Staff + extra user)
+// • Interactive chat Embeds, Buttons, & Select Menus
+bot.prefix('!');
+
+bot.command('ticket', {
+  description: 'Open or manage a private temporary support ticket channel',
+  options: [
+    { name: 'action', type: 'choice', required: true, choices: ['create', 'add', 'rename', 'close'], description: 'Ticket action' },
+    { name: 'reason', type: 'string', required: false, description: 'What do you need a ticket for?', placeholder: 'Describe your issue...' },
+    { name: 'duration', type: 'choice', required: false, choices: ['15m', '1h', '6h', '24h'], description: 'Auto-delete timer (default 1h)' },
+    { name: 'user', type: 'user', required: false, description: 'Optional extra member to grant access' },
+  ],
+}, async (ctx) => {
+  const action = (ctx.getString('action', 'create') || 'create').toLowerCase();
+  const reason = ctx.getString('reason', 'General support request');
+  const duration = ctx.getString('duration', '1h') || '1h';
+  const extraUser = await ctx.getUser('user');
+
+  if (action === 'close') {
+    if (!ctx.channel?.isTemporary && !ctx.channel?.name?.startsWith('ticket-')) {
+      return ctx.reply('Run \`/ticket close\` inside an active ticket channel.');
+    }
+    await ctx.sendUI({
+      embeds: [bot.ui.embed({
+        title: 'Closing Ticket...',
+        description: \`Ticket closed by **\${ctx.user?.displayName || 'Staff'}**. Removing channel in 3s.\`,
+        color: '#ef4444',
+      })],
+    });
+    await ctx.sleep(3000);
+    await ctx.deleteChannel(ctx.channel.id);
+    return;
+  }
+
+  if (action === 'add') {
+    if (!extraUser) return ctx.reply('Pick a user in the \`user\` field to add them.');
+    await ctx.grantChannelAccess({ users: [extraUser] });
+    return ctx.reply(\`✅ Granted **\${extraUser.displayName}** private access to #\${ctx.channel?.name}.\`);
+  }
+
+  if (action === 'rename') {
+    const clean = reason.toLowerCase().replace(/[^a-z0-9-]+/g, '-').slice(0, 28) || 'renamed';
+    await ctx.renameChannel(\`ticket-\${clean}\`);
+    return ctx.reply(\`✏️ Renamed channel to **#ticket-\${clean}**\`);
+  }
+
+  // Create private temporary ticket channel accessible ONLY to creator (+ extraUser) & Developer/Admin/Support roles
+  const ticketNum = await ctx.db.incr('ticket_counter', 1);
+  const slug = (ctx.user?.username || 'user').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 12) || 'member';
+  const allowedUsers = [ctx.user, extraUser].filter(Boolean);
+  const staffRoles = ['Developer', 'Head Admin', 'Admin', 'Moderator', 'Support'].filter((r) => ctx.findRole(r));
+
+  const res = await ctx.createTempChannel({
+    name: \`ticket-\${ticketNum}-\${slug}\`,
+    duration,
+    private: true,
+    allowedUsers,
+    allowedRoles: staffRoles,
+    topic: \`Ticket #\${ticketNum} • \${reason}\`,
+    reason,
+    badgeText: 'TICKET',
+    badgeColor: '#38bdf8',
+  });
+
+  if (!res.ok || !res.channel) {
+    return ctx.reply('❌ Could not create ticket: ' + (res.error || 'Unknown error'));
+  }
+
+  await ctx.sendTo(res.channel.id, {
+    content: ctx.user ? \`Welcome <@\${ctx.user.username}>! A staff member or Developer will help soon.\` : '',
+    embeds: [
+      bot.ui.embed({
+        title: \`🎫 Support Ticket #\${ticketNum}\`,
+        description: \`**Issue:** \${reason}\\n**Auto-expires in:** \${duration}\\n**Access:** Private (Creator\${extraUser ? ', @' + extraUser.username : ''} + Staff/Dev)\`,
+        color: '#38bdf8',
+        fields: [
+          { name: 'Opened By', value: ctx.user?.displayName || 'Member', inline: true },
+          { name: 'Status', value: '🟡 Waiting for Staff', inline: true },
+        ],
+        footer: 'Use the controls below to manage this ticket',
+      }),
+    ],
+    components: [
+      bot.ui.row(
+        bot.ui.button('ticket_claim', 'Claim Ticket', 'success', { emoji: '🙋' }),
+        bot.ui.button('ticket_extend', 'Extend +1h', 'primary', { emoji: '⏱️' }),
+        bot.ui.button('ticket_close', 'Close & Delete', 'danger', { emoji: '🔒' }),
+      ),
+      bot.ui.row(
+        bot.ui.select('ticket_priority', 'Set ticket priority...', [
+          bot.ui.option('Low Priority', 'low', { emoji: '🟢' }),
+          bot.ui.option('Normal Priority', 'normal', { emoji: '🟡' }),
+          bot.ui.option('Urgent / Developer Needed', 'urgent', { emoji: '🔴' }),
+        ]),
+      ),
+    ],
+  });
+
+  await ctx.replyUI({
+    embeds: [
+      bot.ui.embed({
+        title: '✅ Private Temporary Ticket Created',
+        description: \`Opened **#\${res.channel.name}** (expires in **\${duration}**).\`,
+        color: '#22c55e',
+      }),
+    ],
+  });
+});
+
+bot.button('ticket_claim', async (ctx) => {
+  await ctx.updateMessage({
+    embeds: [
+      bot.ui.embed({
+        title: ctx.message?.embeds?.[0]?.title || '🎫 Support Ticket',
+        description: ctx.message?.embeds?.[0]?.description || '',
+        color: '#22c55e',
+        fields: [
+          { name: 'Claimed By', value: ctx.user?.displayName || 'Staff', inline: true },
+          { name: 'Status', value: '🟢 In Progress', inline: true },
+        ],
+      }),
+    ],
+  });
+  await ctx.send(\`🙋 **\${ctx.user?.displayName}** claimed this ticket!\`);
+});
+
+bot.button('ticket_extend', async (ctx) => {
+  const res = await ctx.extendTempChannel('1h');
+  if (!res.ok) return ctx.reply('❌ ' + (res.error || 'Cannot extend.'));
+  await ctx.send(\`⏱️ **\${ctx.user?.displayName}** extended this temporary channel by **+1 hour**.\`);
+});
+
+bot.button('ticket_close', async (ctx) => {
+  await ctx.send('🔒 Closing and deleting this ticket channel in 2 seconds...');
+  await ctx.sleep(2000);
+  await ctx.deleteChannel();
+});
+
+bot.select('ticket_priority', async (ctx) => {
+  const level = ctx.value || 'normal';
+  await ctx.send(\`📌 Priority updated to **\${level.toUpperCase()}** by **\${ctx.user?.displayName}**.\`);
+});
+`,
+  },
+  {
+    id: 'interactive-ui-media',
+    name: 'Interactive UI, GIFs & Private Rooms Bot',
+    badge: 'UI + Media',
+    description: 'Interactive embeds/buttons/select menus, real GIF & Google/web image commands, and instant /temproom channels.',
+    code: `// Interactive UI, GIFs, Images & Private Temp Rooms
+bot.prefix('!');
+
+bot.command('gif', {
+  description: 'Post a real GIF with interactive Shuffle button',
+  options: [
+    { name: 'query', type: 'string', required: false, description: 'What GIF to search for', placeholder: 'hype, cat, gaming...' },
+  ],
+}, async (ctx) => {
+  const q = ctx.getString('query', 'celebration');
+  await ctx.sendGif(q, \`🎬 **\${q}**\`, {
+    components: [
+      bot.ui.row(
+        bot.ui.button('shuffle_gif:' + q, 'Another GIF', 'primary', { emoji: '🎲' }),
+        bot.ui.button('delete_msg', 'Remove', 'danger', { emoji: '🗑️' }),
+      ),
+    ],
+  });
+});
+
+bot.button('shuffle_gif:*', async (ctx) => {
+  const q = (ctx.customId || '').split(':').slice(1).join(':') || 'celebration';
+  await ctx.sendGif(q, \`🎲 Fresh **\${q}** GIF for **\${ctx.user?.displayName}**:\`);
+});
+
+bot.button('delete_msg', async (ctx) => {
+  await ctx.delete();
+});
+
+bot.command('image', {
+  description: 'Search the web for a real image and post it',
+  options: [
+    { name: 'query', type: 'string', required: true, description: 'Image search query', placeholder: 'cyberpunk city neon' },
+    { name: 'caption', type: 'string', required: false, description: 'Optional caption' },
+  ],
+}, async (ctx) => {
+  const query = ctx.getString('query');
+  if (!query) return ctx.reply('Provide an image search query!');
+  const caption = ctx.getString('caption', \`🖼️ Result for **\${query}**\`);
+  const res = await ctx.sendWebImage(query, caption);
+  if (!res.ok) await ctx.reply('❌ ' + (res.error || 'No images found.'));
+});
+
+bot.command('temproom', {
+  description: 'Create a temporary private room for you, a role, or teammates',
+  options: [
+    { name: 'name', type: 'string', required: true, description: 'Channel name', placeholder: 'dev-war-room' },
+    { name: 'duration', type: 'choice', required: false, choices: ['5m', '15m', '30m', '2h'], description: 'Auto-expire duration' },
+    { name: 'role', type: 'role', required: false, description: 'Role that can access this room' },
+    { name: 'teammate', type: 'user', required: false, description: 'Optional teammate to invite' },
+  ],
+}, async (ctx) => {
+  const name = ctx.getString('name', 'temp-room');
+  const duration = ctx.getString('duration', '30m');
+  const role = ctx.getRole('role');
+  const teammate = await ctx.getUser('teammate');
+
+  const res = await ctx.createTempChannel({
+    name,
+    duration,
+    private: true,
+    allowedUsers: [ctx.user, teammate].filter(Boolean),
+    allowedRoles: role ? [role] : ['Developer'],
+    badgeText: 'TEMP',
+    badgeColor: '#f59e0b',
+  });
+
+  if (!res.ok || !res.channel) return ctx.reply('❌ ' + (res.error || 'Failed.'));
+  await ctx.sendTo(res.channel.id, {
+    embeds: [bot.ui.embed({
+      title: \`⏳ Temporary Private Room: #\${res.channel.name}\`,
+      description: \`Expires automatically in **\${duration}**. Only invited users & roles can see this channel.\`,
+      color: '#f59e0b',
+    })],
+    components: [
+      bot.ui.row(
+        bot.ui.button('room_plus15', '+15 Minutes', 'primary', { emoji: '⏱️' }),
+        bot.ui.button('room_close', 'Delete Now', 'danger', { emoji: '🗑️' }),
+      ),
+    ],
+  });
+  await ctx.reply(\`✅ Created private temp channel **#\${res.channel.name}** (\${duration}).\`);
+});
+
+bot.button('room_plus15', async (ctx) => {
+  await ctx.extendTempChannel('15m');
+  await ctx.send(\`⏱️ **\${ctx.user?.displayName}** added **+15m** to this room.\`);
+});
+
+bot.button('room_close', async (ctx) => {
+  await ctx.deleteChannel();
+});
+`,
+  },
+  {
     id: 'starter',
     name: 'All-in-One Starter Bot',
     badge: 'Popular',
-    description: 'Slash & prefix commands: /ping, /help, /roll, /8ball, /gif, /poll, /userinfo.',
+    description: 'Slash & prefix commands with field boxes: /ping, /help, /roll, /8ball, /gif, /poll, /userinfo.',
     code: `// Talky Bot JavaScript Runtime
-// Supports both /command and !command out of the box!
+// Supports both /command (with Discord-style field boxes!) and !command
 bot.prefix('!');
 
 bot.on('ready', (ctx) => {
@@ -264,31 +755,55 @@ bot.on('ready', (ctx) => {
 
 bot.command('ping', { description: 'Check bot latency' }, async (ctx) => {
   const latency = ctx.randomInt(12, 38);
-  await ctx.reply(\`Pong! Latency is \${latency}ms\`);
+  await ctx.replyUI({
+    embeds: [
+      bot.ui.embed({
+        title: '🏓 Pong!',
+        description: \`Latency is **\${latency}ms**\`,
+        color: '#22c55e',
+      }),
+    ],
+  });
 });
 
 bot.command('help', { description: 'Show all available commands' }, async (ctx) => {
-  const lines = [
-    '**Available Commands**',
-    '• \`/ping\` — Check latency',
-    '• \`/roll [sides]\` — Roll a dice (default 6)',
-    '• \`/8ball <question>\` — Ask the magic 8-ball',
-    '• \`/gif [search]\` — Send a real KLIPY GIF',
-    '• \`/poll Question | Option A | Option B\` — Create a live poll',
-    '• \`/userinfo [@user]\` — Inspect member info & roles',
-  ];
-  await ctx.reply(lines.join('\\n'));
+  await ctx.sendEmbed(
+    bot.ui.embed({
+      title: '🤖 Bot Commands',
+      description: [
+        '• \`/ping\` — Check latency',
+        '• \`/roll [sides]\` — Roll a dice (default 6)',
+        '• \`/8ball [question]\` — Ask the magic 8-ball',
+        '• \`/gif [query]\` — Send a real GIF',
+        '• \`/poll\` — Create a live poll',
+        '• \`/userinfo [user]\` — Inspect member info & roles',
+      ].join('\\n'),
+      color: '#6366f1',
+    }),
+  );
 });
 
-bot.command('roll', { description: 'Roll a dice (e.g. /roll 20)', usage: '/roll 20' }, async (ctx) => {
-  const sides = Math.max(2, Math.min(1000, parseInt(ctx.args[0] || '6', 10) || 6));
+bot.command('roll', {
+  description: 'Roll a dice',
+  options: [
+    { name: 'sides', type: 'integer', required: false, description: 'Number of sides (default 6)', placeholder: '20' },
+  ],
+}, async (ctx) => {
+  const raw = ctx.getNumber('sides', 6) || 6;
+  const sides = Math.max(2, Math.min(1000, Math.round(raw)));
   const result = ctx.randomInt(1, sides);
   await ctx.reply(\`🎲 Rolled **\${result}** (1–\${sides})\`);
 });
 
-bot.command('8ball', { description: 'Ask the magic 8-ball a question', usage: '/8ball Will it rain?' }, async (ctx) => {
-  if (!ctx.rawArgs) {
-    return ctx.reply('Ask a question first! Example: \`/8ball Am I lucky today?\`');
+bot.command('8ball', {
+  description: 'Ask the magic 8-ball a question',
+  options: [
+    { name: 'question', type: 'string', required: true, description: 'Your question', placeholder: 'Am I lucky today?' },
+  ],
+}, async (ctx) => {
+  const question = ctx.getString('question');
+  if (!question) {
+    return ctx.reply('Ask a question first!');
   }
   const answer = ctx.pick([
     'It is certain.',
@@ -300,11 +815,16 @@ bot.command('8ball', { description: 'Ask the magic 8-ball a question', usage: '/
     'My sources say no.',
     'Very doubtful.',
   ]);
-  await ctx.reply(\`🎱 **\${answer}**\`);
+  await ctx.reply(\`🎱 **\${question}** → **\${answer}**\`);
 });
 
-bot.command('gif', { description: 'Search & post a real KLIPY GIF', usage: '/gif hype' }, async (ctx) => {
-  await ctx.sendGif(ctx.rawArgs || 'excited', undefined, { reply: true });
+bot.command('gif', {
+  description: 'Search & post a real GIF',
+  options: [
+    { name: 'query', type: 'string', required: false, description: 'Search keyword', placeholder: 'excited' },
+  ],
+}, async (ctx) => {
+  await ctx.sendGif(ctx.getString('query', 'excited'), undefined, { reply: true });
 });
 
 bot.command('poll', { description: 'Create a quick poll', usage: '/poll Best food? | Pizza | Tacos | Sushi' }, async (ctx) => {
@@ -316,13 +836,28 @@ bot.command('poll', { description: 'Create a quick poll', usage: '/poll Best foo
   await ctx.sendPoll(question, options.slice(0, 6));
 });
 
-bot.command('userinfo', { description: 'Inspect your profile or @mentioned user' }, async (ctx) => {
-  const target = ctx.mentions.firstUser || ctx.user;
+bot.command('userinfo', {
+  description: 'Inspect your profile or selected member',
+  options: [
+    { name: 'user', type: 'user', required: false, description: 'Member to inspect' },
+  ],
+}, async (ctx) => {
+  const target = (await ctx.getUser('user')) || ctx.mentions.firstUser || ctx.user;
   if (!target) return;
   const roles = await ctx.getMemberRoles(target);
   const roleNames = roles.length ? roles.map((r) => r.name).join(', ') : 'None';
-  await ctx.reply(
-    \`👤 **\${target.displayName}** (@\${target.username})\\n• Roles: \${roleNames}\\n• Bot: \${target.isBot ? 'Yes' : 'No'}\`
+  await ctx.sendEmbed(
+    bot.ui.embed({
+      title: \`👤 \${target.displayName}\`,
+      description: \`@\${target.username}\`,
+      color: target.avatarColor || '#3b82f6',
+      thumbnailUrl: target.avatarUrl || undefined,
+      fields: [
+        { name: 'Roles', value: roleNames, inline: false },
+        { name: 'Type', value: target.isBot ? 'Bot Account' : 'Member', inline: true },
+        { name: 'Stars', value: String(target.stars ?? 0), inline: true },
+      ],
+    }),
   );
 });
 `,
@@ -680,11 +1215,240 @@ function parseCommandArgs(rawTail: string): string[] {
   return args;
 }
 
+function parseDurationToSeconds(val: number | string | undefined, defaultSeconds = 1800): number {
+  if (typeof val === 'number' && Number.isFinite(val)) {
+    return Math.max(15, Math.min(30 * 86_400, Math.round(val)));
+  }
+  if (typeof val === 'string') {
+    const clean = val.trim().toLowerCase();
+    const match = /^(\d+(?:\.\d+)?)\s*(s|sec|secs|m|min|mins|h|hr|hrs|d|day|days)?$/.exec(clean);
+    if (match) {
+      const num = Number(match[1]);
+      const unit = match[2] || 's';
+      const mult = unit.startsWith('d')
+        ? 86_400
+        : unit.startsWith('h')
+          ? 3_600
+          : unit.startsWith('m')
+            ? 60
+            : 1;
+      return Math.max(15, Math.min(30 * 86_400, Math.round(num * mult)));
+    }
+  }
+  return defaultSeconds;
+}
+
+function normalizeCommandOptions(rawOpts?: BotCommandOption[]): BotCommandOption[] {
+  if (!Array.isArray(rawOpts)) return [];
+  const out: BotCommandOption[] = [];
+  for (const raw of rawOpts) {
+    if (!raw || typeof raw !== 'object' || !raw.name) continue;
+    const cleanName = String(raw.name)
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9_-]/g, '')
+      .slice(0, 32);
+    if (!cleanName) continue;
+    const allowedTypes: BotCommandOptionType[] = [
+      'string',
+      'number',
+      'integer',
+      'boolean',
+      'choice',
+      'user',
+      'channel',
+      'role',
+    ];
+    const type: BotCommandOptionType = allowedTypes.includes(raw.type as BotCommandOptionType)
+      ? (raw.type as BotCommandOptionType)
+      : raw.choices && raw.choices.length > 0
+        ? 'choice'
+        : 'string';
+    out.push({
+      name: cleanName,
+      description: raw.description ? String(raw.description).slice(0, 120) : undefined,
+      type,
+      required: Boolean(raw.required),
+      choices: Array.isArray(raw.choices) ? raw.choices.slice(0, 25) : undefined,
+      placeholder: raw.placeholder ? String(raw.placeholder).slice(0, 80) : undefined,
+      defaultValue: raw.defaultValue !== undefined ? String(raw.defaultValue) : undefined,
+    });
+    if (out.length >= 10) break;
+  }
+  return out;
+}
+
+function resolveCommandOptionValues(params: {
+  rawArgs: string;
+  args: string[];
+  declaredOptions?: BotCommandOption[];
+  structuredOptions?: Record<string, string>;
+}): Record<string, string> {
+  const out: Record<string, string> = {};
+  if (params.structuredOptions && typeof params.structuredOptions === 'object') {
+    for (const [k, v] of Object.entries(params.structuredOptions)) {
+      if (v !== undefined && v !== null && String(v).trim() !== '') {
+        out[k.toLowerCase()] = String(v).trim();
+      }
+    }
+  }
+
+  // Parse inline key:value / key:"quoted value" tokens if present
+  const remainingArgs: string[] = [];
+  const kvRegex = /^([a-zA-Z0-9_-]{1,32}):(.*)$/;
+  for (const tok of params.args) {
+    const m = kvRegex.exec(tok);
+    if (m && m[2] !== undefined) {
+      const key = m[1].toLowerCase();
+      if (!(key in out) && m[2].trim()) {
+        out[key] = m[2].trim();
+      }
+    } else {
+      remainingArgs.push(tok);
+    }
+  }
+
+  if (params.declaredOptions && params.declaredOptions.length > 0) {
+    params.declaredOptions.forEach((opt, idx) => {
+      const key = opt.name.toLowerCase();
+      if (key in out) return;
+      if (
+        idx === params.declaredOptions!.length - 1 &&
+        opt.type === 'string' &&
+        remainingArgs.length > idx
+      ) {
+        out[key] = remainingArgs.slice(idx).join(' ');
+      } else if (remainingArgs[idx] !== undefined) {
+        out[key] = remainingArgs[idx];
+      } else if (opt.defaultValue !== undefined) {
+        out[key] = opt.defaultValue;
+      }
+    });
+  }
+  return out;
+}
+
+function matchComponentPattern(pattern: string, customId: string): boolean {
+  if (!pattern || !customId) return false;
+  if (pattern === '*' || pattern === customId) return true;
+  if (pattern.endsWith('*')) {
+    return customId.startsWith(pattern.slice(0, -1));
+  }
+  return false;
+}
+
+export const BOT_UI_BUILDERS: BotUiBuilders = {
+  embed(input: BotUiEmbedInput = {}): BotMessageEmbed {
+    const resolvedFooter: BotEmbedFooter | undefined =
+      typeof input.footer === 'string'
+        ? input.footer.trim()
+          ? { text: input.footer }
+          : undefined
+        : input.footer;
+    return {
+      title: input.title,
+      description: input.description,
+      url: input.url,
+      color: input.color,
+      image: input.image || input.imageUrl,
+      thumbnail: input.thumbnail || input.thumbnailUrl,
+      footer: resolvedFooter,
+      timestamp: input.timestamp,
+      author: input.author,
+      fields: Array.isArray(input.fields) ? input.fields.slice(0, 12) : undefined,
+    };
+  },
+  button(
+    idOrInput: string | BotUiButtonInput,
+    label?: string,
+    style?: BotMessageButton['style'],
+    extra?: Partial<BotMessageButton>,
+  ): BotMessageButton {
+    if (typeof idOrInput === 'object' && idOrInput !== null) {
+      return {
+        type: 'button',
+        customId: idOrInput.customId || idOrInput.id || `btn_${Date.now()}`,
+        label: idOrInput.label || 'Button',
+        style: idOrInput.style || 'primary',
+        emoji: idOrInput.emoji,
+        disabled: idOrInput.disabled,
+        url: idOrInput.url,
+      };
+    }
+    return {
+      type: 'button',
+      customId: idOrInput,
+      label: label || idOrInput,
+      style: style || 'primary',
+      emoji: extra?.emoji,
+      disabled: extra?.disabled,
+      url: extra?.url,
+    };
+  },
+  select(
+    idOrInput: string | BotUiSelectInput,
+    placeholderOrOptions?: string | BotSelectOption[],
+    maybeOptions?: BotSelectOption[],
+  ): BotMessageSelect {
+    if (typeof idOrInput === 'object' && idOrInput !== null) {
+      return {
+        type: 'select',
+        customId: idOrInput.customId || idOrInput.id || `sel_${Date.now()}`,
+        placeholder: idOrInput.placeholder || 'Choose an option...',
+        options: Array.isArray(idOrInput.options) ? idOrInput.options : [],
+        minValues: idOrInput.minValues,
+        maxValues: idOrInput.maxValues,
+        disabled: idOrInput.disabled,
+      };
+    }
+    const placeholder =
+      typeof placeholderOrOptions === 'string'
+        ? placeholderOrOptions
+        : 'Choose an option...';
+    const options = Array.isArray(placeholderOrOptions)
+      ? placeholderOrOptions
+      : Array.isArray(maybeOptions)
+        ? maybeOptions
+        : [];
+    return {
+      type: 'select',
+      customId: idOrInput,
+      placeholder,
+      options,
+    };
+  },
+  option(
+    label: string,
+    value?: string,
+    extra?: { description?: string; emoji?: string; default?: boolean },
+  ): BotSelectOption {
+    return {
+      label,
+      value: value ?? label,
+      description: extra?.description,
+      emoji: extra?.emoji,
+      default: extra?.default,
+    };
+  },
+  row(...items: Array<BotMessageButton | BotMessageSelect>): BotComponentRow {
+    return {
+      id: `row_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      components: items.filter(Boolean).slice(0, 5),
+    };
+  },
+  actionRow(...items: Array<BotMessageButton | BotMessageSelect>): BotComponentRow {
+    return {
+      id: `row_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      components: items.filter(Boolean).slice(0, 5),
+    };
+  },
+};
+
 function createBotDbAccessor(botId: string, scopeId: string): BotContextDb {
   const safeScope = sanitizeDbKey(scopeId || 'global') || 'global';
   const basePath = `botStorage/${botId}/${safeScope}`;
 
-  return {
+  const dbApi: BotContextDb = {
     async get<T = unknown>(key: string, defaultValue?: T): Promise<T> {
       const k = sanitizeDbKey(key);
       if (!k) return defaultValue as T;
@@ -717,6 +1481,44 @@ function createBotDbAccessor(botId: string, scopeId: string): BotContextDb {
       if (!k) return;
       await dbRemove(dbRef(`${basePath}/${k}`));
     },
+    async has(key: string): Promise<boolean> {
+      const k = sanitizeDbKey(key);
+      if (!k) return false;
+      const snap = await dbGet(dbRef(`${basePath}/${k}`));
+      return snap.exists();
+    },
+    async keys(prefix?: string): Promise<string[]> {
+      const snap = await dbGet(dbRef(basePath));
+      if (!snap.exists()) return [];
+      const val = snap.val();
+      if (!val || typeof val !== 'object') return [];
+      const allKeys = Object.keys(val as Record<string, unknown>);
+      if (!prefix) return allKeys;
+      const safePfx = sanitizeDbKey(prefix);
+      return allKeys.filter((k) => k.startsWith(safePfx));
+    },
+    async push<T = unknown>(key: string, item: T, maxItems = 100): Promise<T[]> {
+      const k = sanitizeDbKey(key);
+      if (!k) return [];
+      const res = await dbRunTransaction(dbRef(`${basePath}/${k}`), (cur) => {
+        const arr = Array.isArray(cur) ? [...(cur as T[])] : [];
+        arr.push(item);
+        return arr.slice(-Math.max(1, Math.min(500, maxItems)));
+      });
+      return Array.isArray(res.value) ? (res.value as T[]) : [];
+    },
+    async add<T = unknown>(key: string, item: T, maxItems = 100): Promise<T[]> {
+      return dbApi.push(key, item, maxItems);
+    },
+    async deletePrefix(prefix: string): Promise<number> {
+      const matching = await dbApi.keys(prefix);
+      let count = 0;
+      for (const k of matching) {
+        await dbRemove(dbRef(`${basePath}/${k}`));
+        count += 1;
+      }
+      return count;
+    },
     async all(): Promise<Record<string, unknown>> {
       const snap = await dbGet(dbRef(basePath));
       if (!snap.exists()) return {};
@@ -724,6 +1526,7 @@ function createBotDbAccessor(botId: string, scopeId: string): BotContextDb {
       return val && typeof val === 'object' ? (val as Record<string, unknown>) : {};
     },
   };
+  return dbApi;
 }
 
 export function compileBotScript(
@@ -734,6 +1537,8 @@ export function compileBotScript(
   const commands = new Map<string, RegisteredCommand>();
   const commandList: BotCommandMeta[] = [];
   const events = new Map<BotEventName, EventHandlerFn[]>();
+  const buttonHandlers: RegisteredComponentHandler[] = [];
+  const selectHandlers: RegisteredComponentHandler[] = [];
   const timers: RegisteredTimer[] = [];
 
   const botId = botProfile?.id || 'bot_preview';
@@ -742,7 +1547,12 @@ export function compileBotScript(
     nameOrNames: string | string[],
     optsOrHandler:
       | CommandHandlerFn
-      | { description?: string; usage?: string; aliases?: string[] },
+      | {
+          description?: string;
+          usage?: string;
+          aliases?: string[];
+          options?: BotCommandOption[];
+        },
     maybeHandler?: CommandHandlerFn,
   ) => {
     const namesRaw = Array.isArray(nameOrNames) ? nameOrNames : [nameOrNames];
@@ -761,12 +1571,14 @@ export function compileBotScript(
           .filter((a) => Boolean(a) && a !== primary),
       ),
     );
+    const normalizedOptions = normalizeCommandOptions(opts.options);
 
     const entry: RegisteredCommand = {
       name: primary,
       description: (opts.description || '').trim().slice(0, 140),
       ...(opts.usage ? { usage: opts.usage.trim().slice(0, 120) } : {}),
       aliases,
+      ...(normalizedOptions.length > 0 ? { options: normalizedOptions } : {}),
       handler,
     };
     commands.set(primary, entry);
@@ -779,6 +1591,7 @@ export function compileBotScript(
       description: entry.description || `Run /${primary}`,
       ...(entry.usage ? { usage: entry.usage } : {}),
       ...(aliases.length > 0 ? { aliases } : {}),
+      ...(normalizedOptions.length > 0 ? { options: normalizedOptions } : {}),
     };
     if (existingIdx >= 0) {
       commandList[existingIdx] = meta;
@@ -789,6 +1602,7 @@ export function compileBotScript(
 
   const botApi = {
     user: botProfile || null,
+    ui: BOT_UI_BUILDERS,
     prefix(nextPrefix: string) {
       if (typeof nextPrefix === 'string' && nextPrefix.trim()) {
         prefix = nextPrefix.trim().slice(0, 3);
@@ -796,6 +1610,16 @@ export function compileBotScript(
     },
     command: registerCommand,
     cmd: registerCommand,
+    button(customIdOrPattern: string, handler: EventHandlerFn) {
+      if (typeof customIdOrPattern !== 'string' || typeof handler !== 'function') return;
+      const pattern = customIdOrPattern.trim();
+      if (pattern) buttonHandlers.push({ pattern, handler });
+    },
+    select(customIdOrPattern: string, handler: EventHandlerFn) {
+      if (typeof customIdOrPattern !== 'string' || typeof handler !== 'function') return;
+      const pattern = customIdOrPattern.trim();
+      if (pattern) selectHandlers.push({ pattern, handler });
+    },
     on(event: BotEventName, handler: EventHandlerFn) {
       if (typeof handler !== 'function') return;
       const list = events.get(event) || [];
@@ -842,6 +1666,8 @@ export function compileBotScript(
       commands,
       commandList,
       events,
+      buttonHandlers,
+      selectHandlers,
       timers,
       compileError: null,
     };
@@ -852,6 +1678,8 @@ export function compileBotScript(
       commands,
       commandList,
       events,
+      buttonHandlers,
+      selectHandlers,
       timers,
       compileError: message,
     };
@@ -984,6 +1812,7 @@ export function subscribeToServerBotCommands(
           name: c.name,
           description: c.description || `Run /${c.name}`,
           usage: c.usage,
+          ...(Array.isArray(c.options) && c.options.length > 0 ? { options: c.options } : {}),
         });
       }
     }
@@ -1386,6 +2215,10 @@ export async function createBotContext(params: {
   command?: string | null;
   args?: string[];
   rawArgs?: string;
+  options?: Record<string, string>;
+  customId?: string | null;
+  interactionType?: 'button' | 'select' | null;
+  values?: string[];
   userCache?: Map<string, UserProfile>;
 }): Promise<BotContext> {
   const { bot, event, prefix } = params;
@@ -1394,6 +2227,7 @@ export async function createBotContext(params: {
   userCache.set(bot.id, bot);
 
   let currentServer = params.server;
+  const resolvedOptions: Record<string, string> = { ...(params.options || {}) };
 
   const refreshServer = async (): Promise<ServerProfile | null> => {
     if (!currentServer?.id) return currentServer;
@@ -1456,6 +2290,8 @@ export async function createBotContext(params: {
     attachments?: MessageAttachment[];
     mentions?: MessageMentions;
     poll?: MessagePoll;
+    embeds?: BotMessageEmbed[];
+    components?: BotComponentRow[];
     pin?: boolean;
   } => {
     const opts: BotMessageSendOptions =
@@ -1478,6 +2314,8 @@ export async function createBotContext(params: {
       attachments: opts.attachments,
       mentions: opts.mentions,
       poll: opts.poll,
+      embeds: opts.embeds,
+      components: opts.components,
       pin: opts.pin,
     };
   };
@@ -1499,6 +2337,8 @@ export async function createBotContext(params: {
         attachments: parsed.attachments,
         mentions: parsed.mentions,
         poll: parsed.poll,
+        embeds: parsed.embeds,
+        components: parsed.components,
       },
     );
     if (res.ok && res.messageId && parsed.pin) {
@@ -1509,6 +2349,98 @@ export async function createBotContext(params: {
       });
     }
     return res;
+  };
+
+  const resolveAllowedUserIds = async (
+    entries?: Array<string | UserProfile>,
+    includeInvoking = false,
+  ): Promise<string[]> => {
+    const ids = new Set<string>([bot.id]);
+    if (includeInvoking && params.user?.id) {
+      ids.add(params.user.id);
+    }
+    if (Array.isArray(entries)) {
+      for (const entry of entries) {
+        if (!entry) continue;
+        if (typeof entry === 'object' && entry.id) {
+          ids.add(entry.id);
+        } else if (typeof entry === 'string') {
+          const found = await resolveMemberTarget(entry);
+          if (found) ids.add(found.id);
+          else if (entry.trim()) ids.add(entry.trim());
+        }
+      }
+    }
+    return Array.from(ids);
+  };
+
+  const resolveRoleIds = (
+    srv: ServerProfile,
+    entries?: Array<string | ServerRole>,
+  ): string[] => {
+    const ids = new Set<string>();
+    if (!Array.isArray(entries)) return [];
+    for (const entry of entries) {
+      if (!entry) continue;
+      if (typeof entry === 'object' && entry.id) {
+        ids.add(entry.id);
+      } else if (typeof entry === 'string') {
+        const found = resolveRoleFromServer(srv, entry);
+        if (found) ids.add(found.id);
+      }
+    }
+    return Array.from(ids);
+  };
+
+  const buildImageAttachment = (url: string, idx = 0): MessageAttachment => {
+    const isGif = /\.gif(\?|$)/i.test(url);
+    return {
+      id: `img_${Date.now()}_${idx}_${Math.random().toString(36).slice(2, 6)}`,
+      kind: 'image',
+      url,
+      fileName: isGif ? 'bot-gif.gif' : 'bot-image.png',
+      mimeType: isGif ? 'image/gif' : 'image/png',
+      size: 0,
+    };
+  };
+
+  const saveServerItemsMap = async (
+    srv: ServerProfile,
+    nextItems: Array<ServerChannelItem | ServerDividerItem>,
+  ) => {
+    const indexed: Record<string, ServerChannelItem | ServerDividerItem> = {};
+    nextItems.forEach((item, idx) => {
+      indexed[item.id] = { ...item, order: idx };
+    });
+    await dbUpdate(dbRef(`servers/${srv.id}`), {
+      items: Object.keys(indexed).length > 0 ? indexed : null,
+      updatedAt: Date.now(),
+    });
+    currentServer = { ...srv, items: nextItems.map((it, idx) => ({ ...it, order: idx })) };
+  };
+
+  const searchGifsSafe = async (query = '', limit = 12): Promise<GifSearchItem[]> => {
+    const cleanQ = (query || '').trim();
+    const safeLimit = Math.max(1, Math.min(24, limit));
+    try {
+      const results = await searchGifs(cleanQ, safeLimit);
+      if (results.length > 0) return results;
+    } catch {
+      // Fallback to public web image search when KLIPY_API_KEY is not configured
+    }
+    try {
+      const webResults = await searchWebImages(cleanQ ? `${cleanQ} gif` : 'funny reaction gif');
+      return webResults.slice(0, safeLimit).map((item) => ({
+        id: item.id,
+        title: item.title,
+        url: item.url,
+        previewUrl: item.thumbnailUrl || item.url,
+        width: item.width,
+        height: item.height,
+      }));
+    } catch {
+      return [];
+    }
   };
 
   const ctxObj: BotContext = {
@@ -1530,6 +2462,13 @@ export async function createBotContext(params: {
     prefix,
     args: params.args || [],
     rawArgs: params.rawArgs || '',
+    options: resolvedOptions,
+    fields: resolvedOptions,
+    customId: params.customId ?? null,
+    interactionType: params.interactionType ?? null,
+    values: Array.isArray(params.values) ? params.values : [],
+    value: Array.isArray(params.values) && params.values.length > 0 ? params.values[0] : null,
+    ui: BOT_UI_BUILDERS,
     mentions: {
       everyone: Boolean(params.message?.mentions?.everyone),
       userIds: mentionUsers.map((u) => u.id),
@@ -1539,6 +2478,44 @@ export async function createBotContext(params: {
     isBot: Boolean(params.user?.isBot),
     isOwner: Boolean(params.user && currentServer && checkIsOwner(params.user, currentServer)),
     db: createBotDbAccessor(bot.id, currentServer?.id || 'global'),
+
+    getOption(name: string, fallback = ''): string {
+      const val = resolvedOptions[name.toLowerCase()];
+      return val !== undefined && val !== '' ? val : fallback;
+    },
+    getString(name: string, fallback = ''): string {
+      return ctxObj.getOption(name, fallback);
+    },
+    getNumber(name: string, fallback?: number): number | null {
+      const raw = resolvedOptions[name.toLowerCase()];
+      if (raw === undefined || raw === '') return fallback ?? null;
+      const n = Number(raw);
+      return Number.isFinite(n) ? n : fallback ?? null;
+    },
+    getBoolean(name: string, fallback = false): boolean {
+      const raw = (resolvedOptions[name.toLowerCase()] || '').trim().toLowerCase();
+      if (!raw) return fallback;
+      return raw === 'true' || raw === 'yes' || raw === '1' || raw === 'on';
+    },
+    async getUser(name?: string): Promise<UserProfile | null> {
+      const raw = name ? resolvedOptions[name.toLowerCase()] : '';
+      if (raw) {
+        const found = await resolveMemberTarget(raw);
+        if (found) return found;
+      }
+      if (!name) return mentionUsers[0] || params.user || null;
+      return mentionUsers[0] || null;
+    },
+    getChannel(name?: string): ServerChannelItem | null {
+      const raw = name ? resolvedOptions[name.toLowerCase()] : '';
+      if (raw) return resolveChannelFromServer(currentServer, raw);
+      return params.channel;
+    },
+    getRole(name?: string): ServerRole | null {
+      const raw = name ? resolvedOptions[name.toLowerCase()] : '';
+      if (raw) return resolveRoleFromServer(currentServer, raw);
+      return null;
+    },
 
     async reply(textOrOpts) {
       if (!currentServer?.id || !params.channel?.id) {
@@ -1560,6 +2537,50 @@ export async function createBotContext(params: {
       const ch = resolveChannelFromServer(srv, channelIdOrName);
       if (!ch) return { ok: false, error: `Channel "${channelIdOrName}" not found.` };
       return sendToChannelInternal(srv.id, ch.id, textOrOpts, false);
+    },
+
+    async sendEmbed(embed, contentOrOpts, maybeOpts) {
+      const embeds = Array.isArray(embed) ? embed : [embed];
+      const baseOpts: BotMessageSendOptions & { channel?: string } =
+        typeof contentOrOpts === 'string'
+          ? { ...(maybeOpts || {}), content: contentOrOpts, embeds }
+          : { ...(contentOrOpts || {}), embeds };
+      return ctxObj.sendUI(baseOpts);
+    },
+
+    async sendUI(opts) {
+      const srv = await refreshServer();
+      const targetCh = opts.channel
+        ? resolveChannelFromServer(srv, opts.channel)
+        : params.channel;
+      if (!srv?.id || !targetCh?.id) {
+        return { ok: false, error: 'No channel found.' };
+      }
+      return sendToChannelInternal(srv.id, targetCh.id, opts, Boolean(opts.reply));
+    },
+
+    async replyUI(opts) {
+      if (!currentServer?.id || !params.channel?.id) {
+        return { ok: false, error: 'No active channel to reply in.' };
+      }
+      return sendToChannelInternal(currentServer.id, params.channel.id, { ...opts, reply: true }, true);
+    },
+
+    async updateMessage(patch, messageId, channelIdOrName) {
+      const srv = await refreshServer();
+      const ch = channelIdOrName
+        ? resolveChannelFromServer(srv, channelIdOrName)
+        : params.channel;
+      const targetMsgId = messageId || params.message?.id;
+      if (!srv?.id || !ch?.id || !targetMsgId) {
+        return { ok: false, error: 'Target message not found.' };
+      }
+      const nextPatch = typeof patch === 'string' ? { content: patch } : patch;
+      return updateChannelMessagePayload(srv.id, ch.id, targetMsgId, nextPatch);
+    },
+
+    async deferUpdate() {
+      return { ok: true };
     },
 
     async sendPoll(question, options, opts) {
@@ -1605,6 +2626,10 @@ export async function createBotContext(params: {
       );
     },
 
+    async searchGifs(query = '', limit = 12) {
+      return searchGifsSafe(query, limit);
+    },
+
     async sendGif(query, caption, opts) {
       const srv = await refreshServer();
       const targetCh = opts?.channel
@@ -1613,41 +2638,48 @@ export async function createBotContext(params: {
       if (!srv?.id || !targetCh?.id) {
         return { ok: false, error: 'No channel found to send GIF.' };
       }
+      const cleanQ = (query || '').trim();
+      const results = await searchGifsSafe(cleanQ, 12);
+      if (results.length === 0) {
+        return { ok: false, error: `No GIF results found for "${cleanQ}".` };
+      }
+      const chosen = results[Math.floor(Math.random() * Math.min(results.length, 6))];
+      const res = await sendToChannelInternal(
+        srv.id,
+        targetCh.id,
+        {
+          content: caption || '',
+          reply: opts?.reply ?? false,
+          embeds: opts?.embeds,
+          components: opts?.components,
+          attachments: [
+            {
+              id: `gif_${chosen.id}_${Date.now()}`,
+              kind: 'image',
+              url: chosen.url,
+              fileName: `${chosen.title || 'klipy'}.gif`,
+              mimeType: 'image/gif',
+              size: 0,
+              width: chosen.width,
+              height: chosen.height,
+            },
+          ],
+        },
+        Boolean(opts?.reply),
+      );
+      return { ...res, gifUrl: chosen.url };
+    },
+
+    async searchImages(query, limit = 10) {
       try {
-        const cleanQ = (query || '').trim();
-        const results = await searchGifs(cleanQ, 12);
-        if (results.length === 0) {
-          return { ok: false, error: `No KLIPY results found for "${cleanQ}".` };
-        }
-        const chosen = results[Math.floor(Math.random() * Math.min(results.length, 6))];
-        const res = await sendToChannelInternal(
-          srv.id,
-          targetCh.id,
-          {
-            content: caption || '',
-            reply: opts?.reply ?? false,
-            attachments: [
-              {
-                id: `gif_${chosen.id}_${Date.now()}`,
-                kind: 'image',
-                url: chosen.url,
-                fileName: `${chosen.title || 'klipy'}.gif`,
-                mimeType: 'image/gif',
-                size: 0,
-                width: chosen.width,
-                height: chosen.height,
-              },
-            ],
-          },
-          Boolean(opts?.reply),
-        );
-        return { ...res, gifUrl: chosen.url };
-      } catch (err) {
-        return { ok: false, error: err instanceof Error ? err.message : 'Failed to fetch GIF.' };
+        const list = await searchWebImages(query);
+        return list.slice(0, Math.max(1, Math.min(25, limit)));
+      } catch {
+        return [];
       }
     },
 
-    async sendImage(imageUrl, caption, opts) {
+    async sendWebImage(query, caption, opts) {
       const srv = await refreshServer();
       const targetCh = opts?.channel
         ? resolveChannelFromServer(srv, opts.channel)
@@ -1655,22 +2687,52 @@ export async function createBotContext(params: {
       if (!srv?.id || !targetCh?.id) {
         return { ok: false, error: 'No channel found.' };
       }
+      const results = await ctxObj.searchImages(query, 8);
+      if (results.length === 0) {
+        return { ok: false, error: `No web images found for "${query}".` };
+      }
+      const chosen = results[Math.floor(Math.random() * Math.min(results.length, 5))];
+      const res = await sendToChannelInternal(
+        srv.id,
+        targetCh.id,
+        {
+          content: caption || '',
+          reply: opts?.reply ?? false,
+          embeds: opts?.embeds,
+          components: opts?.components,
+          attachments: [buildImageAttachment(chosen.url, 0)],
+        },
+        Boolean(opts?.reply),
+      );
+      return { ...res, imageUrl: chosen.url };
+    },
+
+    async sendImage(imageUrl, caption, opts) {
+      const urls = Array.isArray(imageUrl) ? imageUrl : [imageUrl];
+      return ctxObj.sendImages(urls, caption, opts);
+    },
+
+    async sendImages(imageUrls, caption, opts) {
+      const srv = await refreshServer();
+      const targetCh = opts?.channel
+        ? resolveChannelFromServer(srv, opts.channel)
+        : params.channel;
+      if (!srv?.id || !targetCh?.id) {
+        return { ok: false, error: 'No channel found.' };
+      }
+      const cleanUrls = imageUrls.map((u) => String(u).trim()).filter(Boolean).slice(0, 6);
+      if (cleanUrls.length === 0) {
+        return { ok: false, error: 'No valid image URLs provided.' };
+      }
       return sendToChannelInternal(
         srv.id,
         targetCh.id,
         {
           content: caption || '',
           reply: opts?.reply ?? false,
-          attachments: [
-            {
-              id: `img_${Date.now()}`,
-              kind: 'image',
-              url: imageUrl,
-              fileName: 'bot-image.png',
-              mimeType: 'image/png',
-              size: 0,
-            },
-          ],
+          embeds: opts?.embeds,
+          components: opts?.components,
+          attachments: cleanUrls.map((u, idx) => buildImageAttachment(u, idx)),
         },
         Boolean(opts?.reply),
       );
@@ -1705,6 +2767,62 @@ export async function createBotContext(params: {
       }
       await dbRemove(dbRef(`messages/${srv.id}/${ch.id}/${targetMsgId}`));
       return { ok: true };
+    },
+
+    async bulkDelete(count = 10, channelIdOrName) {
+      const srv = await refreshServer();
+      const ch = channelIdOrName
+        ? resolveChannelFromServer(srv, channelIdOrName)
+        : params.channel;
+      if (!srv?.id || !ch?.id) {
+        return { ok: false, deleted: 0, error: 'Channel not found.' };
+      }
+      const safeCount = Math.max(1, Math.min(100, Math.round(count)));
+      const msgs = await ctxObj.fetchMessages(safeCount, ch.id);
+      let deleted = 0;
+      for (const m of msgs) {
+        await dbRemove(dbRef(`messages/${srv.id}/${ch.id}/${m.id}`));
+        deleted += 1;
+      }
+      return { ok: true, deleted };
+    },
+
+    async fetchMessages(limit = 25, channelIdOrName) {
+      const srv = await refreshServer();
+      const ch = channelIdOrName
+        ? resolveChannelFromServer(srv, channelIdOrName)
+        : params.channel;
+      if (!srv?.id || !ch?.id) return [];
+      const safeLimit = Math.max(1, Math.min(100, Math.round(limit)));
+      const snap = await dbGet(
+        dbQuery(dbRef(`messages/${srv.id}/${ch.id}`), dbLimitToLast(safeLimit)),
+      );
+      if (!snap.exists()) return [];
+      const raw = snap.val() as Record<string, Partial<ChannelMessage>>;
+      const list: ChannelMessage[] = [];
+      for (const [id, entry] of Object.entries(raw || {})) {
+        if (!entry || !entry.authorId) continue;
+        list.push({
+          id,
+          serverId: entry.serverId || srv.id,
+          channelId: entry.channelId || ch.id,
+          authorId: entry.authorId,
+          authorName: entry.authorName,
+          authorUsername: entry.authorUsername,
+          content: typeof entry.content === 'string' ? entry.content : '',
+          createdAt: Number(entry.createdAt) || 0,
+          editedAt: entry.editedAt ? Number(entry.editedAt) : null,
+          pinned: Boolean(entry.pinned),
+          reactions: entry.reactions,
+          mentions: entry.mentions,
+          attachments: entry.attachments,
+          poll: entry.poll,
+          replyTo: entry.replyTo,
+          embeds: entry.embeds,
+          components: entry.components,
+        });
+      }
+      return list.sort((a, b) => a.createdAt - b.createdAt);
     },
 
     async pin(messageId, channelIdOrName) {
@@ -1766,6 +2884,8 @@ export async function createBotContext(params: {
       const res = await sendChannelMessage(DM_SERVER_ID, thread.dmId, bot, parsed.content, null, {
         attachments: parsed.attachments,
         poll: parsed.poll,
+        embeds: parsed.embeds,
+        components: parsed.components,
       });
       if (res.ok) {
         await recordDmMessageActivity(
@@ -1868,6 +2988,10 @@ export async function createBotContext(params: {
           ...(input.color ? { colorStart: input.color, colorEnd: input.color } : {}),
           name: cleanName,
           position: Object.keys(map).length,
+          permissions: {
+            ...DEFAULT_ROLE_PERMISSIONS,
+            ...(input.permissions || {}),
+          },
         });
         createdRole = newRole;
         map[newRole.id] = newRole;
@@ -1902,6 +3026,44 @@ export async function createBotContext(params: {
       return { ok: true };
     },
 
+    async ban(targetUser, reason) {
+      const srv = await refreshServer();
+      const target = await resolveMemberTarget(targetUser);
+      if (!srv || !target) return { ok: false, error: 'Member not found.' };
+      if (isTalkyHqName(srv.name)) {
+        return { ok: false, error: 'Members cannot be banned from Talky HQ.' };
+      }
+      if (checkIsOwner(target, srv)) {
+        return { ok: false, error: 'Cannot ban the server owner.' };
+      }
+      await dbUpdate(dbRef(`servers/${srv.id}`), {
+        [`members/${target.id}`]: null,
+        [`memberRoles/${target.id}`]: null,
+        [`bannedUsers/${target.id}`]: {
+          userId: target.id,
+          username: target.username,
+          reason: (reason || 'Banned by bot').slice(0, 180),
+          bannedBy: bot.id,
+          bannedAt: Date.now(),
+        },
+        updatedAt: Date.now(),
+      });
+      return { ok: true };
+    },
+
+    async unban(userIdOrUsername) {
+      const srv = await refreshServer();
+      if (!srv) return { ok: false, error: 'Server not found.' };
+      const clean = userIdOrUsername.trim().replace(/^@/, '');
+      const target = (await resolveMemberTarget(clean)) || null;
+      const uid = target?.id || clean;
+      await dbUpdate(dbRef(`servers/${srv.id}`), {
+        [`bannedUsers/${uid}`]: null,
+        updatedAt: Date.now(),
+      });
+      return { ok: true };
+    },
+
     async timeout(seconds, targetUser) {
       const srv = await refreshServer();
       const target = await resolveMemberTarget(targetUser);
@@ -1918,37 +3080,362 @@ export async function createBotContext(params: {
       return { ok: true };
     },
 
+    async setNickname(nickname, targetUser) {
+      const srv = await refreshServer();
+      const target = await resolveMemberTarget(targetUser);
+      if (!srv || !target) return { ok: false, error: 'Member not found.' };
+      const clean = nickname.trim().slice(0, 32);
+      await dbUpdate(dbRef(`servers/${srv.id}`), {
+        [`memberNicknames/${target.id}`]: clean || null,
+        updatedAt: Date.now(),
+      });
+      return { ok: true };
+    },
+
+    async giveStars(amount, targetUser, reason) {
+      const target = await resolveMemberTarget(targetUser);
+      if (!target) return { ok: false, error: 'User not found.' };
+      const delta = Math.max(1, Math.min(5000, Math.round(Number(amount) || 0)));
+      if (!delta) return { ok: false, error: 'Invalid Star amount.' };
+      const tx = await dbRunTransaction(dbRef(`users/${target.id}`), (raw) => {
+        if (!raw || typeof raw !== 'object') return raw;
+        const obj = raw as Partial<UserProfile>;
+        const curr =
+          typeof obj.stars === 'number' && Number.isFinite(obj.stars)
+            ? obj.stars
+            : DEFAULT_STARTING_STARS;
+        return {
+          ...obj,
+          stars: curr + delta,
+          updatedAt: Date.now(),
+        };
+      });
+      if (!tx.committed) return { ok: false, error: 'Could not award Stars.' };
+      const nextStars =
+        tx.value && typeof tx.value === 'object'
+          ? Number((tx.value as Partial<UserProfile>).stars) || delta
+          : delta;
+      if (reason) {
+        emitBotLog(bot.id, 'info', `Awarded ${delta} Stars to @${target.username} (${reason})`);
+      }
+      return { ok: true, balance: nextStars };
+    },
+
+    async giveXp(amount, targetUser) {
+      const target = await resolveMemberTarget(targetUser);
+      if (!target) return { ok: false, error: 'User not found.' };
+      const delta = Math.max(1, Math.min(2000, Math.round(Number(amount) || 0)));
+      const res = await awardUserXp(target, delta, {
+        source: 'bonus',
+        enforceMessageCooldown: false,
+      });
+      return { ok: res.ok, xp: res.user?.xp, error: res.error };
+    },
+
     async createChannel(nameOrOpts) {
       const srv = await refreshServer();
       if (!srv) return { ok: false, error: 'Server not found.' };
-      const opts = typeof nameOrOpts === 'string' ? { name: nameOrOpts } : nameOrOpts;
-      const ch = createDefaultChannelItem(srv.items.length, opts);
-      const nextItems = [...srv.items, ch];
-      const indexed: Record<string, ServerChannelItem | ServerDividerItem> = {};
-      for (const item of nextItems) indexed[item.id] = item;
-      await dbUpdate(dbRef(`servers/${srv.id}`), {
-        items: indexed,
-        updatedAt: Date.now(),
+      const opts: Partial<ServerChannelItem> & BotTempChannelInput =
+        typeof nameOrOpts === 'string' ? { name: nameOrOpts } : nameOrOpts;
+      const isPriv = opts.private ?? opts.isPrivate;
+      const allowedUserIds = opts.allowedUsers
+        ? await resolveAllowedUserIds(opts.allowedUsers, opts.includeInvokingUser !== false)
+        : isPriv
+          ? await resolveAllowedUserIds([], opts.includeInvokingUser !== false)
+          : undefined;
+      const allowedRoleIds = opts.allowedRoles ? resolveRoleIds(srv, opts.allowedRoles) : undefined;
+      const deniedRoleIds = opts.deniedRoles ? resolveRoleIds(srv, opts.deniedRoles) : undefined;
+
+      const ttlRaw = opts.ttlSeconds ?? opts.tempSeconds ?? opts.expiresIn ?? opts.duration;
+      const hasDuration = ttlRaw !== undefined || typeof opts.expiresAt === 'number';
+      const durationSec = ttlRaw !== undefined ? parseDurationToSeconds(ttlRaw, 1800) : undefined;
+      const expiresAt =
+        typeof opts.expiresAt === 'number'
+          ? opts.expiresAt
+          : durationSec
+            ? Date.now() + durationSec * 1000
+            : undefined;
+
+      const ch = createDefaultChannelItem(srv.items.length, {
+        ...opts,
+        ...(typeof isPriv === 'boolean' ? { isPrivate: isPriv } : {}),
+        ...(allowedUserIds ? { allowedUserIds } : {}),
+        ...(allowedRoleIds ? { allowedRoleIds } : {}),
+        ...(deniedRoleIds ? { deniedRoleIds } : {}),
+        ...(hasDuration
+          ? {
+              isTemporary: true,
+              expiresAt,
+              tempDurationSeconds: durationSec,
+              createdByBotId: bot.id,
+              createdByUserId: params.user?.id,
+              tempReason: opts.reason,
+            }
+          : {}),
       });
-      currentServer = { ...srv, items: nextItems };
+
+      const nextItems = [...srv.items];
+      if (opts.afterSection) {
+        const secNeedle = opts.afterSection.trim().toLowerCase();
+        const divIdx = nextItems.findIndex(
+          (it) =>
+            it.id === opts.afterSection ||
+            (it.type === 'divider' && it.label.trim().toLowerCase() === secNeedle),
+        );
+        if (divIdx >= 0) {
+          let insertAt = divIdx + 1;
+          while (insertAt < nextItems.length && nextItems[insertAt].type === 'channel') {
+            insertAt += 1;
+          }
+          nextItems.splice(insertAt, 0, ch);
+        } else {
+          nextItems.push(ch);
+        }
+      } else {
+        nextItems.push(ch);
+      }
+
+      await saveServerItemsMap(srv, nextItems);
+      if (opts.initialMessage) {
+        await sendToChannelInternal(srv.id, ch.id, opts.initialMessage, false);
+      }
       return { ok: true, channel: ch };
+    },
+
+    async createTempChannel(opts, durationOrSec) {
+      const normalized: BotTempChannelInput =
+        typeof opts === 'string'
+          ? { name: opts, duration: durationOrSec ?? 1800, private: false }
+          : {
+              ...opts,
+              duration:
+                opts.duration ??
+                opts.ttlSeconds ??
+                opts.tempSeconds ??
+                opts.expiresIn ??
+                durationOrSec ??
+                1800,
+            };
+      return ctxObj.createChannel(normalized);
+    },
+
+    async createPrivateChannel(opts) {
+      return ctxObj.createChannel({
+        ...opts,
+        private: true,
+      });
+    },
+
+    async extendTempChannel(durationOrSec, channelIdOrName) {
+      const srv = await refreshServer();
+      if (!srv) return { ok: false, error: 'Server not found.' };
+      const ch = channelIdOrName
+        ? resolveChannelFromServer(srv, channelIdOrName)
+        : params.channel;
+      if (!ch) return { ok: false, error: 'Channel not found.' };
+      const addSec = parseDurationToSeconds(durationOrSec, 900);
+      const baseMs = ch.expiresAt && ch.expiresAt > Date.now() ? ch.expiresAt : Date.now();
+      const nextExpiresAt = baseMs + addSec * 1000;
+      const nextItems = srv.items.map((item) =>
+        item.type === 'channel' && item.id === ch.id
+          ? {
+              ...item,
+              isTemporary: true,
+              expiresAt: nextExpiresAt,
+              tempDurationSeconds: (item.tempDurationSeconds || 0) + addSec,
+            }
+          : item,
+      );
+      await saveServerItemsMap(srv, nextItems);
+      return { ok: true, expiresAt: nextExpiresAt };
+    },
+
+    async setChannelAccess(channelIdOrNameOrAccess, maybeAccess) {
+      const srv = await refreshServer();
+      if (!srv) return { ok: false, error: 'Server not found.' };
+      const isObjFirst = typeof channelIdOrNameOrAccess === 'object' && channelIdOrNameOrAccess !== null;
+      const access = (isObjFirst ? channelIdOrNameOrAccess : maybeAccess) || {};
+      const ch = !isObjFirst && typeof channelIdOrNameOrAccess === 'string'
+        ? resolveChannelFromServer(srv, channelIdOrNameOrAccess)
+        : params.channel;
+      if (!ch) return { ok: false, error: 'Channel not found.' };
+
+      const nextPriv = access.private ?? access.isPrivate;
+      const nextAllowedUsers = access.allowedUsers
+        ? await resolveAllowedUserIds(access.allowedUsers, false)
+        : ch.allowedUserIds;
+      const nextAllowedRoles = access.allowedRoles
+        ? resolveRoleIds(srv, access.allowedRoles)
+        : ch.allowedRoleIds;
+      const nextDeniedRoles = access.deniedRoles
+        ? resolveRoleIds(srv, access.deniedRoles)
+        : ch.deniedRoleIds;
+
+      let updatedCh: ServerChannelItem | undefined;
+      const nextItems = srv.items.map((item) => {
+        if (item.type === 'channel' && item.id === ch.id) {
+          updatedCh = {
+            ...item,
+            ...(typeof nextPriv === 'boolean' ? { isPrivate: nextPriv } : {}),
+            allowedUserIds: nextAllowedUsers,
+            allowedRoleIds: nextAllowedRoles,
+            deniedRoleIds: nextDeniedRoles,
+            ...(access.roleOverwrites ? { roleOverwrites: access.roleOverwrites } : {}),
+            ...(access.userOverwrites ? { userOverwrites: access.userOverwrites } : {}),
+          };
+          return updatedCh;
+        }
+        return item;
+      });
+      await saveServerItemsMap(srv, nextItems);
+      return { ok: true, channel: updatedCh };
+    },
+
+    async grantChannelAccess(targets, channelIdOrName) {
+      const srv = await refreshServer();
+      if (!srv) return { ok: false, error: 'Server not found.' };
+      const ch = channelIdOrName
+        ? resolveChannelFromServer(srv, channelIdOrName)
+        : params.channel;
+      if (!ch) return { ok: false, error: 'Channel not found.' };
+
+      const addUserIds = targets.users
+        ? await resolveAllowedUserIds(targets.users, false)
+        : [];
+      const addRoleIds = targets.roles ? resolveRoleIds(srv, targets.roles) : [];
+      const nextUsers = Array.from(new Set([...(ch.allowedUserIds || []), ...addUserIds]));
+      const nextRoles = Array.from(new Set([...(ch.allowedRoleIds || []), ...addRoleIds]));
+      const nextDenied = (ch.deniedRoleIds || []).filter((id) => !addRoleIds.includes(id));
+
+      const nextUserOverwrites = { ...(ch.userOverwrites || {}) };
+      const nextRoleOverwrites = { ...(ch.roleOverwrites || {}) };
+      const defaultPerms: ChannelPermissionOverwrite = targets.permissions || {
+        viewChannel: true,
+        sendMessages: true,
+        readMessageHistory: true,
+      };
+      for (const uid of addUserIds) {
+        nextUserOverwrites[uid] = { ...(nextUserOverwrites[uid] || {}), ...defaultPerms };
+      }
+      for (const rid of addRoleIds) {
+        nextRoleOverwrites[rid] = { ...(nextRoleOverwrites[rid] || {}), ...defaultPerms };
+      }
+
+      let updatedCh: ServerChannelItem | undefined;
+      const nextItems = srv.items.map((item) => {
+        if (item.type === 'channel' && item.id === ch.id) {
+          updatedCh = {
+            ...item,
+            allowedUserIds: nextUsers,
+            allowedRoleIds: nextRoles,
+            deniedRoleIds: nextDenied,
+            userOverwrites: nextUserOverwrites,
+            roleOverwrites: nextRoleOverwrites,
+          };
+          return updatedCh;
+        }
+        return item;
+      });
+      await saveServerItemsMap(srv, nextItems);
+      return { ok: true, channel: updatedCh };
+    },
+
+    async revokeChannelAccess(targets, channelIdOrName) {
+      const srv = await refreshServer();
+      if (!srv) return { ok: false, error: 'Server not found.' };
+      const ch = channelIdOrName
+        ? resolveChannelFromServer(srv, channelIdOrName)
+        : params.channel;
+      if (!ch) return { ok: false, error: 'Channel not found.' };
+
+      const remUserIds = new Set<string>();
+      if (targets.users) {
+        for (const u of targets.users) {
+          if (typeof u === 'object' && u.id) remUserIds.add(u.id);
+          else if (typeof u === 'string') {
+            const found = await resolveMemberTarget(u);
+            remUserIds.add(found ? found.id : u.trim());
+          }
+        }
+      }
+      const remRoleIds = new Set(targets.roles ? resolveRoleIds(srv, targets.roles) : []);
+
+      let updatedCh: ServerChannelItem | undefined;
+      const nextItems = srv.items.map((item) => {
+        if (item.type === 'channel' && item.id === ch.id) {
+          const nextUserOv = { ...(item.userOverwrites || {}) };
+          for (const uid of remUserIds) {
+            nextUserOv[uid] = { ...(nextUserOv[uid] || {}), viewChannel: false, sendMessages: false };
+          }
+          const nextRoleOv = { ...(item.roleOverwrites || {}) };
+          for (const rid of remRoleIds) {
+            nextRoleOv[rid] = { ...(nextRoleOv[rid] || {}), viewChannel: false, sendMessages: false };
+          }
+          updatedCh = {
+            ...item,
+            allowedUserIds: (item.allowedUserIds || []).filter((id) => !remUserIds.has(id)),
+            allowedRoleIds: (item.allowedRoleIds || []).filter((id) => !remRoleIds.has(id)),
+            deniedRoleIds: Array.from(new Set([...(item.deniedRoleIds || []), ...remRoleIds])),
+            userOverwrites: nextUserOv,
+            roleOverwrites: nextRoleOv,
+          };
+          return updatedCh;
+        }
+        return item;
+      });
+      await saveServerItemsMap(srv, nextItems);
+      return { ok: true, channel: updatedCh };
+    },
+
+    async renameChannel(newName, channelIdOrName) {
+      const srv = await refreshServer();
+      if (!srv) return { ok: false, error: 'Server not found.' };
+      const ch = channelIdOrName
+        ? resolveChannelFromServer(srv, channelIdOrName)
+        : params.channel;
+      if (!ch) return { ok: false, error: 'Channel not found.' };
+      const cleanName = newName.trim().slice(0, 40) || ch.name;
+      let updatedCh: ServerChannelItem | undefined;
+      const nextItems = srv.items.map((item) => {
+        if (item.type === 'channel' && item.id === ch.id) {
+          updatedCh = { ...item, name: cleanName };
+          return updatedCh;
+        }
+        return item;
+      });
+      await saveServerItemsMap(srv, nextItems);
+      return { ok: true, channel: updatedCh };
+    },
+
+    async setChannelTopic(topic, channelIdOrName) {
+      const srv = await refreshServer();
+      if (!srv) return { ok: false, error: 'Server not found.' };
+      const ch = channelIdOrName
+        ? resolveChannelFromServer(srv, channelIdOrName)
+        : params.channel;
+      if (!ch) return { ok: false, error: 'Channel not found.' };
+      let updatedCh: ServerChannelItem | undefined;
+      const nextItems = srv.items.map((item) => {
+        if (item.type === 'channel' && item.id === ch.id) {
+          updatedCh = { ...item, topic: topic.trim().slice(0, 220) };
+          return updatedCh;
+        }
+        return item;
+      });
+      await saveServerItemsMap(srv, nextItems);
+      return { ok: true, channel: updatedCh };
     },
 
     async deleteChannel(channelIdOrName) {
       const srv = await refreshServer();
       if (!srv) return { ok: false, error: 'Server not found.' };
-      const ch = resolveChannelFromServer(srv, channelIdOrName);
-      if (!ch) return { ok: false, error: `Channel "${channelIdOrName}" not found.` };
-      const nextItems = srv.items
-        .filter((i) => i.id !== ch.id)
-        .map((i, idx) => ({ ...i, order: idx }));
-      const indexed: Record<string, ServerChannelItem | ServerDividerItem> = {};
-      for (const item of nextItems) indexed[item.id] = item;
-      await dbUpdate(dbRef(`servers/${srv.id}`), {
-        items: Object.keys(indexed).length > 0 ? indexed : null,
-        updatedAt: Date.now(),
-      });
-      currentServer = { ...srv, items: nextItems };
+      const ch = channelIdOrName
+        ? resolveChannelFromServer(srv, channelIdOrName)
+        : params.channel;
+      if (!ch) return { ok: false, error: `Channel "${channelIdOrName || ''}" not found.` };
+      const nextItems = srv.items.filter((i) => i.id !== ch.id);
+      await saveServerItemsMap(srv, nextItems);
+      await dbRemove(dbRef(`messages/${srv.id}/${ch.id}`)).catch(() => {});
       return { ok: true };
     },
 
@@ -1957,13 +3444,7 @@ export async function createBotContext(params: {
       if (!srv) return { ok: false, error: 'Server not found.' };
       const div = createDefaultDividerItem(srv.items.length, { ...opts, label });
       const nextItems = [...srv.items, div];
-      const indexed: Record<string, ServerChannelItem | ServerDividerItem> = {};
-      for (const item of nextItems) indexed[item.id] = item;
-      await dbUpdate(dbRef(`servers/${srv.id}`), {
-        items: indexed,
-        updatedAt: Date.now(),
-      });
-      currentServer = { ...srv, items: nextItems };
+      await saveServerItemsMap(srv, nextItems);
       return { ok: true, divider: div };
     },
 
@@ -1980,13 +3461,7 @@ export async function createBotContext(params: {
           ? { ...item, slowmodeSeconds: sec }
           : item,
       );
-      const indexed: Record<string, ServerChannelItem | ServerDividerItem> = {};
-      for (const item of nextItems) indexed[item.id] = item;
-      await dbUpdate(dbRef(`servers/${srv.id}`), {
-        items: indexed,
-        updatedAt: Date.now(),
-      });
-      currentServer = { ...srv, items: nextItems };
+      await saveServerItemsMap(srv, nextItems);
       return { ok: true };
     },
 
@@ -2002,14 +3477,113 @@ export async function createBotContext(params: {
           ? { ...item, locked: Boolean(locked) }
           : item,
       );
-      const indexed: Record<string, ServerChannelItem | ServerDividerItem> = {};
-      for (const item of nextItems) indexed[item.id] = item;
-      await dbUpdate(dbRef(`servers/${srv.id}`), {
-        items: indexed,
-        updatedAt: Date.now(),
-      });
-      currentServer = { ...srv, items: nextItems };
+      await saveServerItemsMap(srv, nextItems);
       return { ok: true };
+    },
+
+    async awaitMessage(opts) {
+      const srv = await refreshServer();
+      const ch = opts?.channelIdOrName
+        ? resolveChannelFromServer(srv, opts.channelIdOrName)
+        : params.channel;
+      if (!srv?.id || !ch?.id) return null;
+      const startedAt = Date.now();
+      const timeoutMs = Math.max(1000, Math.min(120_000, opts?.timeoutMs ?? 30_000));
+      return new Promise<ChannelMessage | null>((resolve) => {
+        let done = false;
+        let unsub: (() => void) | null = null;
+        const timer = setTimeout(() => {
+          if (done) return;
+          done = true;
+          unsub?.();
+          resolve(null);
+        }, timeoutMs);
+        unsub = dbOnValue(
+          dbQuery(dbRef(`messages/${srv.id}/${ch.id}`), dbLimitToLast(10)),
+          (snap) => {
+            if (done || !snap.exists()) return;
+            const raw = snap.val() as Record<string, Partial<ChannelMessage>>;
+            const sorted = Object.entries(raw || {})
+              .map(([id, entry]) => ({
+                id,
+                serverId: entry.serverId || srv.id,
+                channelId: entry.channelId || ch.id,
+                authorId: entry.authorId || '',
+                authorName: entry.authorName,
+                authorUsername: entry.authorUsername,
+                content: typeof entry.content === 'string' ? entry.content : '',
+                createdAt: Number(entry.createdAt) || 0,
+              }))
+              .filter(
+                (m) =>
+                  m.authorId &&
+                  m.authorId !== bot.id &&
+                  m.createdAt >= startedAt &&
+                  (!opts?.userId || m.authorId === opts.userId) &&
+                  (!opts?.filter || opts.filter(m)),
+              )
+              .sort((a, b) => b.createdAt - a.createdAt);
+            if (sorted[0]) {
+              done = true;
+              clearTimeout(timer);
+              unsub?.();
+              resolve(sorted[0]);
+            }
+          },
+        );
+      });
+    },
+
+    async awaitReaction(opts) {
+      const srv = await refreshServer();
+      const ch = opts?.channelIdOrName
+        ? resolveChannelFromServer(srv, opts.channelIdOrName)
+        : params.channel;
+      const targetMsgId = opts?.messageId || params.message?.id;
+      if (!srv?.id || !ch?.id || !targetMsgId) return null;
+      const timeoutMs = Math.max(1000, Math.min(120_000, opts?.timeoutMs ?? 30_000));
+      const initialSnap = await dbGet(
+        dbRef(`messages/${srv.id}/${ch.id}/${targetMsgId}/reactions`),
+      ).catch(() => null);
+      const initialMap =
+        initialSnap?.exists() && typeof initialSnap.val() === 'object'
+          ? (initialSnap.val() as Record<string, Record<string, boolean>>)
+          : {};
+      return new Promise<{ emoji: string; userId: string } | null>((resolve) => {
+        let done = false;
+        let unsub: (() => void) | null = null;
+        const timer = setTimeout(() => {
+          if (done) return;
+          done = true;
+          unsub?.();
+          resolve(null);
+        }, timeoutMs);
+        unsub = dbOnValue(
+          dbRef(`messages/${srv.id}/${ch.id}/${targetMsgId}/reactions`),
+          (snap) => {
+            if (done || !snap.exists()) return;
+            const curMap = snap.val() as Record<string, Record<string, boolean>>;
+            for (const [emoji, users] of Object.entries(curMap || {})) {
+              if (
+                opts?.emojis?.length &&
+                !opts.emojis.some((c) => doesReactionEmojiMatch(emoji, c, srv))
+              ) {
+                continue;
+              }
+              for (const [uid, active] of Object.entries(users || {})) {
+                if (!active || uid === bot.id) continue;
+                if (opts?.userId && uid !== opts.userId) continue;
+                if (initialMap[emoji]?.[uid]) continue;
+                done = true;
+                clearTimeout(timer);
+                unsub?.();
+                resolve({ emoji, userId: uid });
+                return;
+              }
+            }
+          },
+        );
+      });
     },
 
     findChannel: (idOrName) => resolveChannelFromServer(currentServer, idOrName),
@@ -2101,6 +3675,60 @@ export async function testRunBotCommand(params: {
   }
 
   const trimmed = params.input.trim();
+
+  // Support testing interactive UI button/select clicks: btn:<customId> or select:<customId>=<val>
+  const btnMatch = /^(?:btn|button):(.+)$/i.exec(trimmed);
+  if (btnMatch) {
+    const customId = btnMatch[1].trim();
+    const ctx = await createBotContext({
+      event: 'buttonClick',
+      bot: params.bot,
+      prefix: compiled.prefix,
+      server: params.server,
+      channel: params.channel,
+      message: null,
+      user: params.actingUser,
+      customId,
+      interactionType: 'button',
+    });
+    emitBotLog(params.bot.id, 'info', `Testing button click "${customId}"`);
+    for (const h of compiled.buttonHandlers) {
+      if (matchComponentPattern(h.pattern, customId)) {
+        await h.handler(ctx);
+      }
+    }
+    await runCompiledHandlers(params.bot.id, compiled, 'buttonClick', ctx);
+    await runCompiledHandlers(params.bot.id, compiled, 'interaction', ctx);
+    return { ok: true };
+  }
+
+  const selMatch = /^(?:sel|select):([^=]+)=(.+)$/i.exec(trimmed);
+  if (selMatch) {
+    const customId = selMatch[1].trim();
+    const values = selMatch[2].split(',').map((s) => s.trim()).filter(Boolean);
+    const ctx = await createBotContext({
+      event: 'selectMenu',
+      bot: params.bot,
+      prefix: compiled.prefix,
+      server: params.server,
+      channel: params.channel,
+      message: null,
+      user: params.actingUser,
+      customId,
+      interactionType: 'select',
+      values,
+    });
+    emitBotLog(params.bot.id, 'info', `Testing select menu "${customId}" = [${values.join(', ')}]`);
+    for (const h of compiled.selectHandlers) {
+      if (matchComponentPattern(h.pattern, customId)) {
+        await h.handler(ctx);
+      }
+    }
+    await runCompiledHandlers(params.bot.id, compiled, 'selectMenu', ctx);
+    await runCompiledHandlers(params.bot.id, compiled, 'interaction', ctx);
+    return { ok: true };
+  }
+
   const reactionMatch = /^(?:([+-])|(react|unreact)\s+)(.+)$/i.exec(trimmed);
   if (reactionMatch) {
     const isRemove = reactionMatch[1] === '-' || /^unreact$/i.test(reactionMatch[2] || '');
@@ -2159,6 +3787,11 @@ export async function testRunBotCommand(params: {
   };
 
   const reg = compiled.commands.get(cmdName);
+  const resolvedOpts = resolveCommandOptionValues({
+    rawArgs,
+    args,
+    declaredOptions: reg?.options,
+  });
   const ctx = await createBotContext({
     event: reg ? 'command' : 'message',
     bot: params.bot,
@@ -2170,6 +3803,7 @@ export async function testRunBotCommand(params: {
     command: reg ? reg.name : null,
     args,
     rawArgs,
+    options: resolvedOpts,
   });
 
   if (reg) {
@@ -2180,7 +3814,7 @@ export async function testRunBotCommand(params: {
       return { ok: true };
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
-      emitBotLog(params.bot.id, 'error', `[/${reg.name}] ${msg}`);
+      emitBotLog(botIdForErr(params.bot.id), 'error', `[/${reg.name}] ${msg}`);
       return { ok: false, error: msg };
     }
   }
@@ -2189,6 +3823,10 @@ export async function testRunBotCommand(params: {
   await runCompiledHandlers(params.bot.id, compiled, 'message', ctx);
   await runCompiledHandlers(params.bot.id, compiled, 'messageCreate', ctx);
   return { ok: true };
+}
+
+function botIdForErr(id: string): string {
+  return id;
 }
 
 export interface BotRuntimeEngineOptions {
@@ -2215,6 +3853,7 @@ export function startBotRuntimeEngine(initialOptions: BotRuntimeEngineOptions): 
 
   const channelUnsubs = new Map<string, () => void>();
   const memberUnsubs = new Map<string, () => void>();
+  const interactionUnsubs = new Map<string, () => void>();
   const timerIntervals = new Map<string, ReturnType<typeof setInterval>>();
   const readyEmittedForSig = new Set<string>();
   const localClaimedEvents = new Set<string>();
@@ -2222,6 +3861,8 @@ export function startBotRuntimeEngine(initialOptions: BotRuntimeEngineOptions): 
   const prevMessagesByChannel = new Map<string, Map<string, ChannelMessage>>();
   const hydratedChannels = new Set<string>();
   const hydratedMemberServers = new Set<string>();
+  const seenInteractionIds = new Set<string>();
+  const hydratedInteractionServers = new Set<string>();
 
   function getCompiled(bot: UserProfile, script: BotScriptRecord): CompiledBotProgram {
     const sig = `${script.updatedAt}:${script.code.length}`;
@@ -2421,7 +4062,15 @@ export function startBotRuntimeEngine(initialOptions: BotRuntimeEngineOptions): 
         let matchedCmd: RegisteredCommand | undefined;
         let rawArgs = '';
 
-        if (text.startsWith('/') || text.startsWith(program.prefix)) {
+        if (msg.slashCommand?.commandName && (!msg.slashCommand.botId || msg.slashCommand.botId === bot.id)) {
+          matchedCmd = program.commands.get(normalizeCommandName(msg.slashCommand.commandName));
+          if (matchedCmd) {
+            const firstSpace = text.search(/\s/);
+            rawArgs = firstSpace === -1 ? '' : text.slice(firstSpace + 1).trim();
+          }
+        }
+
+        if (!matchedCmd && (text.startsWith('/') || text.startsWith(program.prefix))) {
           const body = text.startsWith('/')
             ? text.slice(1)
             : text.slice(program.prefix.length);
@@ -2434,6 +4083,18 @@ export function startBotRuntimeEngine(initialOptions: BotRuntimeEngineOptions): 
         }
 
         const args = rawArgs ? parseCommandArgs(rawArgs) : [];
+        const structuredOpts =
+          msg.slashCommand &&
+          (!msg.slashCommand.botId || msg.slashCommand.botId === bot.id)
+            ? msg.slashCommand.options
+            : undefined;
+        const resolvedOpts = resolveCommandOptionValues({
+          rawArgs,
+          args,
+          declaredOptions: matchedCmd?.options,
+          structuredOptions: structuredOpts,
+        });
+
         const ctx = await createBotContext({
           event: matchedCmd ? 'command' : 'message',
           bot,
@@ -2445,6 +4106,7 @@ export function startBotRuntimeEngine(initialOptions: BotRuntimeEngineOptions): 
           command: matchedCmd ? matchedCmd.name : null,
           args,
           rawArgs,
+          options: resolvedOpts,
           userCache,
         });
 
@@ -2733,6 +4395,138 @@ export function startBotRuntimeEngine(initialOptions: BotRuntimeEngineOptions): 
         memberUnsubs.set(srv.id, unsub);
       }
 
+      // Watch interactive component clicks (buttons & select menus)
+      if (!interactionUnsubs.has(srv.id)) {
+        const intQuery = dbQuery(dbRef(`botInteractions/${srv.id}`), dbLimitToLast(60));
+        const unsubInt = dbOnValue(intQuery, (snap) => {
+          const raw = snap.exists()
+            ? (snap.val() as Record<
+                string,
+                {
+                  id?: string;
+                  type?: 'button' | 'select';
+                  botId?: string;
+                  serverId?: string;
+                  channelId?: string;
+                  messageId?: string;
+                  userId?: string;
+                  customId?: string;
+                  values?: string[];
+                  createdAt?: number;
+                }
+              >)
+            : {};
+          const wasHydrated = hydratedInteractionServers.has(srv.id);
+          if (!wasHydrated) {
+            hydratedInteractionServers.add(srv.id);
+            for (const key of Object.keys(raw || {})) {
+              seenInteractionIds.add(`${srv.id}:${key}`);
+            }
+            return;
+          }
+
+          for (const [key, rec] of Object.entries(raw || {})) {
+            if (!rec || !rec.customId || !rec.userId) continue;
+            const seenKey = `${srv.id}:${key}`;
+            if (seenInteractionIds.has(seenKey)) continue;
+            seenInteractionIds.add(seenKey);
+            if (seenInteractionIds.size > 500) {
+              const first = seenInteractionIds.values().next().value;
+              if (first) seenInteractionIds.delete(first);
+            }
+            if ((rec.createdAt || 0) > 0 && (rec.createdAt || 0) < engineStartedAt - 5000) {
+              continue;
+            }
+
+            const latestSrv = servers.find((s) => s.id === srv.id) || srv;
+            const activeBots = getActiveBotsForServer(srv.id).filter(
+              (entry): entry is { bot: UserProfile; script: BotScriptRecord; program: CompiledBotProgram; reactionConfig: BotReactionRoleConfig | null } =>
+                Boolean(entry.program) && (!rec.botId || entry.bot.id === rec.botId),
+            );
+            if (activeBots.length === 0) continue;
+
+            for (const { bot, program } of activeBots) {
+              const hasBtn =
+                rec.type === 'button' &&
+                (program.buttonHandlers.some((h) => matchComponentPattern(h.pattern, rec.customId!)) ||
+                  (program.events.get('buttonClick')?.length || 0) > 0 ||
+                  (program.events.get('interaction')?.length || 0) > 0);
+              const hasSel =
+                rec.type === 'select' &&
+                (program.selectHandlers.some((h) => matchComponentPattern(h.pattern, rec.customId!)) ||
+                  (program.events.get('selectMenu')?.length || 0) > 0 ||
+                  (program.events.get('interaction')?.length || 0) > 0);
+              if (!hasBtn && !hasSel) continue;
+
+              void (async () => {
+                await waitForOwnerPriorityIfNeeded(bot);
+                const claimed = await claimEventLock(bot.id, `int_${srv.id}_${key}`);
+                if (!claimed) return;
+
+                const actor = await fetchUserProfileFast(rec.userId!, userCache);
+                const ch =
+                  (rec.channelId ? resolveChannelFromServer(latestSrv, rec.channelId) : null) ||
+                  null;
+                let targetMsg: ChannelMessage | null = null;
+                if (rec.channelId && rec.messageId) {
+                  const mSnap = await dbGet(
+                    dbRef(`messages/${srv.id}/${rec.channelId}/${rec.messageId}`),
+                  ).catch(() => null);
+                  if (mSnap?.exists()) {
+                    const entry = mSnap.val() as Partial<ChannelMessage>;
+                    targetMsg = {
+                      id: rec.messageId,
+                      serverId: srv.id,
+                      channelId: rec.channelId,
+                      authorId: entry.authorId || bot.id,
+                      authorName: entry.authorName,
+                      authorUsername: entry.authorUsername,
+                      content: typeof entry.content === 'string' ? entry.content : '',
+                      createdAt: Number(entry.createdAt) || 0,
+                      embeds: entry.embeds,
+                      components: entry.components,
+                      attachments: entry.attachments,
+                      reactions: entry.reactions,
+                    };
+                  }
+                }
+
+                const eventName: BotEventName =
+                  rec.type === 'select' ? 'selectMenu' : 'buttonClick';
+                const ctx = await createBotContext({
+                  event: eventName,
+                  bot,
+                  prefix: program.prefix,
+                  server: latestSrv,
+                  channel: ch,
+                  message: targetMsg,
+                  user: actor,
+                  customId: rec.customId!,
+                  interactionType: rec.type || 'button',
+                  values: Array.isArray(rec.values) ? rec.values : [],
+                  userCache,
+                });
+
+                const list =
+                  rec.type === 'select' ? program.selectHandlers : program.buttonHandlers;
+                for (const h of list) {
+                  if (!matchComponentPattern(h.pattern, rec.customId!)) continue;
+                  try {
+                    await h.handler(ctx);
+                  } catch (err) {
+                    const errMsg = err instanceof Error ? err.message : String(err);
+                    emitBotLog(bot.id, 'error', `[${eventName}:${rec.customId}] ${errMsg}`);
+                  }
+                }
+                await runCompiledHandlers(bot.id, program, eventName, ctx);
+                await runCompiledHandlers(bot.id, program, 'interaction', ctx);
+              })();
+            }
+          }
+        });
+        interactionUnsubs.set(srv.id, unsubInt);
+      }
+
       // Watch text/announcement/media channels for live messages, deletions, and reaction diffs
       for (const item of srv.items) {
         if (item.type !== 'channel' || item.kind === 'voice') continue;
@@ -2767,6 +4561,9 @@ export function startBotRuntimeEngine(initialOptions: BotRuntimeEngineOptions): 
                 attachments: entry.attachments,
                 poll: entry.poll,
                 replyTo: entry.replyTo,
+                embeds: entry.embeds,
+                components: entry.components,
+                slashCommand: entry.slashCommand,
               });
             }
 
@@ -2821,9 +4618,52 @@ export function startBotRuntimeEngine(initialOptions: BotRuntimeEngineOptions): 
         hydratedMemberServers.delete(srvId);
       }
     }
+    for (const [srvId, unsub] of interactionUnsubs.entries()) {
+      if (!activeServerIds.has(srvId)) {
+        unsub();
+        interactionUnsubs.delete(srvId);
+        hydratedInteractionServers.delete(srvId);
+      }
+    }
 
     syncTimersAndReady();
   }
+
+  // Sweep expired temporary channels every 10s
+  const tempCleanupInterval = setInterval(() => {
+    for (const srv of servers) {
+      const expiredChannels = srv.items.filter(
+        (it): it is ServerChannelItem => it.type === 'channel' && isTempChannelExpired(it),
+      );
+      if (expiredChannels.length === 0) continue;
+      const canSweep =
+        srv.ownerId === currentUser.id ||
+        getActiveBotsForServer(srv.id).some((b) => b.bot.botOwnerId === currentUser.id);
+      if (!canSweep) continue;
+
+      void (async () => {
+        const fresh = await fetchLatestServer(srv.id);
+        if (!fresh) return;
+        const stillExpired = fresh.items.filter(
+          (it): it is ServerChannelItem => it.type === 'channel' && isTempChannelExpired(it),
+        );
+        if (stillExpired.length === 0) return;
+        const expiredIds = new Set(stillExpired.map((c) => c.id));
+        const remaining = fresh.items
+          .filter((i) => !expiredIds.has(i.id))
+          .map((i, idx) => ({ ...i, order: idx }));
+        const indexed: Record<string, ServerChannelItem | ServerDividerItem> = {};
+        for (const item of remaining) indexed[item.id] = item;
+        await dbUpdate(dbRef(`servers/${srv.id}`), {
+          items: Object.keys(indexed).length > 0 ? indexed : null,
+          updatedAt: Date.now(),
+        }).catch(() => {});
+        for (const ch of stillExpired) {
+          await dbRemove(dbRef(`messages/${srv.id}/${ch.id}`)).catch(() => {});
+        }
+      })();
+    }
+  }, 10_000);
 
   const unsubUsers = dbOnValue(dbRef('users'), (snap) => {
     botsById.clear();
@@ -2886,14 +4726,17 @@ export function startBotRuntimeEngine(initialOptions: BotRuntimeEngineOptions): 
       syncServerSubscriptions();
     },
     stop() {
+      clearInterval(tempCleanupInterval);
       unsubUsers();
       unsubScripts();
       unsubReactionRoles();
       for (const unsub of channelUnsubs.values()) unsub();
       for (const unsub of memberUnsubs.values()) unsub();
+      for (const unsub of interactionUnsubs.values()) unsub();
       for (const timer of timerIntervals.values()) clearInterval(timer);
       channelUnsubs.clear();
       memberUnsubs.clear();
+      interactionUnsubs.clear();
       timerIntervals.clear();
     },
   };

@@ -151,6 +151,7 @@ export function ChannelDividerModal({
     id: string;
   } | null>(() => (roles.length > 0 ? { kind: 'role', id: roles[0].id } : null));
   const [overwriteMemberSearch, setOverwriteMemberSearch] = useState('');
+  const [overwritePermSearch, setOverwritePermSearch] = useState('');
   const [previewCollapsed, setPreviewCollapsed] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -1175,6 +1176,89 @@ export function ChannelDividerModal({
                       </button>
                     </div>
 
+                    {/* Temporary Auto-Expire Channel */}
+                    <div className="mac-glass-subtle rounded-xl border border-white/12 px-4 py-3 space-y-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2.5">
+                          <Clock className="w-4 h-4 text-amber-300 shrink-0" />
+                          <div>
+                            <p className="text-xs font-semibold text-white">
+                              Temporary Auto-Expiring Channel
+                            </p>
+                            <p className="text-[11px] text-white/45">
+                              Automatically hide &amp; delete this channel after a timer expires.
+                            </p>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setChannelDraft((prev) => {
+                              const nextTemp = !prev.isTemporary;
+                              const defaultSec = prev.tempDurationSeconds || 3600;
+                              return {
+                                ...prev,
+                                isTemporary: nextTemp,
+                                tempDurationSeconds: nextTemp ? defaultSec : undefined,
+                                expiresAt: nextTemp
+                                  ? Date.now() + defaultSec * 1000
+                                  : undefined,
+                              };
+                            })
+                          }
+                          className={`px-3 py-1 rounded-md text-xs font-semibold cursor-pointer transition-colors shrink-0 ${
+                            channelDraft.isTemporary
+                              ? 'bg-amber-400/20 border border-amber-300/40 text-amber-100'
+                              : 'bg-white/10 text-white/55'
+                          }`}
+                        >
+                          {channelDraft.isTemporary ? 'Temporary' : 'Permanent'}
+                        </button>
+                      </div>
+
+                      {channelDraft.isTemporary && (
+                        <div className="pt-2 border-t border-white/[0.08] flex flex-wrap items-center gap-1.5">
+                          {[
+                            { sec: 300, label: '5m' },
+                            { sec: 900, label: '15m' },
+                            { sec: 1800, label: '30m' },
+                            { sec: 3600, label: '1h' },
+                            { sec: 21600, label: '6h' },
+                            { sec: 86400, label: '24h' },
+                          ].map((preset) => {
+                            const active =
+                              (channelDraft.tempDurationSeconds || 3600) === preset.sec;
+                            return (
+                              <button
+                                key={preset.sec}
+                                type="button"
+                                onClick={() =>
+                                  setChannelDraft((prev) => ({
+                                    ...prev,
+                                    isTemporary: true,
+                                    tempDurationSeconds: preset.sec,
+                                    expiresAt: Date.now() + preset.sec * 1000,
+                                  }))
+                                }
+                                className={`px-2.5 py-1 rounded-lg border text-[11px] font-semibold cursor-pointer transition-colors ${
+                                  active
+                                    ? 'bg-amber-400/20 border-amber-300/45 text-amber-100'
+                                    : 'bg-black/35 border-white/10 text-white/60 hover:text-white'
+                                }`}
+                              >
+                                {preset.label}
+                              </button>
+                            );
+                          })}
+                          {channelDraft.expiresAt && channelDraft.expiresAt > Date.now() && (
+                            <span className="ml-auto text-[11px] text-amber-200/80 tabular-nums">
+                              Expires in ~{Math.max(1, Math.ceil((channelDraft.expiresAt - Date.now()) / 60000))}m
+                            </span>
+                          )}
+                        </div>
+                      )}
+                    </div>
+
                     {/* Who Can See This Channel */}
                     <div className="mac-glass-subtle rounded-xl border border-white/12 p-4 space-y-4">
                       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1668,18 +1752,37 @@ export function ChannelDividerModal({
                               {/* Tri-state overwrite matrix */}
                               {activeTarget && (
                                 <div className="pt-2 border-t border-white/[0.08] space-y-2">
-                                  <p className="text-[11px] text-white/70">
-                                    Editing permissions for{' '}
-                                    <span className="font-semibold text-white">
-                                      {selectedRole
-                                        ? `@${selectedRole.name}`
-                                        : selectedMember
-                                          ? `@${selectedMember.username}`
-                                          : 'Target'}
-                                    </span>
-                                  </p>
-                                  <div className="space-y-1.5">
-                                    {overwriteItems.map((perm) => {
+                                  <div className="flex flex-wrap items-center justify-between gap-2">
+                                    <p className="text-[11px] text-white/70">
+                                      Editing permissions for{' '}
+                                      <span className="font-semibold text-white">
+                                        {selectedRole
+                                          ? `@${selectedRole.name}`
+                                          : selectedMember
+                                            ? `@${selectedMember.username}`
+                                            : 'Target'}
+                                      </span>
+                                    </p>
+                                    <input
+                                      type="text"
+                                      value={overwritePermSearch}
+                                      onChange={(e) => setOverwritePermSearch(e.target.value)}
+                                      placeholder="Filter permissions..."
+                                      className="h-7 px-2.5 rounded-md discord-glass-input border text-[11px] text-white placeholder:text-white/35 w-44"
+                                    />
+                                  </div>
+                                  <div className="space-y-1.5 max-h-72 overflow-y-auto pr-0.5">
+                                    {overwriteItems
+                                      .filter((perm) => {
+                                        const q = overwritePermSearch.trim().toLowerCase();
+                                        if (!q) return true;
+                                        return (
+                                          perm.label.toLowerCase().includes(q) ||
+                                          perm.description.toLowerCase().includes(q) ||
+                                          perm.key.toLowerCase().includes(q)
+                                        );
+                                      })
+                                      .map((perm) => {
                                       const val = activeMap[perm.key];
                                       return (
                                         <div

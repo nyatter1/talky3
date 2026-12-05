@@ -1,6 +1,7 @@
-import type { CSSProperties, HTMLAttributes } from 'react';
+import { useEffect, useState, type CSSProperties, type HTMLAttributes } from 'react';
 import {
   ChevronDown,
+  Clock,
   Compass,
   Copy,
   Crown,
@@ -37,6 +38,32 @@ import {
 import { AvatarMedia } from './ProfileMedia';
 
 export type DropPosition = 'before' | 'after';
+
+function TempChannelTimerBadge({ expiresAt }: { expiresAt: number }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(Date.now()), 15_000);
+    return () => window.clearInterval(id);
+  }, []);
+  const remMs = Math.max(0, expiresAt - now);
+  const label =
+    remMs <= 0
+      ? 'exp'
+      : remMs < 60_000
+        ? `${Math.ceil(remMs / 1000)}s`
+        : remMs < 3_600_000
+          ? `${Math.ceil(remMs / 60_000)}m`
+          : `${Math.floor(remMs / 3_600_000)}h`;
+  return (
+    <span
+      title={`Temporary channel expires in ${label}`}
+      className="inline-flex items-center gap-0.5 text-[9.5px] font-semibold px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-200 border border-amber-400/25 shrink-0 tabular-nums"
+    >
+      <Clock className="w-2.5 h-2.5" />
+      {label}
+    </span>
+  );
+}
 
 export function reorderSidebarItems(
   items: ServerSidebarItem[],
@@ -780,6 +807,10 @@ export function ChannelRowView({
             className="w-3 h-3 text-white/40 shrink-0"
             aria-label={voiceLocked ? 'Connect restricted' : 'Read-only channel'}
           />
+        )}
+
+        {item.isTemporary && item.expiresAt && (
+          <TempChannelTimerBadge expiresAt={item.expiresAt} />
         )}
 
         {item.badgeText && (

@@ -23,9 +23,11 @@ import {
   canAccessServerSettings,
   canManageAutoMod,
   canManageChannels,
+  canManageEmojis,
   canManageOnboarding,
   canManageRoles,
   canManageServer,
+  canManageServerTheme,
 } from '../lib/roles';
 import {
   buildServerNameTextPresentation,
@@ -159,7 +161,9 @@ export function ServerSettingsPage({
 
   const owner = isServerOwner(user, server);
   const canEditOverview = canManageServer(user, server);
+  const canEditTheme = canManageServerTheme(user, server);
   const canEditChannels = canManageChannels(user, server);
+  const canEditEmojis = owner || canManageEmojis(user, server);
   const canEditRoles = canManageRoles(user, server);
   const canEditOnboarding = canManageOnboarding(user, server);
   const canEditAutoMod = canManageAutoMod(user, server);
@@ -168,15 +172,16 @@ export function ServerSettingsPage({
 
   const allowedTabs = useMemo<ServerSettingsTab[]>(() => {
     const tabs: ServerSettingsTab[] = [];
-    if (canEditOverview) tabs.push('overview', 'lobby', 'guild-tag', 'name-style', 'theme');
+    if (canEditOverview) tabs.push('overview');
+    if (canEditTheme) tabs.push('lobby', 'guild-tag', 'name-style', 'theme');
     if (canEditServer) tabs.push('boosts');
     if (canEditChannels) tabs.push('channels');
-    if (owner) tabs.push('emojis');
+    if (canEditEmojis) tabs.push('emojis');
     if (canEditRoles) tabs.push('roles');
     if (canEditOnboarding) tabs.push('onboarding');
     if (canEditAutoMod) tabs.push('automod');
     return tabs;
-  }, [canEditOverview, canEditServer, canEditChannels, owner, canEditRoles, canEditOnboarding, canEditAutoMod]);
+  }, [canEditOverview, canEditTheme, canEditServer, canEditChannels, canEditEmojis, canEditRoles, canEditOnboarding, canEditAutoMod]);
 
   useEffect(() => {
     if (initialTab && allowedTabs.includes(initialTab)) {
@@ -573,7 +578,7 @@ export function ServerSettingsPage({
 
       let finalServer: ServerProfile = draftSnapshot;
 
-      if (canEditOverview) {
+      if (canEditOverview || canEditTheme) {
         const nextServer: ServerProfile = {
           ...draftSnapshot,
           name:
@@ -660,7 +665,7 @@ export function ServerSettingsPage({
       }
 
       if (
-        owner &&
+        canEditEmojis &&
         JSON.stringify(draftSnapshot.customEmojis || []) !==
           JSON.stringify(serverSnapshot.customEmojis || [])
       ) {
@@ -921,92 +926,98 @@ export function ServerSettingsPage({
             </div>
           </div>
 
-          {canEditOverview && (
+          {(canEditOverview || canEditTheme) && (
             <div className="space-y-1.5 md:space-y-0.5">
               <p className="px-1 md:px-2.5 pb-1 md:pb-1.5 text-[11px] font-bold uppercase tracking-wider text-white/45 truncate">
                 {draft.name || 'Server Settings'}
               </p>
               <div className="rounded-2xl md:rounded-none border border-white/[0.08] md:border-0 bg-white/[0.025] md:bg-transparent divide-y divide-white/[0.06] md:divide-y-0 overflow-hidden md:overflow-visible md:space-y-0.5">
-                <button
-                  type="button"
-                  onClick={() => selectServerTab('overview')}
-                  className={`w-full text-left min-h-[48px] md:min-h-0 px-3.5 py-2.5 md:px-2.5 md:py-1.5 rounded-none md:rounded-[6px] text-[15px] md:text-[14px] flex items-center justify-between transition-colors cursor-pointer ${
-                    activeTab === 'overview'
-                      ? 'font-semibold text-white bg-white/[0.11] md:bg-white/[0.13] md:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
-                      : 'font-medium text-white/75 md:text-white/60 hover:text-white/95 hover:bg-white/[0.06]'
-                  }`}
-                >
-                  <span>Overview</span>
-                  <ChevronRight className="w-4 h-4 text-white/35 md:hidden" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => selectServerTab('guild-tag')}
-                  className={`w-full text-left min-h-[48px] md:min-h-0 px-3.5 py-2.5 md:px-2.5 md:py-1.5 rounded-none md:rounded-[6px] text-[15px] md:text-[14px] flex items-center justify-between transition-colors cursor-pointer ${
-                    activeTab === 'guild-tag'
-                      ? 'font-semibold text-white bg-white/[0.11] md:bg-white/[0.13] md:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
-                      : 'font-medium text-white/75 md:text-white/60 hover:text-white/95 hover:bg-white/[0.06]'
-                  }`}
-                >
-                  <span className="flex items-center gap-2">
-                    <span>Guild Tag</span>
-                    {draft.guildTag?.enabled && draft.guildTag.tag && (
-                      <span className="px-1.5 py-[1px] rounded bg-white/[0.12] border border-white/15 text-[10px] font-bold uppercase text-white/85">
-                        {draft.guildTag.tag}
+                {canEditOverview && (
+                  <button
+                    type="button"
+                    onClick={() => selectServerTab('overview')}
+                    className={`w-full text-left min-h-[48px] md:min-h-0 px-3.5 py-2.5 md:px-2.5 md:py-1.5 rounded-none md:rounded-[6px] text-[15px] md:text-[14px] flex items-center justify-between transition-colors cursor-pointer ${
+                      activeTab === 'overview'
+                        ? 'font-semibold text-white bg-white/[0.11] md:bg-white/[0.13] md:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
+                        : 'font-medium text-white/75 md:text-white/60 hover:text-white/95 hover:bg-white/[0.06]'
+                    }`}
+                  >
+                    <span>Overview</span>
+                    <ChevronRight className="w-4 h-4 text-white/35 md:hidden" />
+                  </button>
+                )}
+                {canEditTheme && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => selectServerTab('guild-tag')}
+                      className={`w-full text-left min-h-[48px] md:min-h-0 px-3.5 py-2.5 md:px-2.5 md:py-1.5 rounded-none md:rounded-[6px] text-[15px] md:text-[14px] flex items-center justify-between transition-colors cursor-pointer ${
+                        activeTab === 'guild-tag'
+                          ? 'font-semibold text-white bg-white/[0.11] md:bg-white/[0.13] md:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
+                          : 'font-medium text-white/75 md:text-white/60 hover:text-white/95 hover:bg-white/[0.06]'
+                      }`}
+                    >
+                      <span className="flex items-center gap-2">
+                        <span>Guild Tag</span>
+                        {draft.guildTag?.enabled && draft.guildTag.tag && (
+                          <span className="px-1.5 py-[1px] rounded bg-white/[0.12] border border-white/15 text-[10px] font-bold uppercase text-white/85">
+                            {draft.guildTag.tag}
+                          </span>
+                        )}
                       </span>
-                    )}
-                  </span>
-                  <ChevronRight className="w-4 h-4 text-white/35 md:hidden" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => selectServerTab('name-style')}
-                  className={`w-full text-left min-h-[48px] md:min-h-0 px-3.5 py-2.5 md:px-2.5 md:py-1.5 rounded-none md:rounded-[6px] text-[15px] md:text-[14px] flex items-center justify-between transition-colors cursor-pointer ${
-                    activeTab === 'name-style'
-                      ? 'font-semibold text-white bg-white/[0.11] md:bg-white/[0.13] md:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
-                      : 'font-medium text-white/75 md:text-white/60 hover:text-white/95 hover:bg-white/[0.06]'
-                  }`}
-                >
-                  <span>Server Name</span>
-                  <ChevronRight className="w-4 h-4 text-white/35 md:hidden" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => selectServerTab('theme')}
-                  className={`w-full text-left min-h-[48px] md:min-h-0 px-3.5 py-2.5 md:px-2.5 md:py-1.5 rounded-none md:rounded-[6px] text-[15px] md:text-[14px] flex items-center justify-between transition-colors cursor-pointer ${
-                    activeTab === 'theme'
-                      ? 'font-semibold text-white bg-white/[0.11] md:bg-white/[0.13] md:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
-                      : 'font-medium text-white/75 md:text-white/60 hover:text-white/95 hover:bg-white/[0.06]'
-                  }`}
-                >
-                  <span>Appearance &amp; Theme</span>
-                  <ChevronRight className="w-4 h-4 text-white/35 md:hidden" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => selectServerTab('lobby')}
-                  className={`w-full text-left min-h-[48px] md:min-h-0 px-3.5 py-2.5 md:px-2.5 md:py-1.5 rounded-none md:rounded-[6px] text-[15px] md:text-[14px] flex items-center justify-between transition-colors cursor-pointer ${
-                    activeTab === 'lobby'
-                      ? 'font-semibold text-white bg-white/[0.11] md:bg-white/[0.13] md:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
-                      : 'font-medium text-white/75 md:text-white/60 hover:text-white/95 hover:bg-white/[0.06]'
-                  }`}
-                >
-                  <span className="flex items-center gap-2">
-                    <span>Lobby</span>
-                    {draft.lobby?.enabled && (
-                      <span className="px-1.5 py-[1px] rounded bg-emerald-400/15 border border-emerald-400/30 text-[10px] font-bold uppercase text-emerald-300">
-                        On
+                      <ChevronRight className="w-4 h-4 text-white/35 md:hidden" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => selectServerTab('name-style')}
+                      className={`w-full text-left min-h-[48px] md:min-h-0 px-3.5 py-2.5 md:px-2.5 md:py-1.5 rounded-none md:rounded-[6px] text-[15px] md:text-[14px] flex items-center justify-between transition-colors cursor-pointer ${
+                        activeTab === 'name-style'
+                          ? 'font-semibold text-white bg-white/[0.11] md:bg-white/[0.13] md:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
+                          : 'font-medium text-white/75 md:text-white/60 hover:text-white/95 hover:bg-white/[0.06]'
+                      }`}
+                    >
+                      <span>Server Name</span>
+                      <ChevronRight className="w-4 h-4 text-white/35 md:hidden" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => selectServerTab('theme')}
+                      className={`w-full text-left min-h-[48px] md:min-h-0 px-3.5 py-2.5 md:px-2.5 md:py-1.5 rounded-none md:rounded-[6px] text-[15px] md:text-[14px] flex items-center justify-between transition-colors cursor-pointer ${
+                        activeTab === 'theme'
+                          ? 'font-semibold text-white bg-white/[0.11] md:bg-white/[0.13] md:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
+                          : 'font-medium text-white/75 md:text-white/60 hover:text-white/95 hover:bg-white/[0.06]'
+                      }`}
+                    >
+                      <span>Appearance &amp; Theme</span>
+                      <ChevronRight className="w-4 h-4 text-white/35 md:hidden" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => selectServerTab('lobby')}
+                      className={`w-full text-left min-h-[48px] md:min-h-0 px-3.5 py-2.5 md:px-2.5 md:py-1.5 rounded-none md:rounded-[6px] text-[15px] md:text-[14px] flex items-center justify-between transition-colors cursor-pointer ${
+                        activeTab === 'lobby'
+                          ? 'font-semibold text-white bg-white/[0.11] md:bg-white/[0.13] md:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
+                          : 'font-medium text-white/75 md:text-white/60 hover:text-white/95 hover:bg-white/[0.06]'
+                      }`}
+                    >
+                      <span className="flex items-center gap-2">
+                        <span>Lobby</span>
+                        {draft.lobby?.enabled && (
+                          <span className="px-1.5 py-[1px] rounded bg-emerald-400/15 border border-emerald-400/30 text-[10px] font-bold uppercase text-emerald-300">
+                            On
+                          </span>
+                        )}
                       </span>
-                    )}
-                  </span>
-                  <ChevronRight className="w-4 h-4 text-white/35 md:hidden" />
-                </button>
+                      <ChevronRight className="w-4 h-4 text-white/35 md:hidden" />
+                    </button>
+                  </>
+                )}
               </div>
             </div>
           )}
 
-          {(canEditChannels || canEditRoles || owner || canEditServer) && (
-            <div className={canEditOverview ? 'md:border-t md:border-white/[0.08] md:pt-3 md:mt-3 space-y-1.5 md:space-y-0.5' : 'space-y-1.5 md:space-y-0.5'}>
+          {(canEditChannels || canEditRoles || canEditEmojis || canEditServer) && (
+            <div className={canEditOverview || canEditTheme ? 'md:border-t md:border-white/[0.08] md:pt-3 md:mt-3 space-y-1.5 md:space-y-0.5' : 'space-y-1.5 md:space-y-0.5'}>
               <p className="px-1 md:px-2.5 pb-1 md:pb-1.5 text-[11px] font-bold uppercase tracking-wider text-white/45">
                 Channels &amp; Boosts
               </p>
@@ -1044,7 +1055,7 @@ export function ServerSettingsPage({
                     <ChevronRight className="w-4 h-4 text-white/35 md:hidden" />
                   </button>
                 )}
-                {owner && (
+                {canEditEmojis && (
                   <button
                     type="button"
                     onClick={() => selectServerTab('emojis')}

@@ -23,34 +23,60 @@ export type RoleIconId =
 
 export interface ServerRolePermissions {
   viewChannels: boolean;
+  readMessageHistory: boolean;
   sendMessages: boolean;
   replyMessages: boolean;
   editOwnMessages: boolean;
   deleteOwnMessages: boolean;
   addReactions: boolean;
+  useExternalEmojis: boolean;
   attachFiles: boolean;
+  sendGifsAndStickers: boolean;
+  sendVoiceMessages: boolean;
   embedLinks: boolean;
+  useRichFormatting: boolean;
   createPolls: boolean;
   useSlashCommands: boolean;
+  useBotComponents: boolean;
+  startDuels: boolean;
+  giftStars: boolean;
   mentionEveryone: boolean;
+  mentionRoles: boolean;
+  createInvites: boolean;
   connectVoice: boolean;
   speakVoice: boolean;
   videoVoice: boolean;
   screenShareVoice: boolean;
+  useSoundboard: boolean;
+  prioritySpeaker: boolean;
   muteVoiceMembers: boolean;
+  deafenVoiceMembers: boolean;
   disconnectVoiceMembers: boolean;
+  moveVoiceMembers: boolean;
   administrator: boolean;
   manageServer: boolean;
+  manageServerTheme: boolean;
   manageRoles: boolean;
   manageAutoMod: boolean;
   manageChannels: boolean;
+  manageChannelLocks: boolean;
+  createTempChannels: boolean;
+  manageEmojis: boolean;
+  manageBots: boolean;
+  manageWebhooksAndIntegrations: boolean;
   manageMessages: boolean;
+  pruneMessages: boolean;
   pinMessages: boolean;
   sendInLocked: boolean;
   assignRoles: boolean;
   kickMembers: boolean;
+  banMembers: boolean;
   timeoutMembers: boolean;
+  manageNicknames: boolean;
+  changeOwnNickname: boolean;
   manageOnboarding: boolean;
+  viewAuditLogs: boolean;
+  viewServerInsights: boolean;
   bypassSlowmode: boolean;
   bypassAutoMod: boolean;
 }
@@ -105,6 +131,12 @@ export const ROLE_PERMISSION_ITEMS: {
     category: 'basic',
   },
   {
+    key: 'readMessageHistory',
+    label: 'Read Message History',
+    description: 'View previous messages posted before joining the channel.',
+    category: 'basic',
+  },
+  {
     key: 'sendMessages',
     label: 'Send Messages',
     description: 'Post messages in unlocked text channels.',
@@ -135,15 +167,39 @@ export const ROLE_PERMISSION_ITEMS: {
     category: 'basic',
   },
   {
+    key: 'useExternalEmojis',
+    label: 'Use Custom & External Emojis',
+    description: 'Use custom server emojis and animated packs in messages and reactions.',
+    category: 'basic',
+  },
+  {
     key: 'attachFiles',
     label: 'Attach Images & Videos',
-    description: 'Upload images, GIFs, and video clips directly into chat.',
+    description: 'Upload images, photos, and video clips directly into chat.',
+    category: 'basic',
+  },
+  {
+    key: 'sendGifsAndStickers',
+    label: 'Send GIFs & Web Media',
+    description: 'Use the GIF picker and Google image search inside channels.',
+    category: 'basic',
+  },
+  {
+    key: 'sendVoiceMessages',
+    label: 'Send Voice Notes',
+    description: 'Record and post audio voice messages directly in text channels.',
     category: 'basic',
   },
   {
     key: 'embedLinks',
     label: 'Embed & Clickable Links',
     description: 'Post formatted clickable URLs in messages.',
+    category: 'basic',
+  },
+  {
+    key: 'useRichFormatting',
+    label: 'Use Markdown & Spoilers',
+    description: 'Format text with bold, code blocks, quotes, and spoiler tags.',
     category: 'basic',
   },
   {
@@ -155,13 +211,43 @@ export const ROLE_PERMISSION_ITEMS: {
   {
     key: 'useSlashCommands',
     label: 'Use Slash Commands',
-    description: 'Run slash shortcuts such as /shrug, /tableflip, and /lenny.',
+    description: 'Run slash commands such as /ticket, /poll, /shrug, and bot commands.',
+    category: 'basic',
+  },
+  {
+    key: 'useBotComponents',
+    label: 'Interact With Bot UI (Buttons & Menus)',
+    description: 'Click interactive buttons and dropdown select menus posted by bots.',
+    category: 'basic',
+  },
+  {
+    key: 'startDuels',
+    label: 'Start 1v1 Chat Duels & Games',
+    description: 'Challenge members to interactive in-chat minigame duels.',
+    category: 'basic',
+  },
+  {
+    key: 'giftStars',
+    label: 'Gift Profile Stars',
+    description: 'Send stars and appreciation gifts to other server members.',
     category: 'basic',
   },
   {
     key: 'mentionEveryone',
     label: 'Mention @everyone & @here',
     description: 'Ping all or active members in a channel using @everyone and @here.',
+    category: 'basic',
+  },
+  {
+    key: 'mentionRoles',
+    label: 'Mention Roles',
+    description: 'Ping specific server roles inside text channels.',
+    category: 'basic',
+  },
+  {
+    key: 'createInvites',
+    label: 'Create Server Invites',
+    description: 'Generate and share server invite links with other users.',
     category: 'basic',
   },
   {
@@ -189,15 +275,39 @@ export const ROLE_PERMISSION_ITEMS: {
     category: 'voice',
   },
   {
+    key: 'useSoundboard',
+    label: 'Use Voice Soundboard',
+    description: 'Trigger soundboard audio clips inside active voice rooms.',
+    category: 'voice',
+  },
+  {
+    key: 'prioritySpeaker',
+    label: 'Priority Speaker',
+    description: 'Highlight and prioritize your voice audio in busy voice channels.',
+    category: 'voice',
+  },
+  {
     key: 'muteVoiceMembers',
     label: 'Mute Members in Voice',
     description: 'Force-mute lower-ranked members in voice channels.',
     category: 'voice',
   },
   {
+    key: 'deafenVoiceMembers',
+    label: 'Deafen Members in Voice',
+    description: 'Server-deafen lower-ranked members inside voice rooms.',
+    category: 'voice',
+  },
+  {
     key: 'disconnectVoiceMembers',
     label: 'Disconnect Members from Voice',
     description: 'Disconnect lower-ranked members from active voice channels.',
+    category: 'voice',
+  },
+  {
+    key: 'moveVoiceMembers',
+    label: 'Move Members Between Voice Channels',
+    description: 'Drag or move members from one voice room to another.',
     category: 'voice',
   },
   {
@@ -213,9 +323,27 @@ export const ROLE_PERMISSION_ITEMS: {
     category: 'moderation',
   },
   {
+    key: 'pruneMessages',
+    label: 'Bulk Purge Messages',
+    description: 'Mass-clear message history via purge tools or moderation bots.',
+    category: 'moderation',
+  },
+  {
     key: 'pinMessages',
     label: 'Pin & Unpin Messages',
     description: 'Pin important messages and polls to channels or unpin them.',
+    category: 'moderation',
+  },
+  {
+    key: 'manageChannelLocks',
+    label: 'Lock & Unlock Channels',
+    description: 'Toggle read-only mode and slowmode cooldowns on existing channels.',
+    category: 'moderation',
+  },
+  {
+    key: 'createTempChannels',
+    label: 'Create Temporary Private Channels',
+    description: 'Spin up expiring temporary private rooms for selected roles or members.',
     category: 'moderation',
   },
   {
@@ -228,6 +356,24 @@ export const ROLE_PERMISSION_ITEMS: {
     key: 'kickMembers',
     label: 'Kick Members',
     description: 'Remove members with lower roles from this server.',
+    category: 'moderation',
+  },
+  {
+    key: 'banMembers',
+    label: 'Ban & Unban Members',
+    description: 'Permanently ban lower-ranked members from rejoining this server.',
+    category: 'moderation',
+  },
+  {
+    key: 'manageNicknames',
+    label: 'Manage Member Nicknames',
+    description: 'Update or reset display nicknames of lower-ranked members.',
+    category: 'moderation',
+  },
+  {
+    key: 'changeOwnNickname',
+    label: 'Change Own Nickname',
+    description: 'Customize your own server display nickname.',
     category: 'moderation',
   },
   {
@@ -261,6 +407,24 @@ export const ROLE_PERMISSION_ITEMS: {
     category: 'admin',
   },
   {
+    key: 'manageEmojis',
+    label: 'Manage Custom Emojis & Guild Tag',
+    description: 'Upload, rename, and remove server custom emojis and guild badges.',
+    category: 'admin',
+  },
+  {
+    key: 'manageBots',
+    label: 'Manage Server Bots & Slash Commands',
+    description: 'Add, authorize, configure, and remove automated bots in this server.',
+    category: 'admin',
+  },
+  {
+    key: 'manageWebhooksAndIntegrations',
+    label: 'Manage Integrations & Webhooks',
+    description: 'Configure external webhooks and automated channel bridges.',
+    category: 'admin',
+  },
+  {
     key: 'manageAutoMod',
     label: 'Manage AutoMod',
     description: 'Configure banned word filters, link blocking, and anti-spam rules.',
@@ -273,120 +437,220 @@ export const ROLE_PERMISSION_ITEMS: {
     category: 'admin',
   },
   {
+    key: 'manageServerTheme',
+    label: 'Manage Server Appearance & Lobby',
+    description: 'Edit themes, banners, name styles, and the interactive lobby layout.',
+    category: 'admin',
+  },
+  {
+    key: 'viewAuditLogs',
+    label: 'View Audit Logs',
+    description: 'Inspect moderation actions, channel edits, and bot activity logs.',
+    category: 'admin',
+  },
+  {
+    key: 'viewServerInsights',
+    label: 'View Server Analytics & Boosts',
+    description: 'Access server boost tier metrics and member growth summaries.',
+    category: 'admin',
+  },
+  {
     key: 'manageServer',
     label: 'Manage Server',
-    description: 'Customize server appearance, branding, themes, and general settings.',
+    description: 'Customize server overview, branding, privacy, and core settings.',
     category: 'admin',
   },
   {
     key: 'administrator',
     label: 'Administrator',
-    description: 'Grants all server, channel, message, AutoMod, and role permissions.',
+    description: 'Grants all server, channel, message, AutoMod, bot, and role permissions.',
     category: 'admin',
   },
 ];
 
 export const DEFAULT_ROLE_PERMISSIONS: ServerRolePermissions = {
   viewChannels: true,
+  readMessageHistory: true,
   sendMessages: true,
   replyMessages: true,
   editOwnMessages: true,
   deleteOwnMessages: true,
   addReactions: true,
+  useExternalEmojis: true,
   attachFiles: true,
+  sendGifsAndStickers: true,
+  sendVoiceMessages: true,
   embedLinks: true,
+  useRichFormatting: true,
   createPolls: true,
   useSlashCommands: true,
+  useBotComponents: true,
+  startDuels: true,
+  giftStars: true,
   mentionEveryone: false,
+  mentionRoles: true,
+  createInvites: true,
   connectVoice: true,
   speakVoice: true,
   videoVoice: true,
   screenShareVoice: true,
+  useSoundboard: true,
+  prioritySpeaker: false,
   muteVoiceMembers: false,
+  deafenVoiceMembers: false,
   disconnectVoiceMembers: false,
+  moveVoiceMembers: false,
   administrator: false,
   manageServer: false,
+  manageServerTheme: false,
   manageRoles: false,
   manageAutoMod: false,
   manageChannels: false,
+  manageChannelLocks: false,
+  createTempChannels: false,
+  manageEmojis: false,
+  manageBots: false,
+  manageWebhooksAndIntegrations: false,
   manageMessages: false,
+  pruneMessages: false,
   pinMessages: false,
   sendInLocked: false,
   assignRoles: false,
   kickMembers: false,
+  banMembers: false,
   timeoutMembers: false,
+  manageNicknames: false,
+  changeOwnNickname: true,
   manageOnboarding: false,
+  viewAuditLogs: false,
+  viewServerInsights: false,
   bypassSlowmode: false,
   bypassAutoMod: false,
 };
 
-const ALL_TRUE_PERMISSIONS: ServerRolePermissions = {
+export const ALL_TRUE_PERMISSIONS: ServerRolePermissions = {
   viewChannels: true,
+  readMessageHistory: true,
   sendMessages: true,
   replyMessages: true,
   editOwnMessages: true,
   deleteOwnMessages: true,
   addReactions: true,
+  useExternalEmojis: true,
   attachFiles: true,
+  sendGifsAndStickers: true,
+  sendVoiceMessages: true,
   embedLinks: true,
+  useRichFormatting: true,
   createPolls: true,
   useSlashCommands: true,
+  useBotComponents: true,
+  startDuels: true,
+  giftStars: true,
   mentionEveryone: true,
+  mentionRoles: true,
+  createInvites: true,
   connectVoice: true,
   speakVoice: true,
   videoVoice: true,
   screenShareVoice: true,
+  useSoundboard: true,
+  prioritySpeaker: true,
   muteVoiceMembers: true,
+  deafenVoiceMembers: true,
   disconnectVoiceMembers: true,
+  moveVoiceMembers: true,
   administrator: true,
   manageServer: true,
+  manageServerTheme: true,
   manageRoles: true,
   manageAutoMod: true,
   manageChannels: true,
+  manageChannelLocks: true,
+  createTempChannels: true,
+  manageEmojis: true,
+  manageBots: true,
+  manageWebhooksAndIntegrations: true,
   manageMessages: true,
+  pruneMessages: true,
   pinMessages: true,
   sendInLocked: true,
   assignRoles: true,
   kickMembers: true,
+  banMembers: true,
   timeoutMembers: true,
+  manageNicknames: true,
+  changeOwnNickname: true,
   manageOnboarding: true,
+  viewAuditLogs: true,
+  viewServerInsights: true,
   bypassSlowmode: true,
   bypassAutoMod: true,
 };
 
-const ALL_FALSE_PERMISSIONS: ServerRolePermissions = {
+export const ALL_FALSE_PERMISSIONS: ServerRolePermissions = {
   viewChannels: false,
+  readMessageHistory: false,
   sendMessages: false,
   replyMessages: false,
   editOwnMessages: false,
   deleteOwnMessages: false,
   addReactions: false,
+  useExternalEmojis: false,
   attachFiles: false,
+  sendGifsAndStickers: false,
+  sendVoiceMessages: false,
   embedLinks: false,
+  useRichFormatting: false,
   createPolls: false,
   useSlashCommands: false,
+  useBotComponents: false,
+  startDuels: false,
+  giftStars: false,
   mentionEveryone: false,
+  mentionRoles: false,
+  createInvites: false,
   connectVoice: false,
   speakVoice: false,
   videoVoice: false,
   screenShareVoice: false,
+  useSoundboard: false,
+  prioritySpeaker: false,
   muteVoiceMembers: false,
+  deafenVoiceMembers: false,
   disconnectVoiceMembers: false,
+  moveVoiceMembers: false,
   administrator: false,
   manageServer: false,
+  manageServerTheme: false,
   manageRoles: false,
   manageAutoMod: false,
   manageChannels: false,
+  manageChannelLocks: false,
+  createTempChannels: false,
+  manageEmojis: false,
+  manageBots: false,
+  manageWebhooksAndIntegrations: false,
   manageMessages: false,
+  pruneMessages: false,
   pinMessages: false,
   sendInLocked: false,
   assignRoles: false,
   kickMembers: false,
+  banMembers: false,
   timeoutMembers: false,
+  manageNicknames: false,
+  changeOwnNickname: false,
   manageOnboarding: false,
+  viewAuditLogs: false,
+  viewServerInsights: false,
   bypassSlowmode: false,
   bypassAutoMod: false,
 };
+
+const ALL_PERMISSION_KEYS = Object.keys(
+  DEFAULT_ROLE_PERMISSIONS,
+) as (keyof ServerRolePermissions)[];
 
 const VALID_ROLE_ICONS: RoleIconId[] = ROLE_ICONS.map((i) => i.id);
 
@@ -658,18 +922,29 @@ export function isPrivilegedStaffRole(role: ServerRole | null | undefined): bool
   return Boolean(
     p.administrator ||
       p.manageServer ||
+      p.manageServerTheme ||
       p.manageRoles ||
       p.manageAutoMod ||
       p.manageChannels ||
+      p.manageChannelLocks ||
+      p.manageEmojis ||
+      p.manageBots ||
+      p.manageWebhooksAndIntegrations ||
       p.manageMessages ||
+      p.pruneMessages ||
       p.pinMessages ||
       p.sendInLocked ||
       p.assignRoles ||
       p.kickMembers ||
+      p.banMembers ||
       p.timeoutMembers ||
+      p.manageNicknames ||
       p.manageOnboarding ||
+      p.viewAuditLogs ||
       p.muteVoiceMembers ||
-      p.disconnectVoiceMembers,
+      p.deafenVoiceMembers ||
+      p.disconnectVoiceMembers ||
+      p.moveVoiceMembers,
   );
 }
 
@@ -696,36 +971,11 @@ export function getUserServerPermissions(
     if (role.permissions.administrator) {
       return { ...ALL_TRUE_PERMISSIONS };
     }
-    if (role.permissions.viewChannels) merged.viewChannels = true;
-    if (role.permissions.sendMessages) merged.sendMessages = true;
-    if (role.permissions.replyMessages) merged.replyMessages = true;
-    if (role.permissions.editOwnMessages) merged.editOwnMessages = true;
-    if (role.permissions.deleteOwnMessages) merged.deleteOwnMessages = true;
-    if (role.permissions.addReactions) merged.addReactions = true;
-    if (role.permissions.attachFiles) merged.attachFiles = true;
-    if (role.permissions.embedLinks) merged.embedLinks = true;
-    if (role.permissions.createPolls) merged.createPolls = true;
-    if (role.permissions.useSlashCommands) merged.useSlashCommands = true;
-    if (role.permissions.mentionEveryone) merged.mentionEveryone = true;
-    if (role.permissions.connectVoice) merged.connectVoice = true;
-    if (role.permissions.speakVoice) merged.speakVoice = true;
-    if (role.permissions.videoVoice) merged.videoVoice = true;
-    if (role.permissions.screenShareVoice) merged.screenShareVoice = true;
-    if (role.permissions.muteVoiceMembers) merged.muteVoiceMembers = true;
-    if (role.permissions.disconnectVoiceMembers) merged.disconnectVoiceMembers = true;
-    if (role.permissions.manageServer) merged.manageServer = true;
-    if (role.permissions.manageRoles) merged.manageRoles = true;
-    if (role.permissions.manageAutoMod) merged.manageAutoMod = true;
-    if (role.permissions.manageChannels) merged.manageChannels = true;
-    if (role.permissions.manageMessages) merged.manageMessages = true;
-    if (role.permissions.pinMessages) merged.pinMessages = true;
-    if (role.permissions.sendInLocked) merged.sendInLocked = true;
-    if (role.permissions.assignRoles) merged.assignRoles = true;
-    if (role.permissions.kickMembers) merged.kickMembers = true;
-    if (role.permissions.timeoutMembers) merged.timeoutMembers = true;
-    if (role.permissions.manageOnboarding) merged.manageOnboarding = true;
-    if (role.permissions.bypassSlowmode) merged.bypassSlowmode = true;
-    if (role.permissions.bypassAutoMod) merged.bypassAutoMod = true;
+    for (const k of ALL_PERMISSION_KEYS) {
+      if (role.permissions[k]) {
+        merged[k] = true;
+      }
+    }
   }
 
   if (rankPerms.muteAnyServer) merged.timeoutMembers = true;
@@ -848,6 +1098,11 @@ export const TEXT_CHANNEL_OVERWRITE_ITEMS: ChannelOverwriteOption[] = [
     description: 'Allow or deny seeing this channel in the sidebar.',
   },
   {
+    key: 'readMessageHistory',
+    label: 'Read Message History',
+    description: 'Allow or deny viewing older messages in this channel.',
+  },
+  {
     key: 'sendMessages',
     label: 'Send Messages',
     description: 'Allow or deny sending messages in this channel.',
@@ -858,14 +1113,49 @@ export const TEXT_CHANNEL_OVERWRITE_ITEMS: ChannelOverwriteOption[] = [
     description: 'Allow or deny replying to messages here.',
   },
   {
+    key: 'editOwnMessages',
+    label: 'Edit Own Messages',
+    description: 'Allow or deny editing your own messages here.',
+  },
+  {
+    key: 'deleteOwnMessages',
+    label: 'Delete Own Messages',
+    description: 'Allow or deny deleting your own messages here.',
+  },
+  {
     key: 'addReactions',
     label: 'Add Reactions',
     description: 'Allow or deny reacting to messages with emojis.',
   },
   {
+    key: 'useExternalEmojis',
+    label: 'Use Custom Emojis',
+    description: 'Allow or deny using custom emojis in this channel.',
+  },
+  {
     key: 'attachFiles',
     label: 'Attach Images & Videos',
     description: 'Allow or deny uploading media files here.',
+  },
+  {
+    key: 'sendGifsAndStickers',
+    label: 'Send GIFs & Web Images',
+    description: 'Allow or deny sending GIFs and image search results here.',
+  },
+  {
+    key: 'sendVoiceMessages',
+    label: 'Send Voice Notes',
+    description: 'Allow or deny recording and posting voice notes here.',
+  },
+  {
+    key: 'embedLinks',
+    label: 'Embed Links',
+    description: 'Allow or deny posting clickable rich links here.',
+  },
+  {
+    key: 'useRichFormatting',
+    label: 'Rich Formatting & Spoilers',
+    description: 'Allow or deny markdown formatting, code blocks, and spoilers.',
   },
   {
     key: 'createPolls',
@@ -878,9 +1168,24 @@ export const TEXT_CHANNEL_OVERWRITE_ITEMS: ChannelOverwriteOption[] = [
     description: 'Allow or deny running slash commands here.',
   },
   {
+    key: 'useBotComponents',
+    label: 'Interact With Bot Buttons & Menus',
+    description: 'Allow or deny clicking bot UI buttons and dropdowns here.',
+  },
+  {
+    key: 'startDuels',
+    label: 'Start 1v1 Chat Duels',
+    description: 'Allow or deny challenging members to 1v1 minigame duels here.',
+  },
+  {
     key: 'mentionEveryone',
     label: 'Mention @everyone & @here',
     description: 'Allow or deny pinging @everyone and @here in this channel.',
+  },
+  {
+    key: 'mentionRoles',
+    label: 'Mention Roles',
+    description: 'Allow or deny pinging server roles in this channel.',
   },
   {
     key: 'sendInLocked',
@@ -896,6 +1201,11 @@ export const TEXT_CHANNEL_OVERWRITE_ITEMS: ChannelOverwriteOption[] = [
     key: 'pinMessages',
     label: 'Pin & Unpin Messages',
     description: 'Allow or deny pinning messages in this channel.',
+  },
+  {
+    key: 'manageChannel',
+    label: 'Manage This Channel',
+    description: 'Allow or deny editing channel topic, slowmode, or lock status.',
   },
 ];
 
@@ -926,14 +1236,34 @@ export const VOICE_CHANNEL_OVERWRITE_ITEMS: ChannelOverwriteOption[] = [
     description: 'Allow or deny sharing screen or streaming here.',
   },
   {
+    key: 'useSoundboard',
+    label: 'Use Soundboard',
+    description: 'Allow or deny triggering soundboard clips in this voice room.',
+  },
+  {
+    key: 'prioritySpeaker',
+    label: 'Priority Speaker',
+    description: 'Prioritize voice volume when speaking in this room.',
+  },
+  {
     key: 'muteVoiceMembers',
     label: 'Mute Members',
     description: 'Allow or deny force-muting other members in this voice room.',
   },
   {
+    key: 'deafenVoiceMembers',
+    label: 'Deafen Members',
+    description: 'Allow or deny server-deafening members in this voice room.',
+  },
+  {
     key: 'disconnectVoiceMembers',
     label: 'Disconnect Members',
     description: 'Allow or deny disconnecting members from this voice room.',
+  },
+  {
+    key: 'moveVoiceMembers',
+    label: 'Move Members',
+    description: 'Allow or deny moving members out of this voice room.',
   },
   {
     key: 'sendMessages',
@@ -946,9 +1276,19 @@ export const VOICE_CHANNEL_OVERWRITE_ITEMS: ChannelOverwriteOption[] = [
     description: 'Allow or deny uploading images/videos in voice chat.',
   },
   {
+    key: 'sendGifsAndStickers',
+    label: 'Send GIFs in Voice Chat',
+    description: 'Allow or deny sending GIFs in the voice chat pane.',
+  },
+  {
     key: 'addReactions',
     label: 'Add Reactions in Voice Chat',
     description: 'Allow or deny reacting to messages in voice chat.',
+  },
+  {
+    key: 'useBotComponents',
+    label: 'Use Bot UI in Voice Chat',
+    description: 'Allow or deny clicking bot buttons and menus in voice chat.',
   },
   {
     key: 'manageMessages',
@@ -961,12 +1301,25 @@ type ChannelWithOverwrites = Pick<
   ServerChannelItem,
   | 'locked'
   | 'isPrivate'
+  | 'isTemporary'
+  | 'expiresAt'
   | 'allowedRoleIds'
   | 'allowedUserIds'
   | 'deniedRoleIds'
   | 'roleOverwrites'
   | 'userOverwrites'
 >;
+
+export function isTempChannelExpired(
+  channel: Pick<ServerChannelItem, 'isTemporary' | 'expiresAt'> | null | undefined,
+): boolean {
+  return Boolean(
+    channel?.isTemporary &&
+      typeof channel.expiresAt === 'number' &&
+      channel.expiresAt > 0 &&
+      channel.expiresAt <= Date.now(),
+  );
+}
 
 export function resolveChannelPermission(
   user: UserProfile | null | undefined,
@@ -1009,6 +1362,7 @@ export function canUserViewChannel(
   channel: ChannelWithOverwrites | null | undefined,
 ): boolean {
   if (!user || !server || !channel) return false;
+  if (isTempChannelExpired(channel)) return false;
   if (checkIsOwner(user, server) || isAdminUser(user)) return true;
 
   const rankPerms = getUserGlobalRankPermissions(user);
@@ -1372,8 +1726,10 @@ export function canAccessServerSettings(
   return (
     p.administrator ||
     p.manageServer ||
+    p.manageServerTheme ||
     p.manageRoles ||
     p.manageChannels ||
+    p.manageEmojis ||
     p.manageOnboarding ||
     p.manageAutoMod
   );
@@ -1435,10 +1791,209 @@ export function canKickMembers(
   return p.administrator || p.kickMembers;
 }
 
+export function canBanMembers(
+  user: UserProfile | null | undefined,
+  server: RoleOwnerCheckTarget | null | undefined,
+): boolean {
+  const p = getUserServerPermissions(user, server);
+  return p.administrator || p.banMembers;
+}
+
 export function canTimeoutMembers(
   user: UserProfile | null | undefined,
   server: RoleOwnerCheckTarget | null | undefined,
 ): boolean {
   const p = getUserServerPermissions(user, server);
   return p.administrator || p.timeoutMembers;
+}
+
+export function canUserReadHistoryInChannel(
+  user: UserProfile | null | undefined,
+  server: RoleOwnerCheckTarget | null | undefined,
+  channel: ChannelWithOverwrites | null | undefined,
+): boolean {
+  const p = getUserServerPermissions(user, server);
+  if (!channel) return p.administrator || p.readMessageHistory;
+  return resolveChannelPermission(
+    user,
+    server,
+    channel,
+    'readMessageHistory',
+    p.administrator || p.readMessageHistory,
+  );
+}
+
+export function canUserSendGifsInChannel(
+  user: UserProfile | null | undefined,
+  server: RoleOwnerCheckTarget | null | undefined,
+  channel: ChannelWithOverwrites | null | undefined,
+): boolean {
+  const p = getUserServerPermissions(user, server);
+  if (!channel) return p.administrator || p.sendGifsAndStickers;
+  return resolveChannelPermission(
+    user,
+    server,
+    channel,
+    'sendGifsAndStickers',
+    p.administrator || p.sendGifsAndStickers,
+  );
+}
+
+export function canUserSendVoiceInChannel(
+  user: UserProfile | null | undefined,
+  server: RoleOwnerCheckTarget | null | undefined,
+  channel: ChannelWithOverwrites | null | undefined,
+): boolean {
+  const p = getUserServerPermissions(user, server);
+  if (!channel) return p.administrator || p.sendVoiceMessages;
+  return resolveChannelPermission(
+    user,
+    server,
+    channel,
+    'sendVoiceMessages',
+    p.administrator || p.sendVoiceMessages,
+  );
+}
+
+export function canUserUseExternalEmojisInChannel(
+  user: UserProfile | null | undefined,
+  server: RoleOwnerCheckTarget | null | undefined,
+  channel: ChannelWithOverwrites | null | undefined,
+): boolean {
+  const p = getUserServerPermissions(user, server);
+  if (!channel) return p.administrator || p.useExternalEmojis;
+  return resolveChannelPermission(
+    user,
+    server,
+    channel,
+    'useExternalEmojis',
+    p.administrator || p.useExternalEmojis,
+  );
+}
+
+export function canUserUseBotComponentsInChannel(
+  user: UserProfile | null | undefined,
+  server: RoleOwnerCheckTarget | null | undefined,
+  channel: ChannelWithOverwrites | null | undefined,
+): boolean {
+  const p = getUserServerPermissions(user, server);
+  if (!channel) return p.administrator || p.useBotComponents;
+  return resolveChannelPermission(
+    user,
+    server,
+    channel,
+    'useBotComponents',
+    p.administrator || p.useBotComponents,
+  );
+}
+
+export function canUserStartDuelsInChannel(
+  user: UserProfile | null | undefined,
+  server: RoleOwnerCheckTarget | null | undefined,
+  channel: ChannelWithOverwrites | null | undefined,
+): boolean {
+  const p = getUserServerPermissions(user, server);
+  if (!channel) return p.administrator || p.startDuels;
+  return resolveChannelPermission(
+    user,
+    server,
+    channel,
+    'startDuels',
+    p.administrator || p.startDuels,
+  );
+}
+
+export function canUserUseRichFormattingInChannel(
+  user: UserProfile | null | undefined,
+  server: RoleOwnerCheckTarget | null | undefined,
+  channel: ChannelWithOverwrites | null | undefined,
+): boolean {
+  const p = getUserServerPermissions(user, server);
+  if (!channel) return p.administrator || p.useRichFormatting;
+  return resolveChannelPermission(
+    user,
+    server,
+    channel,
+    'useRichFormatting',
+    p.administrator || p.useRichFormatting,
+  );
+}
+
+export function canUserUseSoundboardInVoice(
+  user: UserProfile | null | undefined,
+  server: RoleOwnerCheckTarget | null | undefined,
+  channel: ChannelWithOverwrites | null | undefined,
+): boolean {
+  if (!canUserConnectVoice(user, server, channel)) return false;
+  const p = getUserServerPermissions(user, server);
+  return resolveChannelPermission(
+    user,
+    server,
+    channel,
+    'useSoundboard',
+    p.administrator || p.useSoundboard,
+  );
+}
+
+export function canUserDeafenVoiceMembers(
+  user: UserProfile | null | undefined,
+  server: RoleOwnerCheckTarget | null | undefined,
+  channel: ChannelWithOverwrites | null | undefined,
+): boolean {
+  const p = getUserServerPermissions(user, server);
+  return resolveChannelPermission(
+    user,
+    server,
+    channel,
+    'deafenVoiceMembers',
+    p.administrator || p.deafenVoiceMembers,
+  );
+}
+
+export function canManageEmojis(
+  user: UserProfile | null | undefined,
+  server: RoleOwnerCheckTarget | null | undefined,
+): boolean {
+  const p = getUserServerPermissions(user, server);
+  return p.administrator || p.manageEmojis || p.manageServer;
+}
+
+export function canManageBots(
+  user: UserProfile | null | undefined,
+  server: RoleOwnerCheckTarget | null | undefined,
+): boolean {
+  const p = getUserServerPermissions(user, server);
+  return p.administrator || p.manageBots || p.manageServer;
+}
+
+export function canManageServerTheme(
+  user: UserProfile | null | undefined,
+  server: RoleOwnerCheckTarget | null | undefined,
+): boolean {
+  const p = getUserServerPermissions(user, server);
+  return p.administrator || p.manageServerTheme || p.manageServer;
+}
+
+export function canCreateTempChannels(
+  user: UserProfile | null | undefined,
+  server: RoleOwnerCheckTarget | null | undefined,
+): boolean {
+  const p = getUserServerPermissions(user, server);
+  return p.administrator || p.createTempChannels || p.manageChannels;
+}
+
+export function canUserManageSingleChannel(
+  user: UserProfile | null | undefined,
+  server: RoleOwnerCheckTarget | null | undefined,
+  channel: ChannelWithOverwrites | null | undefined,
+): boolean {
+  const p = getUserServerPermissions(user, server);
+  if (!channel) return p.administrator || p.manageChannels;
+  return resolveChannelPermission(
+    user,
+    server,
+    channel,
+    'manageChannel',
+    p.administrator || p.manageChannels || p.manageChannelLocks,
+  );
 }

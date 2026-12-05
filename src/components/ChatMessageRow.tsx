@@ -60,6 +60,7 @@ import type { ResolvedGuildTag } from '../lib/guildTags';
 import { ChatMediaGallery } from './ChatMediaGallery';
 import { ChatDuelCard } from './ChatDuelCard';
 import { PollMessageCard } from './PollMessageCard';
+import { BotComponentsView, BotEmbedsView } from './BotMessageComponents';
 import { STAR_TIP_PRESETS } from '../lib/starTips';
 import { Tooltip } from './Tooltip';
 import { CustomEmojiImg, TwemojiImg, TwemojiText } from './Twemoji';
@@ -305,6 +306,7 @@ export interface ChatMessageRowProps {
   canDeleteOwn?: boolean;
   canModerate: boolean;
   canPin: boolean;
+  canUseBotComponents?: boolean;
   isEditing: boolean;
   editingText: string;
   savingEdit: boolean;
@@ -362,6 +364,7 @@ export const ChatMessageRow = memo(function ChatMessageRow({
   canDeleteOwn = true,
   canModerate,
   canPin,
+  canUseBotComponents = true,
   isEditing,
   editingText,
   savingEdit,
@@ -455,15 +458,19 @@ export const ChatMessageRow = memo(function ChatMessageRow({
 
   const serverCustomEmojis = customEmojis ?? server.customEmojis;
   const hasAttachments = Boolean(msg.attachments && msg.attachments.length > 0);
+  const hasEmbedsOrUi = Boolean(
+    (msg.embeds && msg.embeds.length > 0) || (msg.components && msg.components.length > 0),
+  );
   const jumbo = useMemo(
     () =>
       Boolean(
         msg.content &&
           !hasAttachments &&
+          !hasEmbedsOrUi &&
           !msg.poll &&
           isJumboEmojiOnly(msg.content, serverCustomEmojis),
       ),
-    [msg.content, hasAttachments, msg.poll, serverCustomEmojis],
+    [msg.content, hasAttachments, hasEmbedsOrUi, msg.poll, serverCustomEmojis],
   );
   const emojiSize = jumbo
     ? 'w-9 h-9 mx-0.5 align-middle'
@@ -730,6 +737,25 @@ export const ChatMessageRow = memo(function ChatMessageRow({
         <div className="flex items-center gap-1.5 ml-14 mb-1 text-[11px] font-medium text-amber-300/90">
           <Pin className="w-3 h-3 shrink-0" />
           <span>Pinned{msg.pinnedBy ? ` by ${msg.pinnedBy}` : ''}</span>
+        </div>
+      )}
+
+      {/* Slash command invocation indicator */}
+      {msg.slashCommand && (
+        <div className="flex flex-wrap items-center gap-1.5 ml-5 mb-1 pl-3 border-l-2 border-t-2 border-sky-400/35 rounded-tl-md pt-0.5 text-[11px] text-white/65">
+          <span className="font-mono font-bold text-sky-300">
+            /{msg.slashCommand.commandName}
+          </span>
+          {msg.slashCommand.options &&
+            Object.entries(msg.slashCommand.options).map(([k, v]) => (
+              <span
+                key={k}
+                className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded bg-white/[0.08] border border-white/10 text-[10.5px] text-white/80"
+              >
+                <span className="text-white/45">{k}:</span>
+                <span className="font-medium max-w-[160px] truncate">{v}</span>
+              </span>
+            ))}
         </div>
       )}
 
@@ -1065,6 +1091,18 @@ export const ChatMessageRow = memo(function ChatMessageRow({
 
               {msg.attachments && msg.attachments.length > 0 && (
                 <ChatMediaGallery attachments={msg.attachments} userId={currentUser.id} />
+              )}
+
+              {msg.embeds && msg.embeds.length > 0 && (
+                <BotEmbedsView embeds={msg.embeds} />
+              )}
+
+              {msg.components && msg.components.length > 0 && (
+                <BotComponentsView
+                  message={msg}
+                  currentUser={currentUser}
+                  canInteract={canUseBotComponents}
+                />
               )}
 
               {msg.poll && (
