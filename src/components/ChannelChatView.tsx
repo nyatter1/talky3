@@ -3536,11 +3536,23 @@ export function ChannelChatView({
                 </div>
               )}
 
-              {/* Mobile Quick Tools Tray (declutters composer bar on <640px screens) */}
+              {/* Expandable Quick Tools Tray (keeps composer clean across desktop & mobile) */}
               {mobileToolsOpen && !voiceRecording && (
-                <div className="sm:hidden px-2.5 py-2 bg-white/[0.03] border-b border-white/[0.08] flex flex-wrap items-center gap-1.5">
+                <div className="px-2.5 py-2 bg-white/[0.025] border-b border-white/[0.06] flex flex-wrap items-center gap-1.5">
                   {canUploadMedia && (
                     <>
+                      <button
+                        type="button"
+                        disabled={sending || voiceSending}
+                        onClick={() => {
+                          setMobileToolsOpen(false);
+                          fileInputRef.current?.click();
+                        }}
+                        className="h-8 px-2.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] text-xs font-medium text-white/80 hover:text-white inline-flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-40"
+                      >
+                        <ImagePlus className="w-3.5 h-3.5" />
+                        <span>Upload</span>
+                      </button>
                       <button
                         type="button"
                         disabled={sending || voiceSending}
@@ -3550,7 +3562,7 @@ export function ChannelChatView({
                           setComposerGifOpen(false);
                           setChatImageSearchOpen(true);
                         }}
-                        className="h-9 px-3 rounded-lg bg-white/[0.07] hover:bg-white/[0.14] border border-white/10 text-xs font-medium text-white/85 inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-40"
+                        className="h-8 px-2.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] text-xs font-medium text-white/80 hover:text-white inline-flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-40"
                       >
                         <Globe className="w-3.5 h-3.5" />
                         <span>Images</span>
@@ -3562,7 +3574,7 @@ export function ChannelChatView({
                           setMobileToolsOpen(false);
                           void startVoiceNoteRecording();
                         }}
-                        className="h-9 px-3 rounded-lg bg-white/[0.07] hover:bg-white/[0.14] border border-white/10 text-xs font-medium text-white/85 inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-40"
+                        className="sm:hidden h-8 px-2.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] text-xs font-medium text-white/80 hover:text-white inline-flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-40"
                       >
                         <Mic className="w-3.5 h-3.5" />
                         <span>Voice</span>
@@ -3577,10 +3589,10 @@ export function ChannelChatView({
                           setReactionPickerMsgId(null);
                           setComposerGifOpen((v) => !v);
                         }}
-                        className={`h-9 px-3 rounded-lg border text-xs font-bold inline-flex items-center gap-1 cursor-pointer disabled:opacity-40 ${
+                        className={`sm:hidden h-8 px-2.5 rounded-lg text-xs font-bold inline-flex items-center gap-1 cursor-pointer disabled:opacity-40 ${
                           composerGifOpen
-                            ? 'bg-white text-black border-white'
-                            : 'bg-white/[0.07] border-white/10 text-white/85'
+                            ? 'bg-white text-black'
+                            : 'bg-white/[0.06] text-white/80'
                         }`}
                       >
                         <span>GIF</span>
@@ -3597,7 +3609,7 @@ export function ChannelChatView({
                         setComposerGifOpen(false);
                         setPollModalOpen(true);
                       }}
-                      className="h-9 px-3 rounded-lg bg-white/[0.07] hover:bg-white/[0.14] border border-white/10 text-xs font-medium text-white/85 inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-40"
+                      className="h-8 px-2.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] text-xs font-medium text-white/80 hover:text-white inline-flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-40"
                     >
                       <BarChart2 className="w-3.5 h-3.5" />
                       <span>Poll</span>
@@ -3612,7 +3624,7 @@ export function ChannelChatView({
                       setComposerGifOpen(false);
                       setDuelModalOpen(true);
                     }}
-                    className="h-9 px-3 rounded-lg bg-white/[0.07] hover:bg-white/[0.14] border border-white/10 text-xs font-medium text-amber-200 inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-40"
+                    className="h-8 px-2.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] text-xs font-medium text-white/80 hover:text-white inline-flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-40"
                   >
                     <Swords className="w-3.5 h-3.5" />
                     <span>1v1 Game</span>
@@ -3621,10 +3633,10 @@ export function ChannelChatView({
                     type="button"
                     onMouseDown={(e) => e.preventDefault()}
                     onClick={() => setFormattingBarOpen((v) => !v)}
-                    className={`h-9 px-3 rounded-lg border text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer ${
+                    className={`h-8 px-2.5 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
                       formattingBarOpen
-                        ? 'bg-white text-black border-white font-semibold'
-                        : 'bg-white/[0.07] border-white/10 text-white/85'
+                        ? 'bg-white text-black font-semibold'
+                        : 'bg-white/[0.06] hover:bg-white/[0.12] text-white/80 hover:text-white'
                     }`}
                   >
                     <Type className="w-3.5 h-3.5" />
@@ -3757,99 +3769,24 @@ export function ChannelChatView({
                   </button>
                 </div>
               ) : (
-                <div className="px-2 sm:px-3 py-1.5 flex items-end gap-1 sm:gap-1">
-                  {canUploadMedia && (
-                    <>
-                      <Tooltip content="Upload images, video, or audio" side="top">
-                        <button
-                          type="button"
-                          disabled={sending || voiceSending}
-                          onClick={() => fileInputRef.current?.click()}
-                          aria-label="Upload images, videos, or audio"
-                          className="w-9 h-10 md:w-8 md:h-8 rounded-lg flex items-center justify-center text-white/65 hover:text-white hover:bg-white/[0.1] disabled:opacity-35 transition-colors shrink-0 cursor-pointer"
-                        >
-                          <ImagePlus className="w-[18px] h-[18px]" />
-                        </button>
-                      </Tooltip>
-                      <Tooltip content="Search Google Images" side="top">
-                        <button
-                          type="button"
-                          disabled={sending || voiceSending}
-                          onClick={() => {
-                            setComposerEmojiOpen(false);
-                            setComposerGifOpen(false);
-                            setChatImageSearchOpen(true);
-                          }}
-                          aria-label="Search Google Images"
-                          className="hidden sm:flex w-8 h-8 rounded-lg items-center justify-center text-white/65 hover:text-white hover:bg-white/[0.1] disabled:opacity-35 transition-colors shrink-0 cursor-pointer"
-                        >
-                          <Globe className="w-[17px] h-[17px]" />
-                        </button>
-                      </Tooltip>
-                    </>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => setMobileToolsOpen((v) => !v)}
-                    aria-label="More message tools"
-                    aria-expanded={mobileToolsOpen}
-                    className={`sm:hidden w-9 h-10 rounded-lg flex items-center justify-center transition-all shrink-0 cursor-pointer ${
-                      mobileToolsOpen
-                        ? 'text-white bg-white/[0.16]'
-                        : 'text-white/65 hover:text-white hover:bg-white/[0.1]'
-                    }`}
-                  >
-                    <Plus
-                      className={`w-[18px] h-[18px] transition-transform duration-150 ${
-                        mobileToolsOpen ? 'rotate-45' : ''
-                      }`}
-                    />
-                  </button>
-                  {canStartPoll && (
-                    <Tooltip content="Create Poll (/poll)" side="top">
-                      <button
-                        type="button"
-                        disabled={sending || voiceSending}
-                        onClick={() => {
-                          setComposerEmojiOpen(false);
-                          setComposerGifOpen(false);
-                          setPollModalOpen(true);
-                        }}
-                        aria-label="Create poll"
-                        className="hidden sm:flex w-8 h-9 md:w-8 md:h-8 rounded-lg items-center justify-center text-white/65 hover:text-white hover:bg-white/[0.1] disabled:opacity-35 transition-colors shrink-0 cursor-pointer"
-                      >
-                        <BarChart2 className="w-[18px] h-[18px]" />
-                      </button>
-                    </Tooltip>
-                  )}
-                  <Tooltip content="1v1 Game (/duel)" side="top">
+                <div className="px-2 sm:px-2.5 py-1.5 flex items-end gap-1">
+                  <Tooltip content="Attach & message tools" side="top">
                     <button
                       type="button"
-                      disabled={sending || voiceSending}
-                      onClick={() => {
-                        setComposerEmojiOpen(false);
-                        setComposerGifOpen(false);
-                        setDuelModalOpen(true);
-                      }}
-                      aria-label="Challenge to a 1v1 game"
-                      className="hidden sm:flex w-8 h-9 md:w-8 md:h-8 rounded-lg items-center justify-center text-white/65 hover:text-amber-200 hover:bg-white/[0.1] disabled:opacity-35 transition-colors shrink-0 cursor-pointer"
-                    >
-                      <Swords className="w-[17px] h-[17px]" />
-                    </button>
-                  </Tooltip>
-                  <Tooltip content="Text Formatting" side="top">
-                    <button
-                      type="button"
-                      onMouseDown={(e) => e.preventDefault()}
-                      onClick={() => setFormattingBarOpen((v) => !v)}
-                      aria-label="Toggle text formatting toolbar"
-                      className={`hidden sm:flex w-8 h-9 md:w-8 md:h-8 rounded-lg items-center justify-center transition-colors shrink-0 cursor-pointer ${
-                        formattingBarOpen
-                          ? 'text-white bg-white/[0.15]'
-                          : 'text-white/65 hover:text-white hover:bg-white/[0.1]'
+                      onClick={() => setMobileToolsOpen((v) => !v)}
+                      aria-label="Message tools"
+                      aria-expanded={mobileToolsOpen}
+                      className={`w-9 h-10 md:w-8 md:h-8 rounded-lg flex items-center justify-center transition-colors shrink-0 cursor-pointer ${
+                        mobileToolsOpen
+                          ? 'text-white bg-white/[0.14]'
+                          : 'text-white/60 hover:text-white hover:bg-white/[0.08]'
                       }`}
                     >
-                      <Type className="w-[17px] h-[17px]" />
+                      <Plus
+                        className={`w-[18px] h-[18px] transition-transform duration-150 ${
+                          mobileToolsOpen ? 'rotate-45' : ''
+                        }`}
+                      />
                     </button>
                   </Tooltip>
                   <div className="relative flex-1 min-w-0">
@@ -4018,16 +3955,7 @@ export function ChannelChatView({
                         modTimeoutSecLeft > 0
                       }
                       aria-label="Send message"
-                      style={
-                        (composerText.trim() || pendingAttachments.length > 0) &&
-                        cooldownSecLeft === 0 &&
-                        spamMuteSecLeft === 0 &&
-                        modTimeoutSecLeft === 0 &&
-                        server.theme?.accentColor
-                          ? { color: server.theme.accentColor }
-                          : undefined
-                      }
-                      className="w-10 h-10 md:w-8 md:h-8 rounded-lg flex items-center justify-center text-white/80 hover:text-white hover:bg-white/[0.1] disabled:opacity-30 disabled:hover:bg-transparent transition-colors shrink-0 cursor-pointer"
+                      className="w-10 h-10 md:w-8 md:h-8 rounded-lg flex items-center justify-center text-white hover:bg-white/[0.1] disabled:opacity-25 disabled:hover:bg-transparent transition-colors shrink-0 cursor-pointer"
                     >
                       <SendHorizontal className="w-[18px] h-[18px] md:w-4 md:h-4" />
                     </button>

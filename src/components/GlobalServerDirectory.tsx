@@ -134,7 +134,7 @@ export function GlobalServerDirectory({
                 <button
                   type="button"
                   onClick={onCreateServer}
-                  className="mac-glass-button glass-sheen-layer h-10 sm:h-9 px-3.5 rounded-xl sm:rounded-lg text-xs font-semibold text-white cursor-pointer whitespace-nowrap shrink-0 inline-flex items-center justify-center"
+                  className="h-9 px-3.5 rounded-lg bg-white hover:bg-neutral-200 text-xs font-semibold text-black cursor-pointer whitespace-nowrap shrink-0 inline-flex items-center justify-center transition-colors"
                 >
                   Create Server
                 </button>
@@ -239,13 +239,7 @@ export function GlobalServerDirectory({
               return (
                 <article
                   key={server.id}
-                  className={`group mac-glass-subtle rounded-2xl border overflow-hidden flex flex-col transition-all duration-150 shadow-xl ${
-                    boostPerks.apexCrestUnlocked
-                      ? 'border-amber-300/35 hover:border-amber-300/55 shadow-[0_0_24px_rgba(252,211,77,0.1)]'
-                      : boostPerks.railAuraUnlocked
-                        ? 'border-white/25 hover:border-white/40 shadow-[0_0_18px_rgba(255,255,255,0.08)]'
-                        : 'border-white/14 hover:border-white/28'
-                  }`}
+                  className="group mac-glass-subtle rounded-2xl border border-white/[0.08] hover:border-white/[0.18] overflow-hidden flex flex-col transition-colors duration-150"
                 >
                   {/* Banner + Overlapping Icon */}
                   <div className="relative h-28 bg-black/40 shrink-0">
@@ -374,7 +368,7 @@ export function GlobalServerDirectory({
                             onClick={() => handleLeave(entry)}
                             title="Leave Server"
                             aria-label={`Leave ${server.name}`}
-                            className="h-10 w-10 sm:h-9 sm:w-auto sm:px-2.5 rounded-xl sm:rounded-lg bg-black/35 hover:bg-rose-500/20 border border-white/10 hover:border-rose-400/35 text-white/60 hover:text-rose-200 transition-colors cursor-pointer disabled:opacity-50 shrink-0 inline-flex items-center justify-center"
+                            className="h-10 w-10 sm:h-9 sm:w-auto sm:px-2.5 rounded-xl sm:rounded-lg bg-white/[0.05] hover:bg-rose-500/20 text-white/60 hover:text-rose-200 transition-colors cursor-pointer disabled:opacity-50 shrink-0 inline-flex items-center justify-center"
                           >
                             <LogOut className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
                           </button>

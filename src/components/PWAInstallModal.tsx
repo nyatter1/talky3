@@ -346,23 +346,20 @@ export function PWAInstallButton() {
 
   return (
     <>
-      <motion.button
+      <button
         type="button"
         onClick={handleClick}
-        whileHover={{ scale: 1.04, y: -1 }}
-        whileTap={{ scale: 0.96 }}
-        transition={{ type: 'spring', stiffness: 420, damping: 22 }}
         title="Download / Install Talky v3 App"
         aria-label="Install Talky v3 App"
-        className={`mac-glass-subtle px-3.5 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+        className={`h-8 px-2.5 rounded-lg text-xs font-medium flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
           isInstallable
-            ? 'text-white border-white/40 hover:border-white/60'
-            : 'text-white/80 hover:text-white'
+            ? 'text-white hover:bg-white/[0.08]'
+            : 'text-white/65 hover:text-white hover:bg-white/[0.06]'
         }`}
       >
-        <Download className="w-3.5 h-3.5 text-white" />
+        <Download className="w-3.5 h-3.5" />
         <span className="hidden sm:inline">Install App</span>
-      </motion.button>
+      </button>
 
       {modalOpen && <InstallAppModal onClose={() => setModalOpen(false)} />}
     </>

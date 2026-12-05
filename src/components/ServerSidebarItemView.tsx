@@ -784,10 +784,12 @@ export function ChannelRowView({
 
         {item.badgeText && (
           <span
-            className="text-[9.5px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded shrink-0 tabular-nums"
+            className="text-[9.5px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded shrink-0 tabular-nums"
             style={{
-              color: item.badgeColor || accentColor || '#ffffff',
-              backgroundColor: hexToRgba(item.badgeColor || accentColor || '#ffffff', 0.14),
+              color: item.badgeColor || 'rgba(255,255,255,0.72)',
+              backgroundColor: item.badgeColor
+                ? hexToRgba(item.badgeColor, 0.14)
+                : 'rgba(255,255,255,0.08)',
             }}
           >
             {item.badgeText}
@@ -795,14 +797,14 @@ export function ChannelRowView({
         )}
 
         {item.kind === 'voice' && voiceParticipants.length > 0 && (
-          <span className="text-[10px] font-semibold text-emerald-300/90 tabular-nums shrink-0">
+          <span className="text-[10px] font-semibold text-white/50 tabular-nums shrink-0">
             {voiceParticipants.length}
           </span>
         )}
 
         {connectedVoice && (
           <span
-            className="w-1.5 h-1.5 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.85)] shrink-0"
+            className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0"
             title="Voice Connected"
           />
         )}
@@ -810,7 +812,7 @@ export function ChannelRowView({
         {unreadMentions > 0 && !active && (
           <span
             aria-label={`${unreadMentions} unread mention${unreadMentions === 1 ? '' : 's'}`}
-            className="min-w-[18px] h-[18px] px-1.5 rounded-full bg-rose-500 text-white text-[10px] font-bold flex items-center justify-center tabular-nums shrink-0 shadow-[0_0_8px_rgba(244,63,94,0.55)]"
+            className="min-w-[18px] h-[18px] px-1.5 rounded-full bg-rose-500 text-white text-[10px] font-bold flex items-center justify-center tabular-nums shrink-0"
           >
             {unreadMentions > 99 ? '99+' : unreadMentions}
           </span>
@@ -828,9 +830,7 @@ export function ChannelRowView({
               <div className="flex items-center gap-2 min-w-0">
                 <div
                   className={`rounded-full shrink-0 transition-shadow ${
-                    state.speaking
-                      ? 'ring-2 ring-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.65)]'
-                      : ''
+                    state.speaking ? 'ring-2 ring-emerald-400' : ''
                   }`}
                 >
                   <AvatarMedia

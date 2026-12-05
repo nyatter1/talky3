@@ -339,7 +339,7 @@ export function FriendsView({
                 type="button"
                 onClick={onOpenCreateGroupDm}
                 title="Create Group DM"
-                className="h-9 md:h-7 px-2.5 rounded-lg md:rounded-md border border-white/15 bg-white/[0.06] hover:bg-white/[0.14] text-xs font-semibold text-white inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                className="h-9 md:h-7 px-2.5 rounded-lg md:rounded-md bg-white/[0.06] hover:bg-white/[0.12] text-xs font-medium text-white/85 hover:text-white inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <Users className="w-3.5 h-3.5 shrink-0" />
                 <span className="hidden sm:inline">New Group</span>
@@ -350,7 +350,7 @@ export function FriendsView({
               <button
                 type="button"
                 onClick={onOpenRecap2026}
-                className="h-9 md:h-7 px-3 md:px-2.5 rounded-lg md:rounded-md border border-white/20 bg-white/[0.08] hover:bg-white/[0.16] text-xs font-semibold text-white inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                className="h-9 md:h-7 px-3 md:px-2.5 rounded-lg md:rounded-md bg-white/[0.06] hover:bg-white/[0.12] text-xs font-medium text-white/85 hover:text-white inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <Award className="w-3.5 h-3.5 shrink-0" />
                 <span>Talky 2026</span>
@@ -545,32 +545,32 @@ export function FriendsView({
                             {profile.displayName || profile.username}
                           </span>
                           {resolved.activity ? (
-                            <p className="text-xs text-emerald-300/90 truncate flex items-center gap-1">
-                              <Gamepad2 className="w-3 h-3 shrink-0" />
+                            <p className="text-xs text-white/75 truncate flex items-center gap-1">
+                              <Gamepad2 className="w-3 h-3 shrink-0 text-white/60" />
                               <span className="truncate">
                                 Playing {resolved.activity.gameName}
                               </span>
                             </p>
                           ) : (
-                            <p className="text-xs text-white/65 truncate">
+                            <p className="text-xs text-white/55 truncate">
                               {STATUS_LABELS[resolved.status]}
                             </p>
                           )}
                         </div>
                       </button>
 
-                      <div className="relative z-10 flex items-center gap-2 sm:gap-1.5 shrink-0">
+                      <div className="relative z-10 flex items-center gap-1.5 shrink-0">
                         <button
                           type="button"
                           onClick={() => onOpenDm(profile)}
                           title={dmPerm.allowed ? 'Message' : dmPerm.reason}
                           aria-label={`Message ${profile.displayName || profile.username}`}
-                          className="w-10 h-10 sm:w-9 sm:h-9 rounded-full bg-white/[0.07] hover:bg-white/[0.16] border border-white/10 text-white/80 hover:text-white flex items-center justify-center transition-colors cursor-pointer"
+                          className="w-9 h-9 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] text-white/75 hover:text-white flex items-center justify-center transition-colors cursor-pointer"
                         >
                           {dmPerm.allowed ? (
                             <MessageSquare className="w-4 h-4" />
                           ) : (
-                            <Lock className="w-4 h-4 text-white/55" />
+                            <Lock className="w-4 h-4 text-white/50" />
                           )}
                         </button>
                         <button
@@ -583,7 +583,7 @@ export function FriendsView({
                           }
                           title="Remove Friend"
                           aria-label={`Remove ${profile.displayName || profile.username}`}
-                          className="w-10 h-10 sm:w-9 sm:h-9 rounded-full bg-white/[0.07] hover:bg-rose-500/20 border border-white/10 hover:border-rose-400/35 text-white/65 hover:text-rose-200 flex items-center justify-center transition-colors cursor-pointer disabled:opacity-50"
+                          className="w-9 h-9 rounded-lg bg-white/[0.06] hover:bg-rose-500/20 text-white/60 hover:text-rose-200 flex items-center justify-center transition-colors cursor-pointer disabled:opacity-50"
                         >
                           <UserMinus className="w-4 h-4" />
                         </button>
@@ -647,7 +647,7 @@ export function FriendsView({
                           </div>
                         </button>
 
-                        <div className="flex items-center gap-2 sm:gap-1.5 shrink-0">
+                        <div className="flex items-center gap-1.5 shrink-0">
                           <button
                             type="button"
                             disabled={busyId === profile.id}
@@ -658,7 +658,7 @@ export function FriendsView({
                             }
                             title="Accept"
                             aria-label={`Accept friend request from ${profile.username}`}
-                            className="w-10 h-10 sm:w-9 sm:h-9 rounded-full bg-white text-black hover:bg-neutral-200 flex items-center justify-center transition-colors cursor-pointer disabled:opacity-50"
+                            className="w-9 h-9 rounded-lg bg-white text-black hover:bg-neutral-200 flex items-center justify-center transition-colors cursor-pointer disabled:opacity-50"
                           >
                             <Check className="w-4 h-4 stroke-[2.5]" />
                           </button>
@@ -672,7 +672,7 @@ export function FriendsView({
                             }
                             title="Ignore"
                             aria-label={`Ignore friend request from ${profile.username}`}
-                            className="w-10 h-10 sm:w-9 sm:h-9 rounded-full bg-white/[0.08] hover:bg-rose-500/20 border border-white/12 text-white/75 hover:text-rose-200 flex items-center justify-center transition-colors cursor-pointer disabled:opacity-50"
+                            className="w-9 h-9 rounded-lg bg-white/[0.06] hover:bg-rose-500/20 text-white/70 hover:text-rose-200 flex items-center justify-center transition-colors cursor-pointer disabled:opacity-50"
                           >
                             <X className="w-4 h-4" />
                           </button>

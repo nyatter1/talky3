@@ -277,16 +277,16 @@ export function VitroMarketplaceView({
 
         <div className="flex items-center gap-2 flex-wrap">
           <div
-            className="h-8 px-3 rounded-lg bg-white/[0.08] border border-white/15 inline-flex items-center gap-1.5 text-xs font-bold text-amber-200 tabular-nums"
+            className="h-8 px-3 rounded-lg bg-white/[0.06] inline-flex items-center gap-1.5 text-xs font-semibold text-white tabular-nums"
             title="Your Stars balance"
           >
             <img
               src="/stars.png"
               alt="Stars"
-              className="w-4 h-4 object-contain shrink-0"
+              className="w-3.5 h-3.5 object-contain shrink-0"
             />
             <span>{userStars.toLocaleString()}</span>
-            <span className="text-[11px] font-medium text-white/60">Stars</span>
+            <span className="text-[11px] font-normal text-white/55">Stars</span>
           </div>
 
           {onOpenArtStudio && (
@@ -304,9 +304,9 @@ export function VitroMarketplaceView({
             <button
               type="button"
               onClick={onOpenMyAccessories}
-              className="h-8 px-3 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/12 text-xs font-medium text-white inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+              className="h-8 px-3 rounded-lg bg-white/[0.07] hover:bg-white/[0.13] text-xs font-medium text-white/85 hover:text-white inline-flex items-center gap-1.5 transition-colors cursor-pointer"
             >
-              <Sparkles className="w-3.5 h-3.5 text-white/75" />
+              <Sparkles className="w-3.5 h-3.5 text-white/70" />
               <span>Upload Accessory</span>
             </button>
           )}
@@ -418,7 +418,7 @@ export function VitroMarketplaceView({
                         Owned
                       </span>
                     ) : (
-                      <span className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-200 tabular-nums shrink-0">
+                      <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-white/90 tabular-nums shrink-0">
                         <img
                           src="/stars.png"
                           alt=""

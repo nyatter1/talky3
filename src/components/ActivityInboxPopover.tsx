@@ -416,10 +416,10 @@ export function ActivityInboxPopover({
             {/* Header */}
             <div className="px-3.5 py-3 border-b border-white/[0.08] flex items-center justify-between gap-2 shrink-0">
               <div className="flex items-center gap-2 min-w-0">
-                <Inbox className="w-4 h-4 text-sky-300 shrink-0" />
+                <Inbox className="w-4 h-4 text-white/75 shrink-0" />
                 <h3 className="text-sm font-bold text-white truncate">Activity Inbox</h3>
                 {totalUnreadBadge > 0 && (
-                  <span className="px-1.5 py-0.5 rounded-full bg-rose-500/20 border border-rose-400/35 text-[10px] font-bold text-rose-200 tabular-nums">
+                  <span className="px-1.5 py-0.5 rounded-full bg-white/[0.12] text-[10px] font-bold text-white/90 tabular-nums">
                     {totalUnreadBadge}
                   </span>
                 )}
@@ -428,7 +428,7 @@ export function ActivityInboxPopover({
                 <button
                   type="button"
                   onClick={() => onMarkAllRead()}
-                  className="h-7 px-2 rounded-md bg-white/[0.08] hover:bg-white/[0.16] text-[11px] font-semibold text-white/85 inline-flex items-center gap-1 whitespace-nowrap cursor-pointer"
+                  className="h-7 px-2 rounded-md bg-white/[0.08] hover:bg-white/[0.14] text-[11px] font-semibold text-white/85 inline-flex items-center gap-1 whitespace-nowrap cursor-pointer"
                 >
                   <CheckCheck className="w-3.5 h-3.5" />
                   <span>Mark All Read</span>
@@ -482,7 +482,7 @@ export function ActivityInboxPopover({
                     {item.badge !== undefined && item.badge > 0 && (
                       <span
                         className={`min-w-[16px] h-4 px-1 rounded-full text-[10px] font-bold flex items-center justify-center tabular-nums ${
-                          active ? 'bg-black/15 text-black' : 'bg-rose-500 text-white'
+                          active ? 'bg-black/15 text-black' : 'bg-white/[0.16] text-white'
                         }`}
                       >
                         {item.badge}
@@ -519,11 +519,11 @@ export function ActivityInboxPopover({
                         }}
                         className={`w-full text-left p-2.5 rounded-xl border transition-colors cursor-pointer flex items-start gap-2.5 ${
                           m.unread
-                            ? 'bg-sky-500/[0.1] border-sky-400/25 hover:bg-sky-500/[0.16]'
-                            : 'bg-white/[0.03] border-white/[0.06] hover:bg-white/[0.08]'
+                            ? 'bg-white/[0.07] border-white/[0.14] hover:bg-white/[0.11]'
+                            : 'bg-white/[0.025] border-white/[0.05] hover:bg-white/[0.07]'
                         }`}
                       >
-                        <div className="w-8 h-8 rounded-lg bg-sky-500/20 border border-sky-400/30 text-sky-200 flex items-center justify-center shrink-0 mt-0.5">
+                        <div className="w-8 h-8 rounded-lg bg-white/[0.08] text-white/80 flex items-center justify-center shrink-0 mt-0.5">
                           <AtSign className="w-4 h-4" />
                         </div>
                         <div className="min-w-0 flex-1">
@@ -533,7 +533,7 @@ export function ActivityInboxPopover({
                             </span>
                             <div className="flex items-center gap-1.5 shrink-0">
                               {m.unread && (
-                                <span className="w-2 h-2 rounded-full bg-sky-400" />
+                                <span className="w-1.5 h-1.5 rounded-full bg-white" />
                               )}
                               <span className="text-[10px] text-white/40 tabular-nums">
                                 {formatCompactTime(m.createdAt)}
@@ -567,11 +567,11 @@ export function ActivityInboxPopover({
                         }}
                         className={`w-full text-left p-2.5 rounded-xl border transition-colors cursor-pointer flex items-start gap-2.5 ${
                           d.unread
-                            ? 'bg-emerald-500/[0.1] border-emerald-400/25 hover:bg-emerald-500/[0.16]'
-                            : 'bg-white/[0.03] border-white/[0.06] hover:bg-white/[0.08]'
+                            ? 'bg-white/[0.07] border-white/[0.14] hover:bg-white/[0.11]'
+                            : 'bg-white/[0.025] border-white/[0.05] hover:bg-white/[0.07]'
                         }`}
                       >
-                        <div className="w-8 h-8 rounded-lg bg-emerald-500/20 border border-emerald-400/30 text-emerald-200 flex items-center justify-center shrink-0 mt-0.5">
+                        <div className="w-8 h-8 rounded-lg bg-white/[0.08] text-white/80 flex items-center justify-center shrink-0 mt-0.5">
                           <MessageCircle className="w-4 h-4" />
                         </div>
                         <div className="min-w-0 flex-1">
@@ -581,7 +581,7 @@ export function ActivityInboxPopover({
                             </span>
                             <div className="flex items-center gap-1.5 shrink-0">
                               {d.unread && (
-                                <span className="w-2 h-2 rounded-full bg-emerald-400" />
+                                <span className="w-1.5 h-1.5 rounded-full bg-white" />
                               )}
                               <span className="text-[10px] text-white/40 tabular-nums">
                                 {formatCompactTime(d.createdAt)}
@@ -613,9 +613,9 @@ export function ActivityInboxPopover({
                           onOpenFriendsPending();
                           setOpen(false);
                         }}
-                        className="w-full text-left p-2.5 rounded-xl border bg-indigo-500/[0.1] border-indigo-400/25 hover:bg-indigo-500/[0.16] transition-colors cursor-pointer flex items-start gap-2.5"
+                        className="w-full text-left p-2.5 rounded-xl border bg-white/[0.07] border-white/[0.14] hover:bg-white/[0.11] transition-colors cursor-pointer flex items-start gap-2.5"
                       >
-                        <div className="w-8 h-8 rounded-lg bg-indigo-500/20 border border-indigo-400/30 text-indigo-200 flex items-center justify-center shrink-0 mt-0.5">
+                        <div className="w-8 h-8 rounded-lg bg-white/[0.08] text-white/80 flex items-center justify-center shrink-0 mt-0.5">
                           <UserPlus className="w-4 h-4" />
                         </div>
                         <div className="min-w-0 flex-1">
@@ -627,7 +627,7 @@ export function ActivityInboxPopover({
                               {formatCompactTime(req.createdAt)}
                             </span>
                           </div>
-                          <p className="text-xs text-indigo-200/90 mt-0.5">
+                          <p className="text-xs text-white/70 mt-0.5">
                             Sent you a friend request · Click to review
                           </p>
                         </div>
@@ -651,11 +651,11 @@ export function ActivityInboxPopover({
                       }}
                       className={`w-full text-left p-2.5 rounded-xl border transition-colors cursor-pointer flex items-start gap-2.5 ${
                         isNewTip
-                          ? 'bg-amber-500/[0.11] border-amber-400/30 hover:bg-amber-500/[0.18]'
-                          : 'bg-white/[0.03] border-white/[0.06] hover:bg-white/[0.08]'
+                          ? 'bg-white/[0.07] border-white/[0.14] hover:bg-white/[0.11]'
+                          : 'bg-white/[0.025] border-white/[0.05] hover:bg-white/[0.07]'
                       }`}
                     >
-                      <div className="w-8 h-8 rounded-lg bg-amber-500/20 border border-amber-400/35 text-amber-300 flex items-center justify-center shrink-0 mt-0.5">
+                      <div className="w-8 h-8 rounded-lg bg-white/[0.08] text-white/80 flex items-center justify-center shrink-0 mt-0.5">
                         <Sparkles className="w-4 h-4" />
                       </div>
                       <div className="min-w-0 flex-1">
@@ -688,8 +688,8 @@ export function ActivityInboxPopover({
                     onClick={() => togglePref('desktopEnabled')}
                     className={`h-7 px-2 rounded-md border text-[11px] font-semibold inline-flex items-center gap-1 whitespace-nowrap cursor-pointer ${
                       prefs.desktopEnabled
-                        ? 'bg-emerald-500/20 border-emerald-400/35 text-emerald-200'
-                        : 'bg-white/[0.06] border-white/10 text-white/60'
+                        ? 'bg-white/[0.12] border-white/25 text-white'
+                        : 'bg-white/[0.05] border-white/10 text-white/55'
                     }`}
                   >
                     {prefs.desktopEnabled ? (

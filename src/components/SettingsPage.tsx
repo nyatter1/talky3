@@ -1656,15 +1656,9 @@ export function SettingsPage({
                   {section.items.map((item) => {
                     const isActive = activeTab === item.id;
                     const badgeClasses =
-                      item.badgeTone === 'amber'
-                        ? 'bg-amber-400 text-black'
-                        : item.badgeTone === 'rose'
-                          ? 'bg-rose-400 text-black'
-                          : item.badgeTone === 'emerald'
-                            ? 'bg-emerald-400/20 border border-emerald-400/35 text-emerald-200'
-                            : item.badgeTone === 'sky'
-                              ? 'bg-sky-400/20 border border-sky-400/35 text-sky-200'
-                              : 'bg-white text-black';
+                      item.badgeTone === 'rose'
+                        ? 'bg-rose-500 text-white'
+                        : 'bg-white/[0.12] text-white/85';
 
                     return (
                       <button
@@ -1673,16 +1667,16 @@ export function SettingsPage({
                         onClick={() => selectTab(item.id)}
                         className={`w-full text-left min-h-[48px] md:min-h-0 px-3.5 py-2.5 md:px-2.5 md:py-1.5 rounded-none md:rounded-[6px] text-[15px] md:text-[14px] flex items-center justify-between gap-2 transition-colors cursor-pointer ${
                           isActive
-                            ? 'font-semibold text-white bg-white/[0.11] md:bg-white/[0.13] md:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
+                            ? 'font-semibold text-white bg-white/[0.12]'
                             : 'font-medium text-white/75 md:text-white/60 hover:text-white/95 hover:bg-white/[0.06]'
                         }`}
                       >
                         <span className="inline-flex items-center gap-2.5 md:gap-2 min-w-0">
                           {item.icon === 'lightbulb' && (
-                            <Lightbulb className="w-4 h-4 md:w-3.5 md:h-3.5 text-amber-300/85 shrink-0" />
+                            <Lightbulb className="w-4 h-4 md:w-3.5 md:h-3.5 text-white/55 shrink-0" />
                           )}
                           {item.icon === 'bug' && (
-                            <Bug className="w-4 h-4 md:w-3.5 md:h-3.5 text-rose-300/85 shrink-0" />
+                            <Bug className="w-4 h-4 md:w-3.5 md:h-3.5 text-white/55 shrink-0" />
                           )}
                           <span className="truncate">{item.label}</span>
                         </span>

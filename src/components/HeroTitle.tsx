@@ -1,9 +1,8 @@
 import { useEffect, useState } from 'react';
 import { motion } from 'motion/react';
-import { ArrowRight, Snowflake } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import { BETA_MAX_ACCOUNTS } from '../lib/storage';
 import { getChristmasCountdown, triggerSnowBurst } from '../lib/snowfall';
-import { ChristmasLightsBar } from './ChristmasLightsBar';
 
 const TITLE_CHARS = Array.from('Talky v3!');
 
@@ -26,10 +25,9 @@ function LaunchCountdown() {
   }, []);
 
   return (
-    <p className="text-xs sm:text-sm font-medium text-white/60 inline-flex items-center justify-center gap-1.5 tabular-nums">
-      <Snowflake className="w-3.5 h-3.5 text-white/75" />
-      <span className="text-white/80">Winter Edition</span>
-      <span className="text-white/30">·</span>
+    <p className="text-xs sm:text-sm font-medium text-white/50 inline-flex items-center justify-center gap-1.5 tabular-nums">
+      <span className="text-white/75">Winter Edition</span>
+      <span className="text-white/25">·</span>
       <span>{countdown.label}</span>
     </p>
   );
@@ -53,11 +51,6 @@ export function HeroTitle({
       id="top"
       className="relative min-h-dvh w-full flex flex-col items-center justify-center pt-16 pb-10 px-5 sm:px-6 select-none"
     >
-      {/* Monochrome frosted lights across top edge */}
-      <div className="fixed inset-x-0 top-0 z-30 pointer-events-none">
-        <ChristmasLightsBar bulbCount={22} />
-      </div>
-
       <div className="w-full max-w-2xl mx-auto flex flex-col items-center text-center gap-5 sm:gap-6">
         {/* Monochrome hero logo with radial spotlight & burst click */}
         <button
