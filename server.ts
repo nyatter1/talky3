@@ -29,6 +29,7 @@ const PUBLIC_CLIENT_ENV_KEYS = [
   'VITE_FIREBASE_MEASUREMENT_ID',
   'VITE_CLOUDINARY_CLOUD_NAME',
   'VITE_CLOUDINARY_UPLOAD_PRESET',
+  'VITE_KLIPY_API_KEY',
 ] as const;
 
 function buildRuntimeClientEnvScript(): string {
@@ -700,7 +701,7 @@ async function startServer() {
     const limit = Math.min(50, Math.max(1, Number(req.query.limit || 24)));
     const offset = Math.max(0, Number(req.query.offset || 0));
     const page = Math.max(1, Number(req.query.page || Math.floor(offset / limit) + 1));
-    const apiKey = process.env.KLIPY_API_KEY?.trim();
+    const apiKey = (process.env.KLIPY_API_KEY || process.env.VITE_KLIPY_API_KEY || '').trim();
 
     if (!apiKey) {
       res.status(503).json({
@@ -744,7 +745,7 @@ async function startServer() {
       return;
     }
 
-    const apiKey = process.env.KLIPY_API_KEY?.trim();
+    const apiKey = (process.env.KLIPY_API_KEY || process.env.VITE_KLIPY_API_KEY || '').trim();
     if (!apiKey) {
       res.status(503).json({
         error: 'KLIPY_API_KEY is not configured on the server.',

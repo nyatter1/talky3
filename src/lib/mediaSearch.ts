@@ -177,6 +177,107 @@ export async function fetchImageBlobWithFallback(
   );
 }
 
+interface KlipyMediaRendition {
+  url?: string;
+  width?: number;
+  height?: number;
+}
+
+interface KlipyMediaBucket {
+  gif?: KlipyMediaRendition;
+  webp?: KlipyMediaRendition;
+}
+
+interface KlipyApiGif {
+  id: string | number;
+  slug?: string;
+  title?: string;
+  type?: string;
+  file?: {
+    hd?: KlipyMediaBucket;
+    md?: KlipyMediaBucket;
+    sm?: KlipyMediaBucket;
+    xs?: KlipyMediaBucket;
+  };
+  media?: {
+    gif?: KlipyMediaRendition;
+    tinygif?: KlipyMediaRendition;
+  };
+}
+
+function extractKlipyItems(payload: unknown): KlipyApiGif[] {
+  if (!payload || typeof payload !== 'object') return [];
+  const root = payload as { data?: unknown };
+  if (Array.isArray(root.data)) {
+    return root.data as KlipyApiGif[];
+  }
+  if (root.data && typeof root.data === 'object') {
+    const nested = (root.data as { data?: unknown }).data;
+    if (Array.isArray(nested)) {
+      return nested as KlipyApiGif[];
+    }
+  }
+  return [];
+}
+
+function normalizeKlipyItems(items: KlipyApiGif[]): GifSearchItem[] {
+  const out: GifSearchItem[] = [];
+  for (const item of items) {
+    if (!item || item.type === 'ad') continue;
+    const url =
+      item.file?.md?.gif?.url ||
+      item.file?.hd?.gif?.url ||
+      item.file?.sm?.gif?.url ||
+      item.file?.md?.webp?.url ||
+      item.media?.gif?.url;
+    const previewUrl =
+      item.file?.sm?.gif?.url ||
+      item.file?.sm?.webp?.url ||
+      item.file?.xs?.gif?.url ||
+      item.file?.md?.gif?.url ||
+      item.media?.tinygif?.url ||
+      url;
+    if (!url || !previewUrl) continue;
+    const w =
+      Number(
+        item.file?.md?.gif?.width ||
+          item.file?.sm?.gif?.width ||
+          item.file?.hd?.gif?.width ||
+          item.media?.gif?.width ||
+          0,
+      ) || undefined;
+    const h =
+      Number(
+        item.file?.md?.gif?.height ||
+          item.file?.sm?.gif?.height ||
+          item.file?.hd?.gif?.height ||
+          item.media?.gif?.height ||
+          0,
+      ) || undefined;
+    out.push({
+      id: String(item.id),
+      title: (item.title || item.slug || 'GIF').trim(),
+      url,
+      previewUrl,
+      width: w,
+      height: h,
+    });
+  }
+  return out;
+}
+
+function readClientKlipyKey(): string {
+  const viteVal = (import.meta.env.VITE_KLIPY_API_KEY || '').trim();
+  if (viteVal) return viteVal;
+  if (typeof window !== 'undefined') {
+    const runtimeVal = (
+      window as { __TALKY_RUNTIME_ENV__?: Record<string, string | undefined> }
+    ).__TALKY_RUNTIME_ENV__?.VITE_KLIPY_API_KEY;
+    if (runtimeVal) return runtimeVal.trim();
+  }
+  return '';
+}
+
 export async function searchGifs(
   query: string,
   limit = 24,
@@ -187,19 +288,49 @@ export async function searchGifs(
     ? `/api/klipy/trending?limit=${limit}`
     : `/api/klipy/search?q=${encodeURIComponent(clean)}&limit=${limit}`;
 
-  const apiRes = await safeJsonFetch<{
-    results?: GifSearchItem[];
-    error?: string;
-  }>(endpoint, 15_000);
+  try {
+    const apiRes = await safeJsonFetch<{
+      results?: GifSearchItem[];
+      error?: string;
+    }>(endpoint, 15_000);
 
-  if (apiRes.isJson && apiRes.data) {
-    if (!apiRes.ok) {
-      throw new Error(apiRes.data.error || 'Could not load GIFs from KLIPY.');
+    if (apiRes.isJson && apiRes.data) {
+      if (apiRes.ok) {
+        return apiRes.data.results || [];
+      }
+      if (!readClientKlipyKey()) {
+        throw new Error(apiRes.data.error || 'Could not load GIFs from KLIPY.');
+      }
     }
-    return apiRes.data.results || [];
+  } catch (err) {
+    if (!readClientKlipyKey()) {
+      throw err;
+    }
+  }
+
+  const clientKlipyKey = readClientKlipyKey();
+  if (clientKlipyKey) {
+    const klipyUrl = isTrending
+      ? `https://api.klipy.com/api/v1/${encodeURIComponent(
+          clientKlipyKey,
+        )}/gifs/trending?page=1&per_page=${limit}&locale=en_US`
+      : `https://api.klipy.com/api/v1/${encodeURIComponent(
+          clientKlipyKey,
+        )}/gifs/search?q=${encodeURIComponent(clean)}&page=1&per_page=${limit}&locale=en_US`;
+    const kRes = await safeJsonFetch<unknown>(klipyUrl, 10_000);
+    if (kRes.ok && kRes.data) {
+      return normalizeKlipyItems(extractKlipyItems(kRes.data)).slice(0, limit);
+    }
+    if (kRes.isJson && kRes.data && typeof kRes.data === 'object') {
+      const msg = (kRes.data as { message?: string; error?: string }).message ||
+        (kRes.data as { error?: string }).error;
+      if (msg) {
+        throw new Error(msg);
+      }
+    }
   }
 
   throw new Error(
-    'KLIPY GIF search (/api/klipy) is unavailable on this host. Open the full-stack app URL or run with node server.ts.',
+    'KLIPY GIF search (/api/klipy) is unavailable on this host. Open the full-stack app URL, run with node server.ts, or set VITE_KLIPY_API_KEY.',
   );
 }
