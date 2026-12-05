@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'motion/react';
-import { Check, Search, ShoppingBag, Sparkles, X } from 'lucide-react';
+import { Brush, Check, Search, ShoppingBag, Sparkles, X } from 'lucide-react';
 import type { GlobalBadge } from '../lib/badges';
 import type { GlobalRank } from '../lib/ranks';
 import type { ResolvedGuildTag } from '../lib/guildTags';
@@ -45,6 +45,7 @@ interface VitroMarketplaceViewProps {
   onUserUpdated: (updated: UserProfile) => void;
   onEquipInDraft?: (kind: CustomAccessoryKind, id: string | null) => void;
   onOpenMyAccessories?: () => void;
+  onOpenArtStudio?: () => void;
 }
 
 function AccessoryThumbnail({
@@ -173,6 +174,7 @@ export function VitroMarketplaceView({
   onUserUpdated,
   onEquipInDraft,
   onOpenMyAccessories,
+  onOpenArtStudio,
 }: VitroMarketplaceViewProps) {
   const [slotFilter, setSlotFilter] = useState<'all' | CustomAccessoryKind>('all');
   const [searchQuery, setSearchQuery] = useState('');
@@ -286,6 +288,17 @@ export function VitroMarketplaceView({
             <span>{userStars.toLocaleString()}</span>
             <span className="text-[11px] font-medium text-white/60">Stars</span>
           </div>
+
+          {onOpenArtStudio && (
+            <button
+              type="button"
+              onClick={onOpenArtStudio}
+              className="h-8 px-3 rounded-lg bg-white hover:bg-neutral-200 text-xs font-semibold text-black inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+            >
+              <Brush className="w-3.5 h-3.5" />
+              <span>Art Studio</span>
+            </button>
+          )}
 
           {onOpenMyAccessories && (
             <button

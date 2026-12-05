@@ -167,6 +167,7 @@ interface SettingsPageProps {
   customAccessories?: CustomAccessoryRecord[];
   initialTab?: SettingsTab | null;
   onOpenStore?: () => void;
+  onOpenArtStudio?: () => void;
   onUserUpdated: (updated: UserProfile) => void;
   onSwitchAccount?: (userId: string) => void;
   onAccountAdded?: (user: UserProfile) => void;
@@ -228,6 +229,7 @@ export function SettingsPage({
   customAccessories: propCustomAccessories,
   initialTab,
   onOpenStore,
+  onOpenArtStudio,
   onUserUpdated,
   onSwitchAccount,
   onAccountAdded,
@@ -5003,6 +5005,7 @@ export function SettingsPage({
                 guildTag={previewGuildTag}
                 onUserUpdated={onUserUpdated}
                 onEquipInDraft={syncEquippedAccessoryInDraft}
+                onOpenArtStudio={onOpenArtStudio}
               />
             )}
 

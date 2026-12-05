@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
-import { Check, Eye, EyeOff, Trash2, Upload } from 'lucide-react';
+import { Brush, Check, Eye, EyeOff, Trash2, Upload } from 'lucide-react';
 import type { GlobalBadge } from '../lib/badges';
 import type { GlobalRank } from '../lib/ranks';
 import type { ResolvedGuildTag } from '../lib/guildTags';
@@ -42,6 +42,7 @@ interface ProfileAccessoriesTabProps {
   guildTag?: ResolvedGuildTag | null;
   onUserUpdated: (updated: UserProfile) => void;
   onEquipInDraft?: (kind: CustomAccessoryKind, id: string | null) => void;
+  onOpenArtStudio?: () => void;
 }
 
 const NAMEPLATE_PALETTES = [
@@ -60,6 +61,7 @@ export function ProfileAccessoriesTab({
   globalRanks,
   onUserUpdated,
   onEquipInDraft,
+  onOpenArtStudio,
 }: ProfileAccessoriesTabProps) {
   const [kind, setKind] = useState<CustomAccessoryKind>('avatar-decoration');
   const [name, setName] = useState('');
@@ -253,16 +255,28 @@ export function ProfileAccessoriesTab({
 
   return (
     <div className="space-y-8">
-      <div className="border-b border-white/10 pb-4">
-        <h1
-          className="text-[20px] font-bold tracking-tight text-white"
-          style={{ fontFamily: 'var(--font-display)' }}
-        >
-          Profile Accessories
-        </h1>
-        <p className="mt-1 text-xs text-white/55">
-          Upload custom profile accessories (Avatar Decorations, Profile Effects, Nameplates, Profile Frames, or Pixel Pets). Staff or Admins review every submission before publishing.
-        </p>
+      <div className="border-b border-white/10 pb-4 flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1
+            className="text-[20px] font-bold tracking-tight text-white"
+            style={{ fontFamily: 'var(--font-display)' }}
+          >
+            Profile Accessories
+          </h1>
+          <p className="mt-1 text-xs text-white/55">
+            Draw your own in the Art Studio or upload custom profile accessories. Staff or Admins review every submission before publishing.
+          </p>
+        </div>
+        {onOpenArtStudio && (
+          <button
+            type="button"
+            onClick={onOpenArtStudio}
+            className="h-9 px-3.5 rounded-lg bg-white hover:bg-neutral-200 text-xs font-semibold text-black inline-flex items-center gap-1.5 transition-colors cursor-pointer shrink-0"
+          >
+            <Brush className="w-3.5 h-3.5" />
+            <span>Open Art Studio</span>
+          </button>
+        )}
       </div>
 
       {/* Upload Form + Live Preview */}

@@ -7,6 +7,7 @@ import {
   Award,
   Ban,
   BarChart2,
+  Brush,
   Check,
   CheckCheck,
   ChevronDown,
@@ -290,6 +291,7 @@ interface AppShellPageProps {
   globalRanks?: GlobalRank[];
   activeChannelId?: string | null;
   openDmStoreNonce?: number;
+  openArtStudioNonce?: number;
   onUserUpdated?: (updated: UserProfile) => void;
   onSelectChannel?: (channelId: string | null) => void;
   onSelectServer: (serverId: string) => void;
@@ -590,6 +592,7 @@ export function AppShellPage({
   globalRanks,
   activeChannelId: controlledChannelId,
   openDmStoreNonce = 0,
+  openArtStudioNonce = 0,
   onUserUpdated,
   onSelectChannel,
   onSelectServer,
@@ -751,6 +754,7 @@ export function AppShellPage({
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
   const pendingJumpChannelIdRef = useRef<string | null>(null);
   const handledStoreNonceRef = useRef<number>(0);
+  const handledArtStudioNonceRef = useRef<number>(0);
 
   const sessionStartRef = useRef<number>(Date.now());
   const notifiedMsgIdsRef = useRef<Set<string>>(new Set());
@@ -860,6 +864,17 @@ export function AppShellPage({
     setServerMenuOpen(false);
     setMobilePanel('chat');
   }, [openDmStoreNonce]);
+
+  useEffect(() => {
+    if (!openArtStudioNonce || openArtStudioNonce === handledArtStudioNonceRef.current) return;
+    handledArtStudioNonceRef.current = openArtStudioNonce;
+    setActiveSpace('dms');
+    setDmView('hub');
+    setHubSection('studio');
+    setSelectedMemberId(null);
+    setServerMenuOpen(false);
+    setMobilePanel('chat');
+  }, [openArtStudioNonce]);
 
   useEffect(() => {
     return () => {
@@ -4014,6 +4029,25 @@ export function AppShellPage({
 
               <button
                 type="button"
+                onClick={() => {
+                  setDmView('hub');
+                  setHubSection('studio');
+                  setMobilePanel('chat');
+                }}
+                className={`w-full px-3 py-2.5 md:px-2.5 md:py-2 rounded-xl md:rounded-lg text-[14px] font-medium flex items-center justify-between gap-2 transition-colors cursor-pointer ${
+                  dmView === 'hub' && hubSection === 'studio'
+                    ? 'bg-white/[0.14] text-white font-semibold'
+                    : 'text-white/70 hover:text-white hover:bg-white/[0.07]'
+                }`}
+              >
+                <span className="flex items-center gap-2.5 min-w-0">
+                  <Brush className="w-4 h-4 shrink-0" />
+                  <span className="truncate">Art Studio</span>
+                </span>
+              </button>
+
+              <button
+                type="button"
                 onClick={() => setRecap2026Open(true)}
                 className="w-full px-3 py-2.5 md:px-2.5 md:py-2 rounded-xl md:rounded-lg border border-white/15 bg-white/[0.06] hover:bg-white/[0.12] text-[13px] font-semibold text-white flex items-center justify-between gap-2 transition-colors cursor-pointer"
               >
@@ -5059,6 +5093,7 @@ export function AppShellPage({
             section={hubSection}
             onChangeSection={setHubSection}
             user={user}
+            servers={servers}
             allUsers={allUsers}
             profileViewsMap={profileViewsMap}
             customAccessories={customAccessories}

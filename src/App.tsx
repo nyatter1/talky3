@@ -99,6 +99,7 @@ export default function App() {
   const [settingsInitialTab, setSettingsInitialTab] =
     useState<SettingsTab | null>(null);
   const [openDmStoreNonce, setOpenDmStoreNonce] = useState(0);
+  const [openArtStudioNonce, setOpenArtStudioNonce] = useState(0);
 
   const userServersCacheRef = useRef<Map<string, ServerProfile[]>>(new Map());
   const userActiveServerRef = useRef<Map<string, string>>(new Map());
@@ -635,6 +636,7 @@ export default function App() {
                 globalRanks={globalRanks}
                 customAccessories={customAccessories}
                 openDmStoreNonce={openDmStoreNonce}
+                openArtStudioNonce={openArtStudioNonce}
                 onUserUpdated={handleUserUpdatedStable}
                 onSelectServer={handleSelectServerStable}
                 onServerUpdated={handleServerUpdatedStable}
@@ -671,6 +673,11 @@ export default function App() {
                         setSettingsInitialTab(null);
                         navigateTo('app', currentUser);
                         setOpenDmStoreNonce((n) => n + 1);
+                      }}
+                      onOpenArtStudio={() => {
+                        setSettingsInitialTab(null);
+                        navigateTo('app', currentUser);
+                        setOpenArtStudioNonce((n) => n + 1);
                       }}
                       onUserUpdated={(updated) => {
                         setCurrentUser(updated);

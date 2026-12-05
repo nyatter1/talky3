@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
   ArrowLeft,
+  Brush,
   CalendarCheck,
   ChevronLeft,
   ChevronRight,
@@ -11,15 +12,17 @@ import {
   Trophy,
 } from 'lucide-react';
 import { DEFAULT_STARTING_STARS, type UserProfile } from '../lib/storage';
-import type { CustomAccessoryRecord } from '../lib/customAccessories';
+import type { CustomAccessoryRecord } from '../lib/customAccessoryRegistry';
 import type { GlobalBadge } from '../lib/badges';
 import type { GlobalRank } from '../lib/ranks';
 import type { ResolvedGuildTag } from '../lib/guildTags';
+import type { ServerProfile } from '../lib/servers';
 import type { UserProfileViewsRecord } from '../lib/profileViews';
 import { VitroMarketplaceView } from './VitroMarketplaceView';
 import { AdventCalendarView } from './AdventCalendarView';
 import { DailyRewardsView } from './DailyRewardsView';
 import { TalkyLeaderboardsView } from './TalkyLeaderboardsView';
+import { ArtStudioView } from './ArtStudioView';
 import {
   DBoxEmblem,
   PlayDation5View,
@@ -30,6 +33,7 @@ export type TalkyHubSection =
   | 'menu'
   | 'daily'
   | 'store'
+  | 'studio'
   | 'leaderboards'
   | 'advent'
   | 'playdation5'
@@ -39,6 +43,7 @@ interface TalkyHubViewProps {
   section: TalkyHubSection;
   onChangeSection: (next: TalkyHubSection) => void;
   user: UserProfile;
+  servers?: ServerProfile[];
   allUsers: UserProfile[];
   profileViewsMap: Record<string, UserProfileViewsRecord>;
   customAccessories: CustomAccessoryRecord[];
@@ -59,6 +64,7 @@ export function TalkyHubView({
   section,
   onChangeSection,
   user,
+  servers = [],
   allUsers,
   profileViewsMap,
   customAccessories,
@@ -110,6 +116,19 @@ export function TalkyHubView({
         'from-white/[0.08] via-white/[0.03] to-sky-500/[0.08] border-white/25',
       icon: ShoppingBag,
       iconColor: 'text-white',
+    },
+    {
+      id: 'studio' as const,
+      title: 'Art Studio',
+      kicker: 'Draw, Animate & Publish',
+      description:
+        'Create animated profile effects, avatar halos, frames, nameplates, pixel pets, avatars, banners, and emojis.',
+      meta: 'Layers · GIF · FX Lab',
+      cta: 'Open Art Studio',
+      accentBg:
+        'from-cyan-500/[0.15] via-white/[0.03] to-indigo-500/[0.1] border-cyan-400/35',
+      icon: Brush,
+      iconColor: 'text-cyan-300',
     },
     {
       id: 'leaderboards' as const,
@@ -233,15 +252,17 @@ export function TalkyHubView({
       ? 'Daily Rewards'
       : section === 'store'
         ? 'Store'
-        : section === 'leaderboards'
-          ? 'Leaderboards'
-          : section === 'playdation5'
-            ? 'PlayDation 5'
-            : section === 'dbox'
-              ? 'DBox'
-              : section === 'advent'
-                ? 'Advent Calendar'
-                : 'Talky Hub';
+        : section === 'studio'
+          ? 'Art Studio'
+          : section === 'leaderboards'
+            ? 'Leaderboards'
+            : section === 'playdation5'
+              ? 'PlayDation 5'
+              : section === 'dbox'
+                ? 'DBox'
+                : section === 'advent'
+                  ? 'Advent Calendar'
+                  : 'Talky Hub';
 
   return (
     <div className="flex-1 min-h-0 flex flex-col overflow-x-hidden">
@@ -340,6 +361,19 @@ export function TalkyHubView({
 
               <button
                 type="button"
+                onClick={() => onChangeSection('studio')}
+                className={`h-7 px-2.5 rounded-md text-xs font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  section === 'studio'
+                    ? 'bg-white text-black font-semibold'
+                    : 'text-white/65 hover:text-white hover:bg-white/[0.06]'
+                }`}
+              >
+                <Brush className="w-3.5 h-3.5 shrink-0" />
+                <span>Studio</span>
+              </button>
+
+              <button
+                type="button"
                 onClick={() => onChangeSection('leaderboards')}
                 className={`h-7 px-2.5 rounded-md text-xs font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   section === 'leaderboards'
@@ -433,6 +467,19 @@ export function TalkyHubView({
 
             <button
               type="button"
+              onClick={() => onChangeSection('studio')}
+              className={`h-9 px-1.5 rounded-lg text-[11px] font-medium inline-flex items-center justify-center gap-1 transition-colors cursor-pointer ${
+                section === 'studio'
+                  ? 'bg-white text-black font-semibold'
+                  : 'bg-white/[0.04] border border-white/[0.07] text-white/70 hover:text-white'
+              }`}
+            >
+              <Brush className="w-3.5 h-3.5 shrink-0" />
+              <span className="truncate">Studio</span>
+            </button>
+
+            <button
+              type="button"
               onClick={() => onChangeSection('leaderboards')}
               className={`h-9 px-1.5 rounded-lg text-[11px] font-medium inline-flex items-center justify-center gap-1 transition-colors cursor-pointer ${
                 section === 'leaderboards'
@@ -487,7 +534,13 @@ export function TalkyHubView({
       </div>
 
       {/* Main Content */}
-      <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-6">
+      <div
+        className={`flex-1 min-h-0 ${
+          section === 'studio'
+            ? 'overflow-y-auto lg:overflow-hidden p-2 sm:p-3'
+            : 'overflow-y-auto p-4 sm:p-6'
+        }`}
+      >
         {section === 'menu' ? (
           <div className="max-w-4xl mx-auto py-4 sm:py-8 space-y-6">
             <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
@@ -708,8 +761,22 @@ export function TalkyHubView({
               guildTag={guildTag}
               onUserUpdated={onUserUpdated}
               onOpenMyAccessories={onOpenMyAccessories}
+              onOpenArtStudio={() => onChangeSection('studio')}
             />
           </div>
+        ) : section === 'studio' ? (
+          <ArtStudioView
+            user={user}
+            servers={servers}
+            globalRanks={globalRanks}
+            onUserUpdated={onUserUpdated}
+            onExit={() => onChangeSection('menu')}
+            onOpenStore={() => onChangeSection('store')}
+            onOpenMyAccessories={() => {
+              onChangeSection('menu');
+              onOpenMyAccessories();
+            }}
+          />
         ) : section === 'leaderboards' ? (
           <div className="max-w-4xl mx-auto">
             <TalkyLeaderboardsView
