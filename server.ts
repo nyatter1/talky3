@@ -180,6 +180,7 @@ async function fetchGoogleImagePage(
         'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
       Accept: 'application/json,text/plain,*/*',
       'Accept-Language': 'en-US,en;q=0.9',
+      Cookie: 'CONSENT=YES+cb; SOCS=CAISHAgBEhJnd3NfMjAyMzA4MTAtMF9SQzEaAmVuIAEaBgiA_LyaBg',
     },
     signal: AbortSignal.timeout(5_500),
   });
@@ -300,6 +301,105 @@ async function fetchWebImagesFallback(query: string): Promise<ImageSearchResult[
     }
   }
   return results;
+}
+
+async function fetchOpenverseImagesServer(query: string): Promise<ImageSearchResult[]> {
+  try {
+    const res = await fetch(
+      `https://api.openverse.org/v1/images/?q=${encodeURIComponent(query)}&page_size=24`,
+      {
+        headers: {
+          'User-Agent': 'TalkyV3-ImageSearch/1.0',
+          Accept: 'application/json',
+        },
+        signal: AbortSignal.timeout(8_000),
+      },
+    );
+    if (!res.ok) return [];
+    const data = (await res.json()) as {
+      results?: Array<{
+        id?: string;
+        title?: string;
+        url?: string;
+        thumbnail?: string;
+        width?: number;
+        height?: number;
+        source?: string;
+      }>;
+    };
+    const out: ImageSearchResult[] = [];
+    for (const item of data.results || []) {
+      const fullUrl = item.url || item.thumbnail || '';
+      if (!fullUrl || !isUsefulImageCandidate(fullUrl)) continue;
+      out.push({
+        id: `ov_${item.id || out.length}_${Date.now()}`,
+        url: fullUrl,
+        thumbnailUrl: item.thumbnail || fullUrl,
+        width: item.width,
+        height: item.height,
+        title: (item.title || query).slice(0, 120),
+        source: (item.source || 'openverse.org').replace(/^www\./, ''),
+      });
+    }
+    return out;
+  } catch {
+    return [];
+  }
+}
+
+async function fetchWikimediaImagesServer(query: string): Promise<ImageSearchResult[]> {
+  try {
+    const res = await fetch(
+      `https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrnamespace=6&gsrsearch=${encodeURIComponent(
+        query,
+      )}&gsrlimit=18&prop=imageinfo&iiprop=url|size|mime&iiurlwidth=600&format=json`,
+      {
+        headers: {
+          'User-Agent': 'TalkyV3-ImageSearch/1.0',
+          Accept: 'application/json',
+        },
+        signal: AbortSignal.timeout(8_000),
+      },
+    );
+    if (!res.ok) return [];
+    const data = (await res.json()) as {
+      query?: {
+        pages?: Record<
+          string,
+          {
+            pageid?: number;
+            title?: string;
+            imageinfo?: Array<{
+              url?: string;
+              thumburl?: string;
+              width?: number;
+              height?: number;
+              mime?: string;
+            }>;
+          }
+        >;
+      };
+    };
+    const out: ImageSearchResult[] = [];
+    for (const page of Object.values(data.query?.pages || {})) {
+      const info = page.imageinfo?.[0];
+      if (!info?.url) continue;
+      if (info.mime && !info.mime.startsWith('image/')) continue;
+      if (/\.svg$/i.test(info.url)) continue;
+      out.push({
+        id: `wm_${page.pageid || out.length}_${Date.now()}`,
+        url: info.url,
+        thumbnailUrl: info.thumburl || info.url,
+        width: info.width,
+        height: info.height,
+        title: (page.title || query).replace(/^File:/i, '').slice(0, 120),
+        source: 'commons.wikimedia.org',
+      });
+    }
+    return out;
+  } catch {
+    return [];
+  }
 }
 
 interface KlipyMediaRendition {
@@ -647,10 +747,22 @@ async function startServer() {
 
     try {
       const results: ImageSearchResult[] = await fetchGoogleImageSearch(q).catch(() => []);
+      const seen = new Set(results.map((r) => r.url));
       if (results.length < 6) {
-        const fallback = await fetchWebImagesFallback(q);
-        const seen = new Set(results.map((r) => r.url));
+        const fallback = await fetchWebImagesFallback(q).catch(() => []);
         for (const item of fallback) {
+          if (!seen.has(item.url)) {
+            seen.add(item.url);
+            results.push(item);
+          }
+        }
+      }
+      if (results.length < 6) {
+        const [ov, wm] = await Promise.all([
+          fetchOpenverseImagesServer(q),
+          fetchWikimediaImagesServer(q),
+        ]);
+        for (const item of [...ov, ...wm]) {
           if (!seen.has(item.url)) {
             seen.add(item.url);
             results.push(item);

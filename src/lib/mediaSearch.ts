@@ -69,62 +69,221 @@ async function safeJsonFetch<T>(url: string, timeoutMs = 15_000): Promise<SafeJs
   }
 }
 
+async function searchOpenverseImagesClient(query: string): Promise<WebImageSearchResult[]> {
+  try {
+    const res = await safeJsonFetch<{
+      results?: Array<{
+        id?: string;
+        title?: string;
+        url?: string;
+        thumbnail?: string;
+        width?: number;
+        height?: number;
+        source?: string;
+      }>;
+    }>(
+      `https://api.openverse.org/v1/images/?q=${encodeURIComponent(query)}&page_size=24`,
+      10_000,
+    );
+    if (!res.ok || !res.data?.results) return [];
+    const out: WebImageSearchResult[] = [];
+    for (const item of res.data.results) {
+      const fullUrl = item.url || item.thumbnail || '';
+      if (!fullUrl || /\.(svg|ico)(\?|$)/i.test(fullUrl)) continue;
+      out.push({
+        id: `ov_${item.id || out.length}_${Date.now()}`,
+        url: fullUrl,
+        thumbnailUrl: item.thumbnail || fullUrl,
+        width: item.width,
+        height: item.height,
+        title: (item.title || query).slice(0, 120),
+        source: (item.source || 'openverse.org').replace(/^www\./, ''),
+      });
+    }
+    return out;
+  } catch {
+    return [];
+  }
+}
+
+async function searchWikimediaImagesClient(query: string): Promise<WebImageSearchResult[]> {
+  try {
+    const res = await safeJsonFetch<{
+      query?: {
+        pages?: Record<
+          string,
+          {
+            pageid?: number;
+            title?: string;
+            imageinfo?: Array<{
+              url?: string;
+              thumburl?: string;
+              width?: number;
+              height?: number;
+              mime?: string;
+            }>;
+          }
+        >;
+      };
+    }>(
+      `https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrnamespace=6&gsrsearch=${encodeURIComponent(
+        query,
+      )}&gsrlimit=18&prop=imageinfo&iiprop=url|size|mime&iiurlwidth=600&format=json&origin=*`,
+      10_000,
+    );
+    if (!res.ok || !res.data?.query?.pages) return [];
+    const out: WebImageSearchResult[] = [];
+    for (const page of Object.values(res.data.query.pages)) {
+      const info = page.imageinfo?.[0];
+      if (!info?.url) continue;
+      if (info.mime && !info.mime.startsWith('image/')) continue;
+      if (/\.svg$/i.test(info.url)) continue;
+      out.push({
+        id: `wm_${page.pageid || out.length}_${Date.now()}`,
+        url: info.url,
+        thumbnailUrl: info.thumburl || info.url,
+        width: info.width,
+        height: info.height,
+        title: (page.title || query).replace(/^File:/i, '').slice(0, 120),
+        source: 'commons.wikimedia.org',
+      });
+    }
+    return out;
+  } catch {
+    return [];
+  }
+}
+
+async function searchKlipyStillImagesClient(query: string): Promise<WebImageSearchResult[]> {
+  const key = readClientKlipyKey();
+  if (!key) return [];
+  try {
+    const res = await safeJsonFetch<unknown>(
+      `https://api.klipy.com/api/v1/${encodeURIComponent(
+        key,
+      )}/gifs/search?q=${encodeURIComponent(query)}&page=1&per_page=18&locale=en_US`,
+      10_000,
+    );
+    if (!res.ok || !res.data) return [];
+    const items = extractKlipyItems(res.data);
+    const out: WebImageSearchResult[] = [];
+    for (const item of items) {
+      if (!item || item.type === 'ad') continue;
+      const jpgFull =
+        item.file?.hd?.jpg?.url ||
+        item.file?.md?.jpg?.url ||
+        item.file?.md?.gif?.url;
+      const jpgThumb =
+        item.file?.sm?.jpg?.url ||
+        item.file?.md?.jpg?.url ||
+        item.file?.sm?.gif?.url ||
+        jpgFull;
+      if (!jpgFull || !jpgThumb) continue;
+      out.push({
+        id: `klipy_img_${item.id}_${Date.now()}`,
+        url: jpgFull,
+        thumbnailUrl: jpgThumb,
+        width: item.file?.md?.jpg?.width || item.file?.md?.gif?.width,
+        height: item.file?.md?.jpg?.height || item.file?.md?.gif?.height,
+        title: (item.title || item.slug || query).slice(0, 120),
+        source: 'klipy.com',
+      });
+    }
+    return out;
+  } catch {
+    return [];
+  }
+}
+
 export async function searchWebImages(query: string): Promise<WebImageSearchResult[]> {
   const clean = query.trim();
   if (!clean) return [];
 
-  // 1. Call the app's Express Google Images endpoint
-  const apiRes = await safeJsonFetch<{
-    results?: WebImageSearchResult[];
-    error?: string;
-  }>(`/api/image-search?q=${encodeURIComponent(clean)}`, 15_000);
+  // 1. Call the app's Express Google Images endpoint when available
+  try {
+    const apiRes = await safeJsonFetch<{
+      results?: WebImageSearchResult[];
+      error?: string;
+    }>(`/api/image-search?q=${encodeURIComponent(clean)}`, 12_000);
 
-  if (apiRes.isJson && apiRes.data) {
-    if (!apiRes.ok) {
-      throw new Error(apiRes.data.error || 'Could not search Google Images.');
+    if (apiRes.isJson && apiRes.data && apiRes.ok && (apiRes.data.results?.length ?? 0) > 0) {
+      return apiRes.data.results || [];
     }
-    return apiRes.data.results || [];
+  } catch {
+    // Fall through to client-side web image search fallbacks
   }
 
-  // 2. If running on a static host without /api/image-search, support Google Custom Search if configured
+  // 2. Support Google Custom Search if configured
   const cseKey = (import.meta.env.VITE_GOOGLE_CSE_KEY || '').trim();
   const cseCx = (import.meta.env.VITE_GOOGLE_CSE_CX || '').trim();
   if (cseKey && cseCx) {
-    const cseRes = await safeJsonFetch<{
-      items?: Array<{
-        title?: string;
-        link?: string;
-        displayLink?: string;
-        image?: {
-          thumbnailLink?: string;
-          width?: number;
-          height?: number;
-        };
-      }>;
-      error?: { message?: string };
-    }>(
-      `https://www.googleapis.com/customsearch/v1?searchType=image&safe=active&num=10&key=${encodeURIComponent(
-        cseKey,
-      )}&cx=${encodeURIComponent(cseCx)}&q=${encodeURIComponent(clean)}`,
-      10_000,
-    );
-    if (cseRes.ok && cseRes.data?.items) {
-      return cseRes.data.items
-        .filter((it) => Boolean(it.link))
-        .map((it, idx) => ({
-          id: `gcse_${idx}_${Date.now()}`,
-          url: it.link!,
-          thumbnailUrl: it.image?.thumbnailLink || it.link!,
-          width: it.image?.width,
-          height: it.image?.height,
-          title: it.title || clean,
-          source: (it.displayLink || 'google.com').replace(/^www\./, ''),
-        }));
+    try {
+      const cseRes = await safeJsonFetch<{
+        items?: Array<{
+          title?: string;
+          link?: string;
+          displayLink?: string;
+          image?: {
+            thumbnailLink?: string;
+            width?: number;
+            height?: number;
+          };
+        }>;
+      }>(
+        `https://www.googleapis.com/customsearch/v1?searchType=image&safe=active&num=10&key=${encodeURIComponent(
+          cseKey,
+        )}&cx=${encodeURIComponent(cseCx)}&q=${encodeURIComponent(clean)}`,
+        10_000,
+      );
+      if (cseRes.ok && cseRes.data?.items && cseRes.data.items.length > 0) {
+        return cseRes.data.items
+          .filter((it) => Boolean(it.link))
+          .map((it, idx) => ({
+            id: `gcse_${idx}_${Date.now()}`,
+            url: it.link!,
+            thumbnailUrl: it.image?.thumbnailLink || it.link!,
+            width: it.image?.width,
+            height: it.image?.height,
+            title: it.title || clean,
+            source: (it.displayLink || 'google.com').replace(/^www\./, ''),
+          }));
+      }
+    } catch {
+      // Fall through to public CORS image search
     }
   }
 
+  // 3. Static/shared host fallback: CORS-friendly Openverse + Wikimedia Commons (+ KLIPY stills if sparse)
+  const [openverseResults, wikimediaResults] = await Promise.all([
+    searchOpenverseImagesClient(clean),
+    searchWikimediaImagesClient(clean),
+  ]);
+
+  const combined: WebImageSearchResult[] = [];
+  const seen = new Set<string>();
+  for (const item of [...openverseResults, ...wikimediaResults]) {
+    if (!seen.has(item.url)) {
+      seen.add(item.url);
+      combined.push(item);
+    }
+  }
+
+  if (combined.length < 8) {
+    const klipyStills = await searchKlipyStillImagesClient(clean);
+    for (const item of klipyStills) {
+      if (!seen.has(item.url)) {
+        seen.add(item.url);
+        combined.push(item);
+      }
+    }
+  }
+
+  if (combined.length > 0) {
+    return combined.slice(0, 30);
+  }
+
   throw new Error(
-    'Google Image search server (/api/image-search) is unavailable on this static host. Open the full-stack app URL or redeploy with node server.ts.',
+    'No web image results could be loaded right now. Try another search term.',
   );
 }
 
@@ -186,6 +345,7 @@ interface KlipyMediaRendition {
 interface KlipyMediaBucket {
   gif?: KlipyMediaRendition;
   webp?: KlipyMediaRendition;
+  jpg?: KlipyMediaRendition;
 }
 
 interface KlipyApiGif {
