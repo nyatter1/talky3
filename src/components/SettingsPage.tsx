@@ -32,7 +32,6 @@ import { NameStyleSettingsTab } from './NameStyleSettingsTab';
 import { BotAuthSettingsTab } from './BotAuthSettingsTab';
 import { KeybindsSettingsTab } from './KeybindsSettingsTab';
 import { DeveloperSettingsTab } from './DeveloperSettingsTab';
-import { DeveloperLiveEventTab } from './DeveloperLiveEventTab';
 import { useDeveloperMode } from '../lib/devMode';
 import { ImageSearchModal } from './ImageSearchModal';
 import {
@@ -169,6 +168,7 @@ interface SettingsPageProps {
   initialTab?: SettingsTab | null;
   onOpenStore?: () => void;
   onOpenArtStudio?: () => void;
+  onOpenUpdateDrop?: () => void;
   onUserUpdated: (updated: UserProfile) => void;
   onSwitchAccount?: (userId: string) => void;
   onAccountAdded?: (user: UserProfile) => void;
@@ -210,8 +210,7 @@ export type SettingsTab =
   | 'admin-badges'
   | 'admin-verification'
   | 'admin-staff-apps'
-  | 'admin-cheat-menu'
-  | 'admin-live-event';
+  | 'admin-cheat-menu';
 
 type UserMediaKind = 'avatar' | 'banner' | 'profile-bg';
 
@@ -232,6 +231,7 @@ export function SettingsPage({
   initialTab,
   onOpenStore,
   onOpenArtStudio,
+  onOpenUpdateDrop,
   onUserUpdated,
   onSwitchAccount,
   onAccountAdded,
@@ -1150,7 +1150,6 @@ export function SettingsPage({
     'admin-verification': 'Verification',
     'admin-staff-apps': 'Staff Applications',
     'admin-cheat-menu': 'Cheat Menu',
-    'admin-live-event': 'Live Event Timer',
   };
 
   function syncEquippedAccessoryInDraft(kind: CustomAccessoryKind, id: string | null) {
@@ -1397,13 +1396,6 @@ export function SettingsPage({
       const adminItems: NavItem[] = [
         ...(isDeveloper
           ? [
-              {
-                id: 'admin-live-event' as const,
-                label: 'Live Event',
-                keywords: 'live event countdown timer cinema preshow developer',
-                badge: 'LIVE',
-                badgeTone: 'emerald' as const,
-              },
               {
                 id: 'admin-cheat-menu' as const,
                 label: 'Cheat Menu',
@@ -4910,9 +4902,21 @@ export function SettingsPage({
                       Every update we have made to Talky v3, from the very first homepage to now.
                     </p>
                   </div>
-                  <span className="text-[11px] font-semibold uppercase tracking-wider text-white/50 tabular-nums">
-                    {UPDATE_LOG.length} Updates
-                  </span>
+                  <div className="flex items-center gap-2.5">
+                    {onOpenUpdateDrop && (
+                      <button
+                        type="button"
+                        onClick={onOpenUpdateDrop}
+                        className="h-8 px-3 rounded-lg bg-red-600/20 hover:bg-red-600/35 border border-red-400/30 text-xs font-semibold text-red-100 inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                      >
+                        <Snowflake className="w-3.5 h-3.5 text-sky-200" />
+                        <span>View Latest Drop</span>
+                      </button>
+                    )}
+                    <span className="text-[11px] font-semibold uppercase tracking-wider text-white/50 tabular-nums">
+                      {UPDATE_LOG.length} Updates
+                    </span>
+                  </div>
                 </div>
 
                 <div className="space-y-3">
@@ -5098,10 +5102,6 @@ export function SettingsPage({
                 globalRanks={resolvedGlobalRanks}
                 onOpenRanksTab={() => selectTab('admin-ranks')}
               />
-            )}
-
-            {activeTab === 'admin-live-event' && isDeveloper && (
-              <DeveloperLiveEventTab user={user} onCloseSettings={onClose} />
             )}
 
             {activeTab === 'admin-cheat-menu' &&

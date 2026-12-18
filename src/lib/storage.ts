@@ -747,7 +747,7 @@ export function subscribeToUser(
   });
 }
 
-export const BETA_MAX_ACCOUNTS = 50;
+export const BETA_MAX_ACCOUNTS = 90;
 export const MAX_ACCOUNTS_PER_IP = 2;
 
 const BASIC_EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;

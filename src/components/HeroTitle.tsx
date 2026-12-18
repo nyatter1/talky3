@@ -3,7 +3,6 @@ import { motion } from 'motion/react';
 import { ArrowRight } from 'lucide-react';
 import { BETA_MAX_ACCOUNTS } from '../lib/storage';
 import { getChristmasCountdown, triggerSnowBurst } from '../lib/snowfall';
-import { getSyncedNowMs } from '../lib/liveEvent';
 
 const TITLE_CHARS = Array.from('Talky v3!');
 
@@ -16,11 +15,11 @@ interface HeroTitleProps {
 }
 
 function LaunchCountdown() {
-  const [countdown, setCountdown] = useState(() => getChristmasCountdown(getSyncedNowMs()));
+  const [countdown, setCountdown] = useState(() => getChristmasCountdown());
 
   useEffect(() => {
     const id = window.setInterval(() => {
-      setCountdown(getChristmasCountdown(getSyncedNowMs()));
+      setCountdown(getChristmasCountdown());
     }, 1000);
     return () => window.clearInterval(id);
   }, []);
@@ -171,12 +170,12 @@ export function HeroTitle({
           </motion.div>
         )}
 
-        {/* Unboxed Beta Counter & Live Countdown */}
+        {/* Unboxed Beta Counter, Hairline Progress Bar & Live Countdown */}
         <motion.div
           initial={{ opacity: 0, y: 6 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.18, delay: 0.04, ease: [0.2, 0, 0, 1] }}
-          className="pt-2 space-y-1.5 tabular-nums"
+          className="pt-2 w-full max-w-[260px] flex flex-col items-center gap-2 tabular-nums"
         >
           <p className="text-xs sm:text-sm font-medium text-white/75 flex flex-wrap items-center justify-center gap-x-2 gap-y-1">
             <span className="text-white/95 font-semibold">
@@ -184,9 +183,19 @@ export function HeroTitle({
             </span>
             <span className="text-white/25">·</span>
             <span className={isFull ? 'text-rose-300 font-semibold' : 'text-white/60'}>
-              {isFull ? 'Beta full' : `${spotsLeft !== null ? spotsLeft : '—'} spaces left`}
+              {isFull ? 'Beta full' : `${spotsLeft !== null ? spotsLeft : '—'} left`}
             </span>
           </p>
+          <div className="w-full h-1 rounded-full bg-white/[0.08] overflow-hidden">
+            <div
+              className={`h-full rounded-full transition-[width] duration-300 ${
+                isFull ? 'bg-rose-400' : 'bg-white/75'
+              }`}
+              style={{
+                width: `${safeCount !== null && maxBetaCount > 0 ? Math.min(100, Math.round((safeCount / maxBetaCount) * 100)) : 0}%`,
+              }}
+            />
+          </div>
           <LaunchCountdown />
         </motion.div>
       </div>

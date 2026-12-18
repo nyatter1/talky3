@@ -5,7 +5,84 @@ export interface UpdateLogEntry {
   tag: 'Design' | 'Features' | 'Fixes' | 'Backend';
 }
 
+export interface UpdateDrop {
+  /** Bump this ID whenever a new update drops to show the centered UPDATES modal to everyone. */
+  id: string;
+  version: string;
+  date: string;
+  subtitle: string;
+  entryNumbers: number[];
+}
+
+export const LATEST_UPDATE_DROP: UpdateDrop = {
+  id: '2026-12-18-christmas-refresh-v3-4',
+  version: 'Holiday Update · v3.4',
+  date: 'December 18, 2026',
+  subtitle: 'Fresh DMs, clearer notifications, revamped Talky Hub & 90 signup spots.',
+  entryNumbers: [45, 44, 43, 42, 41, 40],
+};
+
+const SEEN_UPDATE_DROP_KEY = 'talky_seen_update_drop_v1';
+
+export function hasSeenUpdateDrop(dropId: string): boolean {
+  try {
+    return window.localStorage.getItem(SEEN_UPDATE_DROP_KEY) === dropId;
+  } catch {
+    return true;
+  }
+}
+
+export function markUpdateDropSeen(dropId: string): void {
+  try {
+    window.localStorage.setItem(SEEN_UPDATE_DROP_KEY, dropId);
+  } catch {
+    // Ignore storage quota / privacy mode errors
+  }
+}
+
 export const UPDATE_LOG: UpdateLogEntry[] = [
+  {
+    number: 45,
+    title: 'Christmas Update Log Popup',
+    tag: 'Features',
+    summary:
+      'Added a centered holiday-themed UPDATES popup that automatically appears for everyone whenever a new update drops, listing all the newest patches and letting you browse older notes anytime.',
+  },
+  {
+    number: 44,
+    title: 'Minimalist DMs & Unified Messages',
+    tag: 'Design',
+    summary:
+      'Streamlined the DM sidebar into one clean Messages list with message previews, compact timestamps, unread-first ordering, and a quick All / Unread toggle whenever you have new messages.',
+  },
+  {
+    number: 43,
+    title: 'Unmistakable Notifications Everywhere',
+    tag: 'Fixes',
+    summary:
+      'Upgraded the inbox button with a tinted rose bell and inline unread count, brought the inbox to Talky Hub, added rose unread highlights in DMs, and put unread badges on mobile back buttons.',
+  },
+  {
+    number: 42,
+    title: 'Revamped Talky Hub & Leaderboards',
+    tag: 'Design',
+    summary:
+      'Removed the old PlayDation and DBox console screens and rebuilt Talky Hub with a smooth top switcher, Quick Play shortcuts, a live Top 3 preview, and a fresh Leaderboards podium.',
+  },
+  {
+    number: 41,
+    title: '14-Game Minigames Hub & 90 Signup Spots',
+    tag: 'Features',
+    summary:
+      'Gathered all 14 games (including The Backrooms) into a searchable Minigames Hub with direct Play buttons from Leaderboards, and expanded beta signups from 50 to 90 accounts.',
+  },
+  {
+    number: 40,
+    title: 'Removed Live Event & Cleaner Main Menu',
+    tag: 'Fixes',
+    summary:
+      'Retired the live event flow to keep the site smooth and uncluttered, and refined the landing screen with a dark frosted glass navbar and a hairline signup progress bar.',
+  },
   {
     number: 39,
     title: 'Community Star Leaders & Live Star Moments Feed',

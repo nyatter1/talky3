@@ -378,7 +378,14 @@ export function ActivityInboxPopover({
 
   return (
     <>
-      <Tooltip content="Inbox & Alerts" side="bottom">
+      <Tooltip
+        content={
+          totalUnreadBadge > 0
+            ? `${totalUnreadBadge} unread notification${totalUnreadBadge === 1 ? '' : 's'}`
+            : 'Inbox & Alerts'
+        }
+        side="bottom"
+      >
         <button
           ref={btnRef}
           type="button"
@@ -389,18 +396,36 @@ export function ActivityInboxPopover({
               return next;
             });
           }}
-          aria-label="Inbox and Notifications"
-          className={`relative w-9 h-9 md:w-8 md:h-8 rounded-lg md:rounded-md flex items-center justify-center transition-colors shrink-0 cursor-pointer ${
-            open
-              ? 'text-white bg-white/[0.18]'
-              : 'text-white/70 hover:text-white hover:bg-white/[0.08]'
+          aria-label={
+            totalUnreadBadge > 0
+              ? `Inbox and Notifications (${totalUnreadBadge} unread)`
+              : 'Inbox and Notifications'
+          }
+          className={`relative h-9 md:h-8 rounded-lg flex items-center justify-center gap-1.5 transition-colors shrink-0 cursor-pointer ${
+            totalUnreadBadge > 0
+              ? open
+                ? 'px-2.5 bg-rose-500/25 border border-rose-400/50 text-white'
+                : 'px-2.5 bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/35 text-rose-100'
+              : open
+                ? 'w-9 md:w-8 text-white bg-white/[0.16] border border-white/[0.12]'
+                : 'w-9 md:w-8 text-white/65 hover:text-white hover:bg-white/[0.08] border border-transparent'
           }`}
         >
-          <Inbox className="w-4 h-4" />
-          {totalUnreadBadge > 0 && (
-            <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-rose-500 text-white text-[10px] font-bold flex items-center justify-center tabular-nums shadow">
-              {totalUnreadBadge > 99 ? '99+' : totalUnreadBadge}
-            </span>
+          {totalUnreadBadge > 0 ? (
+            <>
+              <span className="relative flex items-center justify-center">
+                <Bell className="w-3.5 h-3.5 text-rose-300" />
+                <span
+                  aria-hidden="true"
+                  className="absolute -top-0.5 -right-0.5 w-1.5 h-1.5 rounded-full bg-rose-400"
+                />
+              </span>
+              <span className="text-[11px] font-bold text-rose-100 tabular-nums leading-none">
+                {totalUnreadBadge > 99 ? '99+' : totalUnreadBadge}
+              </span>
+            </>
+          ) : (
+            <Inbox className="w-4 h-4" />
           )}
         </button>
       </Tooltip>
@@ -411,16 +436,20 @@ export function ActivityInboxPopover({
           <div
             ref={panelRef}
             style={{ top: `${panelPos.top}px`, right: `${panelPos.right}px` }}
-            className="fixed z-[120] w-[min(390px,calc(100vw-16px))] max-h-[min(560px,calc(100vh-80px))] flex flex-col rounded-2xl bg-[#111319]/95 backdrop-blur-2xl border border-white/[0.14] shadow-[0_24px_60px_rgba(0,0,0,0.75)] overflow-hidden text-white"
+            className="fixed z-[120] w-[min(390px,calc(100vw-16px))] max-h-[min(560px,calc(100vh-80px))] flex flex-col rounded-2xl bg-[#0e1015]/95 backdrop-blur-2xl border border-white/[0.12] shadow-[0_24px_60px_rgba(0,0,0,0.75)] overflow-hidden text-white"
           >
             {/* Header */}
             <div className="px-3.5 py-3 border-b border-white/[0.08] flex items-center justify-between gap-2 shrink-0">
               <div className="flex items-center gap-2 min-w-0">
-                <Inbox className="w-4 h-4 text-white/75 shrink-0" />
-                <h3 className="text-sm font-bold text-white truncate">Activity Inbox</h3>
+                {totalUnreadBadge > 0 ? (
+                  <Bell className="w-4 h-4 text-rose-300 shrink-0" />
+                ) : (
+                  <Inbox className="w-4 h-4 text-white/70 shrink-0" />
+                )}
+                <h3 className="text-sm font-semibold text-white truncate">Activity Inbox</h3>
                 {totalUnreadBadge > 0 && (
-                  <span className="px-1.5 py-0.5 rounded-full bg-white/[0.12] text-[10px] font-bold text-white/90 tabular-nums">
-                    {totalUnreadBadge}
+                  <span className="px-1.5 py-0.5 rounded-md bg-rose-500/20 text-[10px] font-bold text-rose-200 tabular-nums">
+                    {totalUnreadBadge} new
                   </span>
                 )}
               </div>

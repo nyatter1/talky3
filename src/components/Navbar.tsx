@@ -19,10 +19,10 @@ export function Navbar({ isSignedIn = false, onOpenLogin }: NavbarProps) {
 
   return (
     <header className="fixed inset-x-0 top-0 z-40 pt-[max(0.85rem,env(safe-area-inset-top))] px-4 sm:px-8 pointer-events-none">
-      <div className="mx-auto max-w-6xl h-12 flex items-center justify-between gap-3">
+      <div className="mx-auto max-w-5xl h-12 px-2.5 sm:px-3 rounded-2xl bg-[#090a0d]/60 backdrop-blur-xl border border-white/[0.08] flex items-center justify-between gap-3">
         <a
           href="#/"
-          className="pointer-events-auto inline-flex items-center gap-2 px-2 py-1.5 rounded-lg hover:bg-white/[0.05] transition-colors whitespace-nowrap shrink-0"
+          className="pointer-events-auto inline-flex items-center gap-2 px-2 py-1.5 rounded-lg hover:bg-white/[0.06] transition-colors whitespace-nowrap shrink-0"
         >
           <img
             src="/logo.png?v=5"

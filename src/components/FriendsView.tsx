@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { motion } from 'motion/react';
 import {
   Award,
   Ban,
@@ -59,6 +60,7 @@ interface FriendsViewProps {
   onOpenRecap2026?: () => void;
   openPendingNonce?: number;
   headerRight?: ReactNode;
+  mobileBadgeCount?: number;
 }
 
 export function FriendsView({
@@ -75,6 +77,7 @@ export function FriendsView({
   onOpenRecap2026,
   openPendingNonce,
   headerRight,
+  mobileBadgeCount = 0,
 }: FriendsViewProps) {
   const [activeTab, setActiveTab] = useState<FriendsTab>(() =>
     social.friends.length === 0 && social.incomingRequests.length === 0
@@ -258,30 +261,40 @@ export function FriendsView({
 
   return (
     <div className="h-full w-full flex flex-col min-w-0 overflow-hidden overflow-x-hidden">
-      {/* Classic Discord Friends Top Bar */}
+      {/* Minimalist Friends Top Bar */}
       <div className="shrink-0 pt-[env(safe-area-inset-top)] discord-glass-header">
-        <div className="min-h-12 px-3 sm:px-4 py-1.5 md:py-0 flex items-center gap-2 sm:gap-3">
-          {onOpenMobileNav && (
-            <button
-              type="button"
-              onClick={onOpenMobileNav}
-              aria-label="Open Direct Messages sidebar"
-              className="md:hidden w-10 h-10 -ml-1 rounded-xl flex items-center justify-center text-white/80 hover:text-white hover:bg-white/[0.08] shrink-0 cursor-pointer"
-            >
-              <ChevronLeft className="w-5 h-5" />
-            </button>
-          )}
+        <div className="min-h-12 px-3 sm:px-5 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2 min-w-0 shrink-0">
+            {onOpenMobileNav && (
+              <button
+                type="button"
+                onClick={onOpenMobileNav}
+                aria-label={
+                  mobileBadgeCount > 0
+                    ? `Open Direct Messages sidebar (${mobileBadgeCount} unread)`
+                    : 'Open Direct Messages sidebar'
+                }
+                className="relative md:hidden w-9 h-9 -ml-1 rounded-lg flex items-center justify-center text-white/80 hover:text-white hover:bg-white/[0.08] shrink-0 cursor-pointer"
+              >
+                <ChevronLeft className="w-5 h-5" />
+                {mobileBadgeCount > 0 && (
+                  <span className="absolute top-1 right-1 min-w-[14px] h-[14px] px-0.5 rounded-full bg-rose-500 text-white text-[9px] font-bold flex items-center justify-center tabular-nums leading-none">
+                    {mobileBadgeCount > 9 ? '9+' : mobileBadgeCount}
+                  </span>
+                )}
+              </button>
+            )}
 
-          <div className="flex items-center gap-2 shrink-0">
-            <Users className="w-4 h-4 text-white/75" />
-            <span className="text-[15px] font-semibold text-white whitespace-nowrap">
-              Friends
-            </span>
+            <div className="flex items-center gap-2 shrink-0">
+              <Users className="w-4 h-4 text-white/75" />
+              <span className="text-[15px] font-semibold text-white whitespace-nowrap">
+                Friends
+              </span>
+            </div>
           </div>
 
-          <span className="hidden md:block w-px h-4 bg-white/15 shrink-0" />
-
-          <div className="hidden md:flex items-center gap-1 shrink-0">
+          {/* Desktop Animated Segmented Tabs */}
+          <div className="hidden md:flex items-center gap-0.5 p-1 rounded-xl bg-white/[0.03] border border-white/[0.07] shrink-0">
             {(
               [
                 { id: 'online' as FriendsTab, label: 'Online' },
@@ -299,22 +312,33 @@ export function FriendsView({
                     setActiveTab(tab.id);
                     setRowError('');
                   }}
-                  className={`h-7 px-2.5 rounded-md text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                    active
-                      ? 'bg-white/[0.16] text-white'
-                      : 'text-white/60 hover:text-white hover:bg-white/[0.07]'
+                  className={`relative h-7 px-3 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                    active ? 'text-black font-semibold' : 'text-white/60 hover:text-white'
                   }`}
                 >
-                  <span>{tab.label}</span>
+                  {active && (
+                    <motion.span
+                      layoutId="friends-tab-indicator"
+                      transition={{ type: 'spring', stiffness: 460, damping: 34 }}
+                      className="absolute inset-0 rounded-lg bg-white"
+                    />
+                  )}
+                  <span className="relative z-10">{tab.label}</span>
                   {tab.count !== undefined && tab.count > 0 && (
-                    <span className="min-w-[16px] h-4 px-1 rounded-full bg-rose-500 text-white text-[10px] font-bold flex items-center justify-center tabular-nums">
+                    <span
+                      className={`relative z-10 min-w-[16px] h-4 px-1 rounded-full text-[10px] font-bold flex items-center justify-center tabular-nums ${
+                        active ? 'bg-rose-600 text-white' : 'bg-rose-500 text-white'
+                      }`}
+                    >
                       {tab.count}
                     </span>
                   )}
                 </button>
               );
             })}
+          </div>
 
+          <div className="flex items-center gap-1.5 shrink-0">
             <button
               type="button"
               onClick={() => {
@@ -322,51 +346,51 @@ export function FriendsView({
                 setRowError('');
                 setAddFeedback(null);
               }}
-              className={`h-7 px-2.5 ml-1 rounded-md text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`h-8 px-2.5 sm:px-3 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 activeTab === 'add'
                   ? 'bg-white text-black'
-                  : 'bg-white/[0.14] hover:bg-white text-white hover:text-black'
+                  : 'bg-white/[0.1] hover:bg-white text-white hover:text-black'
               }`}
             >
-              <UserPlus className="w-3.5 h-3.5" />
-              <span>Add Friend</span>
+              <UserPlus className="w-3.5 h-3.5 shrink-0" />
+              <span className="hidden sm:inline">Add Friend</span>
             </button>
-          </div>
-
-          <div className="ml-auto flex items-center gap-1.5 shrink-0">
             {onOpenCreateGroupDm && (
               <button
                 type="button"
                 onClick={onOpenCreateGroupDm}
                 title="Create Group DM"
-                className="h-9 md:h-7 px-2.5 rounded-lg md:rounded-md bg-white/[0.06] hover:bg-white/[0.12] text-xs font-medium text-white/85 hover:text-white inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                aria-label="Create Group DM"
+                className="w-8 h-8 rounded-lg bg-white/[0.04] hover:bg-white/[0.1] text-white/70 hover:text-white inline-flex items-center justify-center transition-colors shrink-0 cursor-pointer"
               >
-                <Users className="w-3.5 h-3.5 shrink-0" />
-                <span className="hidden sm:inline">New Group</span>
+                <Users className="w-3.5 h-3.5" />
               </button>
             )}
-            {headerRight}
             {onOpenRecap2026 && (
               <button
                 type="button"
                 onClick={onOpenRecap2026}
-                className="h-9 md:h-7 px-3 md:px-2.5 rounded-lg md:rounded-md bg-white/[0.06] hover:bg-white/[0.12] text-xs font-medium text-white/85 hover:text-white inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                title="Your Talky 2026"
+                aria-label="Your Talky 2026"
+                className="h-8 px-2 rounded-lg bg-white/[0.04] hover:bg-white/[0.1] text-[11px] font-medium text-white/65 hover:text-white inline-flex items-center gap-1 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <Award className="w-3.5 h-3.5 shrink-0" />
-                <span>Talky 2026</span>
+                <span className="hidden lg:inline tabular-nums">2026</span>
               </button>
             )}
+            {headerRight}
           </div>
         </div>
 
-        {/* Mobile Friends Tab Bar (wrapped grid, zero horizontal scroll) */}
-        <div className="md:hidden px-3 pb-2.5 pt-1 border-t border-white/[0.06] grid grid-cols-3 gap-1.5">
+        {/* Mobile Single-Line Scrollable Tabs */}
+        <div className="md:hidden px-3 pb-2 pt-2 border-t border-white/[0.05] flex items-center gap-1 overflow-x-auto no-scrollbar">
           {(
             [
               { id: 'online' as FriendsTab, label: 'Online' },
               { id: 'all' as FriendsTab, label: 'All' },
               { id: 'pending' as FriendsTab, label: 'Pending', count: pendingCount },
               { id: 'blocked' as FriendsTab, label: 'Blocked' },
+              { id: 'add' as FriendsTab, label: 'Add' },
             ]
           ).map((tab) => {
             const active = activeTab === tab.id;
@@ -377,14 +401,15 @@ export function FriendsView({
                 onClick={() => {
                   setActiveTab(tab.id);
                   setRowError('');
+                  if (tab.id === 'add') setAddFeedback(null);
                 }}
-                className={`h-9 px-2.5 rounded-lg text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+                className={`h-8 px-3 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   active
-                    ? 'bg-white/[0.18] text-white border border-white/20'
-                    : 'bg-white/[0.04] text-white/65 hover:text-white border border-white/[0.06]'
+                    ? 'bg-white text-black font-semibold'
+                    : 'bg-white/[0.04] text-white/65 hover:text-white'
                 }`}
               >
-                <span className="truncate">{tab.label}</span>
+                <span>{tab.label}</span>
                 {tab.count !== undefined && tab.count > 0 && (
                   <span className="min-w-[16px] h-4 px-1 rounded-full bg-rose-500 text-white text-[10px] font-bold flex items-center justify-center tabular-nums shrink-0">
                     {tab.count}
@@ -393,23 +418,6 @@ export function FriendsView({
               </button>
             );
           })}
-
-          <button
-            type="button"
-            onClick={() => {
-              setActiveTab('add');
-              setRowError('');
-              setAddFeedback(null);
-            }}
-            className={`col-span-2 h-9 px-3 rounded-lg text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
-              activeTab === 'add'
-                ? 'bg-white text-black'
-                : 'bg-white/[0.12] hover:bg-white text-white hover:text-black border border-white/15'
-            }`}
-          >
-            <UserPlus className="w-3.5 h-3.5 shrink-0" />
-            <span>Add Friend</span>
-          </button>
         </div>
       </div>
 
@@ -509,11 +517,13 @@ export function FriendsView({
                       }
                       className="relative py-3 sm:py-2.5 px-2.5 -mx-2.5 rounded-xl hover:bg-white/[0.05] flex items-center justify-between gap-3 transition-colors group"
                     >
-                      <NameplateBackdrop
-                        nameplate={nameplate}
-                        animate={hoveredRowId === profile.id}
-                        roundedClass="rounded-xl"
-                      />
+                      {hoveredRowId === profile.id && (
+                        <NameplateBackdrop
+                          nameplate={nameplate}
+                          animate
+                          roundedClass="rounded-xl"
+                        />
+                      )}
                       <button
                         type="button"
                         onClick={() => onInspectProfile(profile.id)}
@@ -583,7 +593,7 @@ export function FriendsView({
                           }
                           title="Remove Friend"
                           aria-label={`Remove ${profile.displayName || profile.username}`}
-                          className="w-9 h-9 rounded-lg bg-white/[0.06] hover:bg-rose-500/20 text-white/60 hover:text-rose-200 flex items-center justify-center transition-colors cursor-pointer disabled:opacity-50"
+                          className="w-9 h-9 rounded-lg bg-white/[0.04] hover:bg-rose-500/20 text-white/45 hover:text-rose-200 flex items-center justify-center opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-[opacity,color,background-color] duration-150 cursor-pointer disabled:opacity-50"
                         >
                           <UserMinus className="w-4 h-4" />
                         </button>
@@ -888,11 +898,13 @@ export function FriendsView({
                         }
                         className="relative py-2.5 px-2 -mx-2 rounded-xl hover:bg-white/[0.04] flex items-center justify-between gap-3 transition-colors"
                       >
-                        <NameplateBackdrop
-                          nameplate={nameplate}
-                          animate={hoveredRowId === target.id}
-                          roundedClass="rounded-xl"
-                        />
+                        {hoveredRowId === target.id && (
+                          <NameplateBackdrop
+                            nameplate={nameplate}
+                            animate
+                            roundedClass="rounded-xl"
+                          />
+                        )}
                         <button
                           type="button"
                           onClick={() => onInspectProfile(target.id)}
