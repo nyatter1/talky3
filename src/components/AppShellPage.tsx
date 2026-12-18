@@ -116,6 +116,12 @@ import {
 } from '../lib/social';
 import { computeDailyRewardStatus } from '../lib/dailyRewards';
 import { computeLevelProgress } from '../lib/xp';
+import {
+  hasCustomServerTheme,
+  isCustomServerChatColor,
+  isCustomServerMemberColor,
+  isCustomServerSidebarColor,
+} from '../lib/siteThemes';
 import { GroupDmModal } from './GroupDmModal';
 import {
   buildRoleNamePresentation,
@@ -2208,6 +2214,7 @@ export function AppShellPage({
 
   const serverNamePresentation = buildServerNameTextPresentation(server.nameStyle);
   const theme = server.theme;
+  const serverHasCustomTheme = hasCustomServerTheme(theme);
   const bannerHeightClass =
     theme.bannerHeight === 'compact'
       ? 'h-[100px]'
@@ -3992,7 +3999,9 @@ export function AppShellPage({
       <aside
         style={{
           backgroundColor:
-            activeSpace === 'server' && theme.sidebarColor !== '#121318'
+            activeSpace === 'server' &&
+            serverHasCustomTheme &&
+            isCustomServerSidebarColor(theme.sidebarColor)
               ? hexToRgba(theme.sidebarColor, Math.min(0.82, Math.max(0.55, theme.surfaceOpacity)))
               : undefined,
         }}
@@ -5209,7 +5218,9 @@ export function AppShellPage({
       <section
         style={{
           backgroundColor:
-            activeSpace === 'server' && theme.chatColor !== '#16171d'
+            activeSpace === 'server' &&
+            serverHasCustomTheme &&
+            isCustomServerChatColor(theme.chatColor)
               ? hexToRgba(
                   theme.chatColor,
                   theme.backgroundUrl
@@ -7014,7 +7025,7 @@ export function AppShellPage({
           aria-label="Members"
           style={{
             backgroundColor:
-              theme.memberListColor !== '#121318'
+              serverHasCustomTheme && isCustomServerMemberColor(theme.memberListColor)
                 ? hexToRgba(
                     theme.memberListColor,
                     Math.min(0.82, Math.max(0.54, theme.surfaceOpacity)),

@@ -13,6 +13,7 @@ import { OfflineIndicator } from './components/PWAInstallModal';
 import { GlobalCheatTokenBanner } from './components/GlobalCheatTokenBanner';
 import { UpdateLogModal } from './components/UpdateLogModal';
 import { settleExpiredCheatTokenIfNeeded } from './lib/cheatMenu';
+import { initSiteTheme } from './lib/siteThemes';
 import {
   LATEST_UPDATE_DROP,
   hasSeenUpdateDrop,
@@ -171,6 +172,10 @@ export default function App() {
       setActiveServerId(servers[0].id);
     }
   }, [servers, activeServerId]);
+
+  useEffect(() => {
+    initSiteTheme();
+  }, []);
 
   useEffect(() => {
     if (route !== 'home' && route !== 'login' && route !== 'register') return;
@@ -581,7 +586,7 @@ export default function App() {
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="relative min-h-dvh bg-[#050505] text-white overflow-x-hidden">
+      <div className="relative min-h-dvh bg-[var(--talky-bg,#050505)] text-white overflow-x-hidden">
         {/* Monochrome ambient spotlight backdrop (pure radial-gradient, zero blur lag) */}
         <div className="pointer-events-none fixed inset-0 overflow-hidden" aria-hidden="true">
           <div
@@ -642,7 +647,7 @@ export default function App() {
             route === 'server-settings') &&
           currentUser ? (
           <main className="relative z-10">
-            <Suspense fallback={<div className="h-dvh w-full bg-[#050505]" />}>
+            <Suspense fallback={<div className="h-dvh w-full bg-[var(--talky-bg,#050505)]" />}>
               <AppShellPage
                 user={currentUser}
                 savedAccounts={savedAccounts}
@@ -676,9 +681,9 @@ export default function App() {
                   exit={{ opacity: 0, scale: 0.96 }}
                   transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
                   style={{ willChange: 'transform, opacity' }}
-                  className="fixed inset-0 z-50 bg-[#050505]/95"
+                  className="fixed inset-0 z-50 bg-[var(--talky-bg,#050505)]/95"
                 >
-                  <Suspense fallback={<div className="h-dvh w-full bg-[#080808]/95" />}>
+                  <Suspense fallback={<div className="h-dvh w-full bg-[var(--talky-bg,#080808)]/95" />}>
                     <SettingsPage
                       user={currentUser}
                       servers={servers}
@@ -724,9 +729,9 @@ export default function App() {
                     exit={{ opacity: 0, scale: 0.96 }}
                     transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
                     style={{ willChange: 'transform, opacity' }}
-                    className="fixed inset-0 z-50 bg-[#050505]/95"
+                    className="fixed inset-0 z-50 bg-[var(--talky-bg,#050505)]/95"
                   >
-                    <Suspense fallback={<div className="h-dvh w-full bg-[#080808]/95" />}>
+                    <Suspense fallback={<div className="h-dvh w-full bg-[var(--talky-bg,#080808)]/95" />}>
                       <ServerSettingsPage
                         user={currentUser}
                         server={activeServer}
@@ -761,7 +766,7 @@ export default function App() {
           </main>
         ) : (
           <main className="relative z-10">
-            <Suspense fallback={<div className="h-dvh w-full bg-[#050505]" />}>
+            <Suspense fallback={<div className="h-dvh w-full bg-[var(--talky-bg,#050505)]" />}>
               <DiscordAuthPage
                 mode={(route === 'login' ? 'login' : 'register') as AuthMode}
                 betaCount={betaAccountCount}

@@ -32,6 +32,7 @@ import { NameStyleSettingsTab } from './NameStyleSettingsTab';
 import { BotAuthSettingsTab } from './BotAuthSettingsTab';
 import { KeybindsSettingsTab } from './KeybindsSettingsTab';
 import { DeveloperSettingsTab } from './DeveloperSettingsTab';
+import { SiteThemesTab } from './SiteThemesTab';
 import { useDeveloperMode } from '../lib/devMode';
 import { ImageSearchModal } from './ImageSearchModal';
 import {
@@ -179,6 +180,7 @@ interface SettingsPageProps {
 export type SettingsTab =
   | 'my-account'
   | 'profiles'
+  | 'themes'
   | 'name-styles'
   | 'keybinds'
   | 'privacy'
@@ -263,7 +265,7 @@ export function SettingsPage({
     }
   }, [initialTab]);
   const [profileSectionTab, setProfileSectionTab] = useState<
-    'identity' | 'layout' | 'appearance' | 'links-widgets' | 'gallery' | 'status-badges'
+    'identity' | 'appearance' | 'themes' | 'extras' | 'layout'
   >('identity');
   const [sidebarQuery, setSidebarQuery] = useState('');
   const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
@@ -1118,6 +1120,7 @@ export function SettingsPage({
   const activeTabLabel: Record<SettingsTab, string> = {
     'my-account': 'My Account',
     profiles: 'Profiles',
+    themes: 'Themes',
     'name-styles': 'Name Styles',
     keybinds: 'Keybinds',
     privacy: 'Privacy & Safety',
@@ -1227,6 +1230,11 @@ export function SettingsPage({
             id: 'profiles',
             label: 'Profiles',
             keywords: 'avatar banner bio pronouns theme links widgets badges guild tag',
+          },
+          {
+            id: 'themes',
+            label: 'Themes',
+            keywords: 'site theme colors dark custom appearance palette',
           },
           {
             id: 'name-styles',
@@ -1767,7 +1775,13 @@ export function SettingsPage({
                 guildTag={previewGuildTag}
                 onUserUpdated={onUserUpdated}
                 onEditProfile={(subTab = 'identity') => {
-                  setProfileSectionTab(subTab);
+                  if (subTab === 'links-widgets' || subTab === 'gallery') {
+                    setProfileSectionTab('extras');
+                  } else if (subTab === 'appearance') {
+                    setProfileSectionTab('appearance');
+                  } else {
+                    setProfileSectionTab('identity');
+                  }
                   selectTab('profiles');
                 }}
                 onOpenNameStyles={() => selectTab('name-styles')}
@@ -1793,33 +1807,42 @@ export function SettingsPage({
               />
             )}
 
+            {activeTab === 'themes' && <SiteThemesTab />}
+
             {activeTab === 'profiles' && (
               <>
-                <div className="mb-7 space-y-5">
+                <div className="mb-6 space-y-4">
                   <div className="flex flex-wrap items-center justify-between gap-3">
-                    <h1
-                      className="text-[20px] font-bold tracking-tight text-white"
-                      style={{ fontFamily: 'var(--font-display)' }}
-                    >
-                      Profiles
-                    </h1>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setMobileProfilePreviewOpen((v) => !v)}
-                        className="lg:hidden h-10 sm:h-8 px-3.5 sm:px-3 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-xs font-medium text-white inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                    <div>
+                      <h1
+                        className="text-[20px] font-bold tracking-tight text-white"
+                        style={{ fontFamily: 'var(--font-display)' }}
                       >
-                        {mobileProfilePreviewOpen ? (
-                          <EyeOff className="w-3.5 h-3.5" />
-                        ) : (
-                          <Eye className="w-3.5 h-3.5" />
-                        )}
-                        <span>{mobileProfilePreviewOpen ? 'Hide Preview' : 'Preview'}</span>
-                      </button>
+                        Profiles
+                      </h1>
+                      <p className="text-xs text-white/45 mt-0.5">
+                        Customize how you look, sound, and theme the site.
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      {profileSectionTab !== 'layout' && profileSectionTab !== 'themes' && (
+                        <button
+                          type="button"
+                          onClick={() => setMobileProfilePreviewOpen((v) => !v)}
+                          className="lg:hidden h-9 sm:h-8 px-3 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-xs font-medium text-white inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                        >
+                          {mobileProfilePreviewOpen ? (
+                            <EyeOff className="w-3.5 h-3.5" />
+                          ) : (
+                            <Eye className="w-3.5 h-3.5" />
+                          )}
+                          <span>{mobileProfilePreviewOpen ? 'Hide' : 'Preview'}</span>
+                        </button>
+                      )}
                       <button
                         type="button"
                         onClick={() => selectTab('name-styles')}
-                        className="h-10 sm:h-8 px-3.5 sm:px-3 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-xs font-medium text-white inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                        className="h-9 sm:h-8 px-3 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-xs font-medium text-white inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                       >
                         <Palette className="w-3.5 h-3.5" />
                         <span>Name Styles</span>
@@ -1828,40 +1851,41 @@ export function SettingsPage({
                   </div>
 
                   {/* Collapsible Mobile Profile Preview */}
-                  {mobileProfilePreviewOpen && (
-                    <div className="lg:hidden pb-2 flex justify-center">
-                      <div className="w-full max-w-[300px]">
-                        <ProfileCard
-                          profile={draft}
-                          globalBadges={globalBadges}
-                          globalRanks={resolvedGlobalRanks}
-                          guildTag={previewGuildTag}
-                          disableMusicAutoplay
-                          effectiveStatus={(() => {
-                            const normalized = normalizeUserStatus(draft.status);
-                            return normalized === 'invisible' ? 'offline' : normalized;
-                          })()}
-                          customStatusText={draft.customStatusText}
-                          customStatusEmoji={draft.customStatusEmoji}
-                          interactiveMedia
-                          onClickBanner={() => bannerInputRef.current?.click()}
-                          onClickAvatar={() => avatarInputRef.current?.click()}
-                          onClickProfileBg={() => profileBgInputRef.current?.click()}
-                        />
+                  {mobileProfilePreviewOpen &&
+                    profileSectionTab !== 'layout' &&
+                    profileSectionTab !== 'themes' && (
+                      <div className="lg:hidden pb-2 flex justify-center">
+                        <div className="w-full max-w-[300px]">
+                          <ProfileCard
+                            profile={draft}
+                            globalBadges={globalBadges}
+                            globalRanks={resolvedGlobalRanks}
+                            guildTag={previewGuildTag}
+                            disableMusicAutoplay
+                            effectiveStatus={(() => {
+                              const normalized = normalizeUserStatus(draft.status);
+                              return normalized === 'invisible' ? 'offline' : normalized;
+                            })()}
+                            customStatusText={draft.customStatusText}
+                            customStatusEmoji={draft.customStatusEmoji}
+                            interactiveMedia
+                            onClickBanner={() => bannerInputRef.current?.click()}
+                            onClickAvatar={() => avatarInputRef.current?.click()}
+                            onClickProfileBg={() => profileBgInputRef.current?.click()}
+                          />
+                        </div>
                       </div>
-                    </div>
-                  )}
+                    )}
 
-                  {/* Sub-Tabs: 2-Column Touch Grid on Mobile, Underline Tabs on Desktop */}
-                  <div className="grid grid-cols-2 sm:grid-cols-3 md:flex md:items-center gap-2 md:gap-5 md:border-b md:border-white/10">
+                  {/* Clean Animated Segmented Sub-Tabs (Single-line scrollable on mobile) */}
+                  <div className="flex items-center gap-1 overflow-x-auto no-scrollbar rounded-xl border border-white/[0.08] bg-white/[0.03] p-1">
                     {(
                       [
-                        { id: 'identity', label: 'Profile' },
-                        { id: 'layout', label: 'Layout & Canvas' },
-                        { id: 'appearance', label: 'Appearance' },
-                        { id: 'links-widgets', label: 'Links & Widgets' },
-                        { id: 'gallery', label: 'Gallery' },
-                        { id: 'status-badges', label: 'Status & Badges' },
+                        { id: 'identity', label: 'Identity' },
+                        { id: 'appearance', label: 'Media & Look' },
+                        { id: 'themes', label: 'Themes' },
+                        { id: 'extras', label: 'Extras' },
+                        { id: 'layout', label: 'Layout' },
                       ] as const
                     ).map((tab) => {
                       const active = profileSectionTab === tab.id;
@@ -1870,13 +1894,20 @@ export function SettingsPage({
                           key={tab.id}
                           type="button"
                           onClick={() => setProfileSectionTab(tab.id)}
-                          className={`min-h-[44px] md:min-h-0 px-3 py-2.5 md:px-0 md:py-0 md:pb-2.5 md:-mb-px rounded-xl md:rounded-none border md:border-0 md:border-b-2 text-xs sm:text-sm font-medium text-center md:text-left transition-colors cursor-pointer ${
+                          className={`relative shrink-0 whitespace-nowrap h-9 sm:h-8 px-3.5 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
                             active
-                              ? 'bg-white/[0.12] border-white/50 text-white md:bg-transparent md:border-white'
-                              : 'bg-white/[0.03] border-white/[0.08] text-white/65 hover:text-white md:bg-transparent md:border-transparent md:text-white/50 md:hover:text-white/90'
+                              ? 'text-white'
+                              : 'text-white/55 hover:text-white/90'
                           }`}
                         >
-                          {tab.label}
+                          {active && (
+                            <motion.span
+                              layoutId="profile-subtab-indicator"
+                              transition={{ type: 'spring', stiffness: 460, damping: 36 }}
+                              className="absolute inset-0 rounded-lg bg-white/[0.12] border border-white/15"
+                            />
+                          )}
+                          <span className="relative z-10">{tab.label}</span>
                         </button>
                       );
                     })}
@@ -1897,12 +1928,12 @@ export function SettingsPage({
                   </div>
                 )}
 
-                {/* Two-column Profile Editor + Sticky Desktop Preview (full width for Layout & Canvas) */}
+                {/* Two-column Profile Editor + Sticky Desktop Preview (full width for Layout & Themes) */}
                 <div
                   className={
-                    profileSectionTab === 'layout'
+                    profileSectionTab === 'layout' || profileSectionTab === 'themes'
                       ? 'space-y-6'
-                      : 'grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_300px] gap-8 items-start'
+                      : 'grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_300px] gap-6 items-start'
                   }
                 >
                   <AnimatePresence mode="wait" initial={false}>
@@ -1913,8 +1944,10 @@ export function SettingsPage({
                       exit={{ opacity: 0, y: -3 }}
                       transition={{ duration: 0.12, ease: [0.16, 1, 0.3, 1] }}
                       style={{ willChange: 'transform, opacity' }}
-                      className="space-y-6"
+                      className="space-y-5"
                     >
+                    {profileSectionTab === 'themes' && <SiteThemesTab />}
+
                     {profileSectionTab === 'layout' && (
                       <ProfileLayoutEditor
                         draft={draft}
@@ -1937,213 +1970,214 @@ export function SettingsPage({
                     )}
 
                     {profileSectionTab === 'identity' && (
-                      <div className="space-y-6">
-                        <div className="rounded-xl border border-white/10 bg-white/[0.03] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                          <div className="min-w-0">
-                            <p className="text-xs font-semibold text-white">
-                              Profile Layout:{' '}
-                              <span className="text-white/75 font-normal">
-                                {normalizeProfileLayoutMode(draft.profileLayoutMode) === 'discord'
-                                  ? 'Modern Discord'
-                                  : normalizeProfileLayoutMode(draft.profileLayoutMode) === 'custom'
-                                    ? 'Custom Snap Canvas'
-                                    : 'New (Bento)'}
-                              </span>
-                            </p>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => setProfileSectionTab('layout')}
-                            className="h-10 sm:h-7 px-3.5 sm:px-3 rounded-lg bg-white/[0.08] hover:bg-white/[0.16] border border-white/15 text-xs font-medium text-white cursor-pointer transition-colors w-full sm:w-auto"
-                          >
-                            Change / Customize Layout →
-                          </button>
-                        </div>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                          <div className="space-y-1.5">
-                            <label
-                              htmlFor="profile-display-name"
-                              className="block text-xs font-medium text-white/70"
-                            >
-                              Display Name
-                            </label>
-                            <input
-                              id="profile-display-name"
-                              type="text"
-                              maxLength={32}
-                              value={draft.displayName}
-                              onChange={(e) =>
-                                setDraft({ ...draft, displayName: e.target.value })
-                              }
-                              placeholder={draft.username || 'Display Name'}
-                              className="w-full h-11 sm:h-10 px-3 rounded-lg discord-glass-input text-[16px] sm:text-sm text-white placeholder:text-white/35 focus:outline-none focus:border-white/45 transition-colors"
-                            />
-                          </div>
-
-                          <div className="space-y-1.5">
-                            <label
-                              htmlFor="profile-username"
-                              className="block text-xs font-medium text-white/70"
-                            >
-                              Username
-                            </label>
-                            <input
-                              id="profile-username"
-                              type="text"
-                              maxLength={32}
-                              value={draft.username}
-                              onChange={(e) =>
-                                setDraft({ ...draft, username: e.target.value })
-                              }
-                              placeholder="username"
-                              className="w-full h-11 sm:h-10 px-3 rounded-lg discord-glass-input text-[16px] sm:text-sm text-white placeholder:text-white/35 focus:outline-none focus:border-white/45 transition-colors"
-                            />
-                          </div>
-                        </div>
-
-                        <div className="space-y-1.5">
-                          <label
-                            htmlFor="profile-pronouns"
-                            className="block text-xs font-medium text-white/70"
-                          >
-                            Pronouns
-                          </label>
-                          <input
-                            id="profile-pronouns"
-                            type="text"
-                            maxLength={40}
-                            value={draft.pronouns}
-                            onChange={(e) =>
-                              setDraft({ ...draft, pronouns: e.target.value })
-                            }
-                            placeholder="they/them"
-                            className="w-full h-11 sm:h-10 px-3 rounded-lg discord-glass-input text-[16px] sm:text-sm text-white placeholder:text-white/35 focus:outline-none focus:border-white/45 transition-colors"
-                          />
-                        </div>
-
-                        <div className="space-y-1.5">
-                          <label
-                            htmlFor="profile-about"
-                            className="block text-xs font-medium text-white/70"
-                          >
-                            About Me
-                          </label>
-                          <div className="relative">
-                            <textarea
-                              id="profile-about"
-                              rows={4}
-                              maxLength={280}
-                              value={draft.aboutMe}
-                              onChange={(e) =>
-                                setDraft({ ...draft, aboutMe: e.target.value })
-                              }
-                              placeholder="Write a short bio or paste a Spotify link..."
-                              className="w-full p-3 pb-7 rounded-lg discord-glass-input text-[16px] sm:text-sm text-white placeholder:text-white/35 focus:outline-none focus:border-white/45 transition-colors resize-none"
-                            />
-                            <span className="absolute right-3 bottom-2 text-[11px] text-white/40 tabular-nums">
-                              {280 - draft.aboutMe.length}
-                            </span>
-                          </div>
-                        </div>
-
-                        <div className="border-t border-white/[0.08] pt-5 space-y-2.5">
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="text-xs font-medium text-white/70">
-                              Guild Tag
-                            </span>
-                            {draft.equippedGuildTagServerId && (
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  setDraft((prev) => ({
-                                    ...prev,
-                                    equippedGuildTagServerId: null,
-                                  }))
-                                }
-                                className="text-xs text-white/55 hover:text-white cursor-pointer"
-                              >
-                                Clear
-                              </button>
-                            )}
-                          </div>
-
-                          {availableGuildTagServers.length === 0 ? (
-                            <p className="text-xs text-white/40">
-                              No servers with an active guild tag yet.
-                            </p>
-                          ) : (
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  setDraft((prev) => ({
-                                    ...prev,
-                                    equippedGuildTagServerId: null,
-                                  }))
-                                }
-                                className={`min-h-[46px] px-3.5 py-2.5 rounded-xl border text-left text-xs font-medium flex items-center justify-between gap-2 transition-colors cursor-pointer ${
-                                  !draft.equippedGuildTagServerId
-                                    ? 'bg-white/[0.12] border-white/45 text-white'
-                                    : 'bg-white/[0.02] border-white/10 text-white/60 hover:text-white hover:bg-white/[0.05]'
-                                }`}
-                              >
-                                <span>None</span>
-                                {!draft.equippedGuildTagServerId && (
-                                  <Check className="w-3.5 h-3.5 shrink-0" />
-                                )}
-                              </button>
-                              {availableGuildTagServers.map((srv) => {
-                                const selected = draft.equippedGuildTagServerId === srv.id;
-                                const gt = srv.guildTag!;
-                                return (
-                                  <button
-                                    key={srv.id}
-                                    type="button"
-                                    onClick={() =>
-                                      setDraft((prev) => ({
-                                        ...prev,
-                                        equippedGuildTagServerId: srv.id,
-                                      }))
-                                    }
-                                    className={`min-h-[46px] px-3.5 py-2.5 rounded-xl border text-left flex items-center justify-between gap-2 transition-colors cursor-pointer ${
-                                      selected
-                                        ? 'bg-white/[0.12] border-white/45 text-white'
-                                        : 'bg-white/[0.02] border-white/10 text-white/80 hover:text-white hover:bg-white/[0.05]'
-                                    }`}
-                                  >
-                                    <div className="min-w-0 flex items-center gap-2">
-                                      <GuildTagInline
-                                        guildTag={{
-                                          serverId: srv.id,
-                                          serverName: srv.name,
-                                          tag: gt.tag,
-                                          iconUrl: gt.iconUrl,
-                                        }}
-                                        compact
-                                      />
-                                      <span className="text-xs font-medium truncate">
-                                        {srv.name}
-                                      </span>
-                                    </div>
-                                    {selected && (
-                                      <Check className="w-3.5 h-3.5 text-white shrink-0" />
-                                    )}
-                                  </button>
-                                );
-                              })}
+                      <div className="space-y-5">
+                        {/* Basic Info Card */}
+                        <section className="rounded-xl border border-white/[0.08] bg-white/[0.02] p-4 sm:p-5 space-y-4">
+                          <div className="flex items-center justify-between gap-3">
+                            <div>
+                              <h2 className="text-xs font-semibold uppercase tracking-wider text-white/50">
+                                Basic Info
+                              </h2>
                             </div>
-                          )}
-                        </div>
+                            <button
+                              type="button"
+                              onClick={() => setProfileSectionTab('layout')}
+                              className="h-7 px-2.5 rounded-md bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-[11px] font-medium text-white/80 hover:text-white cursor-pointer transition-colors"
+                            >
+                              {normalizeProfileLayoutMode(draft.profileLayoutMode) === 'discord'
+                                ? 'Discord Layout'
+                                : normalizeProfileLayoutMode(draft.profileLayoutMode) === 'custom'
+                                  ? 'Custom Canvas'
+                                  : 'Bento Layout'}{' '}
+                              →
+                            </button>
+                          </div>
+
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div className="space-y-1.5">
+                              <label
+                                htmlFor="profile-display-name"
+                                className="block text-xs font-medium text-white/70"
+                              >
+                                Display Name
+                              </label>
+                              <input
+                                id="profile-display-name"
+                                type="text"
+                                maxLength={32}
+                                value={draft.displayName}
+                                onChange={(e) =>
+                                  setDraft({ ...draft, displayName: e.target.value })
+                                }
+                                placeholder={draft.username || 'Display Name'}
+                                className="w-full h-11 sm:h-10 px-3 rounded-lg discord-glass-input text-[16px] sm:text-sm text-white placeholder:text-white/35 focus:outline-none focus:border-white/45 transition-colors"
+                              />
+                            </div>
+
+                            <div className="space-y-1.5">
+                              <label
+                                htmlFor="profile-username"
+                                className="block text-xs font-medium text-white/70"
+                              >
+                                Username
+                              </label>
+                              <input
+                                id="profile-username"
+                                type="text"
+                                maxLength={32}
+                                value={draft.username}
+                                onChange={(e) =>
+                                  setDraft({ ...draft, username: e.target.value })
+                                }
+                                placeholder="username"
+                                className="w-full h-11 sm:h-10 px-3 rounded-lg discord-glass-input text-[16px] sm:text-sm text-white placeholder:text-white/35 focus:outline-none focus:border-white/45 transition-colors"
+                              />
+                            </div>
+                          </div>
+
+                          <div className="space-y-1.5">
+                            <label
+                              htmlFor="profile-pronouns"
+                              className="block text-xs font-medium text-white/70"
+                            >
+                              Pronouns
+                            </label>
+                            <input
+                              id="profile-pronouns"
+                              type="text"
+                              maxLength={40}
+                              value={draft.pronouns}
+                              onChange={(e) =>
+                                setDraft({ ...draft, pronouns: e.target.value })
+                              }
+                              placeholder="they/them"
+                              className="w-full h-11 sm:h-10 px-3 rounded-lg discord-glass-input text-[16px] sm:text-sm text-white placeholder:text-white/35 focus:outline-none focus:border-white/45 transition-colors"
+                            />
+                          </div>
+
+                          <div className="space-y-1.5">
+                            <label
+                              htmlFor="profile-about"
+                              className="block text-xs font-medium text-white/70"
+                            >
+                              About Me
+                            </label>
+                            <div className="relative">
+                              <textarea
+                                id="profile-about"
+                                rows={4}
+                                maxLength={280}
+                                value={draft.aboutMe}
+                                onChange={(e) =>
+                                  setDraft({ ...draft, aboutMe: e.target.value })
+                                }
+                                placeholder="Write a short bio or paste a Spotify link..."
+                                className="w-full p-3 pb-7 rounded-lg discord-glass-input text-[16px] sm:text-sm text-white placeholder:text-white/35 focus:outline-none focus:border-white/45 transition-colors resize-none"
+                              />
+                              <span className="absolute right-3 bottom-2 text-[11px] text-white/40 tabular-nums">
+                                {280 - draft.aboutMe.length}
+                              </span>
+                            </div>
+                          </div>
+                        </section>
+
+                        {/* Presence Card */}
+                        <section className="rounded-xl border border-white/[0.08] bg-white/[0.02] p-4 sm:p-5 space-y-4">
+                          <h2 className="text-xs font-semibold uppercase tracking-wider text-white/50">
+                            Presence
+                          </h2>
+
+                          <div className="grid grid-cols-2 gap-2">
+                            {USER_STATUS_OPTIONS.map((opt) => {
+                              const selected = normalizeUserStatus(draft.status) === opt.id;
+                              return (
+                                <button
+                                  key={opt.id}
+                                  type="button"
+                                  onClick={() => setDraft({ ...draft, status: opt.id })}
+                                  className={`min-h-[44px] px-3.5 py-2.5 rounded-lg border text-left flex items-center gap-2.5 transition-colors cursor-pointer ${
+                                    selected
+                                      ? 'bg-white/[0.11] border-white/45 text-white'
+                                      : 'bg-white/[0.02] border-white/[0.08] text-white/70 hover:text-white hover:border-white/25'
+                                  }`}
+                                >
+                                  <PresenceDot
+                                    status={opt.id === 'invisible' ? 'offline' : opt.id}
+                                    size="sm"
+                                    ringColor="#111111"
+                                  />
+                                  <span className="text-xs font-medium truncate">
+                                    {opt.label}
+                                  </span>
+                                </button>
+                              );
+                            })}
+                          </div>
+
+                          <div className="space-y-1.5">
+                            <label
+                              htmlFor="profile-custom-status"
+                              className="block text-xs font-medium text-white/70"
+                            >
+                              Custom Status
+                            </label>
+                            <div className="flex items-center gap-2">
+                              <input
+                                type="text"
+                                maxLength={8}
+                                value={draft.customStatusEmoji ?? ''}
+                                onChange={(e) =>
+                                  setDraft({
+                                    ...draft,
+                                    customStatusEmoji: e.target.value || null,
+                                  })
+                                }
+                                aria-label="Custom status emoji"
+                                placeholder="😊"
+                                className="w-12 h-11 sm:h-10 px-2 rounded-lg discord-glass-input text-center text-[16px] sm:text-sm text-white placeholder:text-white/30 focus:outline-none focus:border-white/45"
+                              />
+                              <input
+                                id="profile-custom-status"
+                                type="text"
+                                maxLength={80}
+                                value={draft.customStatusText ?? ''}
+                                onChange={(e) =>
+                                  setDraft({ ...draft, customStatusText: e.target.value })
+                                }
+                                placeholder="Set a status..."
+                                className="flex-1 min-w-0 h-11 sm:h-10 px-3 rounded-lg discord-glass-input text-[16px] sm:text-sm text-white placeholder:text-white/35 focus:outline-none focus:border-white/45 transition-colors"
+                              />
+                              {(draft.customStatusText || draft.customStatusEmoji) && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setDraft({
+                                      ...draft,
+                                      customStatusText: '',
+                                      customStatusEmoji: null,
+                                    })
+                                  }
+                                  aria-label="Clear custom status"
+                                  className="h-11 sm:h-10 px-3 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-xs text-white/75 hover:text-white cursor-pointer"
+                                >
+                                  Clear
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        </section>
                       </div>
                     )}
 
                     {profileSectionTab === 'appearance' && (
-                      <div className="space-y-7">
-                        {/* Clean Media Rows */}
-                        <section className="space-y-3">
-                          <h2 className="text-xs font-medium text-white/60">Media</h2>
+                      <div className="space-y-5">
+                        {/* Media Card */}
+                        <section className="space-y-2.5">
+                          <h2 className="text-xs font-semibold uppercase tracking-wider text-white/50">
+                            Media
+                          </h2>
 
-                          <div className="rounded-xl border border-white/10 bg-white/[0.02] divide-y divide-white/[0.07]">
+                          <div className="rounded-xl border border-white/[0.08] bg-white/[0.02] divide-y divide-white/[0.07]">
                             {/* Avatar Row */}
                             <div className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3.5">
                               <div className="flex items-center gap-3">
@@ -2163,14 +2197,14 @@ export function SettingsPage({
                                 <button
                                   type="button"
                                   onClick={() => avatarInputRef.current?.click()}
-                                  className="h-10 sm:h-8 px-3.5 sm:px-3 rounded-lg bg-white/[0.08] hover:bg-white/[0.14] border border-white/10 text-xs font-medium text-white cursor-pointer whitespace-nowrap"
+                                  className="h-9 sm:h-8 px-3 rounded-lg bg-white/[0.08] hover:bg-white/[0.14] border border-white/10 text-xs font-medium text-white cursor-pointer whitespace-nowrap"
                                 >
                                   Upload
                                 </button>
                                 <button
                                   type="button"
                                   onClick={() => setProfileImageSearchKind('avatar')}
-                                  className="h-10 sm:h-8 px-3.5 sm:px-3 rounded-lg bg-white/[0.04] hover:bg-white/[0.1] border border-white/10 text-xs font-medium text-white/85 inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                                  className="h-9 sm:h-8 px-3 rounded-lg bg-white/[0.04] hover:bg-white/[0.1] border border-white/10 text-xs font-medium text-white/85 inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
                                 >
                                   <Globe className="w-3.5 h-3.5 text-white/65" />
                                   <span>Search</span>
@@ -2179,7 +2213,7 @@ export function SettingsPage({
                                   <button
                                     type="button"
                                     onClick={() => handleRemoveMediaImmediate('avatar')}
-                                    className="h-10 sm:h-8 px-3 sm:px-2.5 rounded-lg text-xs text-white/55 hover:text-white cursor-pointer"
+                                    className="h-9 sm:h-8 px-2.5 rounded-lg text-xs text-white/55 hover:text-white cursor-pointer"
                                   >
                                     Remove
                                   </button>
@@ -2211,14 +2245,14 @@ export function SettingsPage({
                                   <button
                                     type="button"
                                     onClick={() => bannerInputRef.current?.click()}
-                                    className="h-10 sm:h-8 px-3.5 sm:px-3 rounded-lg bg-white/[0.08] hover:bg-white/[0.14] border border-white/10 text-xs font-medium text-white cursor-pointer whitespace-nowrap"
+                                    className="h-9 sm:h-8 px-3 rounded-lg bg-white/[0.08] hover:bg-white/[0.14] border border-white/10 text-xs font-medium text-white cursor-pointer whitespace-nowrap"
                                   >
                                     Upload
                                   </button>
                                   <button
                                     type="button"
                                     onClick={() => setProfileImageSearchKind('banner')}
-                                    className="h-10 sm:h-8 px-3.5 sm:px-3 rounded-lg bg-white/[0.04] hover:bg-white/[0.1] border border-white/10 text-xs font-medium text-white/85 inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                                    className="h-9 sm:h-8 px-3 rounded-lg bg-white/[0.04] hover:bg-white/[0.1] border border-white/10 text-xs font-medium text-white/85 inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
                                   >
                                     <Globe className="w-3.5 h-3.5 text-white/65" />
                                     <span>Search</span>
@@ -2227,7 +2261,7 @@ export function SettingsPage({
                                     <button
                                       type="button"
                                       onClick={() => handleRemoveMediaImmediate('banner')}
-                                      className="h-10 sm:h-8 px-3 sm:px-2.5 rounded-lg text-xs text-white/55 hover:text-white cursor-pointer"
+                                      className="h-9 sm:h-8 px-2.5 rounded-lg text-xs text-white/55 hover:text-white cursor-pointer"
                                     >
                                       Remove
                                     </button>
@@ -2235,7 +2269,7 @@ export function SettingsPage({
                                 </div>
                               </div>
 
-                              <div className="flex items-center gap-2.5 sm:gap-2 flex-wrap pt-0.5">
+                              <div className="flex items-center gap-2 flex-wrap pt-0.5">
                                 {AVATAR_COLORS.map((color) => {
                                   const active = draft.bannerColor === color && !draft.bannerUrl;
                                   return (
@@ -2251,7 +2285,7 @@ export function SettingsPage({
                                           bannerCrop: { ...DEFAULT_CROP },
                                         })
                                       }
-                                      className={`w-8 h-8 sm:w-6 sm:h-6 rounded-lg sm:rounded-md cursor-pointer transition-transform hover:scale-105 ${
+                                      className={`w-7 h-7 sm:w-6 sm:h-6 rounded-md cursor-pointer transition-transform hover:scale-105 ${
                                         active
                                           ? 'ring-2 ring-white ring-offset-2 ring-offset-[#111111]'
                                           : ''
@@ -2288,14 +2322,14 @@ export function SettingsPage({
                                   <button
                                     type="button"
                                     onClick={() => profileBgInputRef.current?.click()}
-                                    className="h-10 sm:h-8 px-3.5 sm:px-3 rounded-lg bg-white/[0.08] hover:bg-white/[0.14] border border-white/10 text-xs font-medium text-white cursor-pointer whitespace-nowrap"
+                                    className="h-9 sm:h-8 px-3 rounded-lg bg-white/[0.08] hover:bg-white/[0.14] border border-white/10 text-xs font-medium text-white cursor-pointer whitespace-nowrap"
                                   >
                                     Upload
                                   </button>
                                   <button
                                     type="button"
                                     onClick={() => setProfileImageSearchKind('profile-bg')}
-                                    className="h-10 sm:h-8 px-3.5 sm:px-3 rounded-lg bg-white/[0.04] hover:bg-white/[0.1] border border-white/10 text-xs font-medium text-white/85 inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                                    className="h-9 sm:h-8 px-3 rounded-lg bg-white/[0.04] hover:bg-white/[0.1] border border-white/10 text-xs font-medium text-white/85 inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
                                   >
                                     <Globe className="w-3.5 h-3.5 text-white/65" />
                                     <span>Search</span>
@@ -2306,7 +2340,7 @@ export function SettingsPage({
                                       onClick={() =>
                                         handleRemoveMediaImmediate('profile-bg')
                                       }
-                                      className="h-10 sm:h-8 px-3 sm:px-2.5 rounded-lg text-xs text-white/55 hover:text-white cursor-pointer"
+                                      className="h-9 sm:h-8 px-2.5 rounded-lg text-xs text-white/55 hover:text-white cursor-pointer"
                                     >
                                       Remove
                                     </button>
@@ -2334,191 +2368,17 @@ export function SettingsPage({
                           </div>
                         </section>
 
-                        {/* Profile Music */}
-                        <section className="border-t border-white/[0.08] pt-6 space-y-3.5">
+                        {/* Two-Tone Profile Card Theme */}
+                        <section className="rounded-xl border border-white/[0.08] bg-white/[0.02] p-4 sm:p-5 space-y-3.5">
                           <div className="flex items-center justify-between gap-2">
-                            <span className="text-xs font-medium text-white/60 inline-flex items-center gap-1.5">
-                              <Music2 className="w-3.5 h-3.5 text-white/75" />
-                              <span>Profile Music</span>
-                            </span>
-                            {draft.profileMusicUrl && (
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  setDraft((prev) => ({
-                                    ...prev,
-                                    profileMusicUrl: null,
-                                    profileMusicTitle: '',
-                                    profileMusicArtist: '',
-                                  }))
-                                }
-                                className="h-8 px-2 text-xs text-white/55 hover:text-white cursor-pointer"
-                              >
-                                Remove Track
-                              </button>
-                            )}
-                          </div>
-
-                          <div className="rounded-xl border border-white/10 bg-white/[0.02] p-4 space-y-4">
-                            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                              <div className="min-w-0">
-                                <p className="text-sm font-medium text-white truncate">
-                                  {draft.profileMusicTitle?.trim() ||
-                                    (draft.profileMusicUrl ? 'Profile Track Ready' : 'No track selected')}
-                                </p>
-                                <p className="text-xs text-white/45">
-                                  MP3, WAV, OGG, M4A, or WebM audio (plays on your profile card)
-                                </p>
-                              </div>
-
-                              <div className="flex items-center gap-2 shrink-0">
-                                <input
-                                  ref={musicInputRef}
-                                  type="file"
-                                  accept="audio/*,.mp3,.wav,.ogg,.m4a,.aac,.flac,.webm"
-                                  className="hidden"
-                                  onChange={(e) => {
-                                    void handlePickProfileMusic(e.target.files?.[0]);
-                                    e.currentTarget.value = '';
-                                  }}
-                                />
-                                <button
-                                  type="button"
-                                  disabled={musicUploading}
-                                  onClick={() => musicInputRef.current?.click()}
-                                  className="h-10 sm:h-8 px-3.5 sm:px-3 rounded-lg bg-white/[0.08] hover:bg-white/[0.14] border border-white/10 text-xs font-medium text-white inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-                                >
-                                  <Upload className="w-3.5 h-3.5" />
-                                  <span>
-                                    {musicUploading
-                                      ? `Uploading ${musicUploadProgress}%`
-                                      : 'Upload Audio'}
-                                  </span>
-                                </button>
-                              </div>
-                            </div>
-
-                            <div className="space-y-1.5">
-                              <label
-                                htmlFor="profile-music-url"
-                                className="block text-[11px] text-white/55"
-                              >
-                                Direct Audio URL
-                              </label>
-                              <input
-                                id="profile-music-url"
-                                type="url"
-                                value={draft.profileMusicUrl ?? ''}
-                                onChange={(e) =>
-                                  setDraft((prev) => ({
-                                    ...prev,
-                                    profileMusicUrl: e.target.value.trim() || null,
-                                  }))
-                                }
-                                placeholder="https://.../track.mp3"
-                                className="w-full h-11 sm:h-9 px-3 rounded-lg discord-glass-input border text-[16px] sm:text-xs text-white placeholder:text-white/35 focus:outline-none focus:border-white/40"
-                              />
-                            </div>
-
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                              <div className="space-y-1.5">
-                                <label
-                                  htmlFor="profile-music-title"
-                                  className="block text-[11px] text-white/55"
-                                >
-                                  Track Title
-                                </label>
-                                <input
-                                  id="profile-music-title"
-                                  type="text"
-                                  maxLength={60}
-                                  value={draft.profileMusicTitle ?? ''}
-                                  onChange={(e) =>
-                                    setDraft((prev) => ({
-                                      ...prev,
-                                      profileMusicTitle: e.target.value,
-                                    }))
-                                  }
-                                  placeholder="Song title"
-                                  className="w-full h-11 sm:h-9 px-3 rounded-lg discord-glass-input border text-[16px] sm:text-xs text-white placeholder:text-white/35 focus:outline-none focus:border-white/40"
-                                />
-                              </div>
-
-                              <div className="space-y-1.5">
-                                <label
-                                  htmlFor="profile-music-artist"
-                                  className="block text-[11px] text-white/55"
-                                >
-                                  Artist
-                                </label>
-                                <input
-                                  id="profile-music-artist"
-                                  type="text"
-                                  maxLength={60}
-                                  value={draft.profileMusicArtist ?? ''}
-                                  onChange={(e) =>
-                                    setDraft((prev) => ({
-                                      ...prev,
-                                      profileMusicArtist: e.target.value,
-                                    }))
-                                  }
-                                  placeholder="Artist name"
-                                  className="w-full h-11 sm:h-9 px-3 rounded-lg discord-glass-input border text-[16px] sm:text-xs text-white placeholder:text-white/35 focus:outline-none focus:border-white/40"
-                                />
-                              </div>
-                            </div>
-
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center pt-1">
-                              <CustomSlider
-                                label="Default Volume"
-                                min={0}
-                                max={100}
-                                unit="%"
-                                value={Math.round((draft.profileMusicVolume ?? 0.6) * 100)}
-                                onChange={(pct) =>
-                                  setDraft((prev) => ({
-                                    ...prev,
-                                    profileMusicVolume: Number((pct / 100).toFixed(2)),
-                                  }))
-                                }
-                              />
-
-                              <div className="flex items-center justify-between gap-2 sm:pt-4">
-                                <span className="text-xs text-white/75">
-                                  Autoplay on Profile Open
-                                </span>
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    setDraft((prev) => ({
-                                      ...prev,
-                                      profileMusicAutoplay: !prev.profileMusicAutoplay,
-                                    }))
-                                  }
-                                  className={`h-10 sm:h-8 px-4 sm:px-3 rounded-lg sm:rounded-md text-xs font-semibold cursor-pointer ${
-                                    draft.profileMusicAutoplay
-                                      ? 'bg-white text-black'
-                                      : 'bg-white/10 text-white/60 hover:text-white'
-                                  }`}
-                                >
-                                  {draft.profileMusicAutoplay ? 'On' : 'Off'}
-                                </button>
-                              </div>
-                            </div>
-                          </div>
-                        </section>
-
-                        {/* Two-Tone Profile Theme */}
-                        <section className="border-t border-white/[0.08] pt-6 space-y-3.5">
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="text-xs font-medium text-white/60">
-                              Card Theme
-                            </span>
+                            <h2 className="text-xs font-semibold uppercase tracking-wider text-white/50">
+                              Profile Card Theme
+                            </h2>
                             {draft.profileTheme && (
                               <button
                                 type="button"
                                 onClick={() => setDraft({ ...draft, profileTheme: null })}
-                                className="h-8 px-2 text-xs text-white/55 hover:text-white cursor-pointer"
+                                className="h-7 px-2 text-xs text-white/55 hover:text-white cursor-pointer"
                               >
                                 Reset
                               </button>
@@ -2549,7 +2409,7 @@ export function SettingsPage({
                                       },
                                     })
                                   }
-                                  className={`min-h-[42px] sm:min-h-0 flex items-center gap-2 px-3 sm:px-2.5 py-2 sm:py-1.5 rounded-lg border text-xs font-medium transition-colors cursor-pointer ${
+                                  className={`min-h-[38px] sm:min-h-0 flex items-center gap-2 px-2.5 py-1.5 rounded-lg border text-xs font-medium transition-colors cursor-pointer ${
                                     active
                                       ? 'border-white/60 bg-white/[0.12] text-white'
                                       : 'border-white/10 bg-white/[0.02] text-white/65 hover:border-white/30 hover:text-white'
@@ -2607,122 +2467,279 @@ export function SettingsPage({
                             />
                           </div>
                         </section>
-                      </div>
-                    )}
 
-                    {profileSectionTab === 'links-widgets' && (
-                      <ProfileLinksAndWidgetsEditor
-                        links={draft.profileLinks ?? []}
-                        widgets={draft.profileWidgets ?? []}
-                        onChangeLinks={(nextLinks) =>
-                          setDraft((prev) => ({ ...prev, profileLinks: nextLinks }))
-                        }
-                        onChangeWidgets={(nextWidgets) =>
-                          setDraft((prev) => ({ ...prev, profileWidgets: nextWidgets }))
-                        }
-                      />
-                    )}
-
-                    {profileSectionTab === 'gallery' && (
-                      <ProfileGalleryEditor
-                        gallery={draft.profileGallery ?? []}
-                        onChange={(nextGallery) =>
-                          setDraft((prev) => ({ ...prev, profileGallery: nextGallery }))
-                        }
-                      />
-                    )}
-
-                    {profileSectionTab === 'status-badges' && (
-                      <div className="space-y-7">
-                        <section className="space-y-3.5">
-                          <span className="block text-xs font-medium text-white/60">
-                            Online Status
-                          </span>
-                          <div className="grid grid-cols-2 gap-2.5">
-                            {USER_STATUS_OPTIONS.map((opt) => {
-                              const selected = normalizeUserStatus(draft.status) === opt.id;
-                              return (
-                                <button
-                                  key={opt.id}
-                                  type="button"
-                                  onClick={() => setDraft({ ...draft, status: opt.id })}
-                                  className={`min-h-[46px] px-3.5 py-3 rounded-xl border text-left flex items-center gap-2.5 transition-colors cursor-pointer ${
-                                    selected
-                                      ? 'bg-white/[0.12] border-white/45 text-white'
-                                      : 'bg-white/[0.02] border-white/10 text-white/70 hover:text-white hover:border-white/25'
-                                  }`}
-                                >
-                                  <PresenceDot
-                                    status={opt.id === 'invisible' ? 'offline' : opt.id}
-                                    size="sm"
-                                    ringColor="#111111"
-                                  />
-                                  <span className="text-xs font-medium truncate">
-                                    {opt.label}
-                                  </span>
-                                </button>
-                              );
-                            })}
+                        {/* Profile Music Card */}
+                        <section className="rounded-xl border border-white/[0.08] bg-white/[0.02] p-4 sm:p-5 space-y-4">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-xs font-semibold uppercase tracking-wider text-white/50 inline-flex items-center gap-1.5">
+                              <Music2 className="w-3.5 h-3.5 text-white/70" />
+                              <span>Profile Music</span>
+                            </span>
+                            {draft.profileMusicUrl && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setDraft((prev) => ({
+                                    ...prev,
+                                    profileMusicUrl: null,
+                                    profileMusicTitle: '',
+                                    profileMusicArtist: '',
+                                  }))
+                                }
+                                className="h-7 px-2 text-xs text-white/55 hover:text-white cursor-pointer"
+                              >
+                                Remove Track
+                              </button>
+                            )}
                           </div>
 
-                          <div className="space-y-1.5 pt-2">
+                          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                            <div className="min-w-0">
+                              <p className="text-sm font-medium text-white truncate">
+                                {draft.profileMusicTitle?.trim() ||
+                                  (draft.profileMusicUrl ? 'Profile Track Ready' : 'No track selected')}
+                              </p>
+                              <p className="text-xs text-white/45">
+                                MP3, WAV, OGG, M4A, or WebM audio (plays on your profile card)
+                              </p>
+                            </div>
+
+                            <div className="flex items-center gap-2 shrink-0">
+                              <input
+                                ref={musicInputRef}
+                                type="file"
+                                accept="audio/*,.mp3,.wav,.ogg,.m4a,.aac,.flac,.webm"
+                                className="hidden"
+                                onChange={(e) => {
+                                  void handlePickProfileMusic(e.target.files?.[0]);
+                                  e.currentTarget.value = '';
+                                }}
+                              />
+                              <button
+                                type="button"
+                                disabled={musicUploading}
+                                onClick={() => musicInputRef.current?.click()}
+                                className="h-9 sm:h-8 px-3 rounded-lg bg-white/[0.08] hover:bg-white/[0.14] border border-white/10 text-xs font-medium text-white inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                              >
+                                <Upload className="w-3.5 h-3.5" />
+                                <span>
+                                  {musicUploading
+                                    ? `Uploading ${musicUploadProgress}%`
+                                    : 'Upload Audio'}
+                                </span>
+                              </button>
+                            </div>
+                          </div>
+
+                          <div className="space-y-1.5">
                             <label
-                              htmlFor="profile-custom-status"
-                              className="block text-xs font-medium text-white/60"
+                              htmlFor="profile-music-url"
+                              className="block text-[11px] text-white/55"
                             >
-                              Custom Status
+                              Direct Audio URL
                             </label>
-                            <div className="flex items-center gap-2">
+                            <input
+                              id="profile-music-url"
+                              type="url"
+                              value={draft.profileMusicUrl ?? ''}
+                              onChange={(e) =>
+                                setDraft((prev) => ({
+                                  ...prev,
+                                  profileMusicUrl: e.target.value.trim() || null,
+                                }))
+                              }
+                              placeholder="https://.../track.mp3"
+                              className="w-full h-10 sm:h-9 px-3 rounded-lg discord-glass-input border text-[16px] sm:text-xs text-white placeholder:text-white/35 focus:outline-none focus:border-white/40"
+                            />
+                          </div>
+
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                            <div className="space-y-1.5">
+                              <label
+                                htmlFor="profile-music-title"
+                                className="block text-[11px] text-white/55"
+                              >
+                                Track Title
+                              </label>
                               <input
+                                id="profile-music-title"
                                 type="text"
-                                maxLength={8}
-                                value={draft.customStatusEmoji ?? ''}
+                                maxLength={60}
+                                value={draft.profileMusicTitle ?? ''}
                                 onChange={(e) =>
-                                  setDraft({
-                                    ...draft,
-                                    customStatusEmoji: e.target.value || null,
-                                  })
+                                  setDraft((prev) => ({
+                                    ...prev,
+                                    profileMusicTitle: e.target.value,
+                                  }))
                                 }
-                                aria-label="Custom status emoji"
-                                placeholder="😊"
-                                className="w-12 h-11 sm:h-10 px-2 rounded-lg discord-glass-input text-center text-[16px] sm:text-sm text-white placeholder:text-white/30 focus:outline-none focus:border-white/45"
+                                placeholder="Song title"
+                                className="w-full h-10 sm:h-9 px-3 rounded-lg discord-glass-input border text-[16px] sm:text-xs text-white placeholder:text-white/35 focus:outline-none focus:border-white/40"
                               />
+                            </div>
+
+                            <div className="space-y-1.5">
+                              <label
+                                htmlFor="profile-music-artist"
+                                className="block text-[11px] text-white/55"
+                              >
+                                Artist
+                              </label>
                               <input
-                                id="profile-custom-status"
+                                id="profile-music-artist"
                                 type="text"
-                                maxLength={80}
-                                value={draft.customStatusText ?? ''}
+                                maxLength={60}
+                                value={draft.profileMusicArtist ?? ''}
                                 onChange={(e) =>
-                                  setDraft({ ...draft, customStatusText: e.target.value })
+                                  setDraft((prev) => ({
+                                    ...prev,
+                                    profileMusicArtist: e.target.value,
+                                  }))
                                 }
-                                placeholder="Set a status..."
-                                className="flex-1 min-w-0 h-11 sm:h-10 px-3 rounded-lg discord-glass-input text-[16px] sm:text-sm text-white placeholder:text-white/35 focus:outline-none focus:border-white/45 transition-colors"
+                                placeholder="Artist name"
+                                className="w-full h-10 sm:h-9 px-3 rounded-lg discord-glass-input border text-[16px] sm:text-xs text-white placeholder:text-white/35 focus:outline-none focus:border-white/40"
                               />
-                              {(draft.customStatusText || draft.customStatusEmoji) && (
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    setDraft({
-                                      ...draft,
-                                      customStatusText: '',
-                                      customStatusEmoji: null,
-                                    })
-                                  }
-                                  aria-label="Clear custom status"
-                                  className="h-11 sm:h-10 px-3.5 sm:px-3 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-xs text-white/75 hover:text-white cursor-pointer"
-                                >
-                                  Clear
-                                </button>
-                              )}
+                            </div>
+                          </div>
+
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center pt-1">
+                            <CustomSlider
+                              label="Default Volume"
+                              min={0}
+                              max={100}
+                              unit="%"
+                              value={Math.round((draft.profileMusicVolume ?? 0.6) * 100)}
+                              onChange={(pct) =>
+                                setDraft((prev) => ({
+                                  ...prev,
+                                  profileMusicVolume: Number((pct / 100).toFixed(2)),
+                                }))
+                              }
+                            />
+
+                            <div className="flex items-center justify-between gap-2 sm:pt-4">
+                              <span className="text-xs text-white/75">
+                                Autoplay on Profile Open
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setDraft((prev) => ({
+                                    ...prev,
+                                    profileMusicAutoplay: !prev.profileMusicAutoplay,
+                                  }))
+                                }
+                                className={`h-9 sm:h-8 px-3.5 sm:px-3 rounded-lg sm:rounded-md text-xs font-semibold cursor-pointer ${
+                                  draft.profileMusicAutoplay
+                                    ? 'bg-white text-black'
+                                    : 'bg-white/10 text-white/60 hover:text-white'
+                                }`}
+                              >
+                                {draft.profileMusicAutoplay ? 'On' : 'Off'}
+                              </button>
                             </div>
                           </div>
                         </section>
+                      </div>
+                    )}
 
-                        <section className="border-t border-white/[0.08] pt-6 space-y-3">
+                    {profileSectionTab === 'extras' && (
+                      <div className="space-y-5">
+                        {/* Guild Tag Card */}
+                        <section className="rounded-xl border border-white/[0.08] bg-white/[0.02] p-4 sm:p-5 space-y-3">
                           <div className="flex items-center justify-between gap-2">
-                            <span className="text-xs font-medium text-white/60">
+                            <h2 className="text-xs font-semibold uppercase tracking-wider text-white/50">
+                              Guild Tag
+                            </h2>
+                            {draft.equippedGuildTagServerId && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setDraft((prev) => ({
+                                    ...prev,
+                                    equippedGuildTagServerId: null,
+                                  }))
+                                }
+                                className="text-xs text-white/55 hover:text-white cursor-pointer"
+                              >
+                                Clear
+                              </button>
+                            )}
+                          </div>
+
+                          {availableGuildTagServers.length === 0 ? (
+                            <p className="text-xs text-white/40">
+                              No servers with an active guild tag yet.
+                            </p>
+                          ) : (
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setDraft((prev) => ({
+                                    ...prev,
+                                    equippedGuildTagServerId: null,
+                                  }))
+                                }
+                                className={`min-h-[42px] px-3 py-2 rounded-lg border text-left text-xs font-medium flex items-center justify-between gap-2 transition-colors cursor-pointer ${
+                                  !draft.equippedGuildTagServerId
+                                    ? 'bg-white/[0.11] border-white/45 text-white'
+                                    : 'bg-white/[0.02] border-white/[0.08] text-white/60 hover:text-white hover:bg-white/[0.05]'
+                                }`}
+                              >
+                                <span>None</span>
+                                {!draft.equippedGuildTagServerId && (
+                                  <Check className="w-3.5 h-3.5 shrink-0" />
+                                )}
+                              </button>
+                              {availableGuildTagServers.map((srv) => {
+                                const selected = draft.equippedGuildTagServerId === srv.id;
+                                const gt = srv.guildTag!;
+                                return (
+                                  <button
+                                    key={srv.id}
+                                    type="button"
+                                    onClick={() =>
+                                      setDraft((prev) => ({
+                                        ...prev,
+                                        equippedGuildTagServerId: srv.id,
+                                      }))
+                                    }
+                                    className={`min-h-[42px] px-3 py-2 rounded-lg border text-left flex items-center justify-between gap-2 transition-colors cursor-pointer ${
+                                      selected
+                                        ? 'bg-white/[0.11] border-white/45 text-white'
+                                        : 'bg-white/[0.02] border-white/[0.08] text-white/80 hover:text-white hover:bg-white/[0.05]'
+                                    }`}
+                                  >
+                                    <div className="min-w-0 flex items-center gap-2">
+                                      <GuildTagInline
+                                        guildTag={{
+                                          serverId: srv.id,
+                                          serverName: srv.name,
+                                          tag: gt.tag,
+                                          iconUrl: gt.iconUrl,
+                                        }}
+                                        compact
+                                      />
+                                      <span className="text-xs font-medium truncate">
+                                        {srv.name}
+                                      </span>
+                                    </div>
+                                    {selected && (
+                                      <Check className="w-3.5 h-3.5 text-white shrink-0" />
+                                    )}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          )}
+                        </section>
+
+                        {/* Badges Card */}
+                        <section className="rounded-xl border border-white/[0.08] bg-white/[0.02] p-4 sm:p-5 space-y-3">
+                          <div className="flex items-center justify-between gap-2">
+                            <h2 className="text-xs font-semibold uppercase tracking-wider text-white/50">
                               Badges
-                            </span>
+                            </h2>
                             <span className="text-xs text-white/45 tabular-nums">
                               {(draft.equippedBadgeIds ?? []).length} /{' '}
                               {MAX_EQUIPPED_BADGES}
@@ -2773,7 +2790,7 @@ export function SettingsPage({
                                         };
                                       })
                                     }
-                                    className={`min-h-[42px] sm:min-h-0 px-3.5 sm:px-3 py-2 sm:py-1.5 rounded-lg border text-xs font-medium inline-flex items-center gap-2 transition-colors ${
+                                    className={`min-h-[38px] sm:min-h-0 px-3 py-1.5 rounded-lg border text-xs font-medium inline-flex items-center gap-2 transition-colors ${
                                       atLimit
                                         ? 'opacity-40 cursor-not-allowed border-white/10 bg-white/[0.02] text-white/50'
                                         : isEquipped
@@ -2794,13 +2811,37 @@ export function SettingsPage({
                             </div>
                           )}
                         </section>
+
+                        {/* Links & Widgets Card */}
+                        <section className="rounded-xl border border-white/[0.08] bg-white/[0.02] p-4 sm:p-5">
+                          <ProfileLinksAndWidgetsEditor
+                            links={draft.profileLinks ?? []}
+                            widgets={draft.profileWidgets ?? []}
+                            onChangeLinks={(nextLinks) =>
+                              setDraft((prev) => ({ ...prev, profileLinks: nextLinks }))
+                            }
+                            onChangeWidgets={(nextWidgets) =>
+                              setDraft((prev) => ({ ...prev, profileWidgets: nextWidgets }))
+                            }
+                          />
+                        </section>
+
+                        {/* Gallery Card */}
+                        <section className="rounded-xl border border-white/[0.08] bg-white/[0.02] p-4 sm:p-5">
+                          <ProfileGalleryEditor
+                            gallery={draft.profileGallery ?? []}
+                            onChange={(nextGallery) =>
+                              setDraft((prev) => ({ ...prev, profileGallery: nextGallery }))
+                            }
+                          />
+                        </section>
                       </div>
                     )}
                     </motion.div>
                   </AnimatePresence>
 
                   {/* Sticky Desktop Profile Preview */}
-                  {profileSectionTab !== 'layout' && (
+                  {profileSectionTab !== 'layout' && profileSectionTab !== 'themes' && (
                     <div className="hidden lg:block space-y-2 lg:sticky lg:top-8 w-full max-w-[300px]">
                       <p className="text-xs font-medium text-white/50">Preview</p>
                       <ProfileCard
