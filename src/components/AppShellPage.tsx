@@ -7,7 +7,10 @@ import {
   Award,
   Ban,
   BarChart2,
+  Bell,
+  BellOff,
   Brush,
+  Calendar,
   Check,
   CheckCheck,
   ChevronDown,
@@ -283,8 +286,18 @@ import {
 import { ActivityInboxPopover } from './ActivityInboxPopover';
 import {
   getNotificationPermissionState,
+  getTargetNotificationMode,
+  loadNotificationPrefs,
+  setTargetNotificationMode,
   showPwaOrDesktopNotification,
+  subscribeToNotificationPrefs,
+  type NotificationPrefs,
 } from '../lib/notifications';
+import {
+  getUpcomingServerEventsCount,
+  subscribeToEvents,
+} from '../lib/events';
+import { ServerEventsModal } from './ServerEventsModal';
 import { subscribeToStarTipInbox, type StarTipInboxEntry } from '../lib/starTips';
 import {
   getServerBoostCount,
@@ -638,7 +651,19 @@ export function AppShellPage({
   const [mobileEditChannels, setMobileEditChannels] = useState(false);
   const [createServerOpen, setCreateServerOpen] = useState(false);
   const [boostModalServerId, setBoostModalServerId] = useState<string | null>(null);
+  const [eventsModalServerId, setEventsModalServerId] = useState<string | null>(null);
+  const [eventsVersion, setEventsVersion] = useState(0);
+  const [notifPrefs, setNotifPrefs] = useState<NotificationPrefs>(() => loadNotificationPrefs());
   const [accountSwitcherOpen, setAccountSwitcherOpen] = useState(false);
+
+  useEffect(() => {
+    const unsubEvents = subscribeToEvents(() => setEventsVersion((v) => v + 1));
+    const unsubPrefs = subscribeToNotificationPrefs(setNotifPrefs);
+    return () => {
+      unsubEvents();
+      unsubPrefs();
+    };
+  }, []);
   const [recap2026Open, setRecap2026Open] = useState(false);
   const [installModalOpen, setInstallModalOpen] = useState(false);
   const {
@@ -1522,6 +1547,9 @@ export function AppShellPage({
               title: `${authorName} ${titleAction} in #${ch.name}`,
               body: previewText.slice(0, 140),
               tag: msg.id,
+              targetKind: 'server',
+              targetId: liveSrv.id,
+              isMention: true,
               onClick: () => jumpToToastRef.current(newToast),
             });
           }
@@ -1605,6 +1633,9 @@ export function AppShellPage({
           title: `${authorName} sent you a Direct Message`,
           body: previewText,
           tag: toastId,
+          targetKind: 'dm',
+          targetId: thread.dmId,
+          isMention: true,
           onClick: () => jumpToToastRef.current(dmToast),
         });
       }
@@ -1669,6 +1700,9 @@ export function AppShellPage({
           title: `${senderName} in ${group.name}`,
           body: previewText,
           tag: toastId,
+          targetKind: 'dm',
+          targetId: group.groupId,
+          isMention: true,
           onClick: () => jumpToToastRef.current(groupToast),
         });
       }
@@ -4725,6 +4759,34 @@ export function AppShellPage({
                   {(canEditServer || canEditChannels) && (
                     <div className="border-t border-white/10 my-1" />
                   )}
+                  {(() => {
+                    const mode = getTargetNotificationMode('server', server.id, notifPrefs);
+                    const nextMode =
+                      mode === 'all' ? 'mentions' : mode === 'mentions' ? 'muted' : 'all';
+                    const label =
+                      mode === 'muted'
+                        ? 'Alerts: Muted'
+                        : mode === 'mentions'
+                          ? 'Alerts: @Mentions'
+                          : 'Alerts: All';
+                    return (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const updated = setTargetNotificationMode('server', server.id, nextMode);
+                          setNotifPrefs(updated);
+                        }}
+                        className="w-full px-3 py-2 rounded-lg text-[13px] font-medium text-white/85 hover:text-white hover:bg-white/[0.1] flex items-center justify-between transition-colors cursor-pointer"
+                      >
+                        <span>{label}</span>
+                        {mode === 'muted' ? (
+                          <BellOff className="w-4 h-4 text-rose-300/85" />
+                        ) : (
+                          <Bell className="w-4 h-4 text-white/75" />
+                        )}
+                      </button>
+                    );
+                  })()}
                   <button
                     type="button"
                     onClick={() => {
@@ -4753,6 +4815,26 @@ export function AppShellPage({
 
             {Boolean(server.id) && (
               <div className="px-2 pt-2 space-y-0.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setEventsModalServerId(server.id)}
+                  className="w-full px-2.5 py-1.5 rounded-lg hover:bg-white/[0.06] flex items-center justify-between gap-2 text-left text-white/65 hover:text-white transition-colors cursor-pointer"
+                >
+                  <span className="flex items-center gap-2 min-w-0">
+                    <Calendar className="w-3.5 h-3.5 shrink-0 text-white/55" />
+                    <span className="text-[13px] font-medium truncate">Events</span>
+                  </span>
+                  {(() => {
+                    void eventsVersion;
+                    const count = getUpcomingServerEventsCount(server.id);
+                    return count > 0 ? (
+                      <span className="text-[11px] font-mono text-white/70 tabular-nums shrink-0">
+                        {count}
+                      </span>
+                    ) : null;
+                  })()}
+                </button>
+
                 <button
                   type="button"
                   onClick={() => setBoostModalServerId(server.id)}
@@ -7223,6 +7305,29 @@ export function AppShellPage({
         onServerUpdated={(updated) => onServerUpdated?.(updated)}
         onClose={() => setBoostModalServerId(null)}
       />
+
+      {/* Server Scheduled Events Modal */}
+      {eventsModalServerId && (() => {
+        const targetServer =
+          servers.find((s) => s.id === eventsModalServerId) ??
+          (server.id === eventsModalServerId ? server : null);
+        if (!targetServer) return null;
+        return (
+          <ServerEventsModal
+            server={targetServer}
+            user={user}
+            canManage={canAccessServerSettings(user, targetServer)}
+            onJumpToChannel={(chId) => {
+              setViewingLobby(false);
+              setActiveSpace('server');
+              onSelectServer(targetServer.id);
+              setActiveChannelId(chId);
+              setMobilePanel('chat');
+            }}
+            onClose={() => setEventsModalServerId(null)}
+          />
+        );
+      })()}
 
       {/* Group DM Creation / Management Modal */}
       {groupDmModal && (

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Check, Copy, Eye, Pencil, Plus, RotateCcw, Trash2 } from 'lucide-react';
+import { Check, Copy, Eye, Import, Pencil, Plus, RotateCcw, Share2, Trash2 } from 'lucide-react';
 import { CustomColorPicker } from './CustomControls';
 import {
   DEFAULT_SITE_THEME_ID,
@@ -7,7 +7,9 @@ import {
   applySiteTheme,
   buildCustomThemeTokens,
   deleteCustomSiteTheme,
+  exportThemeCode,
   findSiteThemeById,
+  importThemeCode,
   loadSiteThemeState,
   saveCustomSiteTheme,
   setActiveSiteThemeId,
@@ -47,7 +49,6 @@ function MiniAppPreview({
         borderColor: tokens.border || 'rgba(255,255,255,0.1)',
       }}
     >
-      {/* Rail */}
       <div
         className="w-5 shrink-0 flex flex-col items-center gap-1.5 py-2 border-r"
         style={{
@@ -63,7 +64,6 @@ function MiniAppPreview({
         <span className="w-2.5 h-2.5 rounded-full bg-white/10" />
       </div>
 
-      {/* Sidebar */}
       <div
         className="w-12 shrink-0 flex flex-col gap-1.5 p-1.5 border-r"
         style={{
@@ -80,7 +80,6 @@ function MiniAppPreview({
         <span className="h-1.5 w-2/3 rounded bg-white/10" />
       </div>
 
-      {/* Chat */}
       <div
         className="flex-1 min-w-0 flex flex-col justify-between p-1.5"
         style={{ backgroundColor: tokens.chat }}
@@ -117,6 +116,8 @@ export function SiteThemesTab() {
   const [builderBase, setBuilderBase] = useState<SiteThemeBase>(DEFAULT_BUILDER_BASE);
   const [previewingLive, setPreviewingLive] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [shareCodeInput, setShareCodeInput] = useState('');
+  const [importError, setImportError] = useState('');
 
   useEffect(() => {
     return subscribeToSiteTheme((_theme, nextState) => {
@@ -124,7 +125,6 @@ export function SiteThemesTab() {
     });
   }, []);
 
-  // Restore saved active theme when leaving live preview without saving
   useEffect(() => {
     return () => {
       const latest = loadSiteThemeState();
@@ -137,11 +137,44 @@ export function SiteThemesTab() {
     [builderBase],
   );
 
+  const parsedImport = useMemo(() => {
+    if (!shareCodeInput.trim()) return null;
+    return importThemeCode(shareCodeInput);
+  }, [shareCodeInput]);
+
   function showNotice(msg: string) {
     setStatusMessage(msg);
     window.setTimeout(() => {
       setStatusMessage((curr) => (curr === msg ? null : curr));
-    }, 2400);
+    }, 2600);
+  }
+
+  async function handleCopyShareCode(theme: { name: string; base: SiteThemeBase }) {
+    const code = exportThemeCode(theme);
+    try {
+      await navigator.clipboard.writeText(code);
+      showNotice(`Copied share code for "${theme.name}"`);
+    } catch {
+      setShareCodeInput(code);
+      showNotice(`Share code ready for "${theme.name}" below`);
+    }
+  }
+
+  function handleImportApply() {
+    setImportError('');
+    const result = importThemeCode(shareCodeInput);
+    if (!result.ok) {
+      setImportError(result.error);
+      return;
+    }
+    const { state, theme } = saveCustomSiteTheme(
+      { name: result.name, base: result.base },
+      true,
+    );
+    setStoreState(state);
+    setShareCodeInput('');
+    setPreviewingLive(false);
+    showNotice(`Imported and applied "${theme.name}"`);
   }
 
   function handleSelectTheme(id: string) {
@@ -203,8 +236,9 @@ export function SiteThemesTab() {
     setBuilderName(theme.name);
     setBuilderBase({ ...theme.base });
     setPreviewingLive(false);
-    const builderEl = document.getElementById('custom-theme-builder');
-    builderEl?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    document
+      .getElementById('custom-theme-builder')
+      ?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }
 
   function handleDuplicateTheme(theme: SiteTheme) {
@@ -273,12 +307,74 @@ export function SiteThemesTab() {
         </div>
       )}
 
+      {/* Import Shareable Theme Code */}
+      <section className="rounded-xl border border-white/[0.09] bg-white/[0.02] p-4 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 className="text-xs font-semibold text-white">Import a Share Code</h3>
+            <p className="text-[11px] text-white/45 mt-0.5">
+              Paste a <code className="text-white/75">TALKY-THEME:...</code> code from a friend to apply their look.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              const active = findSiteThemeById(storeState.activeThemeId, storeState.customThemes);
+              void handleCopyShareCode(active);
+            }}
+            className="h-8 px-3 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-xs font-medium text-white/90 inline-flex items-center gap-1.5 cursor-pointer"
+          >
+            <Share2 className="w-3.5 h-3.5" />
+            <span>Share Current Theme</span>
+          </button>
+        </div>
+
+        <div className="flex flex-col sm:flex-row gap-2">
+          <input
+            type="text"
+            value={shareCodeInput}
+            onChange={(e) => {
+              setShareCodeInput(e.target.value);
+              if (importError) setImportError('');
+            }}
+            placeholder="TALKY-THEME:eyJ2Ijox..."
+            className="flex-1 min-w-0 h-10 sm:h-9 px-3 rounded-lg discord-glass-input text-[16px] sm:text-xs font-mono text-white placeholder:text-white/30 focus:outline-none focus:border-white/45"
+          />
+          <button
+            type="button"
+            onClick={handleImportApply}
+            disabled={!shareCodeInput.trim()}
+            className="h-10 sm:h-9 px-4 rounded-lg bg-white text-black hover:bg-white/90 disabled:opacity-40 text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer shrink-0"
+          >
+            <Import className="w-3.5 h-3.5" />
+            <span>Import &amp; Apply</span>
+          </button>
+        </div>
+
+        {importError && (
+          <p className="text-xs text-rose-300">{importError}</p>
+        )}
+
+        {parsedImport && parsedImport.ok && (
+          <div className="pt-1 flex flex-col sm:flex-row sm:items-center gap-3">
+            <MiniAppPreview
+              tokens={buildCustomThemeTokens(parsedImport.base)}
+              className="w-full sm:w-52 h-16"
+            />
+            <div className="min-w-0 text-xs text-white/75">
+              <p className="font-semibold text-white truncate">{parsedImport.name}</p>
+              <p className="text-[11px] text-white/45">
+                Valid theme code · ready to save &amp; apply
+              </p>
+            </div>
+          </div>
+        )}
+      </section>
+
       {/* Curated Presets */}
       <section className="space-y-3">
         <div className="flex items-center justify-between">
-          <h3 className="text-xs font-semibold uppercase tracking-wider text-white/45">
-            Built-in Themes
-          </h3>
+          <h3 className="text-xs font-medium text-white/50">Built-in Themes</h3>
           <span className="text-[11px] text-white/40 tabular-nums">
             {PRESET_SITE_THEMES.length} themes
           </span>
@@ -309,44 +405,51 @@ export function SiteThemesTab() {
 
                 <div className="flex items-start justify-between gap-2 px-0.5">
                   <div className="min-w-0">
-                    <div className="flex items-center gap-1.5">
-                      <span
-                        className="w-2.5 h-2.5 rounded-full shrink-0 border border-white/25"
-                        style={{ backgroundColor: theme.tokens.accent }}
-                      />
-                      <span className="text-xs font-semibold text-white truncate">
-                        {theme.name}
-                      </span>
-                    </div>
+                    <span className="block text-xs font-semibold text-white truncate">
+                      {theme.name}
+                    </span>
                     <p className="text-[11px] text-white/45 leading-snug mt-0.5 line-clamp-1">
                       {theme.description}
                     </p>
                   </div>
 
-                  {active ? (
-                    <span className="w-5 h-5 rounded-full bg-white text-black flex items-center justify-center shrink-0">
-                      <Check className="w-3 h-3" />
-                    </span>
-                  ) : (
+                  <div
+                    className="flex items-center gap-1 shrink-0"
+                    onClick={(e) => e.stopPropagation()}
+                  >
                     <button
                       type="button"
-                      title={`Customize from ${theme.name}`}
-                      aria-label={`Customize from ${theme.name}`}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setEditingId(null);
-                        setBuilderName(`${theme.name} Remix`.slice(0, 32));
-                        setBuilderBase({ ...theme.base });
-                        setPreviewingLive(false);
-                        document
-                          .getElementById('custom-theme-builder')
-                          ?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-                      }}
-                      className="w-5 h-5 rounded-md opacity-0 group-hover:opacity-100 focus:opacity-100 hover:bg-white/15 text-white/60 hover:text-white flex items-center justify-center transition-opacity cursor-pointer shrink-0"
+                      title={`Copy share code for ${theme.name}`}
+                      aria-label={`Copy share code for ${theme.name}`}
+                      onClick={() => void handleCopyShareCode(theme)}
+                      className="w-6 h-6 rounded-md opacity-0 group-hover:opacity-100 focus:opacity-100 hover:bg-white/15 text-white/60 hover:text-white flex items-center justify-center transition-opacity cursor-pointer"
                     >
-                      <Copy className="w-3 h-3" />
+                      <Share2 className="w-3 h-3" />
                     </button>
-                  )}
+                    {active ? (
+                      <span className="w-5 h-5 rounded-full bg-white text-black flex items-center justify-center shrink-0">
+                        <Check className="w-3 h-3" />
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        title={`Remix ${theme.name}`}
+                        aria-label={`Remix ${theme.name}`}
+                        onClick={() => {
+                          setEditingId(null);
+                          setBuilderName(`${theme.name} Remix`.slice(0, 32));
+                          setBuilderBase({ ...theme.base });
+                          setPreviewingLive(false);
+                          document
+                            .getElementById('custom-theme-builder')
+                            ?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                        }}
+                        className="w-6 h-6 rounded-md opacity-0 group-hover:opacity-100 focus:opacity-100 hover:bg-white/15 text-white/60 hover:text-white flex items-center justify-center transition-opacity cursor-pointer"
+                      >
+                        <Copy className="w-3 h-3" />
+                      </button>
+                    )}
+                  </div>
                 </div>
               </div>
             );
@@ -358,9 +461,7 @@ export function SiteThemesTab() {
       {storeState.customThemes.length > 0 && (
         <section className="space-y-3 border-t border-white/[0.07] pt-5">
           <div className="flex items-center justify-between">
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-white/45">
-              Your Custom Themes
-            </h3>
+            <h3 className="text-xs font-medium text-white/50">Your Custom Themes</h3>
             <span className="text-[11px] text-white/40 tabular-nums">
               {storeState.customThemes.length} saved
             </span>
@@ -383,10 +484,6 @@ export function SiteThemesTab() {
 
                   <div className="flex items-center justify-between gap-2 px-0.5">
                     <div className="min-w-0 flex items-center gap-1.5">
-                      <span
-                        className="w-2.5 h-2.5 rounded-full shrink-0 border border-white/25"
-                        style={{ backgroundColor: theme.tokens.accent }}
-                      />
                       <span className="text-xs font-semibold text-white truncate">
                         {theme.name}
                       </span>
@@ -396,9 +493,18 @@ export function SiteThemesTab() {
                     </div>
 
                     <div
-                      className="flex items-center gap-1 shrink-0"
+                      className="flex items-center gap-0.5 shrink-0"
                       onClick={(e) => e.stopPropagation()}
                     >
+                      <button
+                        type="button"
+                        onClick={() => void handleCopyShareCode(theme)}
+                        title="Copy share code"
+                        aria-label={`Copy share code for ${theme.name}`}
+                        className="w-7 h-7 rounded-md hover:bg-white/10 text-white/60 hover:text-white flex items-center justify-center cursor-pointer"
+                      >
+                        <Share2 className="w-3.5 h-3.5" />
+                      </button>
                       <button
                         type="button"
                         onClick={() => handleEditCustom(theme)}
@@ -446,21 +552,36 @@ export function SiteThemesTab() {
               {editingId ? 'Edit Custom Theme' : 'Custom Theme Builder'}
             </h3>
             <p className="text-xs text-white/45 mt-0.5">
-              Pick your base colors to build a theme you can reuse anytime.
+              Pick 5 colors, save locally, and share the code with anyone.
             </p>
           </div>
-          <button
-            type="button"
-            onClick={handlePreviewLive}
-            className={`h-9 sm:h-8 px-3 rounded-lg border text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
-              previewingLive
-                ? 'bg-white text-black border-white'
-                : 'bg-white/[0.06] hover:bg-white/[0.12] border-white/12 text-white'
-            }`}
-          >
-            <Eye className="w-3.5 h-3.5" />
-            <span>{previewingLive ? 'Stop Preview' : 'Preview Live'}</span>
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() =>
+                void handleCopyShareCode({
+                  name: builderName.trim() || 'My Theme',
+                  base: builderBase,
+                })
+              }
+              className="h-9 sm:h-8 px-3 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/12 text-xs font-medium text-white inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              <Share2 className="w-3.5 h-3.5" />
+              <span>Copy Code</span>
+            </button>
+            <button
+              type="button"
+              onClick={handlePreviewLive}
+              className={`h-9 sm:h-8 px-3 rounded-lg border text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
+                previewingLive
+                  ? 'bg-white text-black border-white'
+                  : 'bg-white/[0.06] hover:bg-white/[0.12] border-white/12 text-white'
+              }`}
+            >
+              <Eye className="w-3.5 h-3.5" />
+              <span>{previewingLive ? 'Stop Preview' : 'Preview Live'}</span>
+            </button>
+          </div>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_240px] gap-4 items-start">

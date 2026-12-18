@@ -33,6 +33,7 @@ import { BotAuthSettingsTab } from './BotAuthSettingsTab';
 import { KeybindsSettingsTab } from './KeybindsSettingsTab';
 import { DeveloperSettingsTab } from './DeveloperSettingsTab';
 import { SiteThemesTab } from './SiteThemesTab';
+import { NotificationsSettingsTab } from './NotificationsSettingsTab';
 import { useDeveloperMode } from '../lib/devMode';
 import { ImageSearchModal } from './ImageSearchModal';
 import {
@@ -183,6 +184,7 @@ export type SettingsTab =
   | 'themes'
   | 'name-styles'
   | 'keybinds'
+  | 'notifications'
   | 'privacy'
   | 'switch-accounts'
   | 'install-app'
@@ -1123,6 +1125,7 @@ export function SettingsPage({
     themes: 'Themes',
     'name-styles': 'Name Styles',
     keybinds: 'Keybinds',
+    notifications: 'Notifications',
     privacy: 'Privacy & Safety',
     'switch-accounts': 'Switch Accounts',
     'install-app': 'Install App',
@@ -1245,6 +1248,11 @@ export function SettingsPage({
             id: 'keybinds',
             label: 'Keybinds',
             keywords: 'shortcuts hotkeys keyboard mute deafen search',
+          },
+          {
+            id: 'notifications',
+            label: 'Notifications',
+            keywords: 'alerts sound chime mute mentions desktop popup',
           },
           {
             id: 'privacy',
@@ -2865,6 +2873,10 @@ export function SettingsPage({
                   )}
                 </div>
               </>
+            )}
+
+            {activeTab === 'notifications' && (
+              <NotificationsSettingsTab servers={servers} />
             )}
 
             {activeTab === 'privacy' && (() => {

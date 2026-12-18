@@ -505,3 +505,99 @@ export function hasCustomServerTheme(theme?: Partial<ServerThemeConfig> | null):
   }
   return false;
 }
+
+const SHARE_PREFIX = 'TALKY-THEME:';
+
+function toBase64Url(input: string): string {
+  const bytes = new TextEncoder().encode(input);
+  let binary = '';
+  for (let i = 0; i < bytes.length; i++) {
+    binary += String.fromCharCode(bytes[i]);
+  }
+  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+function fromBase64Url(input: string): string {
+  const padded = input.replace(/-/g, '+').replace(/_/g, '/');
+  const padLen = (4 - (padded.length % 4)) % 4;
+  const binary = atob(padded + '='.repeat(padLen));
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return new TextDecoder().decode(bytes);
+}
+
+/**
+ * Encodes a theme's name and 5 base hex colors into a compact shareable code.
+ */
+export function exportThemeCode(theme: { name: string; base: SiteThemeBase }): string {
+  const payload = {
+    v: 1,
+    n: theme.name.trim().slice(0, 32) || 'Shared Theme',
+    b: {
+      bg: normalizeHex(theme.base.bg, '#07090f'),
+      sb: normalizeHex(theme.base.sidebar, '#0e1320'),
+      ch: normalizeHex(theme.base.chat, '#0a0f1a'),
+      cd: normalizeHex(theme.base.card, '#151c2e'),
+      ac: normalizeHex(theme.base.accent, '#38bdf8'),
+    },
+  };
+  return `${SHARE_PREFIX}${toBase64Url(JSON.stringify(payload))}`;
+}
+
+/**
+ * Decodes and validates a shareable TALKY-THEME code safely.
+ */
+export function importThemeCode(
+  raw: string,
+): { ok: true; name: string; base: SiteThemeBase } | { ok: false; error: string } {
+  const trimmed = (raw ?? '').trim();
+  if (!trimmed) {
+    return { ok: false, error: 'Paste a theme code first.' };
+  }
+  if (!trimmed.startsWith(SHARE_PREFIX)) {
+    return { ok: false, error: 'Theme codes start with TALKY-THEME:.' };
+  }
+  const encoded = trimmed.slice(SHARE_PREFIX.length).trim();
+  if (!encoded || encoded.length > 512) {
+    return { ok: false, error: 'That theme code looks invalid or incomplete.' };
+  }
+  try {
+    const parsed = JSON.parse(fromBase64Url(encoded)) as {
+      v?: unknown;
+      n?: unknown;
+      b?: Record<string, unknown>;
+    };
+    if (!parsed || typeof parsed !== 'object' || !parsed.b || typeof parsed.b !== 'object') {
+      return { ok: false, error: 'Could not read theme colors from that code.' };
+    }
+    const isHex = (v: unknown): v is string =>
+      typeof v === 'string' && /^#[0-9a-fA-F]{3}(?:[0-9a-fA-F]{3})?$/.test(v.trim());
+    const bg = parsed.b.bg;
+    const sb = parsed.b.sb;
+    const ch = parsed.b.ch;
+    const cd = parsed.b.cd;
+    const ac = parsed.b.ac;
+    if (!isHex(bg) || !isHex(sb) || !isHex(ch) || !isHex(cd) || !isHex(ac)) {
+      return { ok: false, error: 'Theme code contains invalid color values.' };
+    }
+    const name =
+      typeof parsed.n === 'string' && parsed.n.trim()
+        ? parsed.n.trim().slice(0, 32)
+        : 'Shared Theme';
+    return {
+      ok: true,
+      name,
+      base: {
+        bg: normalizeHex(bg, '#07090f'),
+        sidebar: normalizeHex(sb, '#0e1320'),
+        chat: normalizeHex(ch, '#0a0f1a'),
+        card: normalizeHex(cd, '#151c2e'),
+        accent: normalizeHex(ac, '#38bdf8'),
+      },
+    };
+  } catch {
+    return { ok: false, error: 'Invalid theme code. Make sure you copied the entire string.' };
+  }
+}

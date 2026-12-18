@@ -9,7 +9,7 @@ import { Navbar } from './components/Navbar';
 import { HeroTitle } from './components/HeroTitle';
 import type { AuthMode } from './components/DiscordAuthPage';
 import { SnowfallOverlay } from './components/SnowfallOverlay';
-import { OfflineIndicator } from './components/PWAInstallModal';
+import { InstallAppModal, OfflineIndicator } from './components/PWAInstallModal';
 import { GlobalCheatTokenBanner } from './components/GlobalCheatTokenBanner';
 import { UpdateLogModal } from './components/UpdateLogModal';
 import { settleExpiredCheatTokenIfNeeded } from './lib/cheatMenu';
@@ -111,6 +111,7 @@ export default function App() {
   const [updateLogOpen, setUpdateLogOpen] = useState(
     () => !hasSeenUpdateDrop(LATEST_UPDATE_DROP.id),
   );
+  const [homeInstallOpen, setHomeInstallOpen] = useState(false);
 
   const handleCloseUpdateLog = useCallback(() => {
     markUpdateDropSeen(LATEST_UPDATE_DROP.id);
@@ -625,6 +626,7 @@ export default function App() {
                   navigateTo('login');
                 }
               }}
+              onOpenInstall={() => setHomeInstallOpen(true)}
             />
             <main className="relative z-10">
               <HeroTitle
@@ -639,8 +641,12 @@ export default function App() {
                   }
                 }}
                 onCreateAccount={() => navigateTo('register')}
+                onOpenInstall={() => setHomeInstallOpen(true)}
               />
             </main>
+            {homeInstallOpen && (
+              <InstallAppModal onClose={() => setHomeInstallOpen(false)} />
+            )}
           </>
         ) : (route === 'app' ||
             route === 'settings' ||

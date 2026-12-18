@@ -1,13 +1,22 @@
+export type TargetNotificationMode = 'all' | 'mentions' | 'muted';
+
 export interface NotificationPrefs {
   soundEnabled: boolean;
   desktopEnabled: boolean;
+  mentionsOnlyDefault: boolean;
+  serverModes: Record<string, TargetNotificationMode>;
+  dmModes: Record<string, TargetNotificationMode>;
 }
 
 const NOTIF_PREFS_STORAGE_KEY = 'talky_notif_prefs_v1';
+const NOTIF_PREFS_EVENT = 'talky-notif-prefs-change';
 
 const DEFAULT_NOTIF_PREFS: NotificationPrefs = {
   soundEnabled: true,
   desktopEnabled: true,
+  mentionsOnlyDefault: false,
+  serverModes: {},
+  dmModes: {},
 };
 
 let sharedNotifAudioCtx: AudioContext | null = null;
@@ -32,11 +41,24 @@ function getNotifAudioContext(): AudioContext | null {
   return sharedNotifAudioCtx;
 }
 
+function sanitizeModeMap(raw: unknown): Record<string, TargetNotificationMode> {
+  if (!raw || typeof raw !== 'object') return {};
+  const out: Record<string, TargetNotificationMode> = {};
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+    if (v === 'all' || v === 'mentions' || v === 'muted') {
+      out[k] = v;
+    }
+  }
+  return out;
+}
+
 export function loadNotificationPrefs(): NotificationPrefs {
-  if (typeof window === 'undefined') return { ...DEFAULT_NOTIF_PREFS };
+  if (typeof window === 'undefined') {
+    return { ...DEFAULT_NOTIF_PREFS, serverModes: {}, dmModes: {} };
+  }
   try {
     const raw = window.localStorage.getItem(NOTIF_PREFS_STORAGE_KEY);
-    if (!raw) return { ...DEFAULT_NOTIF_PREFS };
+    if (!raw) return { ...DEFAULT_NOTIF_PREFS, serverModes: {}, dmModes: {} };
     const parsed = JSON.parse(raw) as Partial<NotificationPrefs>;
     return {
       soundEnabled:
@@ -47,9 +69,15 @@ export function loadNotificationPrefs(): NotificationPrefs {
         typeof parsed.desktopEnabled === 'boolean'
           ? parsed.desktopEnabled
           : DEFAULT_NOTIF_PREFS.desktopEnabled,
+      mentionsOnlyDefault:
+        typeof parsed.mentionsOnlyDefault === 'boolean'
+          ? parsed.mentionsOnlyDefault
+          : DEFAULT_NOTIF_PREFS.mentionsOnlyDefault,
+      serverModes: sanitizeModeMap(parsed.serverModes),
+      dmModes: sanitizeModeMap(parsed.dmModes),
     };
   } catch {
-    return { ...DEFAULT_NOTIF_PREFS };
+    return { ...DEFAULT_NOTIF_PREFS, serverModes: {}, dmModes: {} };
   }
 }
 
@@ -57,9 +85,73 @@ export function saveNotificationPrefs(next: NotificationPrefs): void {
   if (typeof window === 'undefined') return;
   try {
     window.localStorage.setItem(NOTIF_PREFS_STORAGE_KEY, JSON.stringify(next));
+    window.dispatchEvent(new CustomEvent(NOTIF_PREFS_EVENT, { detail: next }));
   } catch {
     // Ignore storage quota errors
   }
+}
+
+export function subscribeToNotificationPrefs(
+  callback: (prefs: NotificationPrefs) => void,
+): () => void {
+  if (typeof window === 'undefined') return () => {};
+  const handler = (event: Event) => {
+    const custom = event as CustomEvent<NotificationPrefs>;
+    callback(custom.detail ?? loadNotificationPrefs());
+  };
+  const storageHandler = (event: StorageEvent) => {
+    if (event.key === NOTIF_PREFS_STORAGE_KEY) {
+      callback(loadNotificationPrefs());
+    }
+  };
+  window.addEventListener(NOTIF_PREFS_EVENT, handler);
+  window.addEventListener('storage', storageHandler);
+  return () => {
+    window.removeEventListener(NOTIF_PREFS_EVENT, handler);
+    window.removeEventListener('storage', storageHandler);
+  };
+}
+
+export function getTargetNotificationMode(
+  kind: 'server' | 'dm',
+  id: string,
+  prefs?: NotificationPrefs,
+): TargetNotificationMode {
+  const active = prefs ?? loadNotificationPrefs();
+  const map = kind === 'server' ? active.serverModes : active.dmModes;
+  const saved = map[id];
+  if (saved) return saved;
+  return active.mentionsOnlyDefault && kind === 'server' ? 'mentions' : 'all';
+}
+
+export function setTargetNotificationMode(
+  kind: 'server' | 'dm',
+  id: string,
+  mode: TargetNotificationMode,
+): NotificationPrefs {
+  const current = loadNotificationPrefs();
+  const key = kind === 'server' ? 'serverModes' : 'dmModes';
+  const next: NotificationPrefs = {
+    ...current,
+    [key]: {
+      ...current[key],
+      [id]: mode,
+    },
+  };
+  saveNotificationPrefs(next);
+  return next;
+}
+
+export function shouldNotifyForTarget(
+  kind: 'server' | 'dm',
+  id: string,
+  isMention: boolean,
+): boolean {
+  const prefs = loadNotificationPrefs();
+  const mode = getTargetNotificationMode(kind, id, prefs);
+  if (mode === 'muted') return false;
+  if (mode === 'mentions') return isMention;
+  return true;
 }
 
 export function getNotificationPermissionState(): NotificationPermission | 'unsupported' {
@@ -109,12 +201,25 @@ export async function showPwaOrDesktopNotification(params: {
   body: string;
   tag?: string;
   icon?: string;
+  targetKind?: 'server' | 'dm';
+  targetId?: string;
+  isMention?: boolean;
   forceShow?: boolean;
   onClick?: () => void;
 }): Promise<boolean> {
   const prefs = loadNotificationPrefs();
-  if (!params.forceShow && !prefs.desktopEnabled) {
-    return false;
+  if (!params.forceShow) {
+    if (params.targetKind && params.targetId) {
+      if (!shouldNotifyForTarget(params.targetKind, params.targetId, Boolean(params.isMention))) {
+        return false;
+      }
+    }
+    if (!prefs.desktopEnabled) {
+      if (prefs.soundEnabled) {
+        playNotificationChime();
+      }
+      return false;
+    }
   }
 
   if (prefs.soundEnabled) {
@@ -134,7 +239,6 @@ export async function showPwaOrDesktopNotification(params: {
     silent: true,
   };
 
-  // Prefer active PWA Service Worker registration when available
   if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
     try {
       const reg = await Promise.race([
